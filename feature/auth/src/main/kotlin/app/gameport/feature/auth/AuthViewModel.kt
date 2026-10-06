@@ -12,6 +12,7 @@ import kotlinx.coroutines.launch
 @HiltViewModel
 class AuthViewModel @Inject constructor(
     private val repository: SteamAuthRepository,
+    private val settings: app.gameport.core.settings.UserSettings,
 ) : ViewModel() {
     val authState: StateFlow<AuthState> = repository.authState
 
@@ -29,6 +30,11 @@ class AuthViewModel @Inject constructor(
 
     fun onRetryClicked() {
         repository.resetSignIn()
+    }
+
+    /** Signing in is optional: the player goes on without a Steam account and can sign in later. */
+    fun onContinueWithoutAccount() {
+        settings.setUseWithoutSteam(true)
     }
 
     fun onCancelClicked() {

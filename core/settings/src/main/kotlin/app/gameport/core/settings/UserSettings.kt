@@ -38,6 +38,19 @@ class UserSettings @Inject constructor(
         _speedUnit.value = unit
     }
 
+    private val _useWithoutSteam = MutableStateFlow(prefs.getBoolean(KEY_WITHOUT_STEAM, false))
+
+    /**
+     * The player chose to use GamePort without a Steam account: it opens on what needs none (the ports) instead of asking to sign in. Signing
+     * in later, from there, is always possible.
+     */
+    val useWithoutSteam: StateFlow<Boolean> = _useWithoutSteam.asStateFlow()
+
+    fun setUseWithoutSteam(value: Boolean) {
+        prefs.edit().putBoolean(KEY_WITHOUT_STEAM, value).apply()
+        _useWithoutSteam.value = value
+    }
+
     private val _countPlaytimeOnSteam = MutableStateFlow(prefs.getBoolean(KEY_COUNT_PLAYTIME, true))
 
     /** Whether Steam is told a game is being played, so its time counts on the account; Steam allows one game at a time per account. */
@@ -174,6 +187,7 @@ class UserSettings @Inject constructor(
         const val KEY_RETURN = "return_to_gameport"
         const val KEY_RETURN_MODE = "return_mode"
         const val KEY_COUNT_PLAYTIME = "count_playtime_on_steam"
+        const val KEY_WITHOUT_STEAM = "use_without_steam"
         const val KEY_SEND_ACHIEVEMENTS = "send_achievements_to_steam"
         const val KEY_WHATS_NEW_SEEN = "whats_new_seen"
         const val KEY_BACKDROP = "library_backdrop"

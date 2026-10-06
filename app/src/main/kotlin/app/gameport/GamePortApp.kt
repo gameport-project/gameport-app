@@ -36,7 +36,9 @@ import app.gameport.feature.game.navigateToGameControllers
 import app.gameport.feature.game.navigateToGameSaves
 import app.gameport.feature.game.navigateToGameSettings
 import app.gameport.feature.game.navigateToGame
+import app.gameport.feature.library.GuestHomeRoute
 import app.gameport.feature.library.LibraryRoute
+import app.gameport.feature.library.guestHomeScreen
 import app.gameport.feature.settings.SettingsRoute
 import app.gameport.feature.settings.settingsScreen
 import app.gameport.feature.library.libraryScreen
@@ -58,16 +60,22 @@ private fun GamePortContent(viewModel: AppViewModel) {
     }
     val navController = rememberNavController()
     val signedIn = authState is AuthState.SignedIn
+    val withoutSteam by viewModel.useWithoutSteam.collectAsStateWithLifecycle()
 
-    LaunchedEffect(signedIn) {
-        val alreadyThere = if (signedIn) {
-            navController.currentDestination?.hasRoute<LibraryRoute>()
-        } else {
-            navController.currentDestination?.hasRoute<AuthRoute>()
+    // Signing in is optional: without an account (and by the player's choice) GamePort opens on the ports, which need none.
+    LaunchedEffect(signedIn, withoutSteam) {
+        val target: Any = when {
+            signedIn -> LibraryRoute
+            withoutSteam -> GuestHomeRoute
+            else -> AuthRoute
+        }
+        val here = navController.currentDestination
+        val alreadyThere = when (target) {
+            LibraryRoute -> here?.hasRoute<LibraryRoute>()
+            GuestHomeRoute -> here?.hasRoute<GuestHomeRoute>()
+            else -> here?.hasRoute<AuthRoute>()
         }
         if (alreadyThere == true) return@LaunchedEffect
-
-        val target: Any = if (signedIn) LibraryRoute else AuthRoute
         navController.navigate(target) {
             popUpTo(navController.graph.id) { inclusive = true }
         }
@@ -75,6 +83,7 @@ private fun GamePortContent(viewModel: AppViewModel) {
 
     NavHost(navController = navController, startDestination = AuthRoute) {
         authScreen()
+        guestHomeScreen(onOpenSettings = { navController.navigate(SettingsRoute()) })
         libraryScreen(
             onGameClick = navController::navigateToGame,
             onOpenDownloads = { navController.navigate(DownloadsRoute) },

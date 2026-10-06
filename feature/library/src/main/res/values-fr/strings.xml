@@ -62,4 +62,8 @@
     <string name="card_fails">Problèmes signalés sur cet appareil</string>
     <string name="library_row_new_android">Nouveautés avec une version Android</string>
     <string name="library_store">Jeux Android</string>
+    <string name="guest_ports_title">Ports compatibles avec cet appareil</string>
+    <string name="guest_ports_empty">Aucun port n\'est disponible pour le moment. Ils s\'afficheront ici, et aucun ne demande de compte Steam.</string>
+    <string name="guest_sign_in">Se connecter à Steam</string>
+    <string name="guest_settings">Réglages</string>
 </resources>

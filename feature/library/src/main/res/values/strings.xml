@@ -64,4 +64,8 @@
     <string name="card_fails">Problems reported on this device</string>
     <string name="library_row_new_android">New with an Android version</string>
     <string name="library_store">Android games</string>
+    <string name="guest_ports_title">Ports compatible with this device</string>
+    <string name="guest_ports_empty">No port is available yet. They will show here, and none needs a Steam account.</string>
+    <string name="guest_sign_in">Sign in to Steam</string>
+    <string name="guest_settings">Settings</string>
 </resources>

@@ -14,8 +14,12 @@ import kotlinx.coroutines.launch
 class AppViewModel @Inject constructor(
     private val authRepository: SteamAuthRepository,
     private val installer: GameInstallRepository,
+    settings: app.gameport.core.settings.UserSettings,
 ) : ViewModel() {
     val authState: StateFlow<AuthState> = authRepository.authState
+
+    /** The player chose to use GamePort without a Steam account. */
+    val useWithoutSteam: StateFlow<Boolean> = settings.useWithoutSteam
 
     /** While installs run the screen must stay on, or the headset locks and pauses them. */
     val keepScreenOn: StateFlow<Boolean> = installer.isBusy

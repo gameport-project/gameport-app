@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="auth_title">GamePort</string>
+    <string name="auth_continue_without">Continue without a Steam account</string>
+    <string name="auth_without_hint">A Steam account is only needed for the games bought on Steam. It can be added later.</string>
     <string name="auth_sign_in_qr">Sign in with a QR code</string>
     <string name="auth_sign_in_password">Sign in with an account name</string>
     <string name="auth_account_name">Steam account name</string>
