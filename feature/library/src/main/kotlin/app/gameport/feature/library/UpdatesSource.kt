@@ -14,7 +14,30 @@ import dagger.hilt.components.SingletonComponent
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
+import app.gameport.core.catalog.PortGame
+import app.gameport.core.catalog.games
+import app.gameport.core.model.SteamImages
+import app.gameport.core.catalog.inLanguage
+import app.gameport.core.catalog.neededSteam
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
+
+/** A port installed from the store, as the home shows it. [vr] and [flat] say in which tab it belongs. */
+data class InstalledPort(
+    val id: String,
+    val name: String,
+    val coverUrl: String?,
+    val vr: Boolean,
+    val flat: Boolean,
+    val hasUpdate: Boolean = false,
+    /** The game of a port that plays several, when this cover is one of them: the cover is then that game's. */
+    val game: String? = null,
+    val fallbackUrl: String? = null,
+    /** Installed with the games it needs: it can be played. Otherwise a game is missing. */
+    val ready: Boolean = true,
+) {
+    val key: String get() = id + "/" + game.orEmpty()
+}
 
 /** The installed games for which Steam published a newer build, as their names. */
 interface UpdatesSource {
@@ -35,6 +58,9 @@ interface UpdatesSource {
     /** How many games are being installed right now. */
     fun observeInstalling(): Flow<Int> = flowOf(0)
 
+    /** The ports installed from the store: they are on the home next to the games. */
+    fun observePorts(): Flow<List<InstalledPort>> = flowOf(emptyList())
+
     /** Patches the games that are behind. */
     fun patchAll() {}
 
@@ -54,6 +80,10 @@ internal class InstalledGamesUpdatesSource @Inject constructor(
     private val auth: app.gameport.core.steam.SteamAuthRepository,
     private val patching: app.gameport.core.sync.PatchAllCoordinator,
     private val installer: app.gameport.core.install.GameInstallRepository,
+    private val ports: app.gameport.core.ports.PortInstaller,
+    private val portLibrary: app.gameport.core.ports.PortLibrary,
+    private val portUpdates: app.gameport.core.ports.PortUpdates,
+    private val device: app.gameport.core.device.DeviceProfile,
 ) : UpdatesSource {
     override fun observe(): Flow<List<String>> = updates.updates.map { list -> list.map { it.name } }
 
@@ -67,7 +97,24 @@ internal class InstalledGamesUpdatesSource @Inject constructor(
 
     override fun observePatchAll(): Flow<PatchAllInfo> = patching.observe()
 
-    override fun observeInstalling(): Flow<Int> = installer.observeAll().map { states -> states.values.count { it.inProgress } }.distinctUntilChanged()
+    // The ports being installed count with the games: both are on the downloads page.
+    override fun observeInstalling(): Flow<Int> = kotlinx.coroutines.flow.combine(installer.observeAll(), ports.states) { games, portStates ->
+        games.values.count { it.inProgress } + portStates.values.count { it !is app.gameport.core.ports.PortInstallState.Failed }
+    }.distinctUntilChanged()
+
+    // The same list as the downloads page: installed is the app of the port, ready is the app with the games the cover needs.
+    override fun observePorts(): Flow<List<InstalledPort>> = portLibrary.observe().map { items ->
+        items.map { item ->
+            val manifest = item.manifest
+            val game = item.game
+            InstalledPort(
+                id = manifest.id, name = game?.name?.inLanguage(java.util.Locale.getDefault().language) ?: manifest.name,
+                coverUrl = if (game != null) SteamImages.asset(game.appId, "library_600x900.jpg") else manifest.media.cover?.let { "file:///android_asset/catalog/${it.path}" },
+                vr = "vr" in manifest.formFactors, flat = "flat" in manifest.formFactors, hasUpdate = item.hasUpdate,
+                game = game?.sourceId, fallbackUrl = game?.let { SteamImages.asset(it.appId, "header.jpg") }, ready = item.ready,
+            )
+        }
+    }
 
     override fun patchAll() = patching.patchAll()
 
@@ -75,7 +122,11 @@ internal class InstalledGamesUpdatesSource @Inject constructor(
 
     override fun clearPatchAll() = patching.clear()
 
-    override suspend fun check() = updates.check()
+    // The ports are looked at with the games: the files of their games each time, their app when the time chosen for ports has passed.
+    override suspend fun check() {
+        updates.check()
+        runCatching { portUpdates.check(device.vrPlatform?.id) }
+    }
 }
 
 @Module

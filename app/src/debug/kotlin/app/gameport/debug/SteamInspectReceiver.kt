@@ -21,6 +21,7 @@ import kotlinx.coroutines.launch
 @AndroidEntryPoint
 class SteamInspectReceiver : BroadcastReceiver() {
     @Inject lateinit var sessions: SteamSessionHolder
+    @Inject lateinit var auth: app.gameport.core.steam.SteamAuthRepository
 
     override fun onReceive(context: Context, intent: Intent) {
         val appId = intent.getIntExtra("appId", 0)
@@ -28,6 +29,8 @@ class SteamInspectReceiver : BroadcastReceiver() {
         val manifest = intent.getStringExtra("manifest")?.toLongOrNull()
         val branch = intent.getStringExtra("branch") ?: "public"
         CoroutineScope(Dispatchers.IO).launch {
+            // GamePort closes its connection when nothing needs it: this opens it again, as anything that needs Steam does.
+            runCatching { auth.restoreSession() }
             val session = sessions.current.value
             if (session == null) {
                 Log.w(TAG, "not signed in")

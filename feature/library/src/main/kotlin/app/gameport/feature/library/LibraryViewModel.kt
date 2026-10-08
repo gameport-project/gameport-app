@@ -50,6 +50,8 @@ sealed interface LibraryUiState {
         val filters: LibraryFilters = LibraryFilters(),
         val favoriteIds: Set<Int> = emptySet(),
         val installedIds: Set<Int> = emptySet(),
+        /** The ports installed from the store that this tab shows; empty when the player hid the row. */
+        val ports: List<InstalledPort> = emptyList(),
         /** The game started most recently, which the banner shows until another is highlighted. */
         val lastPlayed: Game? = null,
         /** Names of the installed games Steam has a newer build for. */
@@ -97,7 +99,12 @@ class LibraryViewModel @Inject constructor(
             combine(updates.observe(), updates.observeApp(), updates.observeConnection(), updates.observeIds(), updates.observePatchAll()) { games, app, connection, ids, patchAll -> HeaderInfo(games, app, connection, ids, patchAll) },
             updates.observeInstalling(),
         ) { info, installing -> HeaderInfo(info.games, info.app, info.connection, info.ids, info.patchAll, installing) },
-    ) { state, info -> state.copy(updates = info.games, appUpdate = info.app, connection = info.connection, updatable = info.ids, patchAll = info.patchAll, installing = info.installing) }
+        updates.observePorts(),
+    ) { state, info, installedPorts ->
+        // A search looks through the games only; a headset splits the ports in the tabs as the games, a device without VR shows the flat ones.
+        val shown = if (!state.appearance.showPorts || state.query.isNotBlank()) emptyList()
+        else installedPorts.filter { if (!showTabs) it.flat else if (state.tab == LibraryTab.VR) it.vr else it.flat }
+        state.copy(ports = shown, updates = info.games, appUpdate = info.app, connection = info.connection, updatable = info.ids, patchAll = info.patchAll, installing = info.installing) }
 
     val uiState: StateFlow<LibraryUiState> = combine(shelf, catalog.observe(), tab, catalog.observePrices()) { state, android, shownTab, prices ->
         // A search looks through the library and shows no row; a device without VR is shown flat games only.
@@ -125,6 +132,8 @@ class LibraryViewModel @Inject constructor(
     fun onFiltersChanged(value: LibraryFilters) = filters.update { value }
 
     fun onSortSelected(sort: LibrarySort) = actions.setSort(sort)
+
+    fun onHidePorts() = actions.setShowPorts(false)
 
     fun playIntent(game: Game): Intent? = actions.playIntent(game)
 

@@ -44,6 +44,8 @@
     <string name="settings_home_continue_description">The games started most recently.</string>
     <string name="settings_home_favorites">“Favorites” row</string>
     <string name="settings_home_favorites_description">The games marked with a star.</string>
+    <string name="settings_home_ports">“Installed ports” row</string>
+    <string name="settings_home_ports_description">The ports installed from the ports store, next to the games.</string>
     <string name="settings_hide_uninstalled">Hide games that are not installed</string>
     <string name="settings_hide_uninstalled_description">Only the games ready to play are listed.</string>
     <string name="settings_accent_description">The colour of buttons, switches and the ring around a highlighted cover. The rainbow circle picks any other colour.</string>
@@ -145,4 +147,6 @@
     <string name="settings_new_rail_compact">Compact</string>
     <string name="settings_new_rail_medium">Medium</string>
     <string name="settings_new_rail_wide">Wide</string>
+    <string name="settings_updates_ports">Look for updates of the installed ports</string>
+    <string name="settings_updates_ports_description">GamePort looks at the latest release page of each installed port on GitHub, if the last look is older than the chosen time. The game files of a port are looked at with those of the games, when the library opens. Nothing is downloaded without a tap.</string>
 </resources>

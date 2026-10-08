@@ -17,6 +17,7 @@ dependencies {
     api(project(":core:model"))
     implementation(project(":core:device"))
     implementation(project(":core:install"))
+    implementation(project(":core:ports"))
     implementation(project(":core:settings"))
     implementation(project(":core:steam"))
     implementation(libs.kotlinx.coroutines.core)

@@ -1,0 +1,100 @@
+package app.gameport.core.ports
+
+import android.content.Context
+import dagger.hilt.android.qualifiers.ApplicationContext
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/** What GamePort has already put where each port reads it: the ids of the sources fetched, by port. */
+@Singleton
+class PortDataStore @Inject constructor(@ApplicationContext context: Context) {
+    private val prefs = context.getSharedPreferences("gameport_ports", Context.MODE_PRIVATE)
+
+    fun fetched(portId: String): Set<String> = prefs.getStringSet(portId, emptySet()).orEmpty()
+
+    fun markFetched(portId: String, sourceId: String) {
+        prefs.edit().putStringSet(portId, fetched(portId) + sourceId).apply()
+    }
+
+    private val pending = context.getSharedPreferences("gameport_ports_pending", Context.MODE_PRIVATE)
+
+    /** An install the player asked for, kept until it ends, so it goes on after GamePort was closed. */
+    data class Pending(val portId: String, val platformId: String?, val chosen: Set<String>, val filesOnly: Boolean, val refresh: Boolean = false)
+
+    fun markPending(request: Pending) {
+        pending.edit().putString(request.portId, listOf(request.platformId.orEmpty(), request.chosen.joinToString(","), request.filesOnly.toString(), request.refresh.toString()).joinToString("|")).apply()
+    }
+
+    fun clearPending(portId: String) {
+        pending.edit().remove(portId).apply()
+    }
+
+    fun pending(): List<Pending> = pending.all.mapNotNull { (id, value) ->
+        val parts = (value as? String)?.split("|") ?: return@mapNotNull null
+        if (parts.size < 3) return@mapNotNull null
+        Pending(id, parts[0].ifEmpty { null }, parts[1].split(",").filter { it.isNotEmpty() }.toSet(), parts[2] == "true", parts.getOrNull(3) == "true")
+    }
+
+    fun forget(portId: String) {
+        prefs.edit().remove(portId).apply()
+    }
+
+    private val versions = context.getSharedPreferences("gameport_ports_versions", Context.MODE_PRIVATE)
+
+    /** What the app of a port was installed from (the identity of its release file on GitHub), and the latest one seen since. */
+    fun apkInstalled(portId: String): String? = versions.getString("apk.$portId", null)
+
+    fun apkLatest(portId: String): String? = versions.getString("apk.latest.$portId", null)
+
+    fun setApkInstalled(portId: String, key: String) = versions.edit().putString("apk.$portId", key).apply()
+
+    fun setApkLatest(portId: String, key: String) = versions.edit().putString("apk.latest.$portId", key).apply()
+
+    /** The manifest of each depot a game of a port was fetched from, and the latest seen since: `depot:manifest` pairs. */
+    fun depotsInstalled(portId: String, sourceId: String): Map<Int, Long> = readDepots("depots.$portId.$sourceId")
+
+    fun depotsLatest(portId: String, sourceId: String): Map<Int, Long> = readDepots("depots.latest.$portId.$sourceId")
+
+    fun setDepotsInstalled(portId: String, sourceId: String, depots: Map<Int, Long>) = writeDepots("depots.$portId.$sourceId", depots)
+
+    fun setDepotsLatest(portId: String, sourceId: String, depots: Map<Int, Long>) = writeDepots("depots.latest.$portId.$sourceId", depots)
+
+    private fun readDepots(key: String): Map<Int, Long> = versions.getString(key, null).orEmpty().split(",").mapNotNull {
+        val (depot, manifest) = it.split(":").takeIf { parts -> parts.size == 2 } ?: return@mapNotNull null
+        (depot.toIntOrNull() ?: return@mapNotNull null) to (manifest.toLongOrNull() ?: return@mapNotNull null)
+    }.toMap()
+
+    private fun writeDepots(key: String, depots: Map<Int, Long>) = versions.edit().putString(key, depots.entries.joinToString(",") { "${it.key}:${it.value}" }).apply()
+
+    /** When the apps of the ports were last looked at on GitHub. */
+    var lastAppCheck: Long
+        get() = versions.getLong("apk.checked", 0L)
+        set(value) { versions.edit().putLong("apk.checked", value).apply() }
+
+    private val placedDir = java.io.File(context.filesDir, "ports-placed")
+    private val placedCache = java.util.concurrent.ConcurrentHashMap<String, List<Pair<String, Long>>>()
+
+    /** The files put where a port reads them for one game, with their sizes, to tell later whether they are all still there and whole. */
+    fun recordPlaced(portId: String, sourceId: String, files: List<Pair<String, Long>>) {
+        placedDir.mkdirs()
+        java.io.File(placedDir, "$portId.$sourceId.txt").writeText(files.joinToString("\n") { "${it.second}\t${it.first}" })
+        placedCache["$portId.$sourceId"] = files
+    }
+
+    /** What was recorded for the game, or null when nothing was (it was placed before sizes were recorded). */
+    fun placed(portId: String, sourceId: String): List<Pair<String, Long>>? = placedCache.getOrPut("$portId.$sourceId") {
+        val file = java.io.File(placedDir, "$portId.$sourceId.txt")
+        if (!file.isFile) return null
+        file.readLines().mapNotNull { line -> line.split("\t", limit = 2).takeIf { it.size == 2 }?.let { it[1] to (it[0].toLongOrNull() ?: return@mapNotNull null) } }
+    }.takeIf { it.isNotEmpty() }
+
+    fun forgetPlaced(portId: String, sourceId: String) {
+        placedCache.remove("$portId.$sourceId")
+        java.io.File(placedDir, "$portId.$sourceId.txt").delete()
+    }
+
+    /** Where the files of a game of a port came from: `steam` (downloaded by GamePort) or `manual` (brought by the player). Null when unknown. */
+    fun origin(portId: String, sourceId: String): String? = versions.getString("origin.$portId.$sourceId", null)
+
+    fun setOrigin(portId: String, sourceId: String, origin: String) = versions.edit().putString("origin.$portId.$sourceId", origin).apply()
+}

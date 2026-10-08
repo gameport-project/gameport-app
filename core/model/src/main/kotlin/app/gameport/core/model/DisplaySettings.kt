@@ -79,6 +79,8 @@ data class DisplaySettings(
     val continueScope: ContinueScope = ContinueScope.ALL,
     val showContinue: Boolean = true,
     val showFavorites: Boolean = true,
+    /** The row of the ports installed from GamePort, with the games. */
+    val showPorts: Boolean = true,
     val hideUninstalled: Boolean = false,
     val sort: LibrarySort = LibrarySort.NAME,
     /** How much of the height of a game's page its artwork covers, from 0 (none) to 100 (all of it). */
@@ -99,7 +101,7 @@ data class DisplaySettings(
         val d = DisplaySettings()
         return copy(
             heroBanner = d.heroBanner, pillSize = d.pillSize, newRailSize = d.newRailSize, coverTitles = d.coverTitles, continueScope = d.continueScope,
-            showContinue = d.showContinue, showFavorites = d.showFavorites, hideUninstalled = d.hideUninstalled, sort = d.sort,
+            showContinue = d.showContinue, showFavorites = d.showFavorites, showPorts = d.showPorts, hideUninstalled = d.hideUninstalled, sort = d.sort,
         )
     }
 

@@ -130,6 +130,7 @@ internal fun HomeSection(display: DisplaySettings, isHeadset: Boolean, onChange:
         ) { index -> onChange { it.copy(continueScope = ContinueScope.entries[index]) } }
     }
     SwitchRow(R.string.settings_home_favorites, R.string.settings_home_favorites_description, display.showFavorites, defaults.showFavorites) { value -> onChange { it.copy(showFavorites = value) } }
+    SwitchRow(R.string.settings_home_ports, R.string.settings_home_ports_description, display.showPorts, defaults.showPorts) { value -> onChange { it.copy(showPorts = value) } }
     SwitchRow(R.string.settings_hide_uninstalled, R.string.settings_hide_uninstalled_description, display.hideUninstalled, defaults.hideUninstalled) { value -> onChange { it.copy(hideUninstalled = value) } }
 
     ChoiceRow(

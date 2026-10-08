@@ -51,6 +51,8 @@ dependencies {
     implementation(project(":feature:compat"))
     implementation(project(":feature:store"))
     implementation(project(":feature:downloads"))
+    implementation(project(":feature:ports"))
+    implementation(project(":core:ports"))
     implementation(project(":feature:game"))
     implementation(project(":feature:library"))
     implementation(project(":feature:settings"))

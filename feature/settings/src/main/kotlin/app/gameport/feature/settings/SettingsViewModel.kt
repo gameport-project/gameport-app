@@ -160,6 +160,10 @@ class SettingsViewModel @Inject constructor(
 
     fun onUpdateCheckHoursChanged(hours: Int) = settings.setUpdateCheckHours(hours)
 
+    val portUpdateCheckHours: StateFlow<Int> = settings.portUpdateCheckHours
+
+    fun onPortUpdateCheckHoursChanged(hours: Int) = settings.setPortUpdateCheckHours(hours)
+
     fun onCheckForUpdate() = updater.check(manual = true)
 
     fun onUpdate() = updater.update()

@@ -17,6 +17,8 @@
     <string name="library_row_continue">Continuer</string>
     <string name="library_row_favorites">Favoris</string>
     <string name="library_row_all">Tous les jeux</string>
+    <string name="library_row_ports">Ports installés</string>
+    <string name="library_ports_hide">Masquer</string>
     <string name="library_play">Jouer</string>
     <string name="library_open">Ouvrir</string>
     <string name="library_sort">Trier : %1$s</string>
@@ -66,4 +68,5 @@
     <string name="guest_ports_empty">Aucun port n\'est disponible pour le moment. Ils s\'afficheront ici, et aucun ne demande de compte Steam.</string>
     <string name="guest_sign_in">Se connecter à Steam</string>
     <string name="guest_settings">Réglages</string>
+    <string name="library_ports">Ports</string>
 </resources>

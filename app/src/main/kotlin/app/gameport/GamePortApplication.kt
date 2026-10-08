@@ -40,11 +40,11 @@ class GamePortApplication : Application() {
                 verdictAsker.checkRuns()
             }
             override fun onActivityStopped(activity: android.app.Activity) {}
-            override fun onActivityCreated(activity: android.app.Activity, savedInstanceState: android.os.Bundle?) = connectionKeeper.screenOpened()
+            override fun onActivityCreated(activity: android.app.Activity, savedInstanceState: android.os.Bundle?) = connectionKeeper.screenOpened(activity.javaClass.name)
             override fun onActivityResumed(activity: android.app.Activity) {}
             override fun onActivityPaused(activity: android.app.Activity) {}
             override fun onActivitySaveInstanceState(activity: android.app.Activity, outState: android.os.Bundle) {}
-            override fun onActivityDestroyed(activity: android.app.Activity) = connectionKeeper.screenClosed()
+            override fun onActivityDestroyed(activity: android.app.Activity) = connectionKeeper.screenClosed(activity.javaClass.name, activity.isFinishing)
         })
     }
 }

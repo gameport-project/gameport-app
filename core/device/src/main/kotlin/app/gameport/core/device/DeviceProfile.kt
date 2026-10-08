@@ -41,6 +41,9 @@ class DeviceProfile @Inject constructor(
 
     val isHeadset: Boolean get() = vrPlatform != null
 
+    /** The model name the device reports ("Quest 3"), which tells the models of a family apart. */
+    val modelName: String get() = info.model
+
     /** The kind of device in the few words the project's totals use ("quest", "pico", "phone", "tablet", "other"): nothing finer than that leaves the device. */
     val kind: String by lazy { VoteDevice.of(vrPlatform?.id, context.resources.configuration.smallestScreenWidthDp >= TABLET_DP) }
 

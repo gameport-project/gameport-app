@@ -1,0 +1,102 @@
+package app.gameport.feature.ports
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import app.gameport.core.designsystem.DangerButton
+import app.gameport.core.designsystem.speedText
+import app.gameport.core.model.SpeedUnit
+import app.gameport.core.ports.PortError
+import app.gameport.core.ports.PortInstallState
+
+/** The steps of the install and what it is doing, as on the page of a game. A port with games from Steam has two more steps. */
+@Composable
+fun PortInstallProgress(state: PortInstallState, hasSteamData: Boolean, onCancel: () -> Unit, showCancel: Boolean = true) {
+    // With games from Steam they come first: the port is installed once they are there.
+    val stage = if (hasSteamData) when (state) {
+        is PortInstallState.FetchingData -> 0
+        PortInstallState.Resolving, is PortInstallState.Downloading -> 1
+        PortInstallState.Checking -> 2
+        PortInstallState.Installing -> 3
+        else -> 4
+    } else when (state) {
+        PortInstallState.Resolving, is PortInstallState.Downloading -> 0
+        PortInstallState.Checking -> 1
+        PortInstallState.Installing -> 2
+        else -> 3
+    }
+    val steps = if (hasSteamData) {
+        listOf(R.string.port_step_games, R.string.port_step_download, R.string.port_step_check, R.string.port_step_install, R.string.port_step_place)
+    } else {
+        listOf(R.string.port_step_download, R.string.port_step_check, R.string.port_step_install)
+    }
+    Column(Modifier.widthIn(max = 560.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            steps.forEachIndexed { index, label ->
+                Text(
+                    text = (if (index < stage) "✓ " else "${index + 1}. ") + stringResource(label),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = when {
+                        index == stage -> MaterialTheme.colorScheme.primary
+                        index < stage -> MaterialTheme.colorScheme.onSurface
+                        else -> MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                )
+            }
+        }
+        val fraction = when (state) {
+            is PortInstallState.Downloading -> state.progress
+            // The check of the files already there shows how far it has read, as for the games.
+            is PortInstallState.FetchingData -> state.progress
+            else -> null
+        }
+        if (fraction != null) LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth())
+        else LinearProgressIndicator(Modifier.fillMaxWidth())
+        val speedUnit = SpeedUnit.MEGABYTES_PER_SECOND
+        Text(
+            when (state) {
+                PortInstallState.Resolving -> stringResource(R.string.port_status_resolving)
+                is PortInstallState.Downloading -> "${(state.progress * 100).toInt()}%" + if (state.bytesPerSecond > 0) " · " + speedText(state.bytesPerSecond, speedUnit) else ""
+                PortInstallState.Checking -> stringResource(R.string.port_status_checking)
+                PortInstallState.Installing -> stringResource(R.string.port_status_installing)
+                is PortInstallState.FetchingData ->
+                    if (state.checking) stringResource(app.gameport.core.designsystem.R.string.install_verifying, (state.progress * 100).toInt())
+                    else stringResource(R.string.port_status_fetching, state.source, state.index, state.total) + "\n${(state.progress * 100).toInt()}%" +
+                        if (state.bytesPerSecond > 0) " · " + speedText(state.bytesPerSecond, speedUnit) else ""
+                else -> stringResource(R.string.port_status_placing)
+            },
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        if (showCancel && state !is PortInstallState.Installing && state !is PortInstallState.PlacingData) DangerButton(onClick = onCancel) { Text(stringResource(R.string.port_cancel)) }
+    }
+}
+
+fun portErrorText(error: PortError): Int = when (error) {
+    PortError.NOT_INSTALLABLE -> R.string.port_error_not_installable
+    PortError.OFFLINE -> R.string.port_error_offline
+    PortError.NO_RELEASE -> R.string.port_error_no_release
+    PortError.DOWNLOAD -> R.string.port_error_download
+    PortError.UNREADABLE -> R.string.port_error_unreadable
+    PortError.CORRUPT -> R.string.port_error_corrupt
+    PortError.WRONG_PACKAGE -> R.string.port_error_wrong_package
+    PortError.WRONG_SIGNER -> R.string.port_error_wrong_signer
+    PortError.INSTALL_REFUSED -> R.string.port_error_refused
+    PortError.NOT_SIGNED_IN -> R.string.port_error_not_signed_in
+    PortError.NEEDS_STORAGE_ACCESS -> R.string.port_error_storage
+    PortError.NOT_OWNED -> R.string.port_error_not_owned
+    PortError.NO_FILES -> R.string.port_error_no_files
+    PortError.NOT_ENOUGH_SPACE -> R.string.port_error_space
+    PortError.DATA_FAILED -> R.string.port_error_data
+    PortError.MANUAL_NOT_FOUND -> R.string.port_error_manual_not_found
+    PortError.MANUAL_INCOMPLETE -> R.string.port_error_manual_incomplete
+}
+

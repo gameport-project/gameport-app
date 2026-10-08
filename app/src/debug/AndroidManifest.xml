@@ -37,6 +37,10 @@
         <receiver
             android:name="app.gameport.debug.OriginalDownloadReceiver"
             android:exported="true" />
+        <!-- Development only: installs a port of the catalog and says each step. -->
+        <receiver
+            android:name="app.gameport.debug.PortInstallReceiver"
+            android:exported="true" />
         <!-- Development only: says where GamePort can write on this device. -->
         <receiver
             android:name="app.gameport.debug.StorageProbeReceiver"

@@ -45,6 +45,8 @@ internal fun UpdatesSection(
     canUpdateInPlace: Boolean,
     checkHours: Int,
     onCheckHoursChanged: (Int) -> Unit,
+    portCheckHours: Int,
+    onPortCheckHoursChanged: (Int) -> Unit,
     onCheck: () -> Unit,
     onUpdate: () -> Unit,
 ) {
@@ -115,25 +117,34 @@ internal fun UpdatesSection(
         OutlinedButton(onClick = onCheck, enabled = !busy) { Text(stringResource(R.string.settings_updates_check)) }
     }
 
+    IntervalRow(R.string.settings_updates_auto, R.string.settings_updates_auto_description, checkHours, CHECK_HOURS, onCheckHoursChanged)
+    IntervalRow(R.string.settings_updates_ports, R.string.settings_updates_ports_description, portCheckHours, PORT_CHECK_HOURS, onPortCheckHoursChanged)
+}
+
+@Composable
+private fun IntervalRow(title: Int, description: Int, hours: Int, choices: List<Int>, onChange: (Int) -> Unit) {
     var choosing by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().widthIn(max = 720.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         Column(Modifier.weight(1f)) {
-            Text(stringResource(R.string.settings_updates_auto), style = MaterialTheme.typography.titleMedium)
-            Text(stringResource(R.string.settings_updates_auto_description), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(title), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(description), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Box {
             OutlinedButton(onClick = { choosing = true }, contentPadding = PaddingValues(start = 16.dp, end = 8.dp)) {
-                Text(intervalLabel(checkHours))
+                Text(intervalLabel(hours))
                 Icon(Icons.Filled.ArrowDropDown, contentDescription = null, modifier = Modifier.size(24.dp))
             }
             DropdownMenu(expanded = choosing, onDismissRequest = { choosing = false }) {
-                CHECK_HOURS.forEach { hours ->
-                    DropdownMenuItem(text = { Text(intervalLabel(hours)) }, onClick = { onCheckHoursChanged(hours); choosing = false })
+                choices.forEach { choice ->
+                    DropdownMenuItem(text = { Text(intervalLabel(choice)) }, onClick = { onChange(choice); choosing = false })
                 }
             }
         }
     }
 }
+
+/** The choices for the look at the installed ports; 12 hours is the default. */
+private val PORT_CHECK_HOURS = listOf(6, 12, 24, 48, 0)
 
 /** The choices for how often the app opens with a look for a new version; 0 is never. */
 private val CHECK_HOURS = listOf(2, 4, 6, 8, 12, 0)

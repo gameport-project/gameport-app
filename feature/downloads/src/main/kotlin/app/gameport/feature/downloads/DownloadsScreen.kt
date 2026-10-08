@@ -56,14 +56,20 @@ import app.gameport.core.designsystem.speedText
 import app.gameport.core.model.stage
 import app.gameport.core.model.InstallState
 import app.gameport.core.model.SpeedUnit
+import app.gameport.core.catalog.inLanguage
+import app.gameport.core.ports.PortInstallState
+import app.gameport.feature.ports.PortInstallProgress
+import app.gameport.feature.ports.portErrorText
 
 @Composable
 fun DownloadsScreen(
     onBack: () -> Unit,
     onGameClick: (Int) -> Unit,
+    onPortClick: (String, String?) -> Unit = { _, _ -> },
     viewModel: DownloadsViewModel = hiltViewModel(),
 ) {
     val entries by viewModel.entries.collectAsStateWithLifecycle()
+    val ports by viewModel.ports.collectAsStateWithLifecycle()
     val speedUnit by viewModel.speedUnit.collectAsStateWithLifecycle()
     val updatable by viewModel.updatable.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -77,7 +83,7 @@ fun DownloadsScreen(
                 BackButton(onClick = onBack)
                 Text(stringResource(R.string.downloads_title), style = MaterialTheme.typography.headlineMedium)
             }
-            if (entries.isEmpty()) {
+            if (entries.isEmpty() && ports.isEmpty()) {
                 Text(stringResource(R.string.downloads_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             val waiting = entries.filter { it.appId in updatable && it.state is InstallState.Installed && it.game != null }
@@ -108,6 +114,14 @@ fun DownloadsScreen(
                         }
                     }
                 }
+                // What is being installed comes before the games; what is installed stays after them, as the games do.
+                items(ports.filter { it.state != null }, key = { it.key }) { port ->
+                    PortRow(
+                        port, onOpen = { onPortClick(port.manifest.id, port.game?.sourceId) },
+                        onCancel = { viewModel.onCancelPort(port.manifest.id) }, onDismiss = { viewModel.onDismissPort(port.manifest.id) },
+                        onPlay = {}, onUninstall = {},
+                    )
+                }
                 items(entries, key = DownloadEntry::appId) { entry ->
                     EntryRow(
                         entry = entry,
@@ -123,8 +137,59 @@ fun DownloadsScreen(
                         onPlay = { viewModel.launchIntent(entry)?.let(context::startActivity) },
                     )
                 }
+                items(ports.filter { it.state == null }, key = { it.key }) { port ->
+                    PortRow(
+                        port, onOpen = { onPortClick(port.manifest.id, port.game?.sourceId) }, onCancel = {}, onDismiss = {},
+                        onPlay = { viewModel.launchIntent(port)?.let { runCatching { context.startActivity(it) } } },
+                        onUninstall = { viewModel.onUninstallPort(port) },
+                    )
+                }
             }
         }
+    }
+}
+
+/** A port being installed, as a game is: its cover, its name, the steps and where they stand. */
+@Composable
+private fun PortRow(port: PortDownload, onOpen: () -> Unit, onCancel: () -> Unit, onDismiss: () -> Unit, onPlay: () -> Unit, onUninstall: () -> Unit) {
+    val manifest = port.manifest
+    val state = port.state
+    Row(
+        Modifier.fillMaxWidth().glass(RoundedCornerShape(18.dp)).padding(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.width(54.dp).aspectRatio(2f / 3f).clip(RoundedCornerShape(10.dp))) {
+            if (port.game != null) {
+                GameImage(
+                    app.gameport.core.model.SteamImages.asset(port.game.appId, "library_600x900.jpg"), null, Modifier.fillMaxSize(),
+                    fallbackUrl = app.gameport.core.model.SteamImages.asset(port.game.appId, "header.jpg"),
+                )
+            } else manifest.media.cover?.let { GameImage("file:///android_asset/catalog/${it.path}", null, Modifier.fillMaxSize()) }
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                port.game?.name?.inLanguage(java.util.Locale.getDefault().language)?.ifEmpty { null } ?: manifest.name,
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.bleed(NAME_BLEED).clip(RoundedCornerShape(8.dp)).clickable(onClick = onOpen).padding(horizontal = NAME_BLEED),
+            )
+            if (state == null) {
+                // Installed, as a game is: said so, with an update when there is one.
+                if (port.hasUpdate) GlassChip(stringResource(R.string.downloads_update_available), accent = Color(0xFF66BB6A))
+                else Text(stringResource(R.string.downloads_installed))
+            } else if (state is PortInstallState.Failed) Text(stringResource(portErrorText(state.error)), color = MaterialTheme.colorScheme.error)
+            else PortInstallProgress(state, manifest.data?.sources.orEmpty().any { it.type == "steam" }, onCancel = onCancel, showCancel = false)
+        }
+        // On the right, as the games: the step where the install cannot be stopped has no button.
+        if (state == null) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (port.ready) Button(onClick = onPlay) { Text(stringResource(R.string.downloads_play)) }
+                DangerTrashButton(onClick = onUninstall, contentDescription = stringResource(R.string.downloads_uninstall))
+            }
+        } else if (state is PortInstallState.Failed) DangerButton(onClick = onDismiss) { Text(stringResource(R.string.downloads_discard)) }
+        else if (state !is PortInstallState.Installing && state !is PortInstallState.PlacingData) DangerButton(onClick = onCancel) { Text(stringResource(R.string.downloads_cancel)) }
     }
 }
 

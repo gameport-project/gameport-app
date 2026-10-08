@@ -32,9 +32,11 @@ class ConnectionKeeper @Inject constructor(
     private val playtime: PlaytimeTracker,
     private val gate: UpdateGate,
     private val installer: GameInstallRepository,
+    private val ports: app.gameport.core.ports.PortInstaller,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
+    private val open = mutableSetOf<String>()
     @Volatile private var screens = 0
     @Volatile private var inUseAt = SystemClock.elapsedRealtime()
     private var started = false
@@ -44,19 +46,26 @@ class ConnectionKeeper @Inject constructor(
      * A window of GamePort was opened. On a headset, looking at another window or the home does not close it: it stays, hidden, until the
      * player closes it, and what it started goes on. Only closing the last one is quitting.
      */
-    fun screenOpened() {
-        screens++
+    fun screenOpened(name: String) {
+        val first = synchronized(open) { open.add(name) && open.size == 1 }
+        screens = open.size
         inUseAt = SystemClock.elapsedRealtime()
-        if (screens == 1) scope.launch {
+        if (first) scope.launch {
             // Opened again: connected at once, even if another GamePort had taken the session a moment ago, and the downloads go on.
             runCatching { auth.resume() }
             installer.resumeInterruptedDownloads()
+            ports.resumePending()
         }
     }
 
-    /** A window of GamePort was closed. */
-    fun screenClosed() {
-        screens = (screens - 1).coerceAtLeast(0)
+    /**
+     * A window of GamePort was destroyed. It only counts as closed when it was finished, that is when the player closed it: the system also
+     * destroys a window it keeps in the background to free memory, or to build it again, and that is not quitting.
+     */
+    fun screenClosed(name: String, finishing: Boolean) {
+        if (!finishing) return
+        synchronized(open) { open.remove(name) }
+        screens = open.size
         if (screens == 0) inUseAt = SystemClock.elapsedRealtime()
     }
 
@@ -64,6 +73,7 @@ class ConnectionKeeper @Inject constructor(
     fun screenShown() {
         inUseAt = SystemClock.elapsedRealtime()
         installer.resumeInterruptedDownloads()
+        ports.resumePending()
     }
 
     @Synchronized
@@ -83,6 +93,7 @@ class ConnectionKeeper @Inject constructor(
                 }
                 if (!isQuit(inUse, now - inUseAt, GRACE_MS)) continue
                 val stopped = installer.stopDownloadsForExit()
+                ports.stopForExit()
                 if (stopped > 0) Log.i(TAG, "GamePort is quit: $stopped download(s) stopped, they go on when it is opened again")
                 // Asked at every look: a short task that opened the connection again (a game's ticket, a send) is closed behind it.
                 if (shouldRelease(quit = true, working = gate.currentBlocker() != null)) runCatching { auth.release() }

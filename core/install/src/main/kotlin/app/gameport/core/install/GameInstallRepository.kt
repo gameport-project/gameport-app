@@ -56,6 +56,7 @@ import kotlinx.coroutines.withContext
 @Singleton
 class GameInstallRepository @Inject constructor(
     @ApplicationContext private val context: Context,
+    private val foreground: ForegroundWork,
     private val downloader: GameDownloader,
     private val auth: SteamAuthRepository,
     private val patcher: GamePatcher,
@@ -158,50 +159,16 @@ class GameInstallRepository @Inject constructor(
                     // at a time would each keep buffers in memory and starve the app.
                     setState(game.appId, InstallState.Queued)
                     downloadSlots.withPermit {
-                        // Resuming: the downloader first checks what is already there, which takes a while and announces nothing. Say so from the start.
-                        val onDisk = bytesOnDisk(directory)
-                        val resuming = onDisk > 0
-                        // The size of the files on the disk says nothing about what was downloaded: the downloader reserves each file at its final size.
-                        // So a resume starts at 0 and says it is checking; the figure comes from the bytes the check reads, then from the downloader.
-                        setState(game.appId, InstallState.Downloading(0f, 0L, resuming))
-                        val speed = SpeedMeter()
-                        val check = VerifyingDetector(startVerifying = resuming)
-                        val verification = VerificationProgress(onDisk)
-                        var wentBack = false
-                        var wasVerifying = resuming
-                        var shownProgress = 0f
-                        var reported = false
+                        // Resuming: the downloader first checks what is already there, which takes a while and announces nothing. The meter says so
+                        // from the start, and tells the check from the download: the same for the files of a port.
+                        val meter = DownloadMeter(DownloadMeter.bytesOnDisk(directory)) { from, to ->
+                            // The first time it goes back it is written down, to find out why.
+                            events.note(game.appId, "the progress went back from ${(from * 1000).toInt() / 10.0}% to ${(to * 1000).toInt() / 10.0}%: not shown")
+                        }
+                        setState(game.appId, meter.start.let { InstallState.Downloading(it.progress, it.bytesPerSecond, it.verifying) })
                         downloader.download(game.appId, depots.map { it.id }, directory, depots.associate { it.id to it.downloadBytes }) { progress, received ->
-                            val verifying = check.update(received)
-                            if (verifying) {
-                                // Checking what is on the device: the figure is how far the check has read, not the download.
-                                wasVerifying = true
-                                setState(game.appId, InstallState.Downloading(verification.fraction(), speed.update(received), true))
-                                return@download
-                            }
-                            if (wasVerifying) {
-                                // Downloading begins: its figure starts again from what the downloader says, not from the end of the check.
-                                wasVerifying = false
-                                reported = false
-                                shownProgress = 0f
-                            }
-                            if (progress >= 0f) {
-                                // 100 % means done: the install moves on when the downloader returns, not before.
-                                val real = minOf(progress, MAX_WHILE_DOWNLOADING)
-                                if (!reported) {
-                                    reported = true
-                                    shownProgress = real
-                                } else {
-                                    // A download only moves forward: a figure that goes back (a depot recounting what it has) is not shown. The first
-                                    // time it happens it is written down, to find out why.
-                                    if (real < shownProgress - BACKWARDS_TOLERANCE && !wentBack) {
-                                        wentBack = true
-                                        events.note(game.appId, "the progress went back from ${(shownProgress * 1000).toInt() / 10.0}% to ${(real * 1000).toInt() / 10.0}%: not shown")
-                                    }
-                                    shownProgress = maxOf(shownProgress, real)
-                                }
-                            }
-                            setState(game.appId, InstallState.Downloading(shownProgress, speed.update(received), false))
+                            val reading = meter.update(progress, received)
+                            setState(game.appId, InstallState.Downloading(reading.progress, reading.bytesPerSecond, reading.verifying))
                         }
                     }
 
@@ -286,11 +253,12 @@ class GameInstallRepository @Inject constructor(
     fun update(game: Game) = install(game, builds.get(game.appId)?.dlc.orEmpty())
 
     private fun keepAlive(start: Boolean) {
-        val intent = Intent(context, InstallForegroundService::class.java)
         if (start) {
-            if (activeJobs.getAndIncrement() == 0) runCatching { ContextCompat.startForegroundService(context, intent) }
-        } else if (activeJobs.decrementAndGet() == 0) {
-            context.stopService(intent)
+            activeJobs.incrementAndGet()
+            foreground.begin()
+        } else {
+            activeJobs.decrementAndGet()
+            foreground.end()
         }
         _isBusy.value = activeJobs.get() > 0
         gate.setGamesBusy(_isBusy.value)
@@ -632,12 +600,6 @@ class GameInstallRepository @Inject constructor(
         }
     }
 
-    /** What a download folder holds of the game itself: not what GamePort and the downloader keep for themselves. */
-    private fun bytesOnDisk(directory: File): Long = directory.walkTopDown()
-        .onEnter { it.name != PATCHED_DIR && it.name != ".DepotDownloader" }
-        .filter { it.isFile && !it.name.startsWith(".") }
-        .sumOf { it.length() }
-
     private fun hasLeftovers(appId: Int): Boolean = downloadDirectory(appId).list()?.isNotEmpty() == true
 
     private fun downloadsRoot(): File = context.getExternalFilesDir("downloads") ?: File(context.filesDir, "downloads")
@@ -865,12 +827,6 @@ internal class VerifyingDetector(startVerifying: Boolean = false, private val no
 }
 private const val CHOICE_FILE = ".gameport-dlc"
 
-/** A recount smaller than this is noise, not worth a line in the log. */
-private const val BACKWARDS_TOLERANCE = 0.002f
-
-/** The figure shown while a game downloads never reaches 100 %: that is for when it is done. */
-private const val MAX_WHILE_DOWNLOADING = 0.99f
-
 /** Written in a download's folder when the player pauses it, or when it failed for a reason of its own: GamePort does not resume it by itself. */
 private const val PAUSED_FILE = ".gameport-paused"
 private const val FAILED_FILE = ".gameport-failed"
@@ -883,7 +839,7 @@ private const val RESUME_LOOKUP_MS = 10_000L
  * The download speed, as the average over the last few seconds of what was really received. Samples are kept with their time, so the figure
  * follows the network whether bytes arrive in bursts or steadily, and falls to zero when nothing arrives (it does not stay at the last value).
  */
-internal class SpeedMeter(private val now: () -> Long = System::currentTimeMillis, private val windowMs: Long = WINDOW_MS) {
+class SpeedMeter(private val now: () -> Long = System::currentTimeMillis, private val windowMs: Long = WINDOW_MS) {
     private class Sample(val time: Long, val bytes: Long)
 
     private val samples = ArrayDeque<Sample>()

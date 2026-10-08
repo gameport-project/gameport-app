@@ -1,7 +1,9 @@
 package app.gameport.core.designsystem
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -49,6 +51,38 @@ fun UpdateBadge(modifier: Modifier = Modifier, size: Dp = 28.dp) {
     ) {
         androidx.compose.material3.Icon(
             Icons.Rounded.Download,
+            contentDescription = null,
+            tint = Color.White,
+            modifier = Modifier.size(size * 0.72f),
+        )
+    }
+}
+
+/** A small green play mark: the port is installed and has everything it needs, it can be played. Same size and green as the update mark. */
+@Composable
+fun ReadyBadge(modifier: Modifier = Modifier, size: Dp = 28.dp) {
+    Box(
+        modifier = modifier.size(size).clip(CircleShape).background(Color(0xFF66BB6A)),
+        contentAlignment = Alignment.Center,
+    ) {
+        androidx.compose.material3.Icon(
+            Icons.Rounded.PlayArrow,
+            contentDescription = null,
+            tint = Color.White,
+            modifier = Modifier.size(size * 0.72f),
+        )
+    }
+}
+
+/** A small green check: the port is installed, but a game it needs is not on the device yet. */
+@Composable
+fun InstalledBadge(modifier: Modifier = Modifier, size: Dp = 28.dp) {
+    Box(
+        modifier = modifier.size(size).clip(CircleShape).background(Color(0xFF66BB6A)),
+        contentAlignment = Alignment.Center,
+    ) {
+        androidx.compose.material3.Icon(
+            Icons.Rounded.Check,
             contentDescription = null,
             tint = Color.White,
             modifier = Modifier.size(size * 0.72f),

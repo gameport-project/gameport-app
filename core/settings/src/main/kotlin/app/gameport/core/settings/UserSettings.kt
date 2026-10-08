@@ -107,6 +107,26 @@ class UserSettings @Inject constructor(
         _updateCheckHours.value = hours
     }
 
+    private val _portUpdateHours = MutableStateFlow(prefs.getInt(KEY_PORT_UPDATE_HOURS, DEFAULT_PORT_UPDATE_HOURS))
+
+    /** Hours between two looks for a newer version of the installed ports (their app on GitHub); 0 means never. */
+    val portUpdateCheckHours: StateFlow<Int> = _portUpdateHours.asStateFlow()
+
+    fun setPortUpdateCheckHours(hours: Int) {
+        prefs.edit().putInt(KEY_PORT_UPDATE_HOURS, hours).apply()
+        _portUpdateHours.value = hours
+    }
+
+    private val _gameLanguage = MutableStateFlow(prefs.getString(KEY_GAME_LANGUAGE, GAME_LANGUAGE_AUTO) ?: GAME_LANGUAGE_AUTO)
+
+    /** The language of the voices and texts of the games downloaded for the ports: Steam's name for it ("french"), or [GAME_LANGUAGE_AUTO] to follow the device. */
+    val gameLanguage: StateFlow<String> = _gameLanguage.asStateFlow()
+
+    fun setGameLanguage(language: String) {
+        prefs.edit().putString(KEY_GAME_LANGUAGE, language).apply()
+        _gameLanguage.value = language
+    }
+
     private val _display = MutableStateFlow(readDisplay())
 
     /** How the app looks and what the library shows. */
@@ -131,6 +151,7 @@ class UserSettings @Inject constructor(
             .putString(KEY_CONTINUE_SCOPE, updated.continueScope.name)
             .putBoolean(KEY_CONTINUE, updated.showContinue)
             .putBoolean(KEY_FAVORITES, updated.showFavorites)
+            .putBoolean(KEY_PORTS, updated.showPorts)
             .putBoolean(KEY_HIDE_UNINSTALLED, updated.hideUninstalled)
             .putString(KEY_SORT, updated.sort.name)
             .apply()
@@ -166,6 +187,7 @@ class UserSettings @Inject constructor(
             continueScope = enumOf(KEY_CONTINUE_SCOPE, defaults.continueScope),
             showContinue = prefs.getBoolean(KEY_CONTINUE, defaults.showContinue),
             showFavorites = prefs.getBoolean(KEY_FAVORITES, defaults.showFavorites),
+            showPorts = prefs.getBoolean(KEY_PORTS, defaults.showPorts),
             hideUninstalled = prefs.getBoolean(KEY_HIDE_UNINSTALLED, defaults.hideUninstalled),
             sort = enumOf(KEY_SORT, defaults.sort),
         )
@@ -184,6 +206,10 @@ class UserSettings @Inject constructor(
         const val KEY_LANGUAGE = "language"
         const val KEY_UPDATE_HOURS = "update_check_hours"
         const val DEFAULT_UPDATE_HOURS = 4
+        const val KEY_PORT_UPDATE_HOURS = "port_update_check_hours"
+        const val KEY_GAME_LANGUAGE = "game_language"
+        const val GAME_LANGUAGE_AUTO = "auto"
+        const val DEFAULT_PORT_UPDATE_HOURS = 12
         const val KEY_RETURN = "return_to_gameport"
         const val KEY_RETURN_MODE = "return_mode"
         const val KEY_COUNT_PLAYTIME = "count_playtime_on_steam"
@@ -206,6 +232,7 @@ class UserSettings @Inject constructor(
         const val KEY_CONTINUE_SCOPE = "continue_scope"
         const val KEY_CONTINUE = "home_continue"
         const val KEY_FAVORITES = "home_favorites"
+        const val KEY_PORTS = "home_ports"
         const val KEY_HIDE_UNINSTALLED = "hide_uninstalled"
         const val KEY_SORT = "library_sort"
     }

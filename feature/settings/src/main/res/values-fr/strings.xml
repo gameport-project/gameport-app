@@ -44,6 +44,8 @@
     <string name="settings_home_continue_description">Les jeux lancés le plus récemment.</string>
     <string name="settings_home_favorites">Rangée « Favoris »</string>
     <string name="settings_home_favorites_description">Les jeux marqués d\'une étoile.</string>
+    <string name="settings_home_ports">Rangée « Ports installés »</string>
+    <string name="settings_home_ports_description">Les ports installés depuis le store des ports, à côté des jeux.</string>
     <string name="settings_hide_uninstalled">Masquer les jeux non installés</string>
     <string name="settings_hide_uninstalled_description">Seuls les jeux prêts à jouer sont listés.</string>
     <string name="settings_accent_description">La couleur des boutons, des interrupteurs et de l\'anneau autour d\'une cover survolée. Le cercle arc-en-ciel permet de choisir n\'importe quelle autre couleur.</string>
@@ -145,4 +147,6 @@
     <string name="settings_new_rail_compact">Compact</string>
     <string name="settings_new_rail_medium">Intermédiaire</string>
     <string name="settings_new_rail_wide">Large</string>
+    <string name="settings_updates_ports">Chercher des mises à jour des ports installés</string>
+    <string name="settings_updates_ports_description">GamePort consulte la page de la dernière release de chaque port installé sur GitHub, si la dernière consultation date de plus que le délai choisi. Les fichiers de jeu d\'un port sont regardés avec ceux des jeux, à l\'ouverture de la bibliothèque. Rien n\'est téléchargé sans un appui.</string>
 </resources>

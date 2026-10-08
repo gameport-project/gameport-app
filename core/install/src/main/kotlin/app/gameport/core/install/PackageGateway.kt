@@ -71,6 +71,9 @@ class PackageGateway @Inject constructor(
     /** When the package was last installed or updated (a patch counts), in milliseconds, or null if it is not installed. */
     fun lastUpdateTimeOf(packageName: String): Long? = runCatching { packageManager.getPackageInfo(packageName, 0).lastUpdateTime }.getOrNull()
 
+    /** The version name of the installed package ("0.1.28"), or null when it is not installed or has none. */
+    fun versionNameOf(packageName: String): String? = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull()?.takeIf { it.isNotBlank() }
+
     fun versionCodeOf(packageName: String): Long? = runCatching { packageManager.getPackageInfo(packageName, 0).longVersionCode }.getOrNull()
 
     /** The version code the game had before GamePort raised it (written into the patched APK), or null for a package GamePort did not patch that way. */
@@ -146,6 +149,15 @@ class PackageGateway @Inject constructor(
             forHeadset = "android.hardware.vr.headtracking" in features,
         )
     }
+
+    /** The SHA-256 (lowercase hex) of each certificate an APK is signed with, or an empty list when it cannot be read. */
+    fun signersOf(apk: File): List<String> = runCatching {
+        val info = packageManager.getPackageArchiveInfo(apk.absolutePath, PackageManager.GET_SIGNING_CERTIFICATES) ?: return@runCatching emptyList()
+        val signatures = info.signingInfo?.apkContentsSigners.orEmpty()
+        signatures.map { signature ->
+            java.security.MessageDigest.getInstance("SHA-256").digest(signature.toByteArray()).joinToString("") { "%02x".format(it) }
+        }
+    }.getOrDefault(emptyList())
 
     suspend fun uninstall(packageName: String): Outcome =
         awaitStatus(packageName.hashCode()) { intentSender -> packageManager.packageInstaller.uninstall(packageName, intentSender) }

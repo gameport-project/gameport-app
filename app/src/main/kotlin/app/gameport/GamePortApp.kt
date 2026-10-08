@@ -36,9 +36,13 @@ import app.gameport.feature.game.navigateToGameControllers
 import app.gameport.feature.game.navigateToGameSaves
 import app.gameport.feature.game.navigateToGameSettings
 import app.gameport.feature.game.navigateToGame
-import app.gameport.feature.library.GuestHomeRoute
+import app.gameport.feature.ports.GuestHomeRoute
+import app.gameport.feature.ports.PortRoute
+import app.gameport.feature.ports.PortsRoute
+import app.gameport.feature.ports.guestHomeScreen
+import app.gameport.feature.ports.portScreen
+import app.gameport.feature.ports.portsScreen
 import app.gameport.feature.library.LibraryRoute
-import app.gameport.feature.library.guestHomeScreen
 import app.gameport.feature.settings.SettingsRoute
 import app.gameport.feature.settings.settingsScreen
 import app.gameport.feature.library.libraryScreen
@@ -83,22 +87,26 @@ private fun GamePortContent(viewModel: AppViewModel) {
 
     NavHost(navController = navController, startDestination = AuthRoute) {
         authScreen()
-        guestHomeScreen(onOpenSettings = { navController.navigate(SettingsRoute()) })
+        guestHomeScreen(onOpenPort = { id, game -> navController.navigate(PortRoute(id, game)) }, onOpenSettings = { navController.navigate(SettingsRoute()) })
+        portsScreen(onBack = navController::goBack, onOpenPort = { id, game -> navController.navigate(PortRoute(id, game)) })
+        portScreen(onBack = navController::goBack)
         libraryScreen(
             onGameClick = navController::navigateToGame,
             onOpenDownloads = { navController.navigate(DownloadsRoute) },
+            onOpenPorts = { navController.navigate(PortsRoute) },
             onOpenSettings = { navController.navigate(SettingsRoute()) },
             onOpenSteamSettings = { navController.navigate(SettingsRoute(account = true)) },
             onOpenGameSettings = navController::navigateToGameSettings,
             onOpenCompat = { navController.navigate(CompatRoute) },
             onOpenStore = { navController.navigate(StoreRoute) },
             onOpenStoreGame = { navController.navigate(StoreGameRoute(it)) },
+            onOpenPort = { id, game -> navController.navigate(PortRoute(id, game)) },
         )
         compatScreen(onBack = navController::goBack, onGameClick = navController::navigateToGame, onUnownedClick = { navController.navigate(StoreGameRoute(it)) })
         storeScreen(onBack = navController::goBack, onGameClick = navController::navigateToGame, onStoreGame = { navController.navigate(StoreGameRoute(it)) })
         storeGameScreen(onBack = navController::goBack, onGameClick = navController::navigateToGame)
         settingsScreen(onBack = navController::goBack)
-        downloadsScreen(onBack = navController::goBack, onGameClick = navController::navigateToGame)
+        downloadsScreen(onBack = navController::goBack, onGameClick = navController::navigateToGame, onPortClick = { id, game -> navController.navigate(PortRoute(id, game)) })
         gameScreen(onBack = navController::goBack, onOpenSettings = navController::navigateToGameSettings, onOpenSaves = navController::navigateToGameSaves, onOpenControllers = navController::navigateToGameControllers, onOpenCompat = navController::navigateToGameCompat, onOpenAchievements = navController::navigateToGameAchievements, onOpenSteamSettings = { navController.navigate(SettingsRoute(account = true)) })
         gameControllersScreen(onBack = navController::goBack)
         gameCompatScreen(onBack = navController::goBack)

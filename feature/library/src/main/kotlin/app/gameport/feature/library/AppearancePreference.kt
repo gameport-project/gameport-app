@@ -55,6 +55,9 @@ interface LibraryActions {
     fun update(game: Game)
 
     fun repatch(appId: Int)
+
+    /** Shows or hides the row of installed ports. */
+    fun setShowPorts(show: Boolean) {}
 }
 
 internal class UserAppearancePreference @Inject constructor(
@@ -96,6 +99,8 @@ internal class InstallerLibraryActions @Inject constructor(
     override fun repatch(appId: Int) = installer.repatch(appId)
 
     override fun setSort(sort: LibrarySort) = settings.updateDisplay { it.copy(sort = sort) }
+
+    override fun setShowPorts(show: Boolean) = settings.updateDisplay { it.copy(showPorts = show) }
 
     override fun playIntent(game: Game): Intent? =
         if (installer.shouldExplainStoragePermission(game.appId)) null else installer.launchIntent(game.appId, game.androidBuild?.isVr)

@@ -13,6 +13,8 @@ interface GameDownloader {
         depotIds: List<Int>,
         directory: File,
         depotBytes: Map<Int, Long> = emptyMap(),
+        /** The branch to take the depots from: "public" for the game as it is sold. */
+        branch: String = "public",
         onProgress: (fraction: Float, bytesReceived: Long) -> Unit,
     )
 }

@@ -2,6 +2,11 @@ package app.gameport.feature.downloads
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.gameport.core.catalog.PortCatalog
+import app.gameport.core.catalog.PortManifest
+import app.gameport.core.catalog.primaryGame
+import app.gameport.core.ports.PortInstallState
+import app.gameport.core.ports.PortInstaller
 import app.gameport.core.install.GameInstallRepository
 import app.gameport.core.install.GameUpdatesRepository
 import app.gameport.core.model.Game
@@ -31,12 +36,28 @@ internal fun downloadsOrder(withUpdate: Set<Int>): Comparator<DownloadEntry> = c
     }
 }.thenByDescending { it.installedAt ?: 0L }.thenBy { it.game?.name?.lowercase() ?: "~" }
 
+/** A port being installed, or whose install stopped, with the page of the port to open. */
+data class PortDownload(
+    val manifest: PortManifest,
+    /** Where the install stands; null for a port that is installed and not being worked on, which stays in the list as an installed game does. */
+    val state: PortInstallState?,
+    val game: app.gameport.core.catalog.PortGame? = null,
+    val ready: Boolean = false,
+    val hasUpdate: Boolean = false,
+) {
+    val key: String get() = "port:" + manifest.id + "/" + game?.sourceId.orEmpty()
+}
+
 @HiltViewModel
 class DownloadsViewModel @Inject constructor(
     library: SteamLibraryRepository,
     private val installer: GameInstallRepository,
     private val updatesRepository: GameUpdatesRepository,
     settings: UserSettings,
+    private val portInstaller: PortInstaller,
+    private val catalog: PortCatalog,
+    private val portLibrary: app.gameport.core.ports.PortLibrary,
+    private val device: app.gameport.core.device.DeviceProfile,
 ) : ViewModel() {
     val speedUnit: StateFlow<SpeedUnit> = settings.speedUnit
 
@@ -49,6 +70,28 @@ class DownloadsViewModel @Inject constructor(
         val games = lib.games.associateBy { it.appId }
         states.map { (appId, state) -> DownloadEntry(appId, games[appId], state, installer.installedAt(appId)) }.sortedWith(downloadsOrder(withUpdate))
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
+
+    private val portManifests = kotlinx.coroutines.flow.flow { emit(catalog.load().ports.associateBy { it.id }) }
+
+    /**
+     * The ports on this page, as the games are: first the ones being installed or that failed, then the ones installed, which stay. An installed
+     * port that plays several games is listed by its games, each on its own.
+     */
+    val ports: StateFlow<List<PortDownload>> = combine(portManifests, portInstaller.states, portInstaller.requested, portLibrary.observe()) { manifests, states, requested, installed ->
+        val working = states.mapNotNull { (id, state) -> manifests[id]?.let { PortDownload(it, state, it.primaryGame(requested[id].orEmpty())) } }.sortedBy { it.manifest.name }
+        val resting = installed.filter { it.manifest.id !in states }.map { PortDownload(it.manifest, null, it.game, it.ready, it.hasUpdate) }
+        working + resting
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
+
+    fun launchIntent(port: PortDownload) = portInstaller.launchIntent(port.manifest, device.isHeadset)
+
+    fun onUninstallPort(port: PortDownload) {
+        viewModelScope.launch { portInstaller.uninstall(port.manifest) }
+    }
+
+    fun onCancelPort(id: String) = portInstaller.cancel(id)
+
+    fun onDismissPort(id: String) = portInstaller.dismiss(id)
 
     init {
         // The page that lists updates asks Steam again when it opens.
