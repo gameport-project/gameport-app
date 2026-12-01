@@ -2,7 +2,9 @@
 // (with a fingerprint of every table given) and the lines it logs, in order, for tables shaped like those of real games. The expected transcripts
 // (emulate_golden_expected.inc) were recorded from the code as it was before the player could choose the controllers presented to the game, and the four cases of a Pico whose game
 // has a Touch table were recorded again when a Pico began to read the Quest's controls of such a game by default (the others did not change): a change that alters them
-// changes what a game gets in the automatic mode. Lines the layer adds for the profile summary ("controller profile") are not part of what is compared.
+// changes what a game gets in the automatic mode. The three cases of a Pico where a table is translated gained one call when the layer began to give the same translated
+// table for the Neo 3's controllers too (the same bindings, so the same fingerprint as the Pico 4's). Lines the layer adds for the profile summary ("controller profile") are
+// not part of what is compared.
 // Run by scripts/test_xr_layer.sh when the OpenXR headers are there; each case runs in its own process. "--print <case>" prints a transcript.
 #include "emulate_fixture.h"
 

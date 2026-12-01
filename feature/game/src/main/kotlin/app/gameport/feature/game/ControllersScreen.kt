@@ -14,13 +14,18 @@ import androidx.compose.material.icons.automirrored.filled.Redo
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Save
+import androidx.compose.material3.OutlinedTextField
+import app.gameport.core.model.SavedControllerProfile
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.TextButton
 import androidx.compose.ui.draw.clip
 import app.gameport.core.designsystem.GlassChip
@@ -38,6 +43,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import app.gameport.core.designsystem.BackdropDialog
+import app.gameport.core.designsystem.BackdropMenu
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -75,11 +81,16 @@ fun ControllersScreen(onBack: () -> Unit, viewModel: ControllersViewModel = hilt
     val history by viewModel.history.collectAsStateWithLifecycle()
     val answer by viewModel.myAnswer.collectAsStateWithLifecycle()
     val community by viewModel.community.collectAsStateWithLifecycle()
+    val profiles by viewModel.profiles.collectAsStateWithLifecycle()
     ControllersContent(
         mapping, gameName, onBack, viewModel::onChoose, viewModel::onReset, viewModel.deviceFamily,
         canUndo = history.canUndo, canRedo = history.canRedo, onUndo = viewModel::onUndo, onRedo = viewModel::onRedo,
         onPreset = viewModel::onPreset,
         onPresented = viewModel::onPresented,
+        profiles = profiles,
+        onSaveProfile = viewModel::onSaveProfile,
+        onApplyProfile = viewModel::onApplyProfile,
+        onDeleteProfile = viewModel::onDeleteProfile,
         feedback = ControllerFeedbackPage(answer, viewModel::onAnswer, community),
     )
 }
@@ -101,10 +112,17 @@ internal fun ControllersContent(
     onPreset: (ControllerPreset?) -> Unit = {},
     /** The table of the game put forward (its Steam Frame's or its Quest's, or automatic), chosen from the menu shown when the game has more than one. */
     onPresented: (app.gameport.core.model.PresentedControllers) -> Unit = {},
+    /** The profiles saved for the game, and what the page does with them: keep the mapping as it is now under a name, go back to one, delete one. */
+    profiles: List<SavedControllerProfile> = emptyList(),
+    onSaveProfile: (String) -> Unit = {},
+    onApplyProfile: (SavedControllerProfile) -> Unit = {},
+    onDeleteProfile: (String) -> Unit = {},
     /** The player's answer about the controls and the mappings players say work; null where there is nothing to say (the tour of the page). */
     feedback: ControllerFeedbackPage? = null,
 ) {
     var confirmingReset by remember { mutableStateOf(false) }
+    // The window that asks for the name of a profile, while a mapping is being saved.
+    var namingProfile by remember { mutableStateOf(false) }
     // The Steam Frame (or Meta) control being remapped, while the player picks where it goes.
     var capturing by remember { mutableStateOf<ControlRef?>(null) }
     // The control selected on the drawing or in the list: its destination stands out on the device's controller.
@@ -159,6 +177,34 @@ internal fun ControllersContent(
                 }
             },
             dismissButton = { DangerTextButton(onClick = { conflict = null }) { Text(stringResource(R.string.game_settings_cancel)) } },
+        )
+    }
+
+    if (namingProfile) {
+        val suggestion = stringResource(R.string.controllers_profiles_default_name, profiles.size + 1)
+        var name by remember { mutableStateOf(suggestion) }
+        BackdropDialog(
+            onDismissRequest = { namingProfile = false },
+            title = { Text(stringResource(R.string.controllers_profiles_save_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = name,
+                        onValueChange = { name = it.take(app.gameport.core.model.SavedControllerProfiles.MAX_NAME) },
+                        label = { Text(stringResource(R.string.controllers_profiles_name)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Text(stringResource(R.string.controllers_profiles_save_hint), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                }
+            },
+            confirmButton = {
+                GlassButton(
+                    onClick = { namingProfile = false; onSaveProfile(name) },
+                    enabled = app.gameport.core.model.SavedControllerProfiles.cleanName(name).isNotEmpty(),
+                ) { Icon(Icons.Filled.Save, null, modifier = Modifier.padding(end = 8.dp)); Text(stringResource(R.string.controllers_profiles_save_confirm)) }
+            },
+            dismissButton = { DangerTextButton(onClick = { namingProfile = false }) { Text(stringResource(R.string.game_settings_cancel)) } },
         )
     }
 
@@ -235,7 +281,15 @@ internal fun ControllersContent(
                 }
                 // Only what GamePort does by itself is told here; forcing the Steam Frame's controls adds no message above.
                 if (mapping.automatic) {
-                    Text(stringResource(R.string.controllers_status_automatic), style = MaterialTheme.typography.titleMedium, modifier = Modifier.widthIn(max = 720.dp))
+                    // Told in a card of information, like the other notices of the page, not as a bare line of text.
+                    Row(
+                        Modifier.fillMaxWidth().widthIn(max = 720.dp).glass(RoundedCornerShape(16.dp)).padding(horizontal = 16.dp, vertical = 14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.Top,
+                    ) {
+                        Icon(Icons.Filled.Info, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
+                        Text(stringResource(R.string.controllers_status_automatic), style = MaterialTheme.typography.bodyMedium)
+                    }
                 }
                 // Nothing to remap while GamePort puts nothing on the controllers, nor when the Steam Frame's were asked for and the game was given its own table (the card says so).
                 if (mapping.translated && !mapping.showsRealTable) {
@@ -258,6 +312,7 @@ internal fun ControllersContent(
                         val currentPreset = if (onAutomatic) null else mapping.chosenPreset
                         // Only the presets that change something for this game are offered: one that touches controls the game does not use would do nothing.
                         val offered = remember(mapping.detected) { ControllerPreset.entries.filter { it.changesFor(mapping.detected).isNotEmpty() } }
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box {
                             GlassButton(onClick = { presetMenu = true }) {
                                 Text(
@@ -272,7 +327,7 @@ internal fun ControllersContent(
                                 )
                                 Icon(Icons.Filled.ArrowDropDown, null)
                             }
-                            DropdownMenu(expanded = presetMenu, onDismissRequest = { presetMenu = false }) {
+                            BackdropMenu(expanded = presetMenu, onDismissRequest = { presetMenu = false }) {
                                 DropdownMenuItem(
                                     text = {
                                         Column {
@@ -297,6 +352,51 @@ internal fun ControllersContent(
                                     )
                                 }
                             }
+                        }
+                        // The mappings the player kept for this game: one touch to come back to one after trying another, and a mapping made by hand is no longer lost.
+                        var profilesMenu by remember { mutableStateOf(false) }
+                        // Only a customised mapping is kept: the automatic one is always one touch away.
+                        val canSaveProfile = !onAutomatic
+                        Box {
+                            GlassButton(onClick = { profilesMenu = true }) {
+                                Icon(Icons.Filled.Save, null, modifier = Modifier.padding(end = 8.dp))
+                                Text(stringResource(R.string.controllers_profiles_button, profiles.size))
+                                Icon(Icons.Filled.ArrowDropDown, null)
+                            }
+                            BackdropMenu(expanded = profilesMenu, onDismissRequest = { profilesMenu = false }) {
+                                DropdownMenuItem(
+                                    text = {
+                                        Column {
+                                            Text(stringResource(R.string.controllers_profiles_save))
+                                            if (!canSaveProfile) Text(stringResource(R.string.controllers_profiles_need_custom), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
+                                    },
+                                    leadingIcon = { Icon(Icons.Filled.Save, null) },
+                                    enabled = canSaveProfile,
+                                    onClick = { profilesMenu = false; namingProfile = true },
+                                )
+                                if (profiles.isEmpty()) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.controllers_profiles_empty), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) },
+                                        enabled = false,
+                                        onClick = {},
+                                    )
+                                }
+                                profiles.forEach { profile ->
+                                    DropdownMenuItem(
+                                        text = { Text(profile.name) },
+                                        // The profile the game has now carries a check: same links, same preset.
+                                        leadingIcon = { if (!onAutomatic && profile.overrides == mapping.overrides) Icon(Icons.Filled.Check, null) },
+                                        trailingIcon = {
+                                            IconButton(onClick = { onDeleteProfile(profile.name) }) {
+                                                Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.controllers_profiles_delete, profile.name))
+                                            }
+                                        },
+                                        onClick = { profilesMenu = false; onApplyProfile(profile) },
+                                    )
+                                }
+                            }
+                        }
                         }
                         // Undo and redo for every choice, and the side each controller is drawn on.
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -461,7 +561,7 @@ private fun TableChoice(
             Text(stringResource(R.string.controllers_table_label, if (selected == app.gameport.core.model.PresentedControllers.AUTO) autoName else stringResource(tableName(selected))))
             Icon(Icons.Filled.ArrowDropDown, null)
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        BackdropMenu(expanded = open, onDismissRequest = { open = false }) {
             offered.forEach { choice ->
                 DropdownMenuItem(
                     text = {

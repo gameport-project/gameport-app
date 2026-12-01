@@ -11,6 +11,22 @@ trap 'rm -rf "$out"' EXIT
 "${CXX:-c++}" -std=c++17 -Wall -Wextra -o "$out/haptic_scale_test" "$root/xrlayer/test/haptic_scale_test.cpp"
 "$out/haptic_scale_test"
 
+# The size of image given to a game for the player's choice, the largest it may take, and how another size drawn is told (xrlayer/image_size.h).
+"${CXX:-c++}" -std=c++17 -Wall -Wextra -o "$out/image_size_test" "$root/xrlayer/test/image_size_test.cpp"
+"$out/image_size_test"
+
+# What each action of the game answered, as the layer keeps it for the report (xrlayer/action_trace.h).
+"${CXX:-c++}" -std=c++17 -Wall -Wextra -o "$out/action_trace_test" "$root/xrlayer/test/action_trace_test.cpp"
+"$out/action_trace_test"
+
+# Which controllers a table is for when the runtime does not name it (xrlayer/profile_signature.h, with the catalog of xrlayer/profile_catalog.inc).
+"${CXX:-c++}" -std=c++17 -Wall -Wextra -o "$out/profile_signature_test" "$root/xrlayer/test/profile_signature_test.cpp"
+"$out/profile_signature_test"
+
+# Every table of the game and what its controls did, as the layer writes them for the report (xrlayer/controller_tables.h, xrlayer/controller_usage.h).
+"${CXX:-c++}" -std=c++17 -Wall -Wextra -o "$out/controller_tables_test" "$root/xrlayer/test/controller_tables_test.cpp"
+"$out/controller_tables_test"
+
 # The way the layer gives a game's bindings to the runtime, tried against a fake runtime. Needs the OpenXR headers (build_xr_layer.sh fetches them once); skipped without.
 headers="${XDG_CACHE_HOME:-$HOME/.cache}/gameport/openxr-release-1.1.63/include"
 if [[ -d "$headers" ]]; then
@@ -18,8 +34,8 @@ if [[ -d "$headers" ]]; then
   "$out/suggest_tolerant_test"
 
   # What the layer does with the game's tables when it attaches its actions, in the automatic mode (calls to the runtime and log lines, recorded before the player could choose
-  # the controllers presented to the game), and the choices of the player; each case runs in its own process.
-  for name in emulate_golden_test present_test; do
+  # the controllers presented to the game), and the choices of the player, and the size of image given to the game for the player's choice; each case runs in its own process.
+  for name in emulate_golden_test present_test unnamed_profile_test image_size_layer_test; do
     [[ -f "$root/xrlayer/test/$name.cpp" ]] || continue
     "${CXX:-c++}" -std=c++17 -Wall -Wno-unused-function -Wno-unused-variable -I "$root/xrlayer/test/stubs" -I "$headers" -o "$out/$name" "$root/xrlayer/test/$name.cpp"
     "$out/$name"

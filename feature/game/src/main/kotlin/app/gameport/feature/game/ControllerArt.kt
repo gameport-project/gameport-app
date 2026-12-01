@@ -109,14 +109,15 @@ internal fun ControllerView(
             fun px(p: Point) = Offset(p.x * s, p.y * s)
             val edge = Color(palette.edge)
             val bodyBrush = Brush.linearGradient(listOf(Color(palette.top), Color(palette.bottom)), start = Offset(0f, 0f), end = Offset(s * 0.6f, s * 1.5f))
+            val handleBrush = Brush.linearGradient(listOf(Color(palette.handleTop), Color(palette.handleBottom)), start = Offset(0f, 0f), end = Offset(s * 0.6f, s * 1.5f))
             val line = with(density) { 1.2.dp.toPx() }
 
             // The handle: an outline, then the body over it.
             val handle = Path().apply { moveTo(px(body.handleFrom).x, px(body.handleFrom).y); lineTo(px(body.handleTo).x, px(body.handleTo).y) }
             drawPath(handle, edge, style = Stroke(body.handleWidth * s + line * 2, cap = StrokeCap.Round, join = StrokeJoin.Round))
-            drawPath(handle, bodyBrush, style = Stroke(body.handleWidth * s, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            drawPath(handle, handleBrush, style = Stroke(body.handleWidth * s, cap = StrokeCap.Round, join = StrokeJoin.Round))
             // A soft reflection along the handle.
-            drawPath(handle, Color.White.copy(alpha = if (style == ControllerStyle.PICO) 0.35f else 0.07f), style = Stroke(body.handleWidth * s * 0.22f, cap = StrokeCap.Round))
+            drawPath(handle, Color.White.copy(alpha = if (style == ControllerStyle.PICO || style == ControllerStyle.QUEST) 0.35f else 0.07f), style = Stroke(body.handleWidth * s * 0.22f, cap = StrokeCap.Round))
 
             // The head: edge, body, bezel and a reflection at its top left.
             val c = px(body.headCenter)

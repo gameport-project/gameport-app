@@ -47,9 +47,9 @@ object ControllerLayout {
         "right:x" to listOf("left:x", "left:y"),
         "right:y" to listOf("left:y", "left:x"),
         "right:menu" to listOf("left:menu"),
-        // The view button takes the menu's control when nothing else has it. When the right menu has it, the view button takes a face button the game does not use
-        // (a game that binds both has two controls to give, and the device has free buttons for them); only when there is none does it share the menu's control.
-        "left:view" to listOf("left:menu", "left:y", "left:x"),
+        // The view button is the game's pause for most games made for the Steam Frame: it only ever takes the menu's control (shared with the right menu when that one has it),
+        // never a face button, so that Y and X of the device keep the actions a player gave them and do not open the pause by surprise.
+        "left:view" to listOf("left:menu"),
         // Valve relates the Touch's top button to the Frame's left, up and right and its bottom one to down; the other way round, by what the game uses.
         "left:dpad_up" to listOf("left:y", "left:x"),
         "left:dpad_down" to listOf("left:x", "left:y"),

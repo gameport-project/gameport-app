@@ -1,4 +1,5 @@
 {"AutoPicoMossShapeQuestControls", R"GOLD(RT suggest /interaction_profiles/bytedance/pico4_controller n=33 h=acae88e9a2d17cd0 -> 0
+RT suggest /interaction_profiles/bytedance/pico_neo3_controller n=33 h=acae88e9a2d17cd0 -> 0
 LOG touch controls translated with the overrides: 33 binding(s) for the device (33 given, 0 without an equivalent:) -> 0
 LOG touch controls, where each went: left:menu->left:menu left:squeeze->left:squeeze left:thumbstick->left:thumbstick left:trigger->left:trigger left:x->left:x left:y->left:y right:a->right:a right:b->right:b right:squeeze->right:squeeze right:thumbstick->right:thumbstick right:trigger->right:trigger
 LOG touch action 'act1000' is bound to /user/hand/left/input/trigger/value
@@ -38,6 +39,7 @@ LOG the game has the Quest's controls and this device has none of its own for th
 STATE emulating=1 gameHasBoth=1 told=/interaction_profiles/oculus/touch_controller
 )GOLD"},
 {"AutoPicoRedMatterFrameAccepted", R"GOLD(RT suggest /interaction_profiles/bytedance/pico4_controller n=30 h=e2f095850f66bc4f -> 0
+RT suggest /interaction_profiles/bytedance/pico_neo3_controller n=30 h=e2f095850f66bc4f -> 0
 LOG touch controls translated with the overrides: 30 binding(s) for the device (30 given, 0 without an equivalent:) -> 0
 LOG touch controls, where each went: left:menu->left:menu left:squeeze->left:squeeze left:thumbstick->left:thumbstick left:trigger->left:trigger left:x->left:x left:y->left:y right:a->right:a right:b->right:b right:squeeze->right:squeeze right:thumbstick->right:thumbstick right:trigger->right:trigger
 LOG touch action 'act1000' is bound to /user/hand/left/input/trigger/value
@@ -74,6 +76,7 @@ LOG the game has the Quest's controls and this device has none of its own for th
 STATE emulating=1 gameHasBoth=1 told=/interaction_profiles/oculus/touch_controller
 )GOLD"},
 {"AutoPicoOnlyTouchTranslated", R"GOLD(RT suggest /interaction_profiles/bytedance/pico4_controller n=33 h=d515d576187b53a3 -> 0
+RT suggest /interaction_profiles/bytedance/pico_neo3_controller n=33 h=d515d576187b53a3 -> 0
 LOG touch controls translated with the overrides: 33 binding(s) for the device (33 given, 0 without an equivalent:) -> 0
 LOG touch controls, where each went: left:menu->left:menu left:squeeze->left:squeeze left:thumbstick->left:thumbstick left:trigger->left:trigger left:x->left:x left:y->left:y right:a->right:a right:b->right:b right:squeeze->right:squeeze right:thumbstick->right:thumbstick right:trigger->right:trigger
 LOG touch action 'act1100' is bound to /user/hand/left/input/trigger/value

@@ -71,15 +71,16 @@ int main() {
         CHECK(b["right:bumper"] == T({"right:squeeze"}));
         CHECK(gp::SharedTargets(b)["right:squeeze"].size() == 2);
     }
-    // The right menu goes to the left menu, the left view button takes a face button the game does not use; the right view and unknown controls go nowhere.
+    // The right menu goes to the left menu, the left view button goes to the menu too and never to a face button; the right view and unknown controls go nowhere.
     {
         auto a = gp::Allocate({"right:menu", "left:view", "right:view", "left:steam"}, none(), false);
         CHECK(a["right:menu"] == T({"left:menu"}));
-        CHECK(a["left:view"] == T({"left:y"}));
+        CHECK(a["left:view"] == T({"left:menu"}));
         CHECK(a["right:view"].empty() && a["left:steam"].empty());
-        CHECK(gp::SharedTargets(a).empty());
+        // The view button goes to the menu alone, never to a face button: it shares the menu's control with the right menu.
+        CHECK(gp::SharedTargets(a)["left:menu"].size() == 2);
     }
-    // With X and Y of the Steam Frame in use, the view button shares the menu's control as before; alone, it has the menu's control to itself.
+    // With X and Y of the Steam Frame in use, the view button still shares the menu's control; alone, it has the menu's control to itself.
     {
         auto b = gp::Allocate({"right:menu", "left:view", "right:x", "right:y"}, none(), false);
         CHECK(b["left:view"] == T({"left:menu"}));

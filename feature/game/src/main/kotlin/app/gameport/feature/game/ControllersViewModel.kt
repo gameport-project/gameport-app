@@ -26,6 +26,7 @@ import kotlinx.coroutines.launch
 class ControllersViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val store: ControllerMappingStore,
+    private val profilesStore: app.gameport.core.settings.ControllerProfilesStore,
     library: SteamLibraryRepository,
     device: app.gameport.core.device.DeviceProfile,
     private val feedback: app.gameport.core.settings.ControllerFeedbackStore,
@@ -99,6 +100,25 @@ class ControllersViewModel @Inject constructor(
     }
 
     fun onReset() { remember(); store.reset(appId) }
+
+    /** The profiles the player saved for this game. */
+    val profiles: StateFlow<List<app.gameport.core.model.SavedControllerProfile>> = profilesStore.observe(appId)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, profilesStore.get(appId))
+
+    /** Keeps what the game does now under [name]; a profile of the same name is replaced. Nothing is kept for the automatic mapping, which is always there. */
+    fun onSaveProfile(name: String) {
+        val current = store.get(appId)
+        if (!current.enabled || current.overrides.isEmpty()) return
+        profilesStore.save(appId, app.gameport.core.model.SavedControllerProfile(name, current.overrides, current.preset))
+    }
+
+    /** Puts the game back as the profile was saved: one step, so one undo takes it back. */
+    fun onApplyProfile(profile: app.gameport.core.model.SavedControllerProfile) {
+        remember()
+        store.restoreChoices(appId, enabled = true, overrides = profile.overrides, preset = profile.preset)
+    }
+
+    fun onDeleteProfile(name: String) = profilesStore.delete(appId, name)
 
     /** The table of the game to put forward (its Steam Frame's, its Quest's, or automatic): taken at the next start of the game, and kept apart from the undo of the mapping. */
     fun onPresented(choice: app.gameport.core.model.PresentedControllers) = store.setPresented(appId, choice)

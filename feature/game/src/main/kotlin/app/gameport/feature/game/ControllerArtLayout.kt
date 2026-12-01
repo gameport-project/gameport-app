@@ -56,8 +56,16 @@ internal data class Point(val x: Float, val y: Float)
 /** The body of a controller: a round head on a handle, a thick line from [handleFrom] to [handleTo]. */
 internal data class ControllerBody(val headCenter: Point, val headRadius: Float, val handleFrom: Point, val handleTo: Point, val handleWidth: Float)
 
-/** The colours of a controller's body, as ARGB. */
-internal data class ControllerPalette(val top: Long, val bottom: Long, val edge: Long, val button: Long, val letter: Long)
+/** The colours of a controller's body, as ARGB. The handle has its own pair, the head's by default, for a two-colour controller. */
+internal data class ControllerPalette(
+    val top: Long,
+    val bottom: Long,
+    val edge: Long,
+    val button: Long,
+    val letter: Long,
+    val handleTop: Long = top,
+    val handleBottom: Long = bottom,
+)
 
 /** How a control is lit: the colour of its group, whether it stands out, and whether another control of the game lands on the same button. */
 internal data class ControllerLight(val color: ControlColorGroup, val emphasised: Boolean, val shareCount: Int = 0, val selected: Boolean = false, val linked: Boolean = false, val anchor: Boolean = false) {
@@ -88,7 +96,8 @@ internal object ControllerArtLayout {
 
     fun palette(style: ControllerStyle): ControllerPalette = when (style) {
         ControllerStyle.FRAME -> ControllerPalette(0xFF343A47, 0xFF0F1218, 0xFF5B6475, 0xFF07090C, 0xFFB7C0CF)
-        ControllerStyle.QUEST -> ControllerPalette(0xFF3A3A42, 0xFF121216, 0xFF62626E, 0xFF08080A, 0xFFB9B9C4)
+        // Two colours, as the real controllers: a dark head on a light handle.
+        ControllerStyle.QUEST -> ControllerPalette(0xFF3A3A42, 0xFF121216, 0xFF62626E, 0xFF08080A, 0xFFB9B9C4, handleTop = 0xFFF1F1EE, handleBottom = 0xFFC6C9CF)
         ControllerStyle.PICO -> ControllerPalette(0xFFF6F6F3, 0xFFC4C8CE, 0xFF8E939C, 0xFF14161A, 0xFFE8EAEE)
         ControllerStyle.GENERIC -> ControllerPalette(0xFF414B63, 0xFF171C2A, 0xFF6E7A99, 0xFF0A0D14, 0xFFC1C9DD)
     }

@@ -75,16 +75,16 @@ class ControllerMappingTest {
     }
 
     @Test
-    fun `the right menu goes to the left one, the view button takes a free face button, the right view and unknown controls go nowhere`() {
+    fun `the right menu goes to the left one, the view button goes to the menu and never to a face button, the right view and unknown controls go nowhere`() {
         val a = allocate(set("right:menu", "left:view", "right:view", "left:steam"))
         assertEquals(list("left:menu"), a[c("right:menu")])
-        // Red Matter binds only these two: X and Y of the device are free, so the view button gets its own instead of sharing the menu's.
-        assertEquals(list("left:y"), a[c("left:view")])
+        // Red Matter binds only these two: X and Y of the device are free, but the view button (its pause) still goes to the menu alone: Y must not open the pause.
+        assertEquals(list("left:menu"), a[c("left:view")])
         assertTrue(a.getValue(c("right:view")).isEmpty() && a.getValue(c("left:steam")).isEmpty())
     }
 
     @Test
-    fun `the view button shares the menu when the game uses both face buttons it could have taken, and goes to the menu alone when nothing else has it`() {
+    fun `the view button shares the menu's control with the right menu whatever face buttons the game uses, and has it to itself when nothing else does`() {
         val busy = allocate(set("right:menu", "left:view", "right:x", "right:y"))
         assertEquals(list("left:menu"), busy[c("right:menu")])
         assertEquals(list("left:menu"), busy[c("left:view")])
