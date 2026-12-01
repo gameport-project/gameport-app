@@ -19,7 +19,7 @@ class PicoDisguisePatchTest {
     }
 
     private fun context(disguise: Boolean, isVr: Boolean?, family: String?) =
-        PatchContext(steamAppId = 1, steamId = 2, personaName = "test", isVr = isVr, deviceFamily = family, picoStoreDisguise = disguise)
+        PatchContext(steamAppId = 1, steamId = 2, personaName = "test", isVr = isVr, deviceFamily = family, storeDisguise = disguise)
 
     @Test
     fun `wanted only when disguise is asked for, on a Pico, for a VR game`() {
@@ -29,7 +29,8 @@ class PicoDisguisePatchTest {
         assertFalse(PicoDisguisePatch.wanted(context(disguise = false, isVr = true, family = "pico")))
         // A flat game, another headset, or no headset: nothing.
         assertFalse(PicoDisguisePatch.wanted(context(disguise = true, isVr = false, family = "pico")))
-        assertFalse(PicoDisguisePatch.wanted(context(disguise = true, isVr = true, family = "meta")))
+        assertFalse(PicoDisguisePatch.wanted(context(disguise = true, isVr = true, family = "openxr")))
+        assertTrue(PicoDisguisePatch.wanted(context(disguise = true, isVr = true, family = "meta")))
         assertFalse(PicoDisguisePatch.wanted(context(disguise = true, isVr = true, family = null)))
     }
 
@@ -77,5 +78,28 @@ class PicoDisguisePatchTest {
     @Test
     fun `no icon files means nothing to rewrite`() {
         assertEquals(emptyMap<String, ByteArray>(), PicoDisguisePatch.badgeIcons(emptyList(), "logo".toByteArray(), FakeBadger()))
+    }
+
+    private fun manifestWithApplication(): com.reandroid.json.JSONObject =
+        com.reandroid.json.JSONObject().put(
+            "nodes",
+            com.reandroid.json.JSONArray().put(
+                com.reandroid.json.JSONObject().put("node_type", "element").put("name", "manifest").put(
+                    "nodes",
+                    com.reandroid.json.JSONArray().put(app.gameport.core.patch.json.element("application")),
+                ),
+            ),
+        )
+
+    @Test
+    fun `the mark is left once the icons carry the logo, and a manifest with it is not badged again`() {
+        val manifest = manifestWithApplication()
+        assertFalse(PicoDisguisePatch.marked(manifest))
+        PicoDisguisePatch.addMark(manifest)
+        assertTrue(PicoDisguisePatch.marked(manifest))
+        // Adding it to a manifest that has no application element changes nothing and does not fail.
+        val bare = com.reandroid.json.JSONObject().put("nodes", com.reandroid.json.JSONArray())
+        PicoDisguisePatch.addMark(bare)
+        assertFalse(PicoDisguisePatch.marked(bare))
     }
 }

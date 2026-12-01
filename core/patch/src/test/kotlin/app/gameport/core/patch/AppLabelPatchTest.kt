@@ -73,15 +73,17 @@ class AppLabelPatchTest {
     }
 
     private fun context(disguise: Boolean, family: String?) =
-        PatchContext(steamAppId = 1, steamId = 2, personaName = "test", deviceFamily = family, picoStoreDisguise = disguise)
+        PatchContext(steamAppId = 1, steamId = 2, personaName = "test", deviceFamily = family, storeDisguise = disguise)
 
     @Test
-    fun `the disguise adds GamePort to the label, on a Pico only`() {
+    fun `the disguise adds GamePort to the label, on a Pico and a Quest only`() {
         assertEquals("Ancient Dungeon VR · GamePort", AppLabelPatch.displayName("Ancient Dungeon VR", context(disguise = true, family = "pico")))
         // The flag off (the default everywhere but the debug receiver): the plain Steam name.
         assertEquals("Ancient Dungeon VR", AppLabelPatch.displayName("Ancient Dungeon VR", context(disguise = false, family = "pico")))
-        // The disguise asked for on another headset: still the plain name, the model only runs on a Pico.
-        assertEquals("Ancient Dungeon VR", AppLabelPatch.displayName("Ancient Dungeon VR", context(disguise = true, family = "meta")))
+        // A Quest blocks games the same way from a version of its system on: the installer asks for the disguise there, and the name takes it.
+        assertEquals("Ancient Dungeon VR · GamePort", AppLabelPatch.displayName("Ancient Dungeon VR", context(disguise = true, family = "meta")))
+        // Another headset, or none: the plain name.
+        assertEquals("Ancient Dungeon VR", AppLabelPatch.displayName("Ancient Dungeon VR", context(disguise = true, family = "openxr")))
     }
 
     @Test

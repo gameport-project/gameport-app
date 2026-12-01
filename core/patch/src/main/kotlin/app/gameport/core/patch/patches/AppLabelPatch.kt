@@ -37,7 +37,7 @@ object AppLabelPatch : ApkPatch {
      * name is always the base, so patching a disguised game again never stacks the suffix.
      */
     internal fun displayName(name: String, context: PatchContext): String =
-        if (context.picoStoreDisguise && context.deviceFamily == PicoMetadataPatch.FAMILY) name + DISGUISE_SUFFIX else name
+        if (context.storeDisguise && PicoDisguisePatch.disguisedFamily(context.deviceFamily)) name + DISGUISE_SUFFIX else name
 
     internal fun patchManifest(manifest: JSONObject, name: String) {
         manifest.takeNodesEach({ named("manifest") }) {

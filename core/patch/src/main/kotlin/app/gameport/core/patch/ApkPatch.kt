@@ -17,8 +17,8 @@ data class PatchContext(
     /** The version code of the game as installed on this device, when it is: a patched game never gets a lower one, which Android refuses. */
     val installedVersionCode: Long? = null,
     /**
-     * The game has expansion files, whose names carry the version code (`main.<code>.<package>.obb`) and which some engines expect under the code the game was built with:
-     * its version code is left as it is, never raised ([app.gameport.core.patch.patches.VersionCodePatch]).
+     * The game has expansion files (told by the plan of its build), whose names often carry the version code (`main.<code>.<package>.obb`): its version code is left as it
+     * is, never raised ([app.gameport.core.patch.patches.VersionCodePatch]), so the depot's names fit; the shared naming rule (`app.gameport.hook.ObbRule`) sets them either way.
      */
     val keepVersionCode: Boolean = false,
     /** The player did not turn off the VR entry of the game's own activity ([app.gameport.core.patch.patches.VrGameActivityPatch]). */
@@ -47,10 +47,13 @@ data class PatchContext(
     /** The headset family of this device (`meta`, `pico`, `openxr`), null when unknown or not a headset ([app.gameport.core.patch.patches.MetaLoaderStubPatch]). */
     val deviceFamily: String? = null,
     /**
-     * On a Pico, disguise the game so the store's local recognition model does not take it for a title it sells: GamePort is added to the label
-     * ([app.gameport.core.patch.patches.AppLabelPatch]) and its logo is inset into the icon ([app.gameport.core.patch.patches.PicoDisguisePatch]). False everywhere else.
+     * Disguise the game so the system does not take it for a title of its store and block it: GamePort is added to the label
+     * ([app.gameport.core.patch.patches.AppLabelPatch]) and its logo is inset into the icon ([app.gameport.core.patch.patches.PicoDisguisePatch]). Asked for only
+     * where the system has this block (a Pico, a Quest from Horizon OS 2.10) and the player's choice for the game calls for it.
      */
-    val picoStoreDisguise: Boolean = false,
+    val storeDisguise: Boolean = false,
+    /** The player turned on, for this game, the access to all the files of the device: the permission is added to its manifest ([app.gameport.core.patch.patches.AllFilesAccessPatch]). */
+    val allFilesAccess: Boolean = false,
     /** The Android version of this device (`Build.VERSION.SDK_INT`), null when unknown ([app.gameport.core.patch.patches.MinSdkPatch]). */
     val deviceSdk: Int? = null,
     /**

@@ -6,6 +6,18 @@ import app.gameport.core.patch.IconBadger
 import app.gameport.core.patch.PatchAssets
 import app.gameport.core.patch.PatchContext
 import app.gameport.core.patch.PatchSession
+import app.gameport.core.patch.json.ATTR_NAME
+import app.gameport.core.patch.json.ATTR_VALUE
+import app.gameport.core.patch.json.ManifestAttr
+import app.gameport.core.patch.json.elem
+import app.gameport.core.patch.json.elemEach
+import app.gameport.core.patch.json.element
+import app.gameport.core.patch.json.named
+import app.gameport.core.patch.json.nameAttribute
+import app.gameport.core.patch.json.takeNodes
+import app.gameport.core.patch.json.takeNodesEach
+import com.reandroid.json.JSONArray
+import com.reandroid.json.JSONObject
 
 /**
  * Disguises a game's icon on a Pico so the store's local recognition model ([com.bytedance.pico.matrix]'s `tt_sim_v3.0.model`) does not take it for a title it
@@ -16,7 +28,7 @@ import app.gameport.core.patch.PatchSession
  * [AppLabelPatch], which adds GamePort to it under the same condition. The name is what the model weighs most, and both together push the game clear of its
  * store twin.
  *
- * Only on a Pico, only for a VR game, and only when the disguise is asked for ([PatchContext.picoStoreDisguise]); safe otherwise and when the icon or the logo
+ * On a Pico and on a Quest, only for a VR game, and only when the disguise is asked for ([PatchContext.storeDisguise]); safe otherwise and when the icon or the logo
  * is missing (it changes nothing). Adaptive icons (a `.xml` drawable) are left as they are for now: only the raster densities are badged.
  */
 object PicoDisguisePatch : ApkPatch {
@@ -28,16 +40,52 @@ object PicoDisguisePatch : ApkPatch {
     const val BADGE_FRACTION = 0.35f
 
     internal fun wanted(context: PatchContext): Boolean =
-        context.picoStoreDisguise && context.isVr != false && context.deviceFamily == PicoMetadataPatch.FAMILY
+        context.storeDisguise && context.isVr != false && disguisedFamily(context.deviceFamily)
+
+    /** The headset families that block a game by what they know of their store. */
+    internal fun disguisedFamily(family: String?): Boolean = family == PicoMetadataPatch.FAMILY || family == "meta"
 
     override fun apply(session: PatchSession, context: PatchContext, assets: PatchAssets) =
         apply(session, context, assets, AndroidIconBadger)
 
+    /** The metadata GamePort leaves in the manifest once the icons carry the logo, so a patch that starts from an already patched APK does not lay it over a second time. */
+    const val MARK = "app.gameport.pico_disguise_badge"
+
     internal fun apply(session: PatchSession, context: PatchContext, assets: PatchAssets, badger: IconBadger) {
         if (!wanted(context)) return
+        // A game patched again starts from the installed APK, whose icons already carry the logo: they are left as they are.
+        if (marked(session.manifest)) return
         val logo = runCatching { assets.gamePortIcon?.open()?.use { it.readBytes() } }.getOrNull() ?: return
         val files = session.iconResPaths().mapNotNull { path -> session.readFile(path)?.let { path to it } }
-        badgeIcons(files, logo, badger).forEach { (path, bytes) -> session.addFile(path, bytes) }
+        val badged = badgeIcons(files, logo, badger)
+        badged.forEach { (path, bytes) -> session.addFile(path, bytes) }
+        // Only when an icon really took the logo: a game with none to badge is tried again at the next patch.
+        if (badged.isNotEmpty()) addMark(session.manifest)
+    }
+
+    /** True when the manifest says the icons carry the logo already. */
+    internal fun marked(manifest: JSONObject): Boolean {
+        var found = false
+        manifest.takeNodesEach({ named("manifest") }) {
+            val nodes = elem<JSONArray>("nodes")
+            found = nodes.elemEach<JSONObject> { named("application") }.firstOrNull()
+                ?.elem<JSONArray>("nodes").elemEach<JSONObject> { named("meta-data") }.any { it.nameAttribute() == MARK }
+            this
+        }
+        return found
+    }
+
+    /** Leaves the mark in the application element. */
+    internal fun addMark(manifest: JSONObject) {
+        manifest.takeNodesEach({ named("manifest") }) {
+            takeNodesEach({ named("application") }) {
+                takeNodes {
+                    val nodes = this ?: JSONArray()
+                    nodes.put(element("meta-data", ManifestAttr("name", ATTR_NAME, "STRING", MARK), ManifestAttr("value", ATTR_VALUE, "STRING", "true")))
+                    nodes
+                }
+            }
+        }
     }
 
     /** Only the raster (`.png`) icon files are badged; an adaptive icon's `.xml` is skipped. */
