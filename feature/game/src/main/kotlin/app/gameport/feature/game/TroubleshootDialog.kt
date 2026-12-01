@@ -3,7 +3,10 @@ package app.gameport.feature.game
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
@@ -66,7 +69,15 @@ fun TroubleshootDialog(actions: TroubleshootActions, onPlay: () -> Unit, onAskRe
             val result = state.result
             BackdropDialog(
                 onDismissRequest = actions.onClose,
-                title = { Text(stringResource(R.string.troubleshoot_title)) },
+                // The way out is a cross at the top right, beside the title: the one button of the bottom is the action the checks came to, alone.
+                title = {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(stringResource(R.string.troubleshoot_title), modifier = Modifier.weight(1f))
+                        GlassButton(onClick = actions.onClose, modifier = Modifier.size(ButtonDefaults.MinHeight), contentPadding = PaddingValues(0.dp)) {
+                            Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.troubleshoot_close), modifier = Modifier.size(18.dp))
+                        }
+                    }
+                },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(stringResource(headline(result)))
@@ -95,13 +106,6 @@ fun TroubleshootDialog(actions: TroubleshootActions, onPlay: () -> Unit, onAskRe
                             Text(stringResource(R.string.troubleshoot_play))
                         }
                         TroubleshootButton.NONE -> Unit
-                    }
-                },
-                dismissButton = {
-                    GlassButton(onClick = actions.onClose) {
-                        Icon(Icons.Filled.Close, contentDescription = null, modifier = Modifier.size(20.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.troubleshoot_close))
                     }
                 },
             )

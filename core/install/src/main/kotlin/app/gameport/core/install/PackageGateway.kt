@@ -40,6 +40,22 @@ class PackageGateway @Inject constructor(
     /** The headset family of this device (`meta`, `pico`, `openxr`), null when it is not a headset. */
     val vrFamily: String? get() = device.vrPlatform?.id
 
+    /** True when a game can be given GamePort's name and logo on this system, to get round a block of the games its store knows (see [app.gameport.core.model.vr.VrPlatform.storeDisguise]). */
+    val storeDisguise: Boolean by lazy {
+        val platform = device.vrPlatform ?: return@lazy false
+        platform.storeDisguise(platform.osVersionProperty?.let(::systemProperty))
+    }
+
+    private fun systemProperty(name: String): String? = runCatching {
+        ProcessBuilder("getprop", name).redirectErrorStream(true).start().inputStream.bufferedReader().use { it.readText().trim() }
+    }.getOrNull()?.takeIf { it.isNotEmpty() }
+
+    /** True when the installed copy of [packageName] carries GamePort's name or logo: the disguise was applied to it, whatever the game's settings say now. */
+    fun carriesStoreDisguise(packageName: String): Boolean =
+        metaDataString(packageName, app.gameport.core.patch.patches.PicoDisguisePatch.MARK) != null || runCatching {
+            packageManager.getApplicationLabel(packageManager.getApplicationInfo(packageName, 0)).toString().endsWith(app.gameport.core.patch.patches.AppLabelPatch.DISGUISE_SUFFIX)
+        }.getOrDefault(false)
+
     /** The Android version of this device: a game that asks for a newer one is not installable here as it is ([app.gameport.core.patch.patches.MinSdkPatch]). */
     val deviceSdk: Int get() = android.os.Build.VERSION.SDK_INT
 
@@ -95,6 +111,32 @@ class PackageGateway @Inject constructor(
         index >= 0 && (info.requestedPermissionsFlags?.get(index) ?: 0) and android.content.pm.PackageInfo.REQUESTED_PERMISSION_GRANTED == 0
     }.getOrDefault(false)
 
+    /**
+     * True when the package asks for the access to files of the device (`READ_EXTERNAL_STORAGE`) and has not been given it in any form the system offers: the permission itself, the media
+     * permissions that replace it on Android 13 and later, or the access to all files. Giving the access in one of the other forms leaves the first one reported as missing, which
+     * must not be taken for a refusal.
+     */
+    fun lacksStorageAccess(packageName: String): Boolean = runCatching {
+        val info = packageManager.getPackageInfo(packageName, PackageManager.GET_PERMISSIONS)
+        val requested = info.requestedPermissions ?: return@runCatching false
+        val flags = info.requestedPermissionsFlags ?: return@runCatching false
+        fun granted(permission: String): Boolean {
+            val index = requested.indexOf(permission)
+            return index >= 0 && flags[index] and android.content.pm.PackageInfo.REQUESTED_PERMISSION_GRANTED != 0
+        }
+        if (!requested.contains(READ_EXTERNAL_STORAGE)) return@runCatching false
+        if (STORAGE_ALTERNATIVES.any(::granted)) return@runCatching false
+        if (allFilesAccessAllowed(packageName)) return@runCatching false
+        !granted(READ_EXTERNAL_STORAGE)
+    }.getOrDefault(false)
+
+    /** True when the player gave the package the access to all files (the system's own switch, which is not a permission flag). */
+    private fun allFilesAccessAllowed(packageName: String): Boolean = runCatching {
+        val uid = packageManager.getApplicationInfo(packageName, 0).uid
+        val ops = context.getSystemService(Context.APP_OPS_SERVICE) as android.app.AppOpsManager
+        ops.unsafeCheckOpNoThrow("android:manage_external_storage", uid, packageName) == android.app.AppOpsManager.MODE_ALLOWED
+    }.getOrDefault(false)
+
     /** The version of Android the installed package was built for (its target SDK), or null when it is not installed. */
     fun targetSdkOf(packageName: String): Int? = runCatching { packageManager.getApplicationInfo(packageName, 0).targetSdkVersion }.getOrNull()
 
@@ -106,6 +148,12 @@ class PackageGateway @Inject constructor(
     fun lastUpdateTimeOf(packageName: String): Long? = runCatching { packageManager.getPackageInfo(packageName, 0).lastUpdateTime }.getOrNull()
 
     fun versionCodeOf(packageName: String): Long? = runCatching { packageManager.getPackageInfo(packageName, 0).longVersionCode }.getOrNull()
+
+    /** The version name of the installed package (one per build of a game, which a patch does not change), or null when it is not installed. */
+    fun versionNameOf(packageName: String): String? = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull()
+
+    /** The version name an APK file declares, or null when it cannot be read. */
+    fun versionNameOfApk(apk: File): String? = runCatching { packageManager.getPackageArchiveInfo(apk.absolutePath, 0)?.versionName }.getOrNull()
 
     /** The version code the game had before GamePort raised it (written into the patched APK), or null for a package GamePort did not patch that way. */
     fun originalVersionCodeOf(packageName: String): Long? = metaDataInt(packageName, "app.gameport.original_version_code")?.toLong()
@@ -425,4 +473,15 @@ data class ApkInfo(
     val versionName: String?,
     val forWatch: Boolean,
     val forHeadset: Boolean,
+)
+
+private const val READ_EXTERNAL_STORAGE = "android.permission.READ_EXTERNAL_STORAGE"
+
+/** The permissions that stand for the access to files once the system no longer offers it as it was, any of which given means the access is there. */
+private val STORAGE_ALTERNATIVES = listOf(
+    "android.permission.MANAGE_EXTERNAL_STORAGE",
+    "android.permission.READ_MEDIA_IMAGES",
+    "android.permission.READ_MEDIA_VIDEO",
+    "android.permission.READ_MEDIA_AUDIO",
+    "android.permission.READ_MEDIA_VISUAL_USER_SELECTED",
 )

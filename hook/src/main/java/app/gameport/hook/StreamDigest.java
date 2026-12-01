@@ -44,6 +44,8 @@ final class StreamDigest {
     private static final Pattern RECOMMENDED = Pattern.compile("view configuration \\d+ view 0: recommended (\\d+)x(\\d+)");
     /** The size of image the game really gives the runtime for an eye (the first frame the layer checks). */
     private static final Pattern FRAME_IMAGE = Pattern.compile("frame check, view 0: .*? image (\\d+)x(\\d+)");
+    /** The size of image GamePort's layer gave the game for an eye, when the player chose one (a test file's scale says the same words). */
+    private static final Pattern GIVEN = Pattern.compile("the size given to the game is (\\d+)x(\\d+)");
     /** A second of the run is slow when the game hands over fewer than half of the frames the screen asks for: this many in a row is a game that cannot keep up, not a loading. */
     private static final int SLOW_NUMERATOR = 1;
     private static final int SLOW_DENOMINATOR = 2;
@@ -76,6 +78,8 @@ final class StreamDigest {
     private int recommendedHeight;
     private int imageWidth;
     private int imageHeight;
+    private int givenWidth;
+    private int givenHeight;
     private long firstFrameMillis = -1;
     private long peakResidentKb;
     private long minAvailableKb = -1;
@@ -208,6 +212,11 @@ final class StreamDigest {
         return new int[] {imageWidth, imageHeight};
     }
 
+    /** The image GamePort gave the game for an eye because the player chose a size, as {width, height}, or {0, 0} when nothing was chosen (or the layer said nothing). */
+    synchronized int[] givenImage() {
+        return new int[] {givenWidth, givenHeight};
+    }
+
     /** Seconds from the first line of the log to the first frame handed to the runtime, -1 when none was. */
     synchronized int startupSeconds() {
         return firstFrameMillis < 0 || firstMillis < 0 ? -1 : (int) ((firstFrameMillis - firstMillis) / 1000);
@@ -252,6 +261,12 @@ final class StreamDigest {
                 if (size.find()) {
                     recommendedWidth = Integer.parseInt(size.group(1));
                     recommendedHeight = Integer.parseInt(size.group(2));
+                }
+            } else if (givenWidth == 0 && line.contains("the size given to the game is")) {
+                Matcher size = GIVEN.matcher(line);
+                if (size.find()) {
+                    givenWidth = Integer.parseInt(size.group(1));
+                    givenHeight = Integer.parseInt(size.group(2));
                 }
             } else if (imageWidth == 0 && line.contains("frame check, view 0")) {
                 Matcher size = FRAME_IMAGE.matcher(line);

@@ -24,7 +24,8 @@ class HandoffStagingTest {
     fun `the expansion files are moved out of the download and named for the installed version`() {
         val downloaded = download("app.apk", "obb/main.745.$pkg.obb")
         val problems = mutableListOf<String>()
-        staging.stage(downloaded, pkg, skipped = "patched", code = 800L, problems = problems)
+        val unity = app.gameport.hook.ObbRule.Sheet.fromFormats("unity", listOf("%s/main.%d.%s.obb"))
+        staging.stage(downloaded, pkg, skipped = "patched", rule = app.gameport.hook.ObbRule.Input().sheet(unity).codes(800, 745).packages(pkg, emptyList()), problems = problems)
         assertTrue(problems.toString(), problems.isEmpty())
         assertEquals(listOf("main.800.$pkg.obb"), staging.staged(pkg).map { it.name })
         assertFalse(File(downloaded, "obb/main.745.$pkg.obb").exists())
@@ -49,7 +50,7 @@ class HandoffStagingTest {
         // Escape Simulator keeps all of its files under assets/: a list of the top level alone showed nothing to deliver and the files were deleted as if delivered.
         val downloaded = download("app.apk", "assets/dependencies.bundle", "assets/deep/vr.bundle")
         val problems = mutableListOf<String>()
-        staging.stage(downloaded, pkg, skipped = "patched", code = null, problems = problems)
+        staging.stage(downloaded, pkg, skipped = "patched", rule = null, problems = problems)
         assertTrue(problems.toString(), problems.isEmpty())
         assertEquals(listOf("assets/deep/vr.bundle", "assets/dependencies.bundle"), staging.stagedNamed(pkg).map { it.first })
         assertTrue(staging.staged(pkg).isNotEmpty())

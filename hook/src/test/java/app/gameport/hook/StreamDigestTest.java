@@ -169,6 +169,30 @@ public class StreamDigestTest {
     }
 
     @Test
+    public void theImageGivenForThePlayersChoiceIsKeptFromTheLayersLine() {
+        StreamDigest digest = new StreamDigest();
+        digest.scan(line("16:57:20.000", "I", "GPHook", "first"));
+        assertEquals(0, digest.givenImage()[0]);
+        digest.scan(line("16:57:21.100", "I", "GPXR", "view configuration 2 view 0: recommended 1920x1920, max 2560x2560, samples 1/1"));
+        digest.scan(line("16:57:21.100", "I", "GPXR", "the size given to the game is 2160x2160, the largest 2160x2160 (the player's choice); the runtime recommends 1920x1920, the largest 2560x2560"));
+        digest.scan(line("16:57:24.200", "I", "GPXR", "frame check, view 0: at 0.1 1.2 0.3, turned 0 0 0 1, field of view -0.9 0.9 0.8 -0.9, image 2700x2700 at 0,0 (array index 0), swapchain 1"));
+        digest.scan(line("16:57:24.200", "I", "GPXR", "game draws 2700x2700 instead of the chosen 2160x2160"));
+        assertEquals(2160, digest.givenImage()[0]);
+        assertEquals(2160, digest.givenImage()[1]);
+        assertEquals(1920, digest.recommendedImage()[0]);
+        assertEquals(2700, digest.frameImage()[0]);
+    }
+
+    @Test
+    public void theLineOfAnOlderLayerSaysTheGivenSizeTheSameWay() {
+        StreamDigest digest = new StreamDigest();
+        digest.scan(line("16:57:20.000", "I", "GPHook", "first"));
+        digest.scan(line("16:57:21.100", "I", "GPXR", "the size given to the game is 1900x1900 instead of 1920x1920 (the player's choice or a test file)"));
+        assertEquals(1900, digest.givenImage()[0]);
+        assertEquals(1900, digest.givenImage()[1]);
+    }
+
+    @Test
     public void onlyTheFirstViewConfigurationOfTheFirstEyeCounts() {
         StreamDigest digest = new StreamDigest();
         digest.scan(line("16:57:20.000", "I", "GPHook", "first"));

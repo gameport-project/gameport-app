@@ -1,5 +1,6 @@
 package app.gameport.core.install
 
+import app.gameport.hook.ObbRule
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -18,6 +19,16 @@ class ExpansionFilesTest {
     }
 
     private fun place(downloaded: File, target: File = File(folder.root, "obb/$pkg")) = ExpansionFiles.place(downloaded, target, pkg, skipped = "patched")
+
+    private val unity = ObbRule.Sheet.fromFormats("unity", listOf("%s/main.%d.%s.obb", "%s/patch.%d.%s.obb"))
+    private val redMatter = ObbRule.Sheet.fromFormats("unreal", listOf("main.%d.%s.obb", "patch.0.%s.obb", "overflow1.%s.obb"))
+    private val mossII = ObbRule.Sheet.fromFormats("unreal", listOf("main.%d.%s.obb", "patch.%d.%s.obb", "overflow1.%d.%s.obb"))
+
+    /** The rule's input for this game: what its engine opens, C and V0. */
+    private fun rule(sheet: ObbRule.Sheet, installed: Long, original: Long) = ObbRule.Input().sheet(sheet).codes(installed, original).packages(pkg, emptyList())
+
+    /** The names the rule gave, in the order it gave them. */
+    private fun apply(dir: File, input: ObbRule.Input): List<String> = ExpansionFiles.applyRule(dir, input).done.map { it.to }
 
     @Test
     fun `a download that holds only the APK places nothing and does not create the folder`() {
@@ -38,39 +49,35 @@ class ExpansionFilesTest {
     }
 
     @Test
-    fun `an Unreal game's file goes back to the version the game had before patching`() {
+    fun `an Unreal game whose engine opens main with the version code gets it under the code Android gives, raised or not`() {
         val dir = folder.newFolder("obb-unreal")
-        File(dir, "main.1034.$pkg.obb").writeText("data")
-        val code = app.gameport.core.model.ObbNames.versionFor(installed = 1034, original = 964, unreal = true)!!
-        assertEquals(listOf("main.964.$pkg.obb"), ExpansionFiles.align(dir, pkg, code))
-        assertEquals(listOf("main.964.$pkg.obb"), dir.list()!!.toList())
+        File(dir, "main.964.$pkg.obb").writeText("data")
+        assertEquals(listOf("main.1034.$pkg.obb"), apply(dir, rule(mossII, installed = 1034, original = 964)))
+        assertEquals(listOf("main.1034.$pkg.obb"), dir.list()!!.toList())
     }
-
     @Test
     fun `a Unity game's file follows the patched version`() {
         val dir = folder.newFolder("obb-unity")
         File(dir, "main.964.$pkg.obb").writeText("data")
-        val code = app.gameport.core.model.ObbNames.versionFor(installed = 1034, original = 964, unreal = false)!!
-        assertEquals(listOf("main.1034.$pkg.obb"), ExpansionFiles.align(dir, pkg, code))
+        assertEquals(listOf("main.1034.$pkg.obb"), apply(dir, rule(unity, installed = 1034, original = 964)))
     }
-
     @Test
-    fun `an Unreal game without a known original version is left as it is`() {
-        assertEquals(null, app.gameport.core.model.ObbNames.versionFor(installed = 1034, original = null, unreal = true))
+    fun `a game whose original version code is not known is taken at the code it has`() {
+        val dir = folder.newFolder("obb-unknown")
+        File(dir, "main.1034.$pkg.obb").writeText("data")
+        assertEquals(emptyList<String>(), apply(dir, rule(mossII, installed = 1034, original = -1)))
     }
-
     @Test
     fun `a file the depot publishes under a name of its own is placed, then named the way the engine looks for it`() {
         val downloaded = download("app.apk", "game_steamframe.main.obb")
         val target = File(folder.root, "obb/$pkg")
-        assertEquals(listOf("game_steamframe.main.obb"), place(downloaded, target))
-        assertEquals(listOf("main.1129.$pkg.obb"), ExpansionFiles.align(target, pkg, 1129))
+        val placement = ExpansionFiles.placeAndName(downloaded, target, pkg, "patched", rule(unity, 1129, 1129))
+        assertEquals(listOf("game_steamframe.main.obb"), placement.placed)
         assertEquals(listOf("main.1129.$pkg.obb"), target.list()!!.toList())
         assertEquals("data of game_steamframe.main.obb", File(target, "main.1129.$pkg.obb").readText())
-        // Aligned again, nothing changes.
-        assertEquals(emptyList<String>(), ExpansionFiles.align(target, pkg, 1129))
+        // The rule run again changes nothing.
+        assertEquals(emptyList<String>(), apply(target, rule(unity, 1129, 1129).plan(placement.plan, "stored")))
     }
-
     @Test
     fun `the patched APKs and what the downloader keeps are left alone`() {
         val downloaded = download("app.apk", "patched/app.apk", ".DepotDownloader/state")
@@ -121,21 +128,31 @@ class ExpansionFilesTest {
     }
 
     @Test
-    fun `an update replaces the expansion files of the old version, whatever they were renamed to`() {
+    fun `an update replaces the expansion files of the old version, whatever they were renamed to, once the new one is in place`() {
         val target = File(folder.root, "obb/$pkg").apply { mkdirs() }
         File(target, "main.130.$pkg.obb").writeText("old, renamed to follow the patched version")
         File(target, "patch.130.$pkg.obb").writeText("old patch")
         val downloaded = download("app.apk", "main.120.$pkg.obb")
-        assertEquals(listOf("main.120.$pkg.obb"), place(downloaded, target))
-        assertFalse(File(target, "main.130.$pkg.obb").exists())
-        assertEquals("data of main.120.$pkg.obb", File(target, "main.120.$pkg.obb").readText())
+        val placement = ExpansionFiles.placeAndName(downloaded, target, pkg, "patched", rule(unity, installed = 130, original = 120))
+        assertEquals(listOf("main.120.$pkg.obb"), placement.placed)
+        // The new file follows the patched version and is the one the game finds; the old one went only once the new one was in place.
+        assertEquals("data of main.120.$pkg.obb", File(target, "main.130.$pkg.obb").readText())
+        assertFalse(File(target, "main.120.$pkg.obb").exists())
+        assertFalse(File(target, "main.130.$pkg.obb" + ObbRule.ASIDE).exists())
         // The patch the new download does not bring is not its to remove.
         assertTrue(File(target, "patch.130.$pkg.obb").exists())
-        // The new file then follows the patched version and is the one the game finds.
-        assertEquals(listOf("main.130.$pkg.obb"), ExpansionFiles.align(target, pkg, 130))
-        assertEquals("data of main.120.$pkg.obb", File(target, "main.130.$pkg.obb").readText())
     }
 
+    @Test
+    fun `an update of the same size is told apart by what was just placed, never by the size alone`() {
+        val target = File(folder.root, "obb/$pkg").apply { mkdirs() }
+        File(target, "main.130.$pkg.obb").apply { writeText("old build"); setLastModified(1_000_000L) }
+        val downloaded = download("app.apk", "main.120.$pkg.obb")
+        File(downloaded, "main.120.$pkg.obb").writeText("new build")
+        ExpansionFiles.placeAndName(downloaded, target, pkg, "patched", rule(unity, installed = 130, original = 120))
+        assertEquals("new build", File(target, "main.130.$pkg.obb").readText())
+        assertEquals(listOf("main.130.$pkg.obb"), target.list()!!.toList())
+    }
     @Test
     fun `files follow the version of the APK installed and are not renamed over another`() {
         val target = File(folder.root, "obb/$pkg").apply { mkdirs() }
@@ -143,13 +160,12 @@ class ExpansionFilesTest {
         File(target, "chunk.1.$pkg.obb").writeText("chunk")
         File(target, "patch.140.$pkg.obb").writeText("already there")
         File(target, "patch.120.$pkg.obb").writeText("other")
-        assertEquals(listOf("main.140.$pkg.obb"), ExpansionFiles.align(target, pkg, 140))
+        assertEquals(listOf("main.140.$pkg.obb"), apply(target, rule(unity, 140, 110)))
         assertTrue(File(target, "chunk.1.$pkg.obb").exists())
         assertEquals("already there", File(target, "patch.140.$pkg.obb").readText())
         assertTrue(File(target, "patch.120.$pkg.obb").exists())
-        assertEquals(emptyList<String>(), ExpansionFiles.align(File(folder.root, "nowhere"), pkg, 140))
+        assertEquals(emptyList<String>(), apply(File(folder.root, "nowhere"), rule(unity, 140, 110)))
     }
-
     @Test
     fun `a depot with an obb folder only has that folder placed, not the unpacked APK or the debug files`() {
         val downloaded = download(
@@ -186,60 +202,61 @@ class ExpansionFilesTest {
     }
 
     @Test
-    fun `the same file under the old and the new name is kept once, a different one is left alone`() {
+    fun `outside a placement nothing is deleted, not even a copy under an old name`() {
         val target = File(folder.root, "obb/$pkg").apply { mkdirs() }
         File(target, "main.110.$pkg.obb").writeText("same")
         File(target, "main.140.$pkg.obb").writeText("same")
-        assertEquals(emptyList<String>(), ExpansionFiles.align(target, pkg, 140))
-        assertFalse(File(target, "main.110.$pkg.obb").exists())
-        File(target, "patch.110.$pkg.obb").writeText("short")
-        File(target, "patch.140.$pkg.obb").writeText("a longer one")
-        ExpansionFiles.align(target, pkg, 140)
-        assertTrue(File(target, "patch.110.$pkg.obb").exists())
+        assertEquals(emptyList<String>(), apply(target, rule(unity, 140, 110)))
+        assertTrue(File(target, "main.110.$pkg.obb").exists())
+        assertTrue(File(target, "main.140.$pkg.obb").exists())
     }
-
     @Test
-    fun `an Unreal game whose patch an earlier GamePort named after the version gets patch 0 back, once`() {
+    fun `Moss II raised by an older GamePort gets main and patch under the raised code, once`() {
+        val target = File(folder.root, "obb/$pkg").apply { mkdirs() }
+        File(target, "main.75.$pkg.obb").writeText("main")
+        File(target, "patch.75.$pkg.obb").writeText("patch")
+        assertEquals(listOf("main.80.$pkg.obb", "patch.80.$pkg.obb"), apply(target, rule(mossII, installed = 80, original = 75)))
+        assertEquals("patch", File(target, "patch.80.$pkg.obb").readText())
+        // Run again, nothing is left to do.
+        assertEquals(emptyList<String>(), apply(target, rule(mossII, installed = 80, original = 75)))
+    }
+    @Test
+    fun `Red Matter 2 gets patch 0 back from a patch an older rule numbered, and keeps its overflow without a number`() {
         val target = File(folder.root, "obb/$pkg").apply { mkdirs() }
         File(target, "main.75.$pkg.obb").writeText("main")
         File(target, "overflow1.$pkg.obb").writeText("overflow")
         File(target, "patch.75.$pkg.obb").writeText("patch")
-        assertEquals(listOf("patch.0.$pkg.obb"), ExpansionFiles.align(target, pkg, 75, keepNumbers = true, installedCode = 75))
-        assertFalse(File(target, "patch.75.$pkg.obb").exists())
+        assertEquals(listOf("patch.0.$pkg.obb"), apply(target, rule(redMatter, installed = 75, original = 75)))
         assertEquals("patch", File(target, "patch.0.$pkg.obb").readText())
-        // Run again, nothing is left to do.
-        assertEquals(emptyList<String>(), ExpansionFiles.align(target, pkg, 75, keepNumbers = true, installedCode = 75))
+        assertTrue(File(target, "overflow1.$pkg.obb").exists())
+        assertEquals(emptyList<String>(), apply(target, rule(redMatter, installed = 75, original = 75)))
     }
-
     @Test
-    fun `an Unreal game that has a patch 0 already is left as it is, and nothing is overwritten`() {
+    fun `a game that has the file its engine opens already is left as it is, and nothing is overwritten`() {
         val target = File(folder.root, "obb/$pkg").apply { mkdirs() }
         File(target, "main.75.$pkg.obb").writeText("main")
         File(target, "patch.0.$pkg.obb").writeText("the game's")
         File(target, "patch.75.$pkg.obb").writeText("other")
-        assertEquals(emptyList<String>(), ExpansionFiles.align(target, pkg, 75, keepNumbers = true, installedCode = 75))
+        assertEquals(emptyList<String>(), apply(target, rule(redMatter, installed = 75, original = 75)))
         assertEquals("the game's", File(target, "patch.0.$pkg.obb").readText())
         assertEquals("other", File(target, "patch.75.$pkg.obb").readText())
     }
-
     @Test
-    fun `a game that is not Unreal keeps its patch under the name it has`() {
+    fun `a Unity game keeps its patch under the version code it has`() {
         val target = File(folder.root, "obb/$pkg").apply { mkdirs() }
         File(target, "main.75.$pkg.obb").writeText("main")
         File(target, "patch.75.$pkg.obb").writeText("patch")
-        assertEquals(emptyList<String>(), ExpansionFiles.align(target, pkg, 75, keepNumbers = false, installedCode = 75))
+        assertEquals(emptyList<String>(), apply(target, rule(unity, installed = 75, original = 75)))
         assertTrue(File(target, "patch.75.$pkg.obb").exists())
         assertFalse(File(target, "patch.0.$pkg.obb").exists())
     }
-
     @Test
-    fun `files placed before they were opened to all are opened when aligned`() {
+    fun `files placed before they were opened to all are opened when the rule runs`() {
         val target = File(folder.root, "obb/$pkg").apply { mkdirs() }
         val file = File(target, "assets/a.bundle").apply { parentFile.mkdirs(); writeText("x"); setReadable(false, false); setReadable(true, true) }
-        ExpansionFiles.align(target, pkg, 140)
+        ExpansionFiles.applyRule(target, rule(unity, 140, 140))
         assertTrue(java.nio.file.attribute.PosixFilePermission.OTHERS_READ in java.nio.file.Files.getPosixFilePermissions(file.toPath()))
     }
-
     @Test
     fun `the size to place is what the expansion files weigh, the APK and the patched folder left out`() {
         val root = download("app.apk", "patched/app.apk", "obb/main.5.$pkg.obb", "obb/patch.5.$pkg.obb")
@@ -317,5 +334,30 @@ class ExpansionFilesTest {
         ExpansionFiles.openToAll(target)
 
         assertEquals(before, others(File(target, "assets")))
+    }
+
+    @Test
+    fun `a plan read from a depot's list takes exactly what a download of it places`() {
+        val pkg = "com.PineStudio.EscapeSimulator"
+        val depot = listOf(
+            "AndroidManifest.xml", "classes.dex", "DebugProbesKt.bin", "resources.arsc", "res/layout/a.xml", "META-INF/CERT.SF", "lib/arm64-v8a/libunity.so", "kotlin/x.kotlin_builtins",
+            "EscapeSimulator_BackUpThisFolder_ButDontShipItWithYourGame/Managed/Adventure1.dll", "game.apk", "._game.apk",
+            "obb/main.38841.$pkg.obb", "obb/assets/adventure1.bundle", "obb\\assets\\adventure2.bundle",
+        )
+        val plan = ExpansionFiles.planFromDepot(depot.mapIndexed { i, path -> ObbRule.PlanFile(path, 10L + i, null) }, pkg)
+        assertEquals(listOf("main.38841.$pkg.obb", "assets/adventure1.bundle", "assets/adventure2.bundle"), plan.map { it.name })
+        // The same depot downloaded and planned before its files move: the same names and sizes.
+        val root = folder.newFolder("depot")
+        depot.forEachIndexed { i, path -> File(root, path.replace('\\', '/')).apply { parentFile?.mkdirs(); writeBytes(ByteArray(10 + i)) } }
+        val fromDisk = ExpansionFiles.planOf(root, pkg, "patched").map { it.name to it.size }.sortedBy { it.first }
+        assertEquals(fromDisk, plan.map { it.name to it.size }.sortedBy { it.first })
+    }
+
+    @Test
+    fun `a depot without an obb folder is planned like its download, pieces of content kept`() {
+        val chunk = listOf(ObbRule.Chunk(0, 4, 9))
+        val plan = ExpansionFiles.planFromDepot(listOf(ObbRule.PlanFile("game.apk", 5, null), ObbRule.PlanFile("main_assets_all.bundle", 7, chunk), ObbRule.PlanFile("__MACOSX/x", 1, null)), pkg)
+        assertEquals(listOf("main_assets_all.bundle"), plan.map { it.name })
+        assertEquals(chunk.single().adler, plan.single().chunks.single().adler)
     }
 }

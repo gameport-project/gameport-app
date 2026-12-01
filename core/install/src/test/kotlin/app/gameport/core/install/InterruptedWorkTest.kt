@@ -13,6 +13,18 @@ class InterruptedWorkTest {
         InterruptedWork.resume(installed, marker, paused, failed, running)
 
     @Test
+    fun `a folder that only holds a patched copy is what a patch again left, not a download`() =
+        assertTrue(InterruptedWork.patchAgainLeftover(listOf("patched"), "patched"))
+
+    @Test
+    fun `a download, patched or not, is never taken for what a patch again left`() {
+        assertFalse(InterruptedWork.patchAgainLeftover(listOf("patched", ".DepotDownloader", "chosen"), "patched"))
+        assertFalse(InterruptedWork.patchAgainLeftover(listOf("patched", "chosen"), "patched"))
+        assertFalse(InterruptedWork.patchAgainLeftover(listOf("game.apk"), "patched"))
+        assertFalse(InterruptedWork.patchAgainLeftover(emptyList(), "patched"))
+    }
+
+    @Test
     fun `a download that was cut short goes on`() = assertEquals(Resume.DOWNLOAD, resume())
 
     @Test

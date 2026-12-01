@@ -9,6 +9,12 @@ import app.gameport.core.model.InstallState
 internal object InterruptedWork {
     enum class Resume { NO, DOWNLOAD, UPDATE }
 
+    /**
+     * What a "patch again" cut short leaves in a game's download folder: the patched copy of the installed APK, and nothing a download writes. It is not a
+     * download: taken for one, the APK alone would be installed, without the game's data. [entries] are the names at the top of the folder.
+     */
+    fun patchAgainLeftover(entries: List<String>, patchedFolder: String): Boolean = entries.isNotEmpty() && entries.all { it == patchedFolder }
+
     /** [hasUpdateMarker]: the download folder carries the mark an update leaves while it runs. */
     fun resume(installed: Boolean, hasUpdateMarker: Boolean, paused: Boolean, failed: Boolean, running: Boolean): Resume = when {
         paused || failed || running -> Resume.NO

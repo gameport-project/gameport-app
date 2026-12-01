@@ -1,13 +1,12 @@
 package app.gameport.core.model
 
 /**
- * The names of a game's expansion files. A file is named after the version code of the APK it belongs to
- * (`main.<code>.<package>.obb`, `patch.<code>...`, and for the largest Unreal games `overflow1.<code>...`, `overflow2...`), and the game
- * looks for exactly that name.
+ * Where the files a depot publishes go on the device (`Android/obb/<package>`), and how a depot's paths are read. What each expansion file is then called is decided by
+ * one rule shared with the hook, `app.gameport.hook.ObbRule`, from the engine of the installed APK, the plan of the depot, the folder and the version codes (see
+ * [app.gameport.core.install.ExpansionFiles]).
  *
- * A game installed under a name of GamePort's own ([RenamedPackages]) is the exception: the files a depot publishes are named after the package the
- * game's APK declares, and the game asks for the name it carries now. The functions that read what a depot or a folder holds take that other name
- * ([original]) so both are recognised, and everything is written under the installed one.
+ * A game installed under a name of GamePort's own ([RenamedPackages]) has files a depot names after the package the game's APK declares: the functions here take that
+ * other name ([original]) so both are recognised.
  */
 object ObbNames {
     /** The parts an expansion file can play. */
@@ -19,68 +18,10 @@ object ObbNames {
 
     private fun expansion(names: List<String>) = Regex("^($ROLES)\\.(\\d+)\\.(${names.joinToString("|") { Regex.escape(it) }})\\.obb$")
 
-    /** The same, with the version code left out when the game's file has none (`overflow1.<package>.obb`, as Red Matter 2 publishes it). */
-    private fun expansionOrUnversioned(names: List<String>) = Regex("^($ROLES)(?:\\.(\\d+))?\\.(${names.joinToString("|") { Regex.escape(it) }})\\.obb$")
-
     /** True when one of [names] is an expansion file named after a version code (`main.<code>.<package>.obb` and its kind): the ones that the raised version of a patched game can leave unfound. */
     fun hasVersioned(names: Collection<String>, packageName: String): Boolean {
         val pattern = expansion(listOf(packageName))
         return names.any { pattern.matches(it) }
-    }
-
-    /**
-     * The expansion files in [existing] that a new download replaces: those that play the same part (main, patch, or the same overflow
-     * file) as one of the [placed] files under another version code. Left there, they would be mistaken for the new file when it is
-     * renamed to follow the patched version, or would take room for nothing.
-     */
-    fun superseded(existing: Collection<String>, placed: Collection<String>, packageName: String, original: String? = null): List<String> {
-        val pattern = expansion(namesOf(packageName, original))
-        val roles = placed.mapNotNull { pattern.matchEntire(it)?.groupValues?.get(1) }.toSet()
-        if (roles.isEmpty()) return emptyList()
-        return existing.filter { name ->
-            val match = pattern.matchEntire(name) ?: return@filter false
-            match.groupValues[1] in roles && name !in placed
-        }
-    }
-
-    /**
-     * The version code the expansion files must be named after: the one of the APK installed now, which patching raises (Unity reads that one), except for an
-     * Unreal game, whose own code writes the version of its expansion file down when it is built and asks for exactly that, so its files keep the version the game
-     * had before patching. Null when that version is not known: nothing is renamed then.
-     */
-    fun versionFor(installed: Long, original: Long?, unreal: Boolean): Long? = if (unreal) original else installed
-
-    /**
-     * The name [fileName] must have to belong to the APK of version [code] and to the package [packageName], or null when it is not an expansion file of the
-     * game, or already has that name. [original] is the package the game's APK declares, when it is installed under another name: its files are recognised
-     * under either, and renamed after the installed one.
-     */
-    fun aligned(fileName: String, packageName: String, code: Long, original: String? = null, keepNumbers: Boolean = false): String? {
-        val match = expansionOrUnversioned(namesOf(packageName, original)).matchEntire(fileName)
-        if (match != null) {
-            val role = match.groupValues[1]
-            val number = match.groupValues[2]
-            // A file the game publishes with no version code is looked for without one: only the package changes. With [keepNumbers] (an Unreal game, whose own code writes the
-            // version of each of its files down when it is built: `patch.0` stays `patch.0`) the number of a file is left as it is and only the package changes.
-            val name = if (number.isEmpty()) "$role.$packageName.obb" else if (keepNumbers) "$role.$number.$packageName.obb" else "$role.$code.$packageName.obb"
-            return name.takeIf { it != fileName }
-        }
-        if (match == null) {
-            // A depot may publish the file under a name of its own (`<game>.main.obb`, for one), which the engine never looks for.
-            Regex("^(?:.*[._-])?(main|patch)\\.obb$", RegexOption.IGNORE_CASE).matchEntire(fileName)?.let {
-                return "${it.groupValues[1].lowercase()}.$code.$packageName.obb"
-            }
-            // An asset-bundle expansion that carries a prefix before its role and the package at the end, as Vertigo's games publish them
-            // (`scenesmobilehq0.main.<package>.obb`, with a `.obb.manifest` beside it): the game asks for the package it runs under, so only the
-            // package part is renamed to the installed one, the prefix, the role and any `.obb.manifest` tail kept as they are.
-            val embedded = Regex("^(.+)\\.($ROLES)\\.(${namesOf(packageName, original).joinToString("|") { Regex.escape(it) }})\\.obb(\\.[A-Za-z0-9_]+)?$").matchEntire(fileName)
-            if (embedded != null) {
-                return "${embedded.groupValues[1]}.${embedded.groupValues[2]}.$packageName.obb${embedded.groupValues[4]}".takeIf { it != fileName }
-            }
-            return null
-        }
-        if (match.groupValues[2] == code.toString() && match.groupValues[3] == packageName) return null
-        return "${match.groupValues[1]}.$code.$packageName.obb"
     }
 
     /**

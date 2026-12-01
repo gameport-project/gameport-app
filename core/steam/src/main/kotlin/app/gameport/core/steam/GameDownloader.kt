@@ -14,6 +14,12 @@ interface GameDownloader {
      */
     suspend fun manifestFiles(appId: Int, depotId: Int, manifestId: Long): List<Pair<String, Long>>? = null
 
+    /**
+     * The same list as [manifestFiles], with a few pieces of each file as the manifest describes them (place, length and Adler-32 checksum): enough to tell a file
+     * from another of the same size without downloading anything. Null when the list cannot be read.
+     */
+    suspend fun manifestEntries(appId: Int, depotId: Int, manifestId: Long): List<ManifestFile>? = null
+
     suspend fun download(
         appId: Int,
         depotIds: List<Int>,
@@ -32,6 +38,20 @@ interface GameDownloader {
         error("Workshop items cannot be downloaded here")
     }
 
+    /**
+     * Downloads, from the build [manifestId] of [depotId] of [appId], only the files whose path [only] accepts, into [directory]: the APK of an installed game without its data
+     * files. [onProgress] gets the 0..1 progress. Throws if the download fails; cancelling the calling coroutine stops it.
+     */
+    suspend fun downloadFiles(appId: Int, depotId: Int, manifestId: Long, directory: File, only: (String) -> Boolean, onProgress: (fraction: Float) -> Unit) {
+        error("Single files cannot be downloaded here")
+    }
+
     /** The Workshop items of [appId] the signed-in account is subscribed to (read only), or null when they cannot be read. */
     suspend fun subscribedWorkshopItems(appId: Int): List<Long>? = null
 }
+
+/** A file of a depot's manifest: its path, its size, and some of its pieces ([ManifestChunk]). */
+data class ManifestFile(val path: String, val size: Long, val chunks: List<ManifestChunk>)
+
+/** A piece of a file in a depot's manifest: where it starts, its length once uncompressed, and its Adler-32 checksum (both sums started from 0, as JavaSteam computes it). */
+data class ManifestChunk(val offset: Long, val length: Int, val adler: Int)

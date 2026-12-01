@@ -26,6 +26,11 @@ class JavaSteamGameDownloader @Inject constructor(
         app.gameport.core.steam.session.SteamInspector.manifestFiles(session, appId, depotId, manifestId)
     }
 
+    override suspend fun manifestEntries(appId: Int, depotId: Int, manifestId: Long): List<ManifestFile>? = withContext(Dispatchers.IO) {
+        val session = sessions.current.value ?: return@withContext null
+        app.gameport.core.steam.session.SteamInspector.manifestEntries(session, appId, depotId, manifestId)
+    }
+
     override suspend fun download(appId: Int, depotIds: List<Int>, directory: File, depotBytes: Map<Int, Long>, branch: String, onProgress: (Float, Long) -> Unit) {
         withContext(Dispatchers.IO) {
             // Right after GamePort starts, the connection to Steam may not be made yet (a download that goes on by itself starts as soon as the account is known): it is waited for.
@@ -83,6 +88,17 @@ class JavaSteamGameDownloader @Inject constructor(
                 }
             }
             failure.get()?.let { throw it }
+        }
+    }
+
+    override suspend fun downloadFiles(appId: Int, depotId: Int, manifestId: Long, directory: File, only: (String) -> Boolean, onProgress: (Float) -> Unit) {
+        withContext(Dispatchers.IO) {
+            val session = sessions.current.value
+                ?: kotlinx.coroutines.withTimeoutOrNull(SESSION_WAIT_MS) { sessions.current.filterNotNull().first() }
+                ?: error("Not signed in to Steam")
+            require(manifestId > 0L) { "Steam gave no build to read" }
+            directory.mkdirs()
+            app.gameport.core.steam.session.SteamWorkshopFetch.fetch(session, appId, depotId, manifestId, directory, onProgress, only)
         }
     }
 

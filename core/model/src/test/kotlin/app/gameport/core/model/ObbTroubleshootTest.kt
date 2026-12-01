@@ -5,67 +5,13 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/**
+ * What the troubleshooting says from the folder. The renamings themselves are the shared rule's (`app.gameport.hook.ObbRule`, tested in the hook with every state the
+ * older rules left).
+ */
 class ObbTroubleshootTest {
     private val pkg = "com.gameport.g2081470"
     private val original = "com.studio.game"
-
-    private fun renames(files: Map<String, Long>, unreal: Boolean = true, installed: Long? = 75, came: Long? = 75, originalName: String? = original) =
-        ObbTroubleshoot.renames(files, pkg, originalName, installed, came, unreal)
-
-    @Test
-    fun `a patch an earlier GamePort named after the version code goes back to patch 0`() {
-        val files = mapOf("main.75.$pkg.obb" to 2_779L, "overflow1.$pkg.obb" to 2_922L, "patch.75.$pkg.obb" to 3_220L)
-        assertEquals(listOf(ObbTroubleshoot.Rename("patch.75.$pkg.obb", "patch.0.$pkg.obb")), renames(files))
-    }
-
-    @Test
-    fun `the same goes when the file still carries the other package name`() {
-        val files = mapOf("main.75.$pkg.obb" to 1L, "patch.75.$original.obb" to 1L)
-        assertEquals(listOf(ObbTroubleshoot.Rename("patch.75.$original.obb", "patch.0.$pkg.obb")), renames(files))
-    }
-
-    @Test
-    fun `nothing changes when a patch 0 is already there, and a file is never overwritten`() {
-        assertTrue(renames(mapOf("main.75.$pkg.obb" to 1L, "patch.0.$pkg.obb" to 1L)).isEmpty())
-        assertTrue(renames(mapOf("main.75.$pkg.obb" to 1L, "patch.0.$pkg.obb" to 1L, "patch.75.$pkg.obb" to 1L)).isEmpty())
-    }
-
-    @Test
-    fun `run again on the result it finds nothing`() {
-        val files = mapOf("main.75.$pkg.obb" to 1L, "patch.75.$pkg.obb" to 1L)
-        val first = renames(files).single()
-        val after = files - first.from + (first.to to 1L)
-        assertTrue(renames(after).isEmpty())
-    }
-
-    @Test
-    fun `a patch whose number is not one an earlier GamePort could have written is the game's own and stays`() {
-        assertTrue(renames(mapOf("main.75.$pkg.obb" to 1L, "patch.5.$pkg.obb" to 1L)).isEmpty())
-    }
-
-    @Test
-    fun `two patches are a doubt, and nothing is renamed`() {
-        assertTrue(renames(mapOf("main.75.$pkg.obb" to 1L, "patch.75.$pkg.obb" to 1L, "patch.12.$pkg.obb" to 1L)).isEmpty())
-    }
-
-    @Test
-    fun `a game that is not Unreal, or whose first version code is not known, is left as it is`() {
-        val files = mapOf("main.75.$pkg.obb" to 1L, "patch.75.$pkg.obb" to 1L)
-        assertTrue(renames(files, unreal = false).isEmpty())
-        assertTrue(renames(files, came = null).isEmpty())
-    }
-
-    @Test
-    fun `a main file named after the raised version goes back to the one the game came with`() {
-        val files = mapOf("main.80.$pkg.obb" to 1L)
-        assertEquals(listOf(ObbTroubleshoot.Rename("main.80.$pkg.obb", "main.75.$pkg.obb")), renames(files, installed = 80, came = 75))
-    }
-
-    @Test
-    fun `a main file that is already right, or whose number is another one, stays`() {
-        assertTrue(renames(mapOf("main.75.$pkg.obb" to 1L), installed = 80, came = 75).isEmpty())
-        assertTrue(renames(mapOf("main.60.$pkg.obb" to 1L), installed = 80, came = 75).isEmpty())
-    }
 
     @Test
     fun `an Unreal game with expansion files and no main file has to be given them again`() {

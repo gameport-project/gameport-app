@@ -14,6 +14,8 @@ dependencies {
     implementation(project(":core:settings"))
     implementation(project(":core:steam"))
     implementation(project(":core:patch"))
+    // The expansion-file rule (app.gameport.hook.ObbRule): the same code runs here and in the hook inside the game.
+    implementation(project(":hook"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.okhttp)
     implementation(libs.kotlinx.coroutines.core)

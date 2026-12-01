@@ -25,7 +25,24 @@ data class InstalledBuild(
      * content chosen when the game was installed is in [dlc] but not here: its files are mixed with the game's.
      */
     val dlcFiles: Map<Int, List<String>> = emptyMap(),
-)
+    /**
+     * The expansion files of this build as the shared naming rule reads them (`app.gameport.hook.ObbRule.PlanFile`, written form): the path each is placed at, its size, and
+     * pieces of its content when the manifest gave them. Empty for a build that has none, null when not known yet (installed before this was written down: it is then
+     * read from Steam's manifest once signed in).
+     */
+    val expansionPlan: List<String>? = null,
+    /**
+     * Where [expansionPlan] comes from: [PLAN_FROM_INSTALL] (the files the install placed, trusted to fetch any of them again) or [PLAN_FROM_STEAM] (read from Steam's
+     * lists after the fact, with the install's own choice of files, and trusted less). Any other value is a plan read by an earlier GamePort that took every file of the
+     * depots: it is read again.
+     */
+    val expansionPlanSource: String? = null,
+) {
+    companion object {
+        const val PLAN_FROM_INSTALL = "install"
+        const val PLAN_FROM_STEAM = "steam-list-2"
+    }
+}
 
 /** Remembers what each installed game was installed from, to tell when Steam publishes a newer build. */
 @Singleton
