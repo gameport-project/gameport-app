@@ -66,6 +66,22 @@ public final class GamePortHookProvider extends ContentProvider {
         } catch (Throwable t) {
             Log.w(TAG, "could not check the copy Unity made of the game's code", t);
         }
+        // The shader caches of an Unreal game are put aside when the run before crashed in its graphics threads, and when the game is not the build that wrote them (see GraphicsCache).
+        try {
+            File external = context.getExternalFilesDir(null);
+            if (external != null) {
+                File gameport = new File(context.getFilesDir(), "gameport");
+                if (GraphicsCache.takeCrash(external, new File(gameport, "graphics_crashed"))) {
+                    Log.i(TAG, "the shader caches were put aside: the run before crashed in its graphics threads");
+                }
+                android.content.pm.PackageInfo info = context.getPackageManager().getPackageInfo(context.getPackageName(), 0);
+                if (GraphicsCache.refreshForBuild(external, new File(gameport, "graphics_build"), info.versionName + ":" + info.versionCode) > 0) {
+                    Log.i(TAG, "the shader caches were put aside: the game is not the build that wrote them");
+                }
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "could not check the shader caches", t);
+        }
         // Where the APK is, for the Steamworks shim, which reads its config out of it. Asking the system is surer than finding the APK among
         // the memory mappings of the process, which the shim used to do alone.
         try {
@@ -106,6 +122,8 @@ public final class GamePortHookProvider extends ContentProvider {
         }
         long start = SystemClock.elapsedRealtime();
         try {
+            // Before the engine opens its expansion files: their names, by the rule GamePort runs too (on devices where only the game can write its folder).
+            ObbAtLaunch.run(context);
             applyXrSettings(context);
             // Before the game reads its saves.
             sync.syncAtLaunch();
@@ -1149,7 +1167,7 @@ public final class GamePortHookProvider extends ContentProvider {
         String localFloor = "auto";
         String eyeFov = "auto";
         String haptics = "100";
-        // What the player asked of the device's graphics for this game: image size in percent, frame rate, processor and graphics levels (100, 0, -1, -1 leave them alone).
+        // What the player asked of the device's graphics for this game: image size in pixels (width, then height), frame rate, processor and graphics levels (0, 0, -1, -1 leave them alone).
         String resolution = "0";
         String resolutionHeight = "0";
         String refresh = "0";
@@ -1159,6 +1177,15 @@ public final class GamePortHookProvider extends ContentProvider {
             Bundle config = Calls.call(context, Owner.cloud(context), "config", context.getPackageName(), null);
             if (config == null) throw new java.io.IOException("no answer");
             seated = config.getBoolean("seated") ? "1" : "0";
+            // The player asked for the shader caches to be cleared: done before the engine reads them, then GamePort is told so that it asks only once.
+            if (config.getBoolean("clearGraphicsCache")) {
+                File external = context.getExternalFilesDir(null);
+                if (external != null) {
+                    int moved = GraphicsCache.putAside(external);
+                    Log.i(TAG, "the shader caches were put aside at the player's request: " + moved + " folder(s)");
+                }
+                try { Calls.call(context, Owner.cloud(context), "graphics_cache_cleared", context.getPackageName(), null); } catch (Throwable t) { Log.w(TAG, "GamePort could not be told that the shader caches were cleared", t); }
+            }
             eyeCm = String.valueOf(config.getInt("eyeCm"));
             String map = config.getString("xrMap");
             controls = map == null ? "" : map;
@@ -1234,7 +1261,8 @@ public final class GamePortHookProvider extends ContentProvider {
             android.system.Os.setenv("GAMEPORT_XR_EYE_FOVEATION", eyeFov, true);
             // How strongly the controllers vibrate, as a percentage of what the game asks for.
             android.system.Os.setenv("GAMEPORT_XR_HAPTICS", haptics, true);
-            // The image size (percent of the recommended one), the frame rate and the processor and graphics levels the player chose; the layer asks the runtime for them.
+            // The image size the player chose, in pixels for one eye (a share of the device's screen, 0 leaves the game's own), the frame rate and the processor and graphics levels;
+            // the layer gives the size to the game and asks the runtime for the rest.
             android.system.Os.setenv("GAMEPORT_XR_RESOLUTION", resolution, true);
             android.system.Os.setenv("GAMEPORT_XR_RESOLUTION_HEIGHT", resolutionHeight, true);
             android.system.Os.setenv("GAMEPORT_XR_REFRESH", refresh, true);

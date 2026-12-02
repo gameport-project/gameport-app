@@ -64,6 +64,19 @@ class GameSettingsViewModel @Inject constructor(
     /** What every game uses unless it has its own height. */
     val defaults: StateFlow<PlayerDefaults> = store.defaults
 
+    /** An Unreal game keeps shader caches that a crash or an update can spoil: its settings offer to put them aside. Other engines have none to offer. */
+    val offersGraphicsCache: Boolean = installer.isUnrealGame(appId)
+
+    private val cacheRequested = kotlinx.coroutines.flow.MutableStateFlow(store.graphicsCacheClearRequested(appId))
+
+    /** The request is made and the game has not taken it yet: it does it at its next start. */
+    val graphicsCacheRequested: StateFlow<Boolean> = cacheRequested
+
+    fun onClearGraphicsCache() {
+        store.requestGraphicsCacheClear(appId)
+        cacheRequested.value = true
+    }
+
     /** True when the game is installed and was patched by an older patcher. */
     val patchOutdated: StateFlow<Boolean> = installer.observePatchOutdated(appId)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), false)

@@ -58,6 +58,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.ui.graphics.Color
 import app.gameport.core.designsystem.BackdropMenu
 import app.gameport.core.designsystem.KindBlue
+import app.gameport.core.designsystem.CompatOrange
 import app.gameport.core.model.LaunchOption
 import app.gameport.core.model.LaunchOptions
 import app.gameport.core.model.InstallState
@@ -79,6 +80,7 @@ fun GameSettingsScreen(onBack: () -> Unit, viewModel: GameSettingsViewModel = hi
     val channels by viewModel.channels.collectAsStateWithLifecycle()
     val channelInUse by viewModel.channelInUse.collectAsStateWithLifecycle()
     val librarySend by viewModel.librarySend.collectAsStateWithLifecycle()
+    val graphicsCacheRequested by viewModel.graphicsCacheRequested.collectAsStateWithLifecycle()
     val discordName by viewModel.discordName.collectAsStateWithLifecycle()
     var pendingChannel by remember { mutableStateOf<String?>(null) }
     pendingChannel?.let { name ->
@@ -137,6 +139,7 @@ fun GameSettingsScreen(onBack: () -> Unit, viewModel: GameSettingsViewModel = hi
         if (viewModel.isHeadset && isVrGame) add(GameCategory.COMFORT)
         // Only for a game that is on the device: its libraries are read from the installed files.
         if (installedNow) add(GameCategory.LIBRARIES)
+        if (installedNow && viewModel.offersGraphicsCache) add(GameCategory.GRAPHICS_CACHE)
         if (installedNow) add(GameCategory.UNINSTALL)
     }
     var chosen by rememberSaveable { mutableStateOf<String?>(if (viewModel.opensOnComfort) GameCategory.COMFORT.name else null) }
@@ -164,6 +167,16 @@ fun GameSettingsScreen(onBack: () -> Unit, viewModel: GameSettingsViewModel = hi
                     val page: @Composable (Modifier) -> Unit = { modifier ->
                         Column(modifier.fillMaxHeight().verticalScroll(rememberScrollState()).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
                             when (category) {
+                                GameCategory.GRAPHICS_CACHE -> {
+                                    Text(stringResource(R.string.game_settings_graphics_cache), style = MaterialTheme.typography.headlineSmall)
+                                    Text(stringResource(R.string.gameperf_cache), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    GlassButton(onClick = viewModel::onClearGraphicsCache, enabled = !graphicsCacheRequested) {
+                                        Icon(Icons.Filled.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
+                                        Spacer(Modifier.width(8.dp))
+                                        Text(stringResource(R.string.gameperf_cache_action))
+                                    }
+                                    if (graphicsCacheRequested) Text(stringResource(R.string.gameperf_cache_requested), color = CompatOrange)
+                                }
                                 GameCategory.PATCH -> {
                                     val busy = installState !is InstallState.Installed
                                     Text(stringResource(R.string.game_settings_patch), style = MaterialTheme.typography.headlineSmall)
@@ -294,6 +307,7 @@ private enum class GameCategory(val title: Int) {
     CHANNELS(R.string.game_settings_channels),
     LAUNCH(R.string.game_settings_launch),
     LIBRARIES(R.string.game_settings_libraries),
+    GRAPHICS_CACHE(R.string.game_settings_graphics_cache),
     COMFORT(R.string.game_settings_comfort),
     UNINSTALL(R.string.game_settings_uninstall),
 }

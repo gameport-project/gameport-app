@@ -118,6 +118,9 @@ final class SessionLog {
 
     void start() {
         box.start();
+        // The layer's files about the controllers that the run before left are set apart before this run's layer writes its own (see ControllerFiles).
+        File files = context.getExternalFilesDir(null);
+        ControllerFiles.setPreviousApart(files == null ? null : new File(files, "gameport"));
         HandlerThread thread = new HandlerThread("gameport-log");
         thread.start();
         handler = new Handler(thread.getLooper());
@@ -297,6 +300,18 @@ final class SessionLog {
         }, delay);
     }
 
+    private static final int MAX_OBB_SIGNALS = 20;
+    /** The lines of this run that say whether the engine found its expansion files ([ObbRule#signalOf]), the first ones only. */
+    private final java.util.List<String> obbSignals = new java.util.ArrayList<>();
+
+    private void noteObbSignal(String line) {
+        String signal = ObbRule.signalOf(line);
+        if (signal == null) return;
+        synchronized (obbSignals) {
+            if (obbSignals.size() < MAX_OBB_SIGNALS) obbSignals.add((line.length() >= 18 ? line.substring(0, 18) + " " : "") + signal);
+        }
+    }
+
     private void follow() {
         try {
             // Everything from information up, minus the tags that only repeat themselves every second.
@@ -315,6 +330,7 @@ final class SessionLog {
                 // On a Pico the frame rate comes from GamePort's OpenXR layer (the same form as Meta's line), and the runtime says once what the system set for the application.
                 if ((line.contains(" GPXR") && line.contains("FPS=")) || (line.contains("PxrPerformanceParams") && line.contains("package_name " + context.getPackageName()))) digest.frameRate(line);
                 nativeGaps.scan(line);
+                noteObbSignal(line);
                 // A line that came again and again is counted by the digest and not kept: it filled the kept lines in seconds and hid the rest of the run.
                 if (!digest.scan(line)) continue;
                 synchronized (head) {
@@ -327,6 +343,10 @@ final class SessionLog {
                 }
                 // A native crash writes this line from the crashing process, which then waits a moment for the crash dumper: that moment is enough to send the log
                 // and the engine's own log files, which would be lost with the process otherwise.
+                if (GraphicsCache.isGraphicsCrash(line) && line.contains("pid " + android.os.Process.myPid() + " (")) {
+                    // Kept for the next start, which puts the shader caches aside (see GraphicsCache).
+                    GraphicsCache.noteCrash(new File(context.getFilesDir(), "gameport/graphics_crashed"));
+                }
                 if (!crashFlushed && line.contains("Fatal signal ")) {
                     crashFlushed = true;
                     try { flush(); } catch (Throwable t) { Log.w(TAG, "the log cannot be sent at the crash", t); }
@@ -412,8 +432,16 @@ final class SessionLog {
         extras.putByteArray("diagGz", gzip(diag.toString()));
         extras.putString("launch", launchInfo);
         extras.putString("nativeGaps", nativeGaps.report());
+        // What the game said about its expansion files (mounted, not found, its downloader started), kept with the naming rule's journal.
+        StringBuilder obb = new StringBuilder();
+        synchronized (obbSignals) { for (String line : obbSignals) obb.append(line).append('\n'); }
+        extras.putString("obbSignals", obb.toString());
         // What the OpenXR layer left of the frame rate (asked, answered, accepted, observed): GamePort tells the player when a rate was refused or not kept.
         extras.putString("refreshReport", refreshReport());
+        // What each action of the game answered (the layer's table, see xrlayer/action_trace.h): the report says which control does what.
+        extras.putString("actions", actionsReport());
+        // Every controller table of the game and what its controls did (xrlayer/controller_tables.h, controller_usage.h), and once the ones the run before left.
+        addControllerFiles(extras);
         extras.putString("digest", digest.report());
         // How steady the run was, counted by the digest: the app shows it when the game closes, and sends it with the answer if the player agrees.
         extras.putInt("steadinessSeconds", digest.stabilitySeconds());
@@ -423,11 +451,14 @@ final class SessionLog {
         // the run had lasted when this was handed over (a game that stops answering leaves the last of these behind while the run goes on).
         int[] recommended = digest.recommendedImage();
         int[] image = digest.frameImage();
+        // Last, so the first thirteen keep their places (a run of an older hook hands over those only): the image the layer gave the game for the player's choice ({0, 0} when nothing was chosen).
+        int[] given = digest.givenImage();
         extras.putIntArray("runStats", new int[] {
             recommended[0], recommended[1], image[0], image[1],
             digest.fpsMedian(), digest.fpsLowTenth(), digest.fpsSamples(), digest.stabilityTarget(), digest.longestSlowStretch(),
             digest.peakResidentMb(), digest.minAvailableMb(), digest.startupSeconds(),
             (int) ((System.currentTimeMillis() - processStartMs) / 1000),
+            given[0], given[1],
         });
         extras.putString("steamCalls", steamCalls);
         extras.putString("libraries", libraries);
@@ -457,6 +488,7 @@ final class SessionLog {
             else box.sendResult(true, took, "");
             if (result != null) {
                 if (!boxBefore.isEmpty()) box.previousHandedOver();
+                if (extras.containsKey("previousControllerTablesGz") || extras.containsKey("previousControllerUsageGz")) previousControllersHandedOver = true;
                 sentVersion = at;
                 sentPerformanceVersion = performanceAt;
                 sentNetworkVersion = networkAt;
@@ -500,6 +532,45 @@ final class SessionLog {
             File folder = new File(context.getExternalFilesDir(null), "gameport");
             byte[] file = readAll(new File(folder, "xr_refresh.txt"));
             return file == null ? "" : new String(file, java.nio.charset.StandardCharsets.UTF_8);
+        } catch (Throwable t) {
+            return "";
+        }
+    }
+
+    /** The layer's controller files of the run before were handed over: they are not sent again in this run. */
+    private volatile boolean previousControllersHandedOver;
+
+    /** The layer's controller files, gzip-compressed (they can reach a few hundred kilobytes), this run's at every hand-over and the run before's until handed over once. */
+    private void addControllerFiles(Bundle extras) {
+        try {
+            File folder = new File(context.getExternalFilesDir(null), "gameport");
+            byte[] tables = ControllerFiles.capped(readAll(new File(folder, ControllerFiles.TABLES)), ControllerFiles.MAX_BYTES);
+            byte[] usage = ControllerFiles.capped(readAll(new File(folder, ControllerFiles.USAGE)), ControllerFiles.MAX_BYTES);
+            if (tables != null && tables.length > 0) extras.putByteArray("controllerTablesGz", gzip(tables));
+            if (usage != null && usage.length > 0) extras.putByteArray("controllerUsageGz", gzip(usage));
+            if (previousControllersHandedOver) return;
+            byte[] previousTables = ControllerFiles.capped(readAll(new File(folder, ControllerFiles.PREVIOUS_TABLES)), ControllerFiles.MAX_BYTES);
+            byte[] previousUsage = ControllerFiles.capped(readAll(new File(folder, ControllerFiles.PREVIOUS_USAGE)), ControllerFiles.MAX_BYTES);
+            if (previousTables != null && previousTables.length > 0) extras.putByteArray("previousControllerTablesGz", gzip(previousTables));
+            if (previousUsage != null && previousUsage.length > 0) extras.putByteArray("previousControllerUsageGz", gzip(previousUsage));
+        } catch (Throwable ignored) {
+            // The report goes without them.
+        }
+    }
+
+    /** The table of what each action answered, kept by the OpenXR layer in a file of the game's folder (at most a few kilobytes), or an empty text when the layer left none. */
+    private String actionsReport() {
+        try {
+            File folder = new File(context.getExternalFilesDir(null), "gameport");
+            byte[] file = readAll(new File(folder, "xr_actions.txt"));
+            if (file == null) return "";
+            // A table longer than 40,000 bytes is cut at the last whole line that fits, so a long one still tells what its first lines say.
+            int length = file.length;
+            if (length > 40_000) {
+                length = 40_000;
+                while (length > 0 && file[length - 1] != '\n') length--;
+            }
+            return new String(file, 0, length, java.nio.charset.StandardCharsets.UTF_8);
         } catch (Throwable t) {
             return "";
         }
