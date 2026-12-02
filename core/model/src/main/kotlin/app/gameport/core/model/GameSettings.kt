@@ -1,5 +1,8 @@
 package app.gameport.core.model
 
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
 /** Settings shared by every game unless a game has its own. */
 data class PlayerDefaults(
     val heightCm: Int = DEFAULT_HEIGHT_CM,
@@ -29,19 +32,23 @@ object HapticsStrength {
 }
 
 /**
- * What the player can choose to ask of a device's graphics for one game, on the devices that let GamePort set it (a Pico for now): the size of the image the game draws as a
- * percentage of the one the device recommends, the frame rate, and how much the processor and the graphics chip are allowed to work. The first choice of the frame rate and of the levels is
- * "leave it as it is"; for the image size it is 100 percent, which sits in the middle of the sizes.
+ * What the player can choose to ask of a device's graphics for one game, on the devices that let GamePort set it: the size of the image the game draws for one eye as a percentage of the
+ * device's screen for one eye (100 is the screen's own, 2160 by 2160 on a Pico 4 Ultra), the frame rate, and how much the processor and the graphics chip are allowed to work. The first
+ * choice of each is "leave it as it is": for the image size, the default asks for nothing and the game draws what it draws. A size chosen is the size the game draws (GamePort's layer
+ * holds the game's own scale to it).
  */
 object PerformanceTuning {
-    /** Nothing chosen: the game gets the size it asks for or the one the device recommends. */
+    /** Nothing chosen: GamePort asks for no size, and the game draws what it draws by itself. */
     const val DEFAULT_RESOLUTION = 0
 
     /** The most a side of the image may be: what a game can be asked for without asking for the impossible. */
-    const val MAX_SIDE = 4096
+    const val MAX_SIDE = 4416
 
-    /** The image size is chosen as a percentage of the device's screen resolution (100 is the screen's own), from [MIN_RESOLUTION] to [MAX_RESOLUTION] by [RESOLUTION_STEP]. */
-    const val MIN_RESOLUTION = 70
+    /**
+     * The image size is chosen as a percentage of the device's screen for one eye (100 is the screen's own), from [MIN_RESOLUTION] by [RESOLUTION_STEP], up to [MAX_RESOLUTION] or less
+     * on a screen where a side would pass [MAX_SIDE] (see [maxPercent]).
+     */
+    const val MIN_RESOLUTION = 50
     const val MAX_RESOLUTION = 200
     const val RESOLUTION_STEP = 5
 
@@ -49,15 +56,27 @@ object PerformanceTuning {
     const val CUSTOM_START = 100
 
     /**
-     * The width and height, in pixels, the game is asked for with a choice of [percent] of a screen of [screenWidth] by [screenHeight] for one eye: both even, between 64
-     * and [MAX_SIDE], and kept in proportion when the largest would pass it.
+     * The width and height, in pixels, the game is asked for (and draws) with a choice of [percent] of a screen of [screenWidth] by [screenHeight] for one eye: both multiples of 4 (the
+     * size Unreal draws to the pixel), between 64 and [MAX_SIDE], and kept in proportion when the largest would pass it.
      */
     fun scaledSizes(screenWidth: Int, screenHeight: Int, percent: Int): Pair<Int, Int> {
         val factor = percent / 100.0
         val limit = minOf(1.0, MAX_SIDE / (maxOf(screenWidth, screenHeight) * factor))
-        fun side(screen: Int): Int = maxOf(64, (screen * factor * limit + 0.5).toInt() and 1.inv())
+        fun side(screen: Int): Int = (((screen * factor * limit) / 4.0).roundToInt() * 4).coerceIn(64, MAX_SIDE)
         return side(screenWidth) to side(screenHeight)
     }
+
+    /** The largest choice the slider offers on a screen of [screen] pixels for one eye: the largest step whose sides fit in [MAX_SIDE], never past [MAX_RESOLUTION]. */
+    fun maxPercent(screen: Pair<Int, Int>?): Int {
+        val side = screen?.let { maxOf(it.first, it.second) }?.takeIf { it > 0 } ?: return MAX_RESOLUTION
+        val fits = MAX_SIDE * 100 / side
+        val stepped = MIN_RESOLUTION + (maxOf(fits - MIN_RESOLUTION, 0) / RESOLUTION_STEP) * RESOLUTION_STEP
+        return stepped.coerceIn(MIN_RESOLUTION, MAX_RESOLUTION)
+    }
+
+    /** What a position [value] of the slider (from [MIN_RESOLUTION] to [max]) chooses: the nearest step of [RESOLUTION_STEP]. The default is not on the slider: it is a mode of its own. */
+    fun sliderChoice(value: Float, max: Int): Int =
+        (MIN_RESOLUTION + ((value - MIN_RESOLUTION) / RESOLUTION_STEP).roundToInt() * RESOLUTION_STEP).coerceIn(MIN_RESOLUTION, max)
 
     /**
      * The largest image size, as a percentage of the screen's (a multiple of [RESOLUTION_STEP] within the bounds), that a screen mode of [mode] pixels for one eye can show:
@@ -68,6 +87,23 @@ object PerformanceTuning {
         val percent = minOf(mode.first * 100 / screen.first, mode.second * 100 / screen.second)
         val stepped = MIN_RESOLUTION + (maxOf(percent - MIN_RESOLUTION, 0) / RESOLUTION_STEP) * RESOLUTION_STEP
         return stepped.coerceIn(MIN_RESOLUTION, MAX_RESOLUTION)
+    }
+
+    /**
+     * A size chosen with a version from before the fix, put right by what the game really did: a Unity game then drew more than the size chosen, and the choice only kept what
+     * worked because of that. Given the [percent] chosen, the [screen] and the measures of the last run (counted before the given size was kept), the choice that draws the image
+     * the game drew, or null when nothing is to change: the run drew what was chosen, nothing was measured (an image equal to the system's recommendation is not told apart from
+     * a measure that failed), or the run was counted by a hook that already knows the given size.
+     */
+    fun carriedOver(percent: Int, screen: Pair<Int, Int>?, stats: RunStats?): Int? {
+        if (percent == DEFAULT_RESOLUTION || screen == null || stats == null || stats.givenWidth != RunStats.UNKNOWN) return null
+        val drawn = stats.shownImage ?: return null
+        if (drawn.first == stats.recommendedWidth && drawn.second == stats.recommendedHeight) return null
+        val chosen = scaledSizes(screen.first, screen.second, percent)
+        if (abs(drawn.first - chosen.first) <= chosen.first * RunRules.DRAWN_TOLERANCE) return null
+        val step = MIN_RESOLUTION + ((drawn.first * 100.0 / screen.first - MIN_RESOLUTION) / RESOLUTION_STEP).roundToInt() * RESOLUTION_STEP
+        val carried = step.coerceIn(MIN_RESOLUTION, maxPercent(screen))
+        return carried.takeIf { it != percent }
     }
 
     /** The bounds of a frame rate that can be kept; anything else is no choice. */
@@ -199,6 +235,16 @@ data class GameSettings(
      * headset that refuses a re-signed one. A change needs the game to be installed again, under the other name.
      */
     val packageName: PackageNameMode = PackageNameMode.AUTO,
+    /**
+     * On a Pico, the game carries GamePort in its name and its logo in its icon, so that the store's own recognition of the games it sells does not take it for one of them
+     * and close it. Off unless the player turns it on, or the game was refused at its start. A change needs the game to be patched again.
+     */
+    val picoDisguise: Boolean = false,
+    /**
+     * The game may ask for access to all the files of the device (for the content it keeps in shared storage). Off unless the player turns it on: the permission is then added
+     * to the game's manifest. A change needs the game to be patched again.
+     */
+    val allFilesAccess: Boolean = false,
     /** The channel (branch) of Steam this game is installed and updated from; null is the normal one ([UpdateChannels.NORMAL]). Its Android build is what an install or an update fetches. */
     val channel: String? = null,
 ) {

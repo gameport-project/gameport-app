@@ -17,6 +17,10 @@
 
 #include <android/log.h>
 #include <dlfcn.h>
+#if defined(__ANDROID__) || defined(__linux__)
+#include <link.h>
+#define GP_HAS_PHDR 1
+#endif
 #include <jni.h>
 #include <math.h>
 #include <stdio.h>
@@ -29,6 +33,7 @@
 #include <mutex>
 #include <set>
 #include <string>
+#include <thread>
 #include <unordered_map>
 #include <vector>
 
@@ -39,8 +44,13 @@
 #include <openxr/openxr_loader_negotiation.h>
 #include <openxr/openxr_platform.h>
 
+#include "action_trace.h"
 #include "controller_allocation.h"
+#include "controller_tables.h"
+#include "controller_usage.h"
+#include "profile_signature.h"
 #include "haptic_scale.h"
+#include "image_size.h"
 
 #define TAG "GPXR"
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, TAG, __VA_ARGS__)
@@ -54,6 +64,14 @@ constexpr float kAlreadyStandingMeters = 0.10f;
 PFN_xrGetInstanceProcAddr g_nextGetInstanceProcAddr = nullptr;
 XrInstance g_instance = XR_NULL_HANDLE;
 XrSession g_session = XR_NULL_HANDLE;
+
+// Every controller table the game gave and what its controls did while it ran, for the report (controller_tables.h, controller_usage.h): written to
+// xr_controller_tables.txt and xr_controller_usage.txt in the game's folder. They only describe: nothing the game or the runtime is told depends on them.
+gp::ControllerTables g_tables;
+gp::ControllerUsage g_usage;
+std::atomic<bool> g_tablesDirty{false};  // the tables changed since they were last written
+
+int64_t NowMs() { return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
 
 PFN_xrCreateReferenceSpace g_createReferenceSpace = nullptr;
 PFN_xrDestroySpace g_destroySpace = nullptr;
@@ -154,6 +172,10 @@ std::atomic<int> g_dropMode{0};
 // What the compositor is given, counted for the check of the frames (see FrameCheck): frames ended, those without any layer, those the runtime said not to render, and where the head is
 // in the space the game located its views in.
 std::atomic<uint32_t> g_frameCount{0}, g_emptyFrames{0}, g_noRenderFrames{0};
+// The size of image given to the game for one eye when the player chose one (0 when nothing was chosen): the first frame checked is compared with it (see FrameCheck).
+std::atomic<uint32_t> g_givenWidth{0}, g_givenHeight{0};
+// The largest image the runtime announced, kept when a choice above it is given: a swapchain it refuses at the chosen size is asked for again at this one.
+std::atomic<uint32_t> g_runtimeMaxWidth{0}, g_runtimeMaxHeight{0};
 // A Pico's runtime says nothing the game's log can use of how steadily the game runs: on a Pico the layer counts the frames itself, once a second, and says them in the form
 // of Meta's line ("FPS=<frames shown>/<frames asked for>", which the hook reads); the frames asked for are those of the display period the runtime announced at the last wait.
 std::atomic<bool> g_countRate{false};
@@ -196,8 +218,6 @@ XrPosef IdentityPose() {
 }
 
 // --- intercepted functions -------------------------------------------------------------
-
-XrResult XRAPI_CALL Layer_xrCreateSession(XrInstance, const XrSessionCreateInfo*, XrSession*);
 
 std::string GamePortFolder();
 bool RecorderOn();
@@ -258,11 +278,17 @@ XrResult XRAPI_CALL Layer_xrDestroySpace(XrSpace space) {
         std::lock_guard<std::mutex> lock(g_mutex);
         g_floorBased.erase(space);
     }
+    g_usage.ForgetSpace((uint64_t)space);
     return g_destroySpace(space);
 }
 
 XrResult XRAPI_CALL Layer_xrLocateSpace(XrSpace space, XrSpace baseSpace, XrTime time, XrSpaceLocation* location) {
     XrResult result = g_locateSpace(space, baseSpace, time, location);
+    // Whether the runtime gave a place to a space that follows a pose of the controllers, counted for the report (only for those spaces; the answer is not touched).
+    if (XR_SUCCEEDED(result) && location) {
+        g_usage.Located((uint64_t)space, (location->locationFlags & XR_SPACE_LOCATION_POSITION_VALID_BIT) != 0, (location->locationFlags & XR_SPACE_LOCATION_ORIENTATION_VALID_BIT) != 0,
+                        NowMs());
+    }
     if (g_offset.load() != 0.0f && XR_SUCCEEDED(result) && location && (location->locationFlags & XR_SPACE_LOCATION_POSITION_VALID_BIT)) {
         bool spaceFloor = FloorBased(space), baseFloor = FloorBased(baseSpace);
         if (baseFloor && !spaceFloor) AddOffset(location->pose, +1.0f);
@@ -273,6 +299,13 @@ XrResult XRAPI_CALL Layer_xrLocateSpace(XrSpace space, XrSpace baseSpace, XrTime
 
 XrResult XRAPI_CALL Layer_xrLocateSpaces(XrSession session, const XrSpacesLocateInfo* info, XrSpaceLocations* locations) {
     XrResult result = g_locateSpaces(session, info, locations);
+    if (XR_SUCCEEDED(result) && info && locations && locations->locations && info->spaces) {
+        const int64_t now = NowMs();
+        for (uint32_t i = 0; i < locations->locationCount && i < info->spaceCount; i++) {
+            const XrSpaceLocationFlags flags = locations->locations[i].locationFlags;
+            g_usage.Located((uint64_t)info->spaces[i], (flags & XR_SPACE_LOCATION_POSITION_VALID_BIT) != 0, (flags & XR_SPACE_LOCATION_ORIENTATION_VALID_BIT) != 0, now);
+        }
+    }
     if (g_offset.load() != 0.0f && XR_SUCCEEDED(result) && info && locations && locations->locations && FloorBased(info->baseSpace)) {
         for (uint32_t i = 0; i < locations->locationCount && i < info->spaceCount; i++) {
             XrSpaceLocationData& data = locations->locations[i];
@@ -365,6 +398,15 @@ void FrameCheck(const XrFrameEndInfo* info) {
             const auto* projection = reinterpret_cast<const XrCompositionLayerProjection*>(header);
             snprintf(piece, sizeof(piece), " projection(%u views, flags 0x%llx, floor space %d)", projection->viewCount, (unsigned long long)header->layerFlags, (int)FloorBased(header->space));
             LOGI("frame check, projection layer: structures chained to it:%s; frame time %lld ns", ChainTypes(header->next).c_str(), info ? (long long)info->displayTime : -1LL);
+            // The image the game draws, against the size the player chose: said once, at the first projection layer checked, as a fact the app can show.
+            static std::atomic<bool> compared{false};
+            const gp::ImageSize given{g_givenWidth.load(), g_givenHeight.load()};
+            if (projection->views && projection->viewCount > 0 && given.width > 0 && !compared.exchange(true)) {
+                const XrExtent2Di extent = projection->views[0].subImage.imageRect.extent;
+                const gp::ImageSize drawn{(uint32_t)std::max(0, extent.width), (uint32_t)std::max(0, extent.height)};
+                if (gp::DrawsOtherSize(drawn, given)) LOGI("game draws %ux%u instead of the chosen %ux%u", drawn.width, drawn.height, given.width, given.height);
+                else LOGI("game draws %ux%u, the chosen %ux%u", drawn.width, drawn.height, given.width, given.height);
+            }
             for (uint32_t viewIndex = 0; projection->views && viewIndex < projection->viewCount && viewIndex < 2; viewIndex++) {
                 const XrCompositionLayerProjectionView& v = projection->views[viewIndex];
                 LOGI("frame check, view %u: at %.2f %.2f %.2f, turned %.2f %.2f %.2f %.2f, field of view %.2f %.2f %.2f %.2f, image %dx%d at %d,%d (array index %u), structures chained to it:%s",
@@ -457,13 +499,13 @@ std::string TestFileText(const char* file) {
 int ChosenResolutionSide() {
     const char* chosen = getenv("GAMEPORT_XR_RESOLUTION");
     const int side = chosen ? atoi(chosen) : 0;
-    return side >= 256 && side <= 4096 ? side : 0;
+    return side >= 256 && side <= 4416 ? side : 0;
 }
 
 int ChosenResolutionHeight() {
     const char* chosen = getenv("GAMEPORT_XR_RESOLUTION_HEIGHT");
     const int side = chosen ? atoi(chosen) : 0;
-    return side >= 64 && side <= 4096 ? side : 0;
+    return side >= 64 && side <= 4416 ? side : 0;
 }
 
 double ChosenResolutionScale() {
@@ -714,10 +756,6 @@ void Calibrate(XrTime time) {
     LOGI("seated calibration: head at %.2f m, target %.2f m, offset %.2f m", measured, g_targetEyeMeters, offset);
 }
 
-long long NowMs() {
-    return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
-}
-
 // Leaves what is known of the frame rate in a file of the game's folder, which the hook hands to GamePort: the rate asked for, whether the runtime accepted it, the rates it
 // accepts, the rate the game asked for itself, and the one the frames really come at. Written when the session begins and again a little later, once the rate has settled.
 void WriteRefreshReport() {
@@ -757,6 +795,164 @@ XrResult XRAPI_CALL Layer_xrWaitFrame(XrSession session, const XrFrameWaitInfo* 
     if (XR_SUCCEEDED(result) && state && !state->shouldRender) g_noRenderFrames.fetch_add(1);
     return result;
 }
+
+// --- Unity's own image scale ------------------------------------------------------------
+// A Unity game can multiply the size of image it is given by a scale of its own (XRSettings.eyeTextureResolutionScale, renderViewportScale, or the display subsystem's
+// scaleOfAllRenderTargets): Unity's OpenXR plugin then makes its images that much larger or smaller, whatever the runtime recommends. When the player chose a size, that size
+// is the one to draw: on an IL2CPP build the three setters are replaced, through the engine's own table of internal calls, by ones that pass 1 to Unity's. Nothing is done
+// when nothing was chosen, and anything unexpected leaves the game alone with one line saying why.
+namespace unityscale {
+
+using Il2CppMethodPointer = void (*)();
+using ResolveIcall = Il2CppMethodPointer (*)(const char*);
+using AddInternalCall = void (*)(const char*, Il2CppMethodPointer);
+using SetScale = void (*)(float);
+using SetScaleOfSelf = void (*)(void*, float);
+
+constexpr const char* kEyeScale = "UnityEngine.XR.XRSettings::set_eyeTextureResolutionScale(System.Single)";
+constexpr const char* kViewportScale = "UnityEngine.XR.XRSettings::set_renderViewportScaleInternal(System.Single)";
+constexpr const char* kAllTargetsScale = "UnityEngine.XR.XRDisplaySubsystem::set_scaleOfAllRenderTargets_Injected(System.IntPtr,System.Single)";
+
+std::atomic<SetScale> g_realEyeScale{nullptr};
+std::atomic<SetScale> g_realViewportScale{nullptr};
+std::atomic<SetScaleOfSelf> g_realAllTargetsScale{nullptr};
+std::atomic<bool> g_tried{false};
+std::atomic<int> g_toldScales{0};
+
+// One line when a game asks for another scale than 1 (a few at most, and only when the value changes: some games set it at every frame).
+void TellKept(const char* what, float asked) {
+    if (!gp::OtherScale(asked)) return;
+    static std::atomic<float> lastEye{1.0f}, lastViewport{1.0f}, lastAllTargets{1.0f};
+    std::atomic<float>& last = what[0] == 'e' ? lastEye : what[0] == 'r' ? lastViewport : lastAllTargets;
+    if (last.exchange(asked) == asked || g_toldScales.fetch_add(1) >= 8) return;
+    LOGI("Unity image scale: the game asked for %s %.3f; 1.0 was kept, so the chosen size is drawn", what, asked);
+}
+
+void EyeScale(float asked) {
+    TellKept("eyeTextureResolutionScale", asked);
+    if (SetScale real = g_realEyeScale.load()) real(1.0f);
+}
+
+void ViewportScale(float asked) {
+    TellKept("renderViewportScale", asked);
+    if (SetScale real = g_realViewportScale.load()) real(1.0f);
+}
+
+void AllTargetsScale(void* self, float asked) {
+    TellKept("scaleOfAllRenderTargets", asked);
+    if (SetScaleOfSelf real = g_realAllTargetsScale.load()) real(self, 1.0f);
+}
+
+// Puts the override in place, once per process, when the player chose a size; called when the game's instance is made (Unity has started its XR then, before any of the
+// game's own scripts ran).
+// The engine registers its internal calls under the short name, without the signature: adding under that name replaces the entry that is there, no new one is inserted
+// into a table the engine reads without a lock.
+std::string ShortName(const char* full) {
+    std::string name(full);
+    return name.substr(0, name.find('('));
+}
+
+// A game that called a setter before the override was in place has the engine's own pointer kept in a word of the generated code's data (each internal call is resolved once,
+// at its first call, and the pointer kept). Those words are found in the writable data of libil2cpp.so and given ours: only data is written, no code, and Unity is not called.
+// A reader sees the old pointer or the new one, both valid.
+struct Redirect {
+    uintptr_t from[3];
+    uintptr_t to[3];
+    int redirected[3];
+};
+
+int RedirectKeptPointers(const Il2CppMethodPointer real[3], const Il2CppMethodPointer ours[3], int counts[3]) {
+#ifndef GP_HAS_PHDR
+    (void)real; (void)ours;
+    counts[0] = counts[1] = counts[2] = 0;
+    return 0;
+#else
+    Redirect job{};
+    for (int i = 0; i < 3; i++) {
+        job.from[i] = reinterpret_cast<uintptr_t>(real[i]);
+        job.to[i] = reinterpret_cast<uintptr_t>(ours[i]);
+    }
+    dl_iterate_phdr(
+        [](dl_phdr_info* info, size_t, void* data) -> int {
+            if (!info->dlpi_name || !strstr(info->dlpi_name, "libil2cpp.so")) return 0;
+            Redirect* job = static_cast<Redirect*>(data);
+            for (int h = 0; h < info->dlpi_phnum; h++) {
+                const ElfW(Phdr)& header = info->dlpi_phdr[h];
+                if (header.p_type != PT_LOAD || !(header.p_flags & PF_W) || (header.p_flags & PF_X)) continue;
+                auto* words = reinterpret_cast<std::atomic<uintptr_t>*>(info->dlpi_addr + header.p_vaddr);
+                const size_t count = header.p_memsz / sizeof(uintptr_t);
+                for (size_t w = 0; w < count; w++) {
+                    const uintptr_t value = words[w].load(std::memory_order_relaxed);
+                    if (value == 0) continue;
+                    for (int i = 0; i < 3; i++) {
+                        if (job->from[i] != 0 && value == job->from[i] && words[w].compare_exchange_strong(const_cast<uintptr_t&>(value), job->to[i])) job->redirected[i]++;
+                    }
+                }
+            }
+            return 1;
+        },
+        &job);
+    for (int i = 0; i < 3; i++) counts[i] = job.redirected[i];
+    return counts[0] + counts[1] + counts[2];
+#endif
+}
+
+void Install() {
+    if (ChosenResolutionSide() <= 0 || g_tried.exchange(true)) return;
+    void* il2cpp = dlopen("libil2cpp.so", RTLD_NOLOAD | RTLD_LAZY);
+    if (!il2cpp) {
+        if (dlopen("libmonobdwgc-2.0.so", RTLD_NOLOAD | RTLD_LAZY) || dlopen("libmono.so", RTLD_NOLOAD | RTLD_LAZY)) {
+            LOGI("Unity image scale: this Unity game runs on Mono, its own scale cannot be overridden; it may draw another size than the chosen one");
+        } else {
+            LOGI("Unity image scale: no libil2cpp.so in the game, nothing to override");
+        }
+        return;
+    }
+    auto resolve = reinterpret_cast<ResolveIcall>(dlsym(il2cpp, "il2cpp_resolve_icall"));
+    auto add = reinterpret_cast<AddInternalCall>(dlsym(il2cpp, "il2cpp_add_internal_call"));
+    if (!resolve || !add) {
+        LOGI("Unity image scale: not overridden, libil2cpp.so has no il2cpp_resolve_icall or il2cpp_add_internal_call");
+        return;
+    }
+    // The engine's own functions first: without all of them in place nothing is replaced. A function that is not in a loaded library (the entry of a layer an earlier instance
+    // loaded and the loader unloaded) is not the engine's: it is not kept, and not called.
+    auto inLoadedLibrary = [](Il2CppMethodPointer function) -> Il2CppMethodPointer {
+        Dl_info where;
+        return function && dladdr(reinterpret_cast<void*>(function), &where) != 0 ? function : nullptr;
+    };
+    const Il2CppMethodPointer eye = inLoadedLibrary(resolve(kEyeScale));
+    const Il2CppMethodPointer viewport = inLoadedLibrary(resolve(kViewportScale));
+    const Il2CppMethodPointer allTargets = inLoadedLibrary(resolve(kAllTargetsScale));
+    if (!eye && !viewport && !allTargets) {
+        LOGI("Unity image scale: not overridden, the engine has none of the scale setters (another version of Unity)");
+        return;
+    }
+    std::string replaced;
+    if (eye) {
+        g_realEyeScale.store(reinterpret_cast<SetScale>(eye));
+        add(ShortName(kEyeScale).c_str(), reinterpret_cast<Il2CppMethodPointer>(EyeScale));
+        replaced += " eyeTextureResolutionScale";
+    }
+    if (viewport) {
+        g_realViewportScale.store(reinterpret_cast<SetScale>(viewport));
+        add(ShortName(kViewportScale).c_str(), reinterpret_cast<Il2CppMethodPointer>(ViewportScale));
+        replaced += " renderViewportScale";
+    }
+    if (allTargets) {
+        g_realAllTargetsScale.store(reinterpret_cast<SetScaleOfSelf>(allTargets));
+        add(ShortName(kAllTargetsScale).c_str(), reinterpret_cast<Il2CppMethodPointer>(AllTargetsScale));
+        replaced += " scaleOfAllRenderTargets";
+    }
+    LOGI("Unity image scale: override installed (IL2CPP), the game's own scale is kept at 1.0 for:%s", replaced.c_str());
+    const Il2CppMethodPointer real[3] = {eye, viewport, allTargets};
+    const Il2CppMethodPointer ours[3] = {reinterpret_cast<Il2CppMethodPointer>(EyeScale), reinterpret_cast<Il2CppMethodPointer>(ViewportScale),
+                                         reinterpret_cast<Il2CppMethodPointer>(AllTargetsScale)};
+    int counts[3] = {0, 0, 0};
+    const int total = RedirectKeptPointers(real, ours, counts);
+    LOGI("Unity image scale: %d cached call(s) redirected (eye %d, viewport %d, allTargets %d)", total, counts[0], counts[1], counts[2]);
+}
+
+}  // namespace unityscale
 
 XrResult XRAPI_CALL Layer_xrBeginSession(XrSession session, const XrSessionBeginInfo* info) {
     XrResult result = g_beginSession(session, info);
@@ -838,6 +1034,20 @@ XrResult XRAPI_CALL Layer_xrCreateSwapchain(XrSession session, const XrSwapchain
         info = &fixed;
     }
     XrResult result = g_createSwapchain(session, info, swapchain);
+    // A choice above the largest image the runtime announced may be refused by it: the swapchain is then asked for again at that largest size, so the game has an image.
+    XrSwapchainCreateInfo clamped;
+    const uint32_t runtimeMaxW = g_runtimeMaxWidth.load(), runtimeMaxH = g_runtimeMaxHeight.load();
+    if (XR_FAILED(result) && info && swapchain && runtimeMaxW > 0 && runtimeMaxH > 0 && info->arraySize <= 2 && (info->width > runtimeMaxW || info->height > runtimeMaxH)) {
+        clamped = *info;
+        clamped.width = info->width > runtimeMaxW ? runtimeMaxW : info->width;
+        clamped.height = info->height > runtimeMaxH ? runtimeMaxH : info->height;
+        const XrResult again = g_createSwapchain(session, &clamped, swapchain);
+        LOGI("xrCreateSwapchain refused size %ux%u (%d): asked again at the runtime's largest, %ux%u -> %d", info->width, info->height, (int)result, clamped.width, clamped.height, (int)again);
+        if (XR_SUCCEEDED(again)) {
+            result = again;
+            info = &clamped;
+        }
+    }
     // A runtime may refuse a usage the game asks for out of habit (Pico's: "contains invalid flags" for an input attachment, which Metro Awakening asks for), and the game is
     // then left with no image at all. Only after a refusal, the swapchain is asked for again with fewer usages: first without the input attachment, then also without the
     // copies and the unordered access. What the game really needs (color, depth, sampling) stays.
@@ -907,32 +1117,35 @@ XrResult XRAPI_CALL Layer_xrEnumerateViewConfigurationViews(XrInstance instance,
             if (first) LOGI("%s", line);
             if (views[i].recommendedImageRectWidth == 0) views[i].recommendedImageRectWidth = views[i].maxImageRectWidth;
             if (views[i].recommendedImageRectHeight == 0) views[i].recommendedImageRectHeight = views[i].maxImageRectHeight;
-            // The image size given to the game is the recommended one times the player's scale (the file xr_resolution_scale.txt for a test), never odd. The maximum the runtime
-            // announces is not held to: it accepted a swapchain of 3072 by 3072 in a game while announcing 2560, so only a margin of 4096 a side keeps a choice from asking for the impossible.
-            // The player's choice is an image size in pixels (the hook gives the width, and the height when GamePort knows the screen's); a test file gives a scale instead.
+            // The image size given to the game is the one the player chose, in pixels (the hook gives the width, and the height when GamePort knows the screen's), or for a test the
+            // recommended one times the scale of the file xr_resolution_scale.txt. The maximum the runtime announces is not held to: it accepted a swapchain of 3072 by 3072 in a game
+            // while announcing 2560, so only a margin of 4416 a side keeps a choice from asking for the impossible.
             const int chosenSide = ChosenResolutionSide(), chosenHeight = ChosenResolutionHeight();
-            const double scale = chosenSide > 0 ? 1.0 : ChosenResolutionScale();
             const uint32_t recW = views[i].recommendedImageRectWidth, recH = views[i].recommendedImageRectHeight;
-            uint32_t w = recW, h = recH;
-            if (chosenSide > 0 && recW > 0) {
-                w = std::max<uint32_t>(64, (uint32_t)chosenSide & ~1u);
-                h = chosenHeight > 0 ? (uint32_t)chosenHeight : (uint32_t)((double)recH * chosenSide / recW + 0.5);
-                h = std::min<uint32_t>(4096, std::max<uint32_t>(64, h & ~1u));
-            } else if (scale >= 0.1 && scale <= 8.0 && scale != 1.0) {
-                auto scaled = [scale](uint32_t recommended) {
-                    uint32_t value = (uint32_t)(recommended * scale + 0.5);
-                    if (value > 4096) value = 4096;
-                    return std::max<uint32_t>(64, value & ~1u);
-                };
-                w = scaled(recW);
-                h = scaled(recH);
-            }
-            if (w != recW || h != recH) {
+            const uint32_t maxW = views[i].maxImageRectWidth, maxH = views[i].maxImageRectHeight;
+            const bool chosen = chosenSide > 0 && recW > 0;
+            const gp::ImageSize given = chosen ? gp::GivenImageSize(chosenSide, chosenHeight, recW, recH) : gp::ScaledImageSize(ChosenResolutionScale(), recW, recH);
+            if (chosen) {
+                // The largest image is the choice as well (each side rounded up to a multiple of 4): an engine that multiplies the size by a density of its own and holds the
+                // result to the largest (Unreal) draws the chosen size, and no runtime's announced largest cuts the choice short.
+                const gp::ImageSize largest = gp::LargestImageForChoice(given);
+                views[i].maxImageRectWidth = largest.width;
+                views[i].maxImageRectHeight = largest.height;
+                g_givenWidth.store(given.width);
+                g_givenHeight.store(given.height);
+                g_runtimeMaxWidth.store(maxW);
+                g_runtimeMaxHeight.store(maxH);
                 static std::atomic<bool> told{false};
-                if (!told.exchange(true)) LOGI("the size given to the game is %ux%u instead of %ux%u (the player's choice or a test file)", w, h, recW, recH);
-                views[i].recommendedImageRectWidth = w;
-                views[i].recommendedImageRectHeight = h;
+                if (!told.exchange(true)) {
+                    LOGI("the size given to the game is %ux%u, the largest %ux%u (the player's choice); the runtime recommends %ux%u, the largest %ux%u", given.width, given.height,
+                         largest.width, largest.height, recW, recH, maxW, maxH);
+                }
+            } else if (given.width != recW || given.height != recH) {
+                static std::atomic<bool> told{false};
+                if (!told.exchange(true)) LOGI("the size given to the game is %ux%u instead of %ux%u (a test file)", given.width, given.height, recW, recH);
             }
+            views[i].recommendedImageRectWidth = given.width;
+            views[i].recommendedImageRectHeight = given.height;
         }
     }
     return result;
@@ -1025,6 +1238,7 @@ const char* PresentName(Present present) { return present == Present::Frame ? "f
 std::mutex g_namesMutex;
 std::unordered_map<XrPath, std::string> g_pathNames;
 XrPath g_emulatedSourcePath = XR_NULL_PATH;  // the profile the game knows and is told is active
+std::string g_toldName;                      // and its name, for the log and the report (g_mutex)
 std::unordered_map<std::string, XrPath> g_profileHandles;  // by profile name, the handle the game itself used for it (g_mutex)
 
 std::string PathText(XrInstance instance, XrPath path) {
@@ -1155,16 +1369,184 @@ void NoteActionAnswer(bool active) {
     }
 }
 
+// What each action of the game answered, kept for the report (see action_trace.h): written to xr_actions.txt about every 10 seconds, and when the instance goes. It only counts what the
+// runtime answered: nothing the game is told is changed.
+gp::ActionTrace g_actionTrace;
+std::atomic<int64_t> g_actionsWrittenMs{0};
+void (*g_writeActionsText)(const std::string&) = nullptr;  // test seam: where the text goes instead of the file, when set
+bool WriteFileAtomically(const std::string& path, const std::string& text);
+
+void WriteActionsText() {
+    const std::string text = g_actionTrace.Format();
+    if (g_writeActionsText) {
+        g_writeActionsText(text);
+        return;
+    }
+    const std::string folder = GamePortFolder();
+    if (!folder.empty()) WriteFileAtomically(folder + "xr_actions.txt", text);
+}
+
+// The tables in the order their bindings are written in the report: the table in use, then the device's own (set when the game attaches its actions, g_mutex).
+std::vector<std::string> g_tablesFirst;
+void (*g_writeTablesText)(const std::string&) = nullptr;  // test seams: where the texts go instead of the files, when set
+void (*g_writeUsageText)(const std::string&) = nullptr;
+
+// How an action is written in controller-usage.txt: its id in controller-tables.txt and its name ("a17|leftappmenu").
+std::string UsageLabel(uint64_t action) {
+    std::string id = g_tables.ActionId(action), name = g_tables.ActionName(action);
+    if (name.empty()) {
+        std::lock_guard<std::mutex> lock(g_actionNamesMutex);
+        auto known = g_actionNames.find(action);
+        if (known != g_actionNames.end()) name = gp::ReportField(known->second, 64);
+    }
+    return (id.empty() ? std::string("?") : id) + "|" + (name.empty() ? std::string("?") : name);
+}
+
+// Writes controller-usage (and controller-tables when they changed, or when [tablesToo]) for the hook, whole or not at all.
+void WriteControllerFiles(bool tablesToo) {
+    const std::string folder = GamePortFolder();
+    if (g_tablesDirty.exchange(false) || tablesToo) {
+        std::vector<std::string> first;
+        {
+            std::lock_guard<std::mutex> lock(g_mutex);
+            first = g_tablesFirst;
+        }
+        const std::string text = g_tables.Format(first);
+        if (g_writeTablesText) g_writeTablesText(text);
+        else if (!folder.empty()) WriteFileAtomically(folder + "xr_controller_tables.txt", text);
+    }
+    const std::string usage = g_usage.Format(UsageLabel);
+    if (g_writeUsageText) g_writeUsageText(usage);
+    else if (!folder.empty()) WriteFileAtomically(folder + "xr_controller_usage.txt", usage);
+}
+
+// One answer about an action: [value] for the old table (a stick by its larger axis), [x] and [y] for the new one.
+void NoteActionState(XrAction action, char kind, bool active, float value, float x, float y) {
+    g_actionTrace.Note((uint64_t)action, kind, active, value);
+    const int64_t now = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+    g_usage.Note((uint64_t)action, kind, active, x, y, now);
+    int64_t last = g_actionsWrittenMs.load();
+    if (last == 0) {
+        g_actionsWrittenMs.compare_exchange_strong(last, now);
+        return;
+    }
+    if (now - last >= 10000 && g_actionsWrittenMs.compare_exchange_strong(last, now)) {
+        WriteActionsText();
+        WriteControllerFiles(false);
+    }
+}
+
 XrResult XRAPI_CALL Layer_xrGetActionStateBoolean(XrSession session, const XrActionStateGetInfo* info, XrActionStateBoolean* state) {
     XrResult result = g_getActionBoolean(session, info, state);
-    if (XR_SUCCEEDED(result) && state) NoteActionAnswer(state->isActive == XR_TRUE);
+    if (XR_SUCCEEDED(result) && state) {
+        NoteActionAnswer(state->isActive == XR_TRUE);
+        if (info) {
+            const float value = state->currentState == XR_TRUE ? 1.0f : 0.0f;
+            NoteActionState(info->action, 'b', state->isActive == XR_TRUE, value, value, 0.0f);
+        }
+    }
     return result;
 }
 
 XrResult XRAPI_CALL Layer_xrGetActionStateFloat(XrSession session, const XrActionStateGetInfo* info, XrActionStateFloat* state) {
     XrResult result = g_getActionFloat(session, info, state);
-    if (XR_SUCCEEDED(result) && state) NoteActionAnswer(state->isActive == XR_TRUE);
+    if (XR_SUCCEEDED(result) && state) {
+        NoteActionAnswer(state->isActive == XR_TRUE);
+        if (info) NoteActionState(info->action, 'f', state->isActive == XR_TRUE, state->currentState, state->currentState, 0.0f);
+    }
     return result;
+}
+
+// Not counted among the answers of the silent check, which was written before this one existed (a stick alone does not say the controllers are heard): only kept for the report.
+XrResult XRAPI_CALL Layer_xrGetActionStateVector2f(XrSession session, const XrActionStateGetInfo* info, XrActionStateVector2f* state) {
+    XrResult result = g_getActionVector2(session, info, state);
+    if (XR_SUCCEEDED(result) && state && info) {
+        NoteActionState(info->action, 'v', state->isActive == XR_TRUE, std::max(std::fabs(state->currentState.x), std::fabs(state->currentState.y)), state->currentState.x,
+                        state->currentState.y);
+    }
+    return result;
+}
+
+// "left" or "right" (or the short form of another path) for a subaction path, kept once per path: a pose is asked for every frame.
+std::string HandOf(XrPath path) {
+    if (path == XR_NULL_PATH) return "";
+    static std::mutex mutex;
+    static std::unordered_map<XrPath, std::string> known;
+    {
+        std::lock_guard<std::mutex> lock(mutex);
+        auto found = known.find(path);
+        if (found != known.end()) return found->second;
+    }
+    const std::string text = gp::ReportPath(PathText(g_instance, path));
+    std::lock_guard<std::mutex> lock(mutex);
+    if (known.size() < 64) known[path] = text;
+    return text;
+}
+
+// The poses of the controllers, for the report: whether the game's pose actions are bound (active), and, through the spaces made from them (see Layer_xrLocateSpace),
+// whether the runtime gives them a place. Nothing is changed.
+PFN_xrGetActionStatePose g_getActionPose = nullptr;
+PFN_xrCreateActionSpace g_createActionSpace = nullptr;
+
+XrResult XRAPI_CALL Layer_xrGetActionStatePose(XrSession session, const XrActionStateGetInfo* info, XrActionStatePose* state) {
+    if (!g_getActionPose) return XR_ERROR_FUNCTION_UNSUPPORTED;
+    XrResult result = g_getActionPose(session, info, state);
+    if (XR_SUCCEEDED(result) && info && state) g_usage.NotePose((uint64_t)info->action, HandOf(info->subactionPath), state->isActive == XR_TRUE, NowMs());
+    return result;
+}
+
+XrResult XRAPI_CALL Layer_xrCreateActionSpace(XrSession session, const XrActionSpaceCreateInfo* info, XrSpace* space) {
+    if (!g_createActionSpace) return XR_ERROR_FUNCTION_UNSUPPORTED;
+    XrResult result = g_createActionSpace(session, info, space);
+    if (XR_SUCCEEDED(result) && info && space) g_usage.Space((uint64_t)*space, (uint64_t)info->action, HandOf(info->subactionPath));
+    return result;
+}
+
+// The controls the runtime really binds to each action of the game (xrEnumerateBoundSourcesForAction), read once the session has the focus and again when the runtime says
+// the controllers in use changed: the truth of what reaches the game on this device. At most 200 actions, a few times per run.
+PFN_xrEnumerateBoundSourcesForAction g_enumerateBoundSources = nullptr;
+std::atomic<bool> g_sourcesDue{false};
+std::atomic<int> g_sourcesPasses{0};
+
+void ReadBoundSources(XrSession session) {
+    if (!g_enumerateBoundSources || !g_sourcesDue.load() || !g_sourcesDue.exchange(false) || g_sourcesPasses.fetch_add(1) >= 12) return;
+    size_t read = 0;
+    for (uint64_t handle : g_tables.ActionHandles(200)) {
+        XrBoundSourcesForActionEnumerateInfo info{XR_TYPE_BOUND_SOURCES_FOR_ACTION_ENUMERATE_INFO};
+        info.action = reinterpret_cast<XrAction>(static_cast<uintptr_t>(handle));
+        uint32_t count = 0;
+        if (XR_FAILED(g_enumerateBoundSources(session, &info, 0, &count, nullptr))) continue;
+        std::vector<std::string> paths;
+        if (count > 0 && count <= 64) {
+            std::vector<XrPath> sources(count, XR_NULL_PATH);
+            uint32_t written = 0;
+            if (XR_SUCCEEDED(g_enumerateBoundSources(session, &info, count, &written, sources.data()))) {
+                for (uint32_t i = 0; i < written && i < count; i++) paths.push_back(gp::ReportPath(PathText(g_instance, sources[i])));
+            }
+        }
+        g_usage.Sources(handle, paths, count);
+        read++;
+    }
+    static std::atomic<int> logged{0};
+    if (logged.fetch_add(1) < 4) LOGI("controller profile: the controls bound to %zu actions of the game were read from the runtime", read);
+    WriteControllerFiles(false);
+}
+
+// The controllers the runtime has in use, read when it says they changed (a game is not obliged to ask), for the report.
+void NoteActiveProfiles(XrSession session) {
+    if (!g_getCurrentProfile || !g_stringToPath || session == XR_NULL_HANDLE) return;
+    std::string names[2];
+    const char* hands[2] = {"/user/hand/left", "/user/hand/right"};
+    for (int i = 0; i < 2; i++) {
+        XrPath hand = XR_NULL_PATH;
+        if (XR_FAILED(g_stringToPath(g_instance, hands[i], &hand))) continue;
+        XrInteractionProfileState state{XR_TYPE_INTERACTION_PROFILE_STATE};
+        if (XR_SUCCEEDED(g_getCurrentProfile(session, hand, &state)) && state.interactionProfile != XR_NULL_PATH) names[i] = gp::ReportField(PathText(g_instance, state.interactionProfile), 150);
+    }
+    g_usage.ActiveProfile(names[0], names[1], NowMs());
+    static std::atomic<int> logged{0};
+    if (logged.fetch_add(1) < 20) LOGI("controllers in use now: left %s, right %s", names[0].empty() ? "none" : names[0].c_str(), names[1].empty() ? "none" : names[1].c_str());
+    g_sourcesDue.store(true);
 }
 
 // Tells GamePort which family the game was translated from and which controls it uses, so the controller page is offered for this game; and which
@@ -1201,7 +1583,7 @@ bool EmulateFrom(XrInstance instance, const std::string& sourceProfile, const ch
     std::map<std::string, std::vector<std::string>> sharedMap;
     std::string tableText;  // where each control of the game went, for the log
 
-    struct Built { XrActionSuggestedBinding binding; bool crossHand; };
+    struct Built { XrActionSuggestedBinding binding; bool crossHand; std::string from; };
     auto build = [&](bool useOverrides) {
         std::vector<Built> built;
         dropped.clear();
@@ -1223,9 +1605,11 @@ bool EmulateFrom(XrInstance instance, const std::string& sourceProfile, const ch
         for (const XrActionSuggestedBinding& binding : given) {
             const std::string source = PathText(instance, binding.binding);
             std::vector<std::pair<std::string, bool>> mapped;  // the device's paths for this one, and whether each moves to the other hand
+            std::string from = gp::ReportPath(source);         // the game's control it comes from, for the report
             Control control;
             if (ParseInput(source, control)) {
                 const std::string key = control.hand + ":" + control.group;
+                from = key;
                 std::vector<std::string> targets;
                 if (control.group == "grip" || control.group == "aim") {
                     targets = {key};
@@ -1248,7 +1632,7 @@ bool EmulateFrom(XrInstance instance, const std::string& sourceProfile, const ch
                 any = true;
                 bool duplicate = false;
                 for (const auto& existing : built) if (existing.binding.action == binding.action && existing.binding.binding == mappedPath) duplicate = true;
-                if (!duplicate) built.push_back({{binding.action, mappedPath}, cross});
+                if (!duplicate) built.push_back({{binding.action, mappedPath}, cross, from});
             }
             if (!any && droppedCount++ < 24) dropped += " " + source;
         }
@@ -1271,6 +1655,29 @@ bool EmulateFrom(XrInstance instance, const std::string& sourceProfile, const ch
         remapped.suggestedBindings = bindings.data();
         // One action the runtime no longer knows is enough for it to refuse the whole table (-12): the others are given, as for the game's own profile.
         result = SuggestTolerant(instance, &remapped, g_family == Family::Pico ? kPicoProfiles[0] : "/interaction_profiles/oculus/touch_controller");
+        // What was bound on the device for each action, for the report of what each answered (the last table given is the one that counts).
+        if (XR_SUCCEEDED(result)) {
+            for (const auto& item : built) if (attempt != 1 || !item.crossHand) g_actionTrace.ClearDevice((uint64_t)item.binding.action);
+            for (const auto& item : built) if (attempt != 1 || !item.crossHand) g_actionTrace.Bind((uint64_t)item.binding.action, PathText(instance, item.binding.binding), true);
+            // And in the report's tables: where each control of the game went on the device, on which of the device's profiles.
+            const char* targetName = g_family == Family::Pico ? kPicoProfiles[0] : "/interaction_profiles/oculus/touch_controller";
+            g_tables.ClearDevice();
+            for (const auto& item : built) {
+                if (attempt != 1 || !item.crossHand) g_tables.Device((uint64_t)item.binding.action, PathText(instance, item.binding.binding), item.from, targetName);
+            }
+            g_tables.Target(targetName, std::to_string((int)result));
+            // A Pico's runtime makes active the profile of the controllers it has: a Neo 3's are not a Pico 4's. The same table is given for them too, so the game hears its
+            // controls whichever the device has; a runtime whose device has not those controllers only keeps the table unused.
+            if (g_family == Family::Pico && g_stringToPath) {
+                XrInteractionProfileSuggestedBinding other = remapped;
+                if (XR_SUCCEEDED(g_stringToPath(instance, kPicoProfiles[1], &other.interactionProfile))) {
+                    const XrResult also = SuggestTolerant(instance, &other, kPicoProfiles[1]);
+                    g_tables.Target(kPicoProfiles[1], std::to_string((int)also));
+                    LOGI("controller profile: the translated table is also given for %s: %d", kPicoProfiles[1], (int)also);
+                }
+            }
+            g_tablesDirty.store(true);
+        }
         LOGI("%s controls translated %s: %u binding(s) for the device (%u given, %d without an equivalent:%s) -> %d", sourceKind,
              attempt == 0 ? "with the overrides" : attempt == 1 ? "without moves between hands" : "with the defaults only",
              (unsigned)bindings.size(), (unsigned)given.size(), droppedCount, dropped.c_str(), (int)result);
@@ -1308,6 +1715,7 @@ bool EmulateFrom(XrInstance instance, const std::string& sourceProfile, const ch
             auto known = g_profileHandles.find(sourceProfile);
             if (known != g_profileHandles.end()) g_emulatedSourcePath = known->second;
             else g_stringToPath(instance, sourceProfile.c_str(), &g_emulatedSourcePath);
+            g_toldName = sourceProfile;
         }
         g_emulating.store(true);
         g_usedKind = sourceKind;
@@ -1349,6 +1757,7 @@ XrResult SuggestTolerant(XrInstance instance, const XrInteractionProfileSuggeste
             }
         }
         refused.push_back(name);
+        g_tables.Refused(profile ? profile : "", name);
     }
     // Nothing accepted alone, or nothing refused or mended: there is no other table to give than the one that was refused.
     if (accepted.empty() || (refused.empty() && mended == 0)) return whole;
@@ -1526,7 +1935,8 @@ const char* PresentedOutcome(Present present, Family family, bool native, bool v
 
 // A text that goes in a line of the report: no separator of the format, no control character, a sane length.
 bool ReportableProfile(const std::string& name) {
-    if (name.empty() || name.size() > 150) return false;
+    // A table whose profile could not be named ("?unnamed#1") is in the report's tables (xr_controller_tables.txt), not among the profiles the page offers.
+    if (name.empty() || name.size() > 150 || name[0] == '?') return false;
     for (unsigned char c : name) if (c < 0x21 || c > 0x7e || c == '|' || c == ':') return false;
     return true;
 }
@@ -1635,6 +2045,55 @@ void ReportProfiles(XrInstance instance) {
     WriteProfilesText(text);
 }
 
+// What became of each table of the game, and why, for the report (the "verdict" and "why" of controller-tables.txt), and the tables whose bindings are written first.
+// Decided from what EmulateCore did: it changes nothing.
+void RecordVerdicts() {
+    std::unordered_map<std::string, std::vector<XrActionSuggestedBinding>> stash;
+    {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        stash = g_stash;
+    }
+    std::string native;
+    for (const auto& [profile, bindings] : stash) {
+        if (IsNativeProfile(profile) && (native.empty() || bindings.size() > stash[native].size() || (bindings.size() == stash[native].size() && profile < native))) native = profile;
+    }
+    const bool translated = !g_usedKind.empty();
+    const std::string present = PresentName(static_cast<Present>(g_present.load()));
+    for (const auto& [profile, bindings] : stash) {
+        std::string verdict, why;
+        if (translated && profile == g_usedSource) {
+            verdict = "translated";
+            why = std::string("kind=") + g_usedKind + ",present=" + present + (g_preferFrame.load() ? ",player_asked_frame" : "") + (native.empty() ? ",no_table_of_this_device" : "");
+        } else if (IsNativeProfile(profile)) {
+            if (translated) {
+                verdict = "not_used";
+                why = "another_table_translated(" + g_usedSource + ")";
+            } else {
+                verdict = profile == native ? "native_used" : "native_offered";
+                why = profile == native ? "richest_of_this_device(" + std::to_string(bindings.size()) + ")" : "smaller_than(" + native + ")";
+            }
+        } else if (IsValveProfile(profile)) {
+            verdict = "not_used";
+            why = g_family == Family::Unknown ? "device_family_unknown" : !native.empty() ? "table_of_this_device_present" : "translation_refused_or_other_table_used";
+        } else if (!profile.empty() && profile[0] == '?') {
+            verdict = "not_used";
+            why = "profile_not_named";
+        } else {
+            verdict = "handed_to_runtime";
+            why = "controllers_of_another_device";
+        }
+        g_tables.Verdict(profile, verdict, why);
+        LogOnce("controller profile: decision " + profile + ": " + verdict + " (" + why + ")");
+    }
+    std::vector<std::string> first;
+    if (translated) first.push_back(g_usedSource);
+    if (!native.empty()) first.push_back(native);
+    {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        g_tablesFirst = first;
+    }
+}
+
 // Runs once the game has said everything it knows, right before it attaches its action sets, then reports what the game has and what was done.
 void EmulateIfNeeded(XrInstance instance) {
     g_usedKind.clear();
@@ -1642,6 +2101,8 @@ void EmulateIfNeeded(XrInstance instance) {
     g_defaultTouchFailed = false;
     EmulateCore(instance);
     ReportProfiles(instance);
+    RecordVerdicts();
+    WriteControllerFiles(true);
 }
 
 // The calls that end a session or an instance: logged, so that a report shows who closed what (the game by itself, or the runtime).
@@ -1664,18 +2125,164 @@ XrResult XRAPI_CALL Layer_xrDestroySession(XrSession session) {
     return g_destroySession(session);
 }
 
+// The names of profiles the game gave xrStringToPath and the runtime refused (g_namesMutex): when a table then comes without a name, the refused name is its witness.
+std::vector<std::string> g_refusedProfileNames;
+std::set<std::string> g_witnessesUsed;
+// The names the layer gives the tables whose profile it could not name ("?unnamed#1"), by the game's handle for it (g_namesMutex).
+std::unordered_map<XrPath, std::string> g_unnamedKeys;
+int g_unnamedCount = 0;
+
 XrResult XRAPI_CALL Layer_xrDestroyInstance(XrInstance instance) {
     LOGI("xrDestroyInstance");
+    WriteActionsText();
+    WriteControllerFiles(true);
+    // A game can destroy its instance and make another one in the same process (Unity stops and starts its XR subsystem): the next one starts from nothing.
+    g_actionTrace.Reset();
+    g_actionsWrittenMs.store(0);
+    g_tables.Reset();
+    g_usage.Reset();
+    g_sourcesPasses.store(0);
+    {
+        std::lock_guard<std::mutex> lock(g_namesMutex);
+        g_refusedProfileNames.clear();
+        g_witnessesUsed.clear();
+        g_unnamedKeys.clear();
+        g_unnamedCount = 0;
+    }
     return g_destroyInstance(instance);
+}
+
+// The game's action sets, for the report (their names and priorities): nothing is changed.
+XrResult XRAPI_CALL Layer_xrCreateActionSet(XrInstance instance, const XrActionSetCreateInfo* info, XrActionSet* actionSet) {
+    if (!g_createActionSet) return XR_ERROR_FUNCTION_UNSUPPORTED;
+    XrResult result = g_createActionSet(instance, info, actionSet);
+    if (XR_SUCCEEDED(result) && info && actionSet) {
+        g_tables.Set((uint64_t)*actionSet, info->actionSetName, info->localizedActionSetName, info->priority);
+        g_tablesDirty.store(true);
+    }
+    return result;
 }
 
 XrResult XRAPI_CALL Layer_xrCreateAction(XrActionSet actionSet, const XrActionCreateInfo* createInfo, XrAction* action) {
     XrResult result = g_createAction ? g_createAction(actionSet, createInfo, action) : XR_ERROR_FUNCTION_UNSUPPORTED;
     if (XR_SUCCEEDED(result) && createInfo && action) {
-        std::lock_guard<std::mutex> lock(g_actionNamesMutex);
-        if (g_actionNames.size() < 2000) g_actionNames[(uint64_t)*action] = createInfo->actionName;
+        {
+            std::lock_guard<std::mutex> lock(g_actionNamesMutex);
+            if (g_actionNames.size() < 2000) g_actionNames[(uint64_t)*action] = createInfo->actionName;
+        }
+        g_actionTrace.Register((uint64_t)*action, createInfo->actionName);
+        // Its type, its hands and its own words, for the report's tables.
+        std::vector<std::string> hands;
+        for (uint32_t i = 0; createInfo->subactionPaths && i < createInfo->countSubactionPaths && i < 8; i++) hands.push_back(PathText(g_instance, createInfo->subactionPaths[i]));
+        g_tables.Action((uint64_t)*action, (uint64_t)actionSet, (int)createInfo->actionType, createInfo->actionName, createInfo->localizedActionName, hands);
+        g_tablesDirty.store(true);
     }
     return result;
+}
+
+// The name of a profile and where it came from: "runtime" when the runtime gives it back, "layer" when only the layer kept the game's own text for it.
+std::string ProfileNameOf(XrInstance instance, XrPath path, std::string& source) {
+    char text[XR_MAX_PATH_LENGTH] = {0};
+    uint32_t written = 0;
+    if (g_pathToString && path != XR_NULL_PATH) g_pathToString(instance, path, sizeof(text), &written, text);
+    text[sizeof(text) - 1] = 0;
+    if (text[0] != 0) {
+        source = "runtime";
+        return text;
+    }
+    if (path != XR_NULL_PATH) {
+        std::lock_guard<std::mutex> lock(g_namesMutex);
+        auto known = g_pathNames.find(path);
+        if (known != g_pathNames.end()) {
+            source = "layer";
+            return known->second;
+        }
+    }
+    source = "none";
+    return "";
+}
+
+// A list of paths for the report: short, joined by commas, at most twelve.
+std::string JoinPaths(const std::vector<std::string>& paths) {
+    std::string out;
+    for (size_t i = 0; i < paths.size() && i < 12; i++) out += (out.empty() ? "" : ",") + gp::ReportPath(paths[i]);
+    if (paths.size() > 12) out += ",+" + std::to_string(paths.size() - 12);
+    return out;
+}
+
+// The thresholds a game gives with a table (XR_VALVE_analog_threshold, XR_EXT_dpad_binding), for the report. Only read: the chain is passed on as it is.
+void RecordThresholds(XrInstance instance, const std::string& key, const XrInteractionProfileSuggestedBinding* suggested) {
+    const XrBaseInStructure* node = reinterpret_cast<const XrBaseInStructure*>(suggested->next);
+    for (int depth = 0; node && depth < 16; depth++, node = node->next) {
+        char text[160];
+        if (node->type == XR_TYPE_INTERACTION_PROFILE_ANALOG_THRESHOLD_VALVE) {
+            const auto* t = reinterpret_cast<const XrInteractionProfileAnalogThresholdVALVE*>(node);
+            snprintf(text, sizeof(text), "on=%.2f|off=%.2f|src=XR_VALVE_analog_threshold", (double)t->onThreshold, (double)t->offThreshold);
+            g_tables.Threshold(key, (uint64_t)t->action, PathText(instance, t->binding), text);
+        } else if (node->type == XR_TYPE_INTERACTION_PROFILE_DPAD_BINDING_EXT) {
+            const auto* d = reinterpret_cast<const XrInteractionProfileDpadBindingEXT*>(node);
+            snprintf(text, sizeof(text), "force=%.2f|released=%.2f|center=%.2f|wedge=%.2f|sticky=%d|src=XR_EXT_dpad_binding", (double)d->forceThreshold,
+                     (double)d->forceThresholdReleased, (double)d->centerRegion, (double)d->wedgeAngle, d->isSticky == XR_TRUE ? 1 : 0);
+            g_tables.Threshold(key, 0, PathText(instance, d->binding), text);
+        }
+    }
+}
+
+// The name the layer keeps a table under when the runtime does not give its profile's name back (see Layer_xrSuggestInteractionProfileBindings), with the evidence.
+std::string NameUnnamedTable(XrInstance instance, const XrInteractionProfileSuggestedBinding* suggested, const std::vector<std::string>& paths,
+                             gp::ControllerTables::Evidence& evidence) {
+    const gp::ProfileGuess guess = gp::IdentifyProfile(paths);
+    std::string witness;
+    {
+        std::lock_guard<std::mutex> lock(g_namesMutex);
+        std::vector<std::string> unused;
+        for (const std::string& name : g_refusedProfileNames) if (!g_witnessesUsed.count(name)) unused.push_back(name);
+        if (unused.size() == 1) witness = unused.front();
+    }
+    const bool frameByWitness = !witness.empty() && IsValveProfile(witness);
+    const bool frame = frameByWitness || guess.profile == gp::kFrameProfileName;
+    evidence.confidence = frameByWitness ? "witness" : gp::ConfidenceName(guess.confidence);
+    evidence.proof = JoinPaths(guess.proof);
+    evidence.counter = JoinPaths(guess.counter);
+    evidence.unexplained = JoinPaths(guess.unexplained);
+    for (size_t i = 0; i < guess.alternatives.size(); i++) evidence.alternatives += (i ? "," : "") + guess.alternatives[i];
+    evidence.witness = std::string(suggested->interactionProfile == XR_NULL_PATH ? "handle=null" : "") +
+                       (witness.empty() ? "" : std::string(suggested->interactionProfile == XR_NULL_PATH ? "," : "") + "refused_name=" + witness);
+    std::string key;
+    if (frame) {
+        key = frameByWitness ? witness : gp::kFrameProfileName;
+        evidence.source = frameByWitness ? "witness" : "deduced";
+        if (frameByWitness) {
+            LOGI("a profile without a name: the game named it %s, which the runtime refused: taken for it", key.c_str());
+        } else {
+            LOGI("a profile without a name binds controls only the Steam Frame's controllers have: taken for %s (deduced, confidence %s, from %s)", key.c_str(),
+                 evidence.confidence.c_str(), evidence.proof.c_str());
+        }
+    } else if (!witness.empty() && !IsNativeProfile(witness)) {
+        key = witness;
+        evidence.source = "witness";
+        LOGI("a profile without a name: the game named it %s, which the runtime refused: kept under that name", key.c_str());
+    } else {
+        std::lock_guard<std::mutex> lock(g_namesMutex);
+        auto known = suggested->interactionProfile == XR_NULL_PATH ? g_unnamedKeys.end() : g_unnamedKeys.find(suggested->interactionProfile);
+        if (known != g_unnamedKeys.end()) {
+            key = known->second;
+        } else {
+            key = "?unnamed#" + std::to_string(std::min(++g_unnamedCount, 99));
+            if (suggested->interactionProfile != XR_NULL_PATH && g_unnamedKeys.size() < 64) g_unnamedKeys[suggested->interactionProfile] = key;
+        }
+        evidence.source = "none";
+    }
+    if (!witness.empty() && key == witness) {
+        std::lock_guard<std::mutex> lock(g_namesMutex);
+        g_witnessesUsed.insert(witness);
+    }
+    if (!frame && key[0] == '?') {
+        LOGI("a profile without a name, kept as %s: not taken for any profile (%s)%s%s", key.c_str(), evidence.confidence.c_str(),
+             evidence.alternatives.empty() ? "" : "; it fits ", evidence.alternatives.c_str());
+    }
+    (void)instance;
+    return key;
 }
 
 XrResult XRAPI_CALL Layer_xrSuggestInteractionProfileBindings(XrInstance instance, const XrInteractionProfileSuggestedBinding* suggested) {
@@ -1684,20 +2291,26 @@ XrResult XRAPI_CALL Layer_xrSuggestInteractionProfileBindings(XrInstance instanc
     std::string profile;
     size_t actions = 0;
     if (suggested && g_pathToString) {
-        profile = PathText(instance, suggested->interactionProfile);
-        // A runtime that does not know a profile may not give its name back (Unreal games ask for the Steam Frame's that way): its controls tell.
-        if (profile.empty()) {
-            for (uint32_t i = 0; i < suggested->countSuggestedBindings; i++) {
-                if (gp::IsFrameControlPath(PathText(instance, suggested->suggestedBindings[i].binding))) {
-                    profile = "/interaction_profiles/valve/frame_controller_valve";
-                    LOGI("a profile without a name binds controls only the Steam Frame's controllers have: taken for %s", profile.c_str());
-                    break;
-                }
-            }
-        }
+        gp::ControllerTables::Evidence evidence;
+        profile = ProfileNameOf(instance, suggested->interactionProfile, evidence.source);
+        std::vector<std::string> paths;
+        std::vector<std::pair<uint64_t, std::string>> bound;
         std::set<XrAction> distinct;
-        for (uint32_t i = 0; i < suggested->countSuggestedBindings; i++) distinct.insert(suggested->suggestedBindings[i].action);
+        for (uint32_t i = 0; suggested->suggestedBindings && i < suggested->countSuggestedBindings; i++) {
+            const std::string path = PathText(instance, suggested->suggestedBindings[i].binding);
+            distinct.insert(suggested->suggestedBindings[i].action);
+            // What the game bound each action to, for the report of what each answered.
+            g_actionTrace.Bind((uint64_t)suggested->suggestedBindings[i].action, path, false);
+            if (paths.size() < 4000) paths.push_back(path);
+            bound.push_back({(uint64_t)suggested->suggestedBindings[i].action, path});
+        }
         actions = distinct.size();
+        // A runtime that does not know a profile may not give its name back (Unreal games ask for the Steam Frame's that way): the name the game tried, or its
+        // controls, tell. What tells is kept for the report; a table nothing names is kept under a name of its own ("?unnamed#1"), never under another's.
+        if (profile.empty()) profile = NameUnnamedTable(instance, suggested, paths, evidence);
+        g_tables.Profile(profile, evidence, bound);
+        RecordThresholds(instance, profile, suggested);
+        g_tablesDirty.store(true);
         std::lock_guard<std::mutex> lock(g_mutex);
         g_stash[profile].assign(suggested->suggestedBindings, suggested->suggestedBindings + suggested->countSuggestedBindings);
         g_profileHandles[profile] = suggested->interactionProfile;
@@ -1706,6 +2319,7 @@ XrResult XRAPI_CALL Layer_xrSuggestInteractionProfileBindings(XrInstance instanc
     // if it has the Steam Frame's, these are then given to the runtime on the device's profile, which is the only one it knows, so it is the one in use.
     if (suggested && g_preferFrame.load() && !profile.empty() && IsNativeProfile(profile)) {
         LOGI("xrSuggestInteractionProfileBindings(%s, %u bindings, %zu actions) -> kept back", profile.c_str(), suggested->countSuggestedBindings, actions);
+        g_tables.Answer(profile, "kept_back");
         return XR_SUCCESS;
     }
     // Pico's runtime does not answer "path unsupported" for the Steam Frame's profile, which it does not know: it crashes inside itself (a null name copied) at the
@@ -1714,6 +2328,7 @@ XrResult XRAPI_CALL Layer_xrSuggestInteractionProfileBindings(XrInstance instanc
     if (suggested && g_family == Family::Pico && IsValveProfile(profile)) {
         LOGI("xrSuggestInteractionProfileBindings(%s, %u bindings, %zu actions) -> kept for the translation: this runtime does not know that profile", profile.c_str(),
              suggested->countSuggestedBindings, actions);
+        g_tables.Answer(profile, "kept");
         return XR_SUCCESS;
     }
     if (suggested) {
@@ -1725,6 +2340,7 @@ XrResult XRAPI_CALL Layer_xrSuggestInteractionProfileBindings(XrInstance instanc
     if (suggested) {
         LOGI("xrSuggestInteractionProfileBindings(%s, %u bindings, %zu actions) -> %d", profile.empty() ? "<unnamed profile>" : profile.c_str(),
              suggested->countSuggestedBindings, actions, (int)result);
+        g_tables.Answer(profile, std::to_string((int)result));
     }
     // A profile the device does not have is not an error worth failing the game over: it may be translated later.
     if (result == XR_ERROR_PATH_UNSUPPORTED && g_family != Family::Unknown && !IsNativeProfile(profile)) return XR_SUCCESS;
@@ -1735,6 +2351,19 @@ XrResult XRAPI_CALL Layer_xrSuggestInteractionProfileBindings(XrInstance instanc
 XrResult XRAPI_CALL Layer_xrStringToPath(XrInstance instance, const char* pathString, XrPath* path) {
     if (!g_stringToPath) return XR_ERROR_HANDLE_INVALID;
     XrResult result = g_stringToPath(instance, pathString, path);
+    // A name the runtime refuses is kept too: a table that then comes without a name is told by it (see NameUnnamedTable).
+    if (XR_FAILED(result) && pathString && strncmp(pathString, "/interaction_profiles/", 22) == 0) {
+        bool told = false;
+        {
+            std::lock_guard<std::mutex> lock(g_namesMutex);
+            const std::string name = gp::ReportField(pathString, 150);
+            if (g_refusedProfileNames.size() < 16 && std::find(g_refusedProfileNames.begin(), g_refusedProfileNames.end(), name) == g_refusedProfileNames.end()) {
+                g_refusedProfileNames.push_back(name);
+                told = true;
+            }
+        }
+        if (told) LOGI("the runtime refused the game's name of a profile, %s: %d", pathString, (int)result);
+    }
     if (XR_SUCCEEDED(result) && pathString && path && strncmp(pathString, "/interaction_profiles/", 22) == 0) {
         std::lock_guard<std::mutex> lock(g_namesMutex);
         g_pathNames[*path] = pathString;
@@ -1756,10 +2385,13 @@ XrResult XRAPI_CALL Layer_xrPollEvent(XrInstance instance, XrEventDataBuffer* da
     if (result == XR_SUCCESS && data && data->type == XR_TYPE_EVENT_DATA_SESSION_STATE_CHANGED) {
         const auto* change = reinterpret_cast<const XrEventDataSessionStateChanged*>(data);
         LOGI("session state -> %d (1 idle, 2 ready, 3 synchronized, 4 visible, 5 focused, 6 stopping, 7 loss pending, 8 exiting)", (int)change->state);
+        // With the focus, the controls the runtime binds to the game's actions can be read (see ReadBoundSources).
+        if (change->state == XR_SESSION_STATE_FOCUSED) g_sourcesDue.store(true);
     } else if (result == XR_SUCCESS && data && data->type == XR_TYPE_EVENT_DATA_INSTANCE_LOSS_PENDING) {
         LOGI("the runtime announces that the instance will be lost");
     } else if (result == XR_SUCCESS && data && data->type == XR_TYPE_EVENT_DATA_INTERACTION_PROFILE_CHANGED) {
         LOGI("the runtime announces a change of the interaction profile in use");
+        NoteActiveProfiles(reinterpret_cast<const XrEventDataInteractionProfileChanged*>(data)->session);
     }
     if (result == XR_SUCCESS && data && data->type == XR_TYPE_EVENT_DATA_REFERENCE_SPACE_CHANGE_PENDING) {
         const auto* change = reinterpret_cast<const XrEventDataReferenceSpaceChangePending*>(data);
@@ -1872,7 +2504,11 @@ XrResult XRAPI_CALL Layer_xrAttachSessionActionSets(XrSession session, const XrS
 }
 
 XrResult XRAPI_CALL Layer_xrSyncActions(XrSession session, const XrActionsSyncInfo* info) {
-    if (!g_recReady.load() || !info) return g_syncActions(session, info);
+    if (!g_recReady.load() || !info) {
+        const XrResult result = g_syncActions(session, info);
+        if (result == XR_SUCCESS) ReadBoundSources(session);
+        return result;
+    }
     std::vector<XrActiveActionSet> sets(info->activeActionSets, info->activeActionSets + info->countActiveActionSets);
     sets.push_back(XrActiveActionSet{g_recSet, XR_NULL_PATH});
     XrActionsSyncInfo more = *info;
@@ -1918,9 +2554,21 @@ XrResult XRAPI_CALL Layer_xrGetCurrentInteractionProfile(XrSession session, XrPa
         const std::string actual = PathText(g_instance, state->interactionProfile);
         const bool replaced = IsNativeProfile(actual);
         if (replaced) state->interactionProfile = g_emulatedSourcePath;
-        if (log) LOGI("the game asks which controllers are in use (%s): the runtime says %s, the game is told %s", PathText(g_instance, userPath).c_str(), actual.c_str(), replaced ? "the Steam Frame's" : "the same");
+        // What the game is told, by its name: the table really served (the Steam Frame's, the Touch's), or no profile when the game's own handle for it was null.
+        std::string told;
+        if (replaced) {
+            std::lock_guard<std::mutex> lock(g_mutex);
+            told = g_emulatedSourcePath == XR_NULL_PATH ? std::string("no profile (the game's own handle for its table is null)") : g_toldName.empty() ? std::string("its own table's profile") : g_toldName;
+        } else {
+            told = "the same";
+        }
+        if (log) LOGI("the game asks which controllers are in use (%s): the runtime says %s, the game is told %s", PathText(g_instance, userPath).c_str(), actual.c_str(), told.c_str());
+        if (log) g_tables.Active(gp::ReportPath(PathText(g_instance, userPath)), actual, told);
     } else if (log && state) {
         LOGI("the game asks which controllers are in use (%s): %s", PathText(g_instance, userPath).c_str(), g_emulating.load() ? "no profile yet" : "left as the runtime says");
+        if (XR_SUCCEEDED(result) && state->interactionProfile != XR_NULL_PATH) {
+            g_tables.Active(gp::ReportPath(PathText(g_instance, userPath)), PathText(g_instance, state->interactionProfile), "the same");
+        }
     }
     return result;
 }
@@ -1928,6 +2576,7 @@ XrResult XRAPI_CALL Layer_xrGetCurrentInteractionProfile(XrSession session, XrPa
 // A vibration the game asks for, at the strength the player chose for this game. Only the amplitude of a plain vibration changes; any other kind of haptic goes through as it is.
 XrResult XRAPI_CALL Layer_xrApplyHapticFeedback(XrSession session, const XrHapticActionInfo* actionInfo, const XrHapticBaseHeader* haptic) {
     if (!g_applyHaptic) return XR_ERROR_FUNCTION_UNSUPPORTED;
+    if (actionInfo) g_usage.Haptic((uint64_t)actionInfo->action);
     const int percent = g_hapticPercent.load();
     if (percent == 100 || !haptic || haptic->type != XR_TYPE_HAPTIC_VIBRATION) return g_applyHaptic(session, actionInfo, haptic);
     XrHapticVibration scaled = *reinterpret_cast<const XrHapticVibration*>(haptic);
@@ -2048,6 +2697,9 @@ XrResult XRAPI_CALL Layer_xrGetInstanceProcAddr(XrInstance instance, const char*
         {"xrSyncActions", reinterpret_cast<PFN_xrVoidFunction>(Layer_xrSyncActions)},
         {"xrSuggestInteractionProfileBindings", reinterpret_cast<PFN_xrVoidFunction>(Layer_xrSuggestInteractionProfileBindings)},
         {"xrCreateAction", reinterpret_cast<PFN_xrVoidFunction>(Layer_xrCreateAction)},
+        {"xrCreateActionSet", reinterpret_cast<PFN_xrVoidFunction>(Layer_xrCreateActionSet)},
+        {"xrCreateActionSpace", reinterpret_cast<PFN_xrVoidFunction>(Layer_xrCreateActionSpace)},
+        {"xrGetActionStatePose", reinterpret_cast<PFN_xrVoidFunction>(Layer_xrGetActionStatePose)},
         {"xrEndSession", reinterpret_cast<PFN_xrVoidFunction>(Layer_xrEndSession)},
         {"xrRequestExitSession", reinterpret_cast<PFN_xrVoidFunction>(Layer_xrRequestExitSession)},
         {"xrDestroySession", reinterpret_cast<PFN_xrVoidFunction>(Layer_xrDestroySession)},
@@ -2056,6 +2708,7 @@ XrResult XRAPI_CALL Layer_xrGetInstanceProcAddr(XrInstance instance, const char*
         {"xrStringToPath", reinterpret_cast<PFN_xrVoidFunction>(Layer_xrStringToPath)},
         {"xrGetActionStateBoolean", reinterpret_cast<PFN_xrVoidFunction>(Layer_xrGetActionStateBoolean)},
         {"xrGetActionStateFloat", reinterpret_cast<PFN_xrVoidFunction>(Layer_xrGetActionStateFloat)},
+        {"xrGetActionStateVector2f", reinterpret_cast<PFN_xrVoidFunction>(Layer_xrGetActionStateVector2f)},
         {"xrApplyHapticFeedback", reinterpret_cast<PFN_xrVoidFunction>(Layer_xrApplyHapticFeedback)},
     };
     if (name) {
@@ -2308,8 +2961,15 @@ XrResult XRAPI_CALL Layer_xrCreateApiLayerInstance(const XrInstanceCreateInfo* i
     Load("xrCreateActionSet", g_createActionSet);
     Load("xrGetActionStateVector2f", g_getActionVector2);
     Load("xrSyncActions", g_syncActions);
+    Load("xrGetActionStatePose", g_getActionPose);
+    Load("xrCreateActionSpace", g_createActionSpace);
+    Load("xrEnumerateBoundSourcesForAction", g_enumerateBoundSources);
     // A new run starts without the mark of the last one.
     remove((GamePortFolder() + "xr_silent.txt").c_str());
+    // And without the answers of the last one: a hook that reads the file before this run wrote its own must not take the old table for this run's.
+    remove((GamePortFolder() + "xr_actions.txt").c_str());
+    remove((GamePortFolder() + "xr_controller_tables.txt").c_str());
+    remove((GamePortFolder() + "xr_controller_usage.txt").c_str());
     Load("xrGetInstanceProperties", g_getInstanceProperties);
     Load("xrGetSystemProperties", g_getSystemProperties);
     Load("xrCreateVulkanDeviceKHR", g_createVulkanDevice);
@@ -2374,6 +3034,8 @@ XrResult XRAPI_CALL Layer_xrCreateApiLayerInstance(const XrInstanceCreateInfo* i
     const char* eye = getenv("GAMEPORT_XR_EYE_CM");
     g_seated = seated && strcmp(seated, "1") == 0 && eye && atoi(eye) > 0;
     g_targetEyeMeters = g_seated ? atoi(eye) / 100.0f : 0.0f;
+    // The player chose an image size: a Unity game's own scale is kept at 1, so that size is the one drawn.
+    unityscale::Install();
     LOGI("GamePort OpenXR layer active; seated mode %s (target eye height %.2f m); extensions the game asked for:", g_seated ? "on" : "off", g_targetEyeMeters);
     for (uint32_t i = 0; info && i < info->enabledExtensionCount; i++) LOGI("  %s", info->enabledExtensionNames[i]);
     return result;

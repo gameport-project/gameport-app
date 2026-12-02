@@ -53,6 +53,8 @@ class GameSettingsStore @Inject constructor(
         ovrPluginStandIn = prefs.getBoolean("ovrplugin_stand_in_$appId", true),
         passthrough = passthroughOf(appId),
         packageName = packageNameOf(appId),
+        picoDisguise = prefs.getBoolean("pico_disguise_$appId", false),
+        allFilesAccess = prefs.getBoolean("all_files_$appId", false),
         launchArguments = if (prefs.contains("launchargs_$appId")) prefs.getStringSet("launchargs_$appId", emptySet()).orEmpty().toSet() else null,
         channel = prefs.getString("channel_$appId", null)?.takeIf { it.isNotBlank() },
     )
@@ -64,7 +66,10 @@ class GameSettingsStore @Inject constructor(
      * recommends to a game, which the platform keeps in a system setting ("1920*1920") or knows for the model. Null for what the device does not say.
      */
     fun eyeSides(platform: app.gameport.core.model.vr.VrPlatform?): EyeSides {
-        val mode = (appContext.getSystemService(Context.DISPLAY_SERVICE) as? android.hardware.display.DisplayManager)?.getDisplay(android.view.Display.DEFAULT_DISPLAY)?.mode
+        // The screen's own size is its largest mode, not the one active at this moment: a Quest switches to a smaller mode (2752 by 1472 for both eyes) while it runs things, which would make
+        // 100 % smaller than what the runtime gives a game by default.
+        val display = (appContext.getSystemService(Context.DISPLAY_SERVICE) as? android.hardware.display.DisplayManager)?.getDisplay(android.view.Display.DEFAULT_DISPLAY)
+        val mode = runCatching { display?.supportedModes?.maxByOrNull { it.physicalWidth.toLong() * it.physicalHeight } }.getOrNull() ?: display?.mode
         // The screen holds both eyes side by side: one eye is half of its width when that is about twice its height.
         val screen = mode?.let {
             if (it.physicalWidth >= it.physicalHeight * 1.8) (it.physicalWidth / 2) to it.physicalHeight else it.physicalWidth to it.physicalHeight
@@ -139,6 +144,36 @@ class GameSettingsStore @Inject constructor(
         changes.value += 1
     }
 
+    /** The player asked for the shader caches of this game to be put aside: the game does it when it starts (see the hook's GraphicsCache), then [graphicsCacheCleared] is called. */
+    fun requestGraphicsCacheClear(appId: Int) {
+        prefs.edit().putBoolean("clear_graphics_cache_$appId", true).apply()
+    }
+
+    /**
+     * A size was chosen with an earlier version and the page has not told since what changed: before, a Unity game could draw a larger image than the one chosen, and now the size
+     * chosen is the size drawn. Games with the default have nothing to tell.
+     */
+    fun resolutionChosenBeforeFix(appId: Int): Boolean = prefs.contains("perf_res_screen_$appId") && !prefs.getBoolean("perf_res_seen_$appId", false)
+
+    fun resolutionNoticeSeen(appId: Int) {
+        prefs.edit().putBoolean("perf_res_seen_$appId", true).remove("perf_res_from_$appId").apply()
+    }
+
+    /** The size this game was set to by the carry-over (see PerformanceTuning.carriedOver) came from this choice; null when it was not carried over. */
+    fun resolutionCarriedFrom(appId: Int): Int? = if (prefs.contains("perf_res_from_$appId")) prefs.getInt("perf_res_from_$appId", 0) else null
+
+    /** Puts the choice of a game right by what it really drew with the version before: the card of its page says so once. */
+    fun carryResolutionOver(appId: Int, from: Int, to: Int) {
+        prefs.edit().putInt("perf_res_screen_$appId", to).putInt("perf_res_from_$appId", from).putBoolean("perf_res_seen_$appId", false).putLong("perf_changed_$appId", System.currentTimeMillis()).apply()
+        changes.value += 1
+    }
+
+    fun graphicsCacheClearRequested(appId: Int): Boolean = prefs.getBoolean("clear_graphics_cache_$appId", false)
+
+    fun graphicsCacheCleared(appId: Int) {
+        prefs.edit().remove("clear_graphics_cache_$appId").apply()
+    }
+
     fun setStageFallback(appId: Int, fallback: Boolean) {
         if (prefs.getBoolean("stagefallback_$appId", false) == fallback) return
         // A new situation (the layer adapted the game again, or no longer does) is news again: what the player had seen is forgotten.
@@ -181,7 +216,10 @@ class GameSettingsStore @Inject constructor(
         // The game's own strength is the absence of a choice.
         if (settings.hapticsPercent == app.gameport.core.model.HapticsStrength.NORMAL) editor.remove("haptics_$appId") else editor.putInt("haptics_$appId", settings.hapticsPercent)
         // What leaves the graphics as they are is the absence of a choice.
-        if (settings.resolutionPercent == app.gameport.core.model.PerformanceTuning.DEFAULT_RESOLUTION) editor.remove("perf_res_screen_$appId") else editor.putInt("perf_res_screen_$appId", settings.resolutionPercent)
+        if (settings.resolutionPercent == app.gameport.core.model.PerformanceTuning.DEFAULT_RESOLUTION) editor.remove("perf_res_screen_$appId").remove("perf_res_seen_$appId")
+        else editor.putInt("perf_res_screen_$appId", settings.resolutionPercent)
+        // A size the player has just chosen is chosen with what the page tells now: no earlier-version note for it.
+        if (before.resolutionPercent != settings.resolutionPercent && settings.resolutionPercent != app.gameport.core.model.PerformanceTuning.DEFAULT_RESOLUTION) editor.putBoolean("perf_res_seen_$appId", true)
         if (settings.refreshRate == 0) editor.remove("perf_refresh_$appId") else editor.putInt("perf_refresh_$appId", settings.refreshRate)
         if (settings.cpuLevel == -1) editor.remove("perf_cpu_$appId") else editor.putInt("perf_cpu_$appId", settings.cpuLevel)
         if (settings.gpuLevel == -1) editor.remove("perf_gpu_$appId") else editor.putInt("perf_gpu_$appId", settings.gpuLevel)
@@ -202,6 +240,9 @@ class GameSettingsStore @Inject constructor(
             PackageNameMode.ON -> editor.putString("package_name_$appId", "on")
             PackageNameMode.OFF -> editor.putString("package_name_$appId", "off")
         }
+        // Off is the absence of a choice: only a yes is written.
+        if (settings.picoDisguise) editor.putBoolean("pico_disguise_$appId", true) else editor.remove("pico_disguise_$appId")
+        if (settings.allFilesAccess) editor.putBoolean("all_files_$appId", true) else editor.remove("all_files_$appId")
         // The normal channel is the absence of a choice.
         settings.channel?.let { editor.putString("channel_$appId", it) } ?: editor.remove("channel_$appId")
         if (height == null) editor.remove("height_$appId") else editor.putInt("height_$appId", height.coerceIn(PlayerDefaults.HEIGHT_RANGE_CM))

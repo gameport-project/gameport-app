@@ -75,6 +75,33 @@ class GamePerformanceViewModel @Inject constructor(
 
     fun onPatchAgain() = installer.repatch(appId)
 
+    init {
+        // The page can be the first to see a game after the update: the choice is put right here too, by what the game really drew with the version before.
+        val packageName = installer.installedPackage(appId)
+        val current = settings.get(appId).resolutionPercent
+        if (packageName != null && settings.resolutionChosenBeforeFix(appId)) {
+            app.gameport.core.model.PerformanceTuning.carriedOver(current, eyeSides.screen, reports.runs.value[packageName])?.let { settings.carryResolutionOver(appId, current, it) }
+        }
+    }
+
+    private val noticeShown = kotlinx.coroutines.flow.MutableStateFlow(settings.resolutionChosenBeforeFix(appId))
+
+    /** The size was chosen with an earlier version: a card says once what it means now. */
+    val resolutionNotice: StateFlow<Boolean> = noticeShown
+
+    /** The choice this game had before it was put right by what it really drew, with the size that choice asked for and the size the game drew; null when it was not changed. */
+    val resolutionCarried: ResolutionCarried? = settings.resolutionCarriedFrom(appId)?.let { from ->
+        val screen = eyeSides.screen
+        val drawn = installer.installedPackage(appId)?.let { reports.runs.value[it] }?.shownImage
+        if (screen == null || drawn == null) null else ResolutionCarried(from, app.gameport.core.model.PerformanceTuning.scaledSizes(screen.first, screen.second, from), drawn, settings.get(appId).resolutionPercent,
+            app.gameport.core.model.PerformanceTuning.scaledSizes(screen.first, screen.second, settings.get(appId).resolutionPercent))
+    }
+
+    fun onResolutionNoticeSeen() {
+        settings.resolutionNoticeSeen(appId)
+        noticeShown.value = false
+    }
+
     fun onResolutionChosen(percent: Int) = settings.set(appId, gameSettings.value.copy(resolutionPercent = percent))
     /** The rate, and with it the image size when the rate only comes with a smaller picture (one change, so the second does not overwrite the first). */
     fun onRefreshRateChosen(rate: Int, resolutionPercent: Int? = null) =
@@ -86,3 +113,6 @@ class GamePerformanceViewModel @Inject constructor(
         const val STOP_TIMEOUT_MS = 5_000L
     }
 }
+
+/** A choice put right by what the game really drew: the percentage it was and the size it asked for, the size the game drew, and the percentage and size it is now. */
+data class ResolutionCarried(val fromPercent: Int, val asked: Pair<Int, Int>, val drawn: Pair<Int, Int>, val toPercent: Int, val now: Pair<Int, Int>)

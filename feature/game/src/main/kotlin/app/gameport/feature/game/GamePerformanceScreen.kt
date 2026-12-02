@@ -11,11 +11,13 @@ import app.gameport.core.designsystem.GlassButton
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.clip
 import androidx.compose.material3.OutlinedIconButton
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
@@ -23,8 +25,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.BorderStroke
-import kotlin.math.abs
-import kotlin.math.roundToInt
 import app.gameport.core.designsystem.CompatOrange
 import app.gameport.core.designsystem.glass
 import androidx.compose.ui.graphics.Color
@@ -45,6 +45,8 @@ import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
@@ -72,9 +74,11 @@ fun GamePerformanceScreen(onBack: () -> Unit, viewModel: GamePerformanceViewMode
     val refreshNeedsPatch by viewModel.refreshNeedsPatch.collectAsStateWithLifecycle()
     val refreshOutcome by viewModel.refreshOutcome.collectAsStateWithLifecycle()
     val lastRun by viewModel.lastRun.collectAsStateWithLifecycle()
+    val resolutionNotice by viewModel.resolutionNotice.collectAsStateWithLifecycle()
     GamePerformanceContent(
         settings, gameName, viewModel.eyeSides, viewModel.optimizerState, viewModel.refreshRates, viewModel.displayRates, refreshNeedsPatch, viewModel::onPatchAgain, onBack,
         viewModel::onResolutionChosen, viewModel::onRefreshRateChosen, viewModel::onCpuLevelChosen, viewModel::onGpuLevelChosen, refreshOutcome, lastRun,
+                resolutionNotice = resolutionNotice, resolutionCarried = viewModel.resolutionCarried, onResolutionNoticeSeen = viewModel::onResolutionNoticeSeen,
     )
 }
 
@@ -95,6 +99,9 @@ internal fun GamePerformanceContent(
     onGpuLevelChosen: (Int) -> Unit,
     refreshOutcome: app.gameport.core.model.RefreshOutcome? = null,
     lastRun: LastRun? = null,
+    resolutionNotice: Boolean = false,
+    resolutionCarried: ResolutionCarried? = null,
+    onResolutionNoticeSeen: () -> Unit = {},
 ) {
     val performance = PerformanceTuning
     var pendingRate by remember { mutableStateOf<Int?>(null) }
@@ -104,7 +111,7 @@ internal fun GamePerformanceContent(
         if (at != null && best != null) {
             // The image size held to what the mode shows: lowered now when it is above, and the slider then stops there.
             val cap = PerformanceTuning.capForMode(at, eyeSides.screen)
-            val now = currentPercent(settings.resolutionPercent, eyeSides)
+            val now = currentPercent(settings.resolutionPercent, eyeSides, lastRun?.stats?.ownImage)
             val lowered = cap?.takeIf { now > it }
             BackdropDialog(
                 onDismissRequest = { pendingRate = null },
@@ -137,7 +144,8 @@ internal fun GamePerformanceContent(
                 }
                 // At a rate that only comes with a smaller picture, the slider stops at the largest image that picture can show.
                 val resolutionCap = settings.refreshRate.takeIf { it != 0 }?.let { displayRates.lowerResolutionAt(it) }?.let { PerformanceTuning.capForMode(it, eyeSides.screen) }
-                ResolutionBox(settings.resolutionPercent, eyeSides, onResolutionChosen, resolutionCap, settings.refreshRate)
+                if (resolutionNotice && settings.resolutionPercent != PerformanceTuning.DEFAULT_RESOLUTION) ResolutionChangedNotice(resolutionCarried, onResolutionNoticeSeen)
+                ResolutionBox(settings.resolutionPercent, eyeSides, onResolutionChosen, resolutionCap, settings.refreshRate, lastRun)
                 ChoiceBox(
                     title = stringResource(R.string.gameperf_refresh),
                     legend = stringResource(R.string.gameperf_refresh_legend),
@@ -177,86 +185,88 @@ internal fun GamePerformanceContent(
 /** The amber of the mark that shows the default on the slider. */
 private val DefaultMark = Color(0xFFFFC107)
 
-/** How near the mark, in percent, the thumb has to be for the default to be taken. */
-private const val DEFAULT_GRIP = 1.5f
-
 /**
- * The image size as a slider from 70 to 200 % of the screen's resolution, with an amber mark where the default sits (the size the system recommends), a button that
- * goes back to it, and at the bottom the screen's resolution and the one of the image shown.
+ * The image size, in two modes. Default asks for no size at all: the game draws what it draws, and the page says so and shows no size. Custom is a slider from 70 % of the screen's resolution for one eye to the largest step that fits (see [PerformanceTuning.maxPercent]): the
+ * size chosen is the size drawn. Under them, the screen's resolution and the one of the image, and in orange what the last session showed when the game drew another size than chosen.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ResolutionBox(percent: Int, eyeSides: EyeSides, onChosen: (Int) -> Unit, cap: Int? = null, rate: Int = 0) {
+private fun ResolutionBox(percent: Int, eyeSides: EyeSides, onChosen: (Int) -> Unit, cap: Int? = null, rate: Int = 0, lastRun: LastRun? = null) {
     val custom = percent != PerformanceTuning.DEFAULT_RESOLUTION
-    // The default sits where the recommended width falls on the screen's, as a percentage.
-    val defaultPercent = eyeSides.screen?.let { screen -> eyeSides.recommended?.let { it.first * 100f / screen.first } }
-    val shown = if (custom) eyeSides.screen?.let { PerformanceTuning.scaledSizes(it.first, it.second, percent) } else eyeSides.recommended
+    val screen = eyeSides.screen
+    val shown = if (custom) screen?.let { PerformanceTuning.scaledSizes(it.first, it.second, percent) } else null
     val min = PerformanceTuning.MIN_RESOLUTION.toFloat()
-    val max = (cap ?: PerformanceTuning.MAX_RESOLUTION).toFloat()
+    val maxStep = minOf(cap ?: PerformanceTuning.MAX_RESOLUTION, PerformanceTuning.maxPercent(screen))
+    val max = maxStep.toFloat()
     Column(
         Modifier.fillMaxWidth().widthIn(max = 720.dp).glass(RoundedCornerShape(16.dp)).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text(stringResource(R.string.gameperf_resolution), style = MaterialTheme.typography.titleMedium)
-        Text(stringResource(R.string.gameperf_resolution_legend), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            // Back to the default, at the left: outlined and with its icon, dimmed while the default is the choice.
-            val markColor = if (custom) DefaultMark else DefaultMark.copy(alpha = 0.3f)
-            // While the slider is held down, the default (the system's size) is above the cap too, so it is not offered either.
-            val defaultAllowed = cap == null || (defaultPercent ?: 0f) <= cap
-            OutlinedIconButton(onClick = { onChosen(PerformanceTuning.DEFAULT_RESOLUTION) }, enabled = custom && defaultAllowed, border = BorderStroke(1.dp, markColor)) {
-                Icon(Icons.Filled.Restore, contentDescription = stringResource(R.string.gameperf_resolution_default), tint = markColor)
-            }
-            Box(
-                Modifier.weight(1f).drawWithContent {
-                    drawContent()
-                    // The mark sits where the slider's track puts that value: the thumb's half width in from each end.
-                    defaultPercent?.takeIf { it in min..max }?.let { mark ->
-                        val inset = 10.dp.toPx()
-                        val x = inset + (mark - min) / (max - min) * (size.width - 2 * inset)
-                        drawLine(DefaultMark, Offset(x, size.height / 2 - 11.dp.toPx()), Offset(x, size.height / 2 + 11.dp.toPx()), strokeWidth = 3.dp.toPx(), cap = StrokeCap.Round)
-                    }
-                },
-            ) {
+        Text(
+            if (screen != null) stringResource(R.string.gameperf_resolution_legend, PerformanceTuning.CUSTOM_START, screen.first, screen.second)
+            else stringResource(R.string.gameperf_resolution_legend_no_screen, PerformanceTuning.CUSTOM_START),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodySmall,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            FilterChip(selected = !custom, onClick = { if (custom) onChosen(PerformanceTuning.DEFAULT_RESOLUTION) }, label = { Text(stringResource(R.string.gameperf_resolution_default)) })
+            FilterChip(
+                selected = custom,
+                onClick = { if (!custom) onChosen(minOf(PerformanceTuning.CUSTOM_START, maxStep)) },
+                label = { Text(stringResource(R.string.gameperf_resolution_custom)) },
+            )
+        }
+        if (custom) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Slider(
-                    value = (if (custom) percent.toFloat() else defaultPercent ?: PerformanceTuning.CUSTOM_START.toFloat()).coerceIn(min, max),
-                    // Near the amber mark the default is taken, even though it is not a multiple of 5; elsewhere the value goes to the nearest multiple.
-                    onValueChange = {
-                        onChosen(
-                            if (defaultPercent != null && defaultPercent <= max && abs(it - defaultPercent) <= DEFAULT_GRIP) PerformanceTuning.DEFAULT_RESOLUTION
-                            else PerformanceTuning.MIN_RESOLUTION + ((it - min) / PerformanceTuning.RESOLUTION_STEP).roundToInt() * PerformanceTuning.RESOLUTION_STEP,
-                        )
-                    },
+                    value = percent.toFloat().coerceIn(min, max),
+                    // The value goes to the nearest step of 5 %.
+                    onValueChange = { onChosen(PerformanceTuning.sliderChoice(it, max.toInt())) },
                     valueRange = min..max,
+                    modifier = Modifier.weight(1f),
                     colors = SliderDefaults.colors(
                         thumbColor = MaterialTheme.colorScheme.onSurface,
                         activeTrackColor = MaterialTheme.colorScheme.onSurface,
                         inactiveTrackColor = Color.White.copy(alpha = 0.25f),
                     ),
                 )
+                Text("$percent %", style = MaterialTheme.typography.titleMedium, modifier = Modifier.widthIn(min = 72.dp))
             }
-            Text(if (custom) "$percent %" else stringResource(R.string.gameperf_resolution_default), style = MaterialTheme.typography.titleMedium, modifier = Modifier.widthIn(min = 72.dp))
+        } else {
+            Text(stringResource(R.string.gameperf_resolution_default_note), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            SizeTile(Modifier.weight(1f), stringResource(R.string.gameperf_resolution_screen), eyeSides.screen, emphasised = false)
-            Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
-            SizeTile(Modifier.weight(1f), stringResource(R.string.gameperf_resolution_shown), shown, emphasised = true)
+        // Sizes are only shown for a size chosen: with the default none is asked, and none is told.
+        if (custom) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                SizeTile(Modifier.weight(1f), stringResource(R.string.gameperf_resolution_screen), screen, emphasised = false)
+                Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+                SizeTile(Modifier.weight(1f), stringResource(R.string.gameperf_resolution_shown), shown, emphasised = true)
+            }
+            Text(stringResource(R.string.gameperf_resolution_per_eye), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
         }
-        Text(stringResource(R.string.gameperf_resolution_per_eye), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
         if (cap != null) Text(stringResource(R.string.gameperf_resolution_capped, rate, cap), color = CompatOrange, style = MaterialTheme.typography.bodySmall)
+        // Only on a fact: the last session, with the same size chosen as now, drew another one.
+        lastRun?.drewOther?.takeIf { custom && it.second == shown }?.let { (drawn, chosen) ->
+            Text(stringResource(R.string.gameperf_resolution_drew_other, drawn.first, drawn.second, chosen.first, chosen.second), color = CompatOrange, style = MaterialTheme.typography.bodySmall)
+        }
     }
 }
 
-/** The image size now, as a percentage of the screen's: the choice, or the size the system recommends when nothing is chosen. */
-private fun currentPercent(percent: Int, eyeSides: EyeSides): Int {
+/**
+ * The image size now, as a percentage of the screen's: the choice, or with the default the size the game drew by itself in its last measured session ([own]), or the size the
+ * system recommends when that was never measured (only to judge whether a smaller screen mode needs a smaller image, never shown as a size drawn).
+ */
+private fun currentPercent(percent: Int, eyeSides: EyeSides, own: Pair<Int, Int>?): Int {
     if (percent != PerformanceTuning.DEFAULT_RESOLUTION) return percent
     val screen = eyeSides.screen ?: return 100
-    val recommended = eyeSides.recommended ?: return 100
-    return recommended.first * 100 / screen.first
+    val width = own?.first ?: eyeSides.recommended?.first ?: return 100
+    return width * 100 / screen.first
 }
 
-/** A size in pixels under its name: the screen's quiet, the image shown lit with the amber. */
+/** A size in pixels under its name: the screen's quiet, the image drawn lit with the amber; [missing] in place of a size that is not known. */
 @Composable
-private fun SizeTile(modifier: Modifier, label: String, size: Pair<Int, Int>?, emphasised: Boolean) {
+private fun SizeTile(modifier: Modifier, label: String, size: Pair<Int, Int>?, emphasised: Boolean, missing: String = "—") {
     val shape = RoundedCornerShape(12.dp)
     Column(
         modifier.clip(shape)
@@ -265,7 +275,7 @@ private fun SizeTile(modifier: Modifier, label: String, size: Pair<Int, Int>?, e
             .padding(horizontal = 12.dp, vertical = 3.dp),
     ) {
         Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
-        Text(size?.let { "${it.first} × ${it.second}" } ?: "—", color = if (emphasised) DefaultMark else MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleSmall)
+        Text(size?.let { "${it.first} × ${it.second}" } ?: missing, color = if (emphasised) DefaultMark else MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleSmall)
     }
 }
 
@@ -323,3 +333,27 @@ private fun PatchAgainRow(onPatchAgain: () -> Unit) {
         }
     }
 }
+
+/** Said once for a size chosen with an earlier version: what the size means now, and the button that closes the card. */
+@Composable
+private fun ResolutionChangedNotice(carried: ResolutionCarried?, onSeen: () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().widthIn(max = 720.dp).glass(RoundedCornerShape(16.dp)).padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
+            Icon(Icons.Filled.Info, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(22.dp))
+            Text(
+                if (carried == null) stringResource(R.string.gameperf_resolution_changed)
+                else stringResource(R.string.gameperf_resolution_carried, carried.drawn.first, carried.drawn.second, carried.fromPercent, carried.asked.first, carried.asked.second, carried.toPercent, carried.now.first, carried.now.second),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+        GlassButton(onClick = onSeen) {
+            Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.gameperf_resolution_changed_ok))
+        }
+    }
+}
+

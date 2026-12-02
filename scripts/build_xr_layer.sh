@@ -27,7 +27,7 @@ if [[ "${1:-}" == "--syntax-only" ]]; then
 fi
 
 mkdir -p "$out"
-"$clang" "${flags[@]}" -shared -static-libstdc++ -Wl,--no-undefined -Wl,-z,max-page-size=16384 \
+"$clang" "${flags[@]}" -shared -static-libstdc++ -Wl,--no-undefined -Wl,-z,nodelete -Wl,-z,max-page-size=16384 \
   -o "$out/libXrApiLayer_gameport.so" "$source_file" -llog
 "$(dirname "$clang")/llvm-strip" --strip-unneeded "$out/libXrApiLayer_gameport.so"
 ls -la "$out/libXrApiLayer_gameport.so"

@@ -36,6 +36,15 @@ interface VrPlatform {
      */
     val renameMayHelp: Boolean get() = refusesReSignedGames
 
+    /** The system property that says which version of this system runs, when [storeDisguise] depends on it; null when it does not. */
+    val osVersionProperty: String? get() = null
+
+    /**
+     * True when, on the version [osVersion] of this system (the value of [osVersionProperty]), a game can be given GamePort's name and logo so that the system no longer
+     * takes it for a game of its store and blocks it.
+     */
+    fun storeDisguise(osVersion: String?): Boolean = false
+
     /** The system setting that keeps the image size this system recommends to a game, as "1920*1920"; null when it keeps none. */
     val recommendedEyeSizeSetting: String? get() = null
 
@@ -75,6 +84,16 @@ object MetaQuestPlatform : VrPlatform {
     // never begins. Under a name of GamePort's own it starts. Nothing renames a game by itself here: the card on its page offers it.
     override val renameMayHelp = true
 
+    // From Horizon OS 2.10 on, the block of a game that is not from the store is got round by the name of GamePort's own together with GamePort's name and logo.
+    override val osVersionProperty = "ro.hzos.build.display_name"
+
+    override fun storeDisguise(osVersion: String?): Boolean {
+        val parts = osVersion?.trim()?.split('.') ?: return false
+        val major = parts.getOrNull(0)?.toIntOrNull() ?: return false
+        val minor = parts.getOrNull(1)?.toIntOrNull() ?: return false
+        return major > 2 || (major == 2 && minor >= 10)
+    }
+
     // The image size the runtime gives a game on a Quest 3 and a Quest 3S (seen in players' reports); the others are not known without running a game.
     override fun defaultEyeSize(model: String) = if (model.equals("Quest 3", ignoreCase = true) || model.equals("Quest 3S", ignoreCase = true)) 1680 to 1760 else null
 
@@ -90,6 +109,8 @@ object MetaQuestPlatform : VrPlatform {
 
 object PicoPlatform : VrPlatform {
     override val id = "pico"
+
+    override fun storeDisguise(osVersion: String?) = true
 
     override fun matches(device: DeviceInfo) =
         device.manufacturer.equals("Pico", ignoreCase = true) || device.brand.equals("Pico", ignoreCase = true)

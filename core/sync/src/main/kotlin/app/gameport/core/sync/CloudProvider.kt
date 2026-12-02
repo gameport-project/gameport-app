@@ -160,6 +160,8 @@ class CloudProvider : ContentProvider() {
                 putString("ownedApps", runCatching { runBlocking { entryPoint.inGameDlc().ownedApps() } }.getOrDefault(emptySet()).sorted().joinToString(","))
                 putString("dlcWithContent", runCatching { runBlocking { entryPoint.inGameDlc().withContent(packageName) } }.getOrDefault(emptySet()).sorted().joinToString(","))
                 putBoolean("seated", settings?.seated == true)
+                // The player asked for the game's shader caches to be put aside: the hook does it before the engine reads them, then says so (graphics_cache_cleared).
+                putBoolean("clearGraphicsCache", appId?.let { entryPoint.gameSettings().graphicsCacheClearRequested(it) } == true)
                 // The player asked for the play space that the headset's recentering moves, for a game that keeps a fixed one: auto (where the headset has no play area), on or off.
                 putString("xrRecenter", (settings?.recenter ?: app.gameport.core.model.RecenterMode.AUTO).name.lowercase())
                 // The foveation that follows the eyes: kept where the device can do it (auto), always (on) or never (off).
@@ -167,12 +169,21 @@ class CloudProvider : ContentProvider() {
                 putInt("eyeCm", appId?.let { entryPoint.gameSettings().eyeHeightCm(it) } ?: 0)
                 // How strongly the controllers vibrate in this game, as a percentage of what the game asks for (100 leaves it as it is).
                 putInt("xrHaptics", settings?.hapticsPercent ?: app.gameport.core.model.HapticsStrength.NORMAL)
-                // What the player asked of the device's graphics for this game (image size in percent, frame rate, processor and graphics levels): what leaves them alone is 100, 0, -1, -1.
-                // The size of the image to ask for, in pixels: the choice is a share of the screen's, and 0 leaves the size to the game. An app that sets the graphics by itself takes over: nothing is asked then.
+                // What the player asked of the device's graphics for this game (image size, frame rate, processor and graphics levels): what leaves them alone is 0, 0, -1, -1.
+                // The size of the image to ask for, in pixels: the choice is a share of the device's screen for one eye (100 % is the screen's own), and it is the size the game draws
+                // (the layer holds the game's own scale to it). 0 leaves the size to the game. An app that sets the graphics by itself takes over: nothing is asked then.
                 val platform = app.gameport.core.model.vr.VrPlatforms.byId(entryPoint.deviceProfile().vrPlatform?.id)
                 val optimized = entryPoint.gameSettings().optimizerState(platform, packageName) != app.gameport.core.settings.OptimizerState.NONE
                 val screen = entryPoint.gameSettings().eyeSides(platform).screen
-                val percent = if (optimized) 0 else settings?.resolutionPercent ?: 0
+                // A size chosen with an earlier version is put right by what the game really drew then, before it is given to the game.
+                var chosenPercent = settings?.resolutionPercent ?: 0
+                if (appId != null && entryPoint.gameSettings().resolutionChosenBeforeFix(appId)) {
+                    app.gameport.core.model.PerformanceTuning.carriedOver(chosenPercent, screen, entryPoint.reports().runs.value[packageName])?.let {
+                        entryPoint.gameSettings().carryResolutionOver(appId, chosenPercent, it)
+                        chosenPercent = it
+                    }
+                }
+                val percent = if (optimized) 0 else chosenPercent
                 val sizes = if (percent > 0 && screen != null) app.gameport.core.model.PerformanceTuning.scaledSizes(screen.first, screen.second, percent) else null
                 putInt("xrResolution", sizes?.first ?: 0)
                 putInt("xrResolutionHeight", sizes?.second ?: 0)
@@ -230,6 +241,8 @@ class CloudProvider : ContentProvider() {
         "log" -> okAfter {
             val appId = entryPoint.installedGames().all().entries.firstOrNull { it.value == packageName }?.key
             entryPoint.reports().saveGameData(packageName, extras, trustedRates = !needsSupportedDevices(appId))
+            // What the game wrote about its expansion files (mounted, not found, downloader started): observations kept with the rule's journal.
+            extras.getString("obbSignals")?.takeIf { it.isNotBlank() }?.let { app.gameport.core.install.ObbJournal.write(context!!, packageName, app.gameport.core.install.ObbJournal.SIGNALS, it) }
             resetRefusedRate(packageName)
         }
         // The game unlocked achievements, which the shim recorded: they are announced with a notification.
@@ -320,6 +333,16 @@ class CloudProvider : ContentProvider() {
             putStringArray("names", files.map { it.first }.toTypedArray())
             putLongArray("sizes", files.map { it.second.length() }.toLongArray())
         }
+        // The naming rule of the expansion files, for the hook to run in the game's own folder before the engine starts (same code as GamePort's, see app.gameport.hook.ObbRule).
+        "graphics_cache_cleared" -> okAfter {
+            entryPoint.installedGames().all().entries.firstOrNull { it.value == packageName }?.key?.let { entryPoint.gameSettings().graphicsCacheCleared(it) }
+        }
+        "obb_rule" -> Bundle().apply {
+            putString(STATUS, OK)
+            entryPoint.installs().obbRuleFor(packageName)?.let { putString("rule", it) }
+        }
+        // What the hook's run of the rule saw and did, for a problem report.
+        "obb_journal" -> okAfter { app.gameport.core.install.ObbJournal.write(context!!, packageName, app.gameport.core.install.ObbJournal.HOOK, extras.getString("journal").orEmpty()) }
         "obb_progress" -> okAfter { entryPoint.expansionHandoff().reportProgress(packageName, extras.getLong("done"), extras.getLong("total")) }
         "obb_done" -> okAfter { entryPoint.expansionHandoff().reportDone(packageName, extras.getBoolean("ok"), extras.getString("reason")) }
         // A hook that looks at more than one place of Steam Cloud (the Windows saves, then the Android ones) says which look this is; an older one does not.

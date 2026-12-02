@@ -9,6 +9,18 @@ class GameSettingsTest {
     private val defaults = PlayerDefaults(heightCm = 175)
 
     @Test
+    fun `the disguise of the Pico store and the access to all the files are off until the player turns them on`() {
+        val settings = GameSettings()
+        assertFalse(settings.picoDisguise)
+        assertFalse(settings.allFilesAccess)
+        val chosen = settings.copy(picoDisguise = true, allFilesAccess = true)
+        assertTrue(chosen.picoDisguise && chosen.allFilesAccess)
+        // One does not carry the other.
+        assertFalse(settings.copy(picoDisguise = true).allFilesAccess)
+        assertFalse(settings.copy(allFilesAccess = true).picoDisguise)
+    }
+
+    @Test
     fun `a game without its own height follows the defaults`() {
         val settings = GameSettings(seated = true)
         assertTrue(settings.followsDefaults)

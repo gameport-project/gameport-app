@@ -54,4 +54,12 @@ class VrPlatformsTest {
         assertFalse(VrPlatforms.renameMayHelp(OpenXrPlatform.id))
         assertFalse(VrPlatforms.renameMayHelp(null))
     }
+
+    @Test
+    fun `the disguise is for a Pico, and for a Quest from Horizon OS 2_10`() {
+        assertTrue(PicoPlatform.storeDisguise(null))
+        listOf("2.10.0", "2.10", "2.11.1", "3.0").forEach { assertTrue(it, MetaQuestPlatform.storeDisguise(it)) }
+        listOf("2.9.0", "2.1", "1.99", "", "abc", null).forEach { assertFalse(it.toString(), MetaQuestPlatform.storeDisguise(it)) }
+        assertFalse(OpenXrPlatform.storeDisguise("9.9"))
+    }
 }
