@@ -36,7 +36,7 @@ object ReportDiagnosis {
         if (RENAMED_PACKAGE in metaKeys) add("Installed under a package name of GamePort's own, so a headset that refuses a re-signed game lets it start (the name the game came with is kept in $RENAMED_PACKAGE)")
     }
 
-    fun of(libraries: String, startLog: String, previousExit: String, dataAgeSeconds: Long?, expansion: Expansion? = null, launch: Launch? = null, vendorChecks: List<String> = emptyList(), digest: String = "", steamCalls: String = "", sessionMillis: Long? = null, calls: String = "", events: String = "", blackBox: String = "", controllerChoice: ControllerChoice? = null): String = buildString {
+    fun of(libraries: String, startLog: String, previousExit: String, dataAgeSeconds: Long?, expansion: Expansion? = null, launch: Launch? = null, vendorChecks: List<String> = emptyList(), digest: String = "", steamCalls: String = "", sessionMillis: Long? = null, calls: String = "", events: String = "", blackBox: String = "", controllerChoice: ControllerChoice? = null, actions: String = "", thermalStatus: Int? = null, controllerTables: String = "", controllerUsage: String = ""): String = buildString {
         fun yes(value: Boolean) = if (value) "yes" else "no"
         // First of all: a game whose essential controls the runtime refused cannot be played with the controllers.
         leftOutControls(startLog).filter { it.essential.isNotBlank() }.forEach {
@@ -73,6 +73,7 @@ object ReportDiagnosis {
         appendCoverage(sessionMillis, calls)
         appendBlackBox(blackBox)
         appendDigest(digest, libraries)
+        appendThermal(thermalStatus)
         appendSteamCalls(steamCalls)
         if (vendorChecks.isNotEmpty()) {
             appendLine("checks built into the game by the headset's maker (a re-signed game can be refused by them, at start and without a log line):")
@@ -80,6 +81,9 @@ object ReportDiagnosis {
         }
         expansion?.let { appendExpansion(it) }
         appendControllers(startLog, controllerChoice)
+        // Every table of the game and what its controls did, from the layer's own files; a layer older than them leaves actions.txt only, read as before.
+        ControllerReports.summary(controllerTables, controllerUsage).forEach { appendLine(it) }
+        if (ControllerReports.parseUsage(controllerUsage) == null) appendActions(actions)
         val exits = previousExit.lineSequence().filter { it.startsWith("time=") }.toList()
         // A system that does not record how a game ended (before Android 11) still prints a native crash in the log: it is told here, from the log itself.
         val crashes = nativeCrashes(startLog)
@@ -117,9 +121,9 @@ object ReportDiagnosis {
             appendLine("calls of the game to GamePort: none recorded (hook-calls.txt): the hook of the game has not reached GamePort since this was kept")
             return
         }
-        // Only the process that called last: a run before has its own moments, which would be mixed with this one's.
-        val pid = all.last().second
-        val rows = all.takeLastWhile { it.second == pid }
+        // Only the process of the run that was played (the last one that said the game came to the screen): a run before has its own moments, and a short process GamePort starts to fetch the saves or the sizes of the files, which comes after, is not a run. Without any "resumed", the last process is taken.
+        val pid = all.lastOrNull { it.third == "resumed" }?.second ?: all.last().second
+        val rows = all.filter { it.second == pid }
         val byKind = rows.groupBy { it.third }.entries.joinToString(", ") { (kind, list) -> "$kind x${list.size} (last at +${list.maxOf { it.first }.toLong()} s)" }
         appendLine("calls of the game to GamePort, process $pid: $byKind")
         val lastAny = rows.maxOf { it.first }
@@ -302,6 +306,12 @@ object ReportDiagnosis {
 
     private val SUGGESTION = Regex("""xrSuggestInteractionProfileBindings\(([^,]*), (\d+) bindings(?:, (\d+) actions)?\) -> (-?\d+)""")
     private val ACTIVE_PROFILE = Regex("""IP changed: /user/hand/(left|right)(/interaction_profiles/[^,]+), (-?\d+)""")
+    // What the layer says when the game asks which controllers are in use: the profile the runtime made active, on every device (the line above is the Meta runtime's own).
+    private val LAYER_ACTIVE = Regex("""the game asks which controllers are in use \(/user/hand/(left|right)\): the runtime says (/interaction_profiles/\S+?),""")
+    // A profile the runtime does not know is kept by the layer to be translated onto the device's own controls: not a refusal that matters.
+    private val SUGGESTION_KEPT = Regex("""xrSuggestInteractionProfileBindings\(([^,]*), (\d+) bindings(?:, (\d+) actions)?\) -> kept for the translation""")
+    private val TRANSLATED_OK = Regex("""controls translated [^\n]*-> 0(?!\d)""")
+    private val GAME_SAYS_VR_FAILED =Regex("""Failed initiali[sz]ing XR loader|Failed to initiali[sz]e XR""", RegexOption.IGNORE_CASE)
     private val DECISION = Regex("""GPXR\s*: (.*(?:nothing to translate|controls translated|taken for|present(?:ed)?=).*)""")
 
     /**
@@ -317,7 +327,10 @@ object ReportDiagnosis {
             fun say(text: String) = text.trim().ifEmpty { "none" }
             appendLine("controls the runtime refused for ${it.profile} (left out, the others are given): essential: ${say(it.essential)}; essential plus: ${say(it.plus)}; dispensable: ${say(it.dispensable)}")
         }
-        val suggested = SUGGESTION.findAll(startLog).map { it.groupValues }.distinctBy { it[1] + it[2] + it[3] }.toList()
+        val kept = SUGGESTION_KEPT.findAll(startLog).map { listOf(it.groupValues[0], it.groupValues[1], it.groupValues[2], it.groupValues[3], "kept") }
+        val suggested = (SUGGESTION.findAll(startLog).map { it.groupValues } + kept).distinctBy { it[1] + it[2] + it[3] }.toList()
+        // The layer writes this line at each attempt, and ends it with what the runtime answered: only an answer 0 is a translation that went through.
+        val translated = TRANSLATED_OK.containsMatchIn(startLog)
         if (suggested.isEmpty()) {
             appendLine("controllers: no line from GamePort's OpenXR layer in the start of the log (the game may not use OpenXR, or the layer is not in it)")
             return
@@ -326,13 +339,59 @@ object ReportDiagnosis {
         for ((_, name, bindings, actions, answer) in suggested) {
             val shown = name.ifBlank { "<unnamed profile>" }
             val counts = if (actions.isBlank()) "$bindings controls" else "$bindings controls, $actions actions"
-            appendLine("  $shown: $counts, runtime answer $answer" + if (answer == "0") "" else " (refused)")
+            val note = when {
+                answer == "0" -> ""
+                answer == "kept" -> ", kept by the layer to be translated onto the device's controls (the runtime does not know that profile)"
+                // A profile the runtime does not know is refused as it is and then translated: the refusal is the usual way in, not a failure.
+                translated -> ", refused by the runtime as it is, then translated by the layer (see below)"
+                else -> " (refused)"
+            }
+            appendLine("  $shown: $counts, " + if (answer == "kept") note.removePrefix(", ") else "runtime answer $answer$note")
         }
-        val active = ACTIVE_PROFILE.findAll(startLog).filter { it.groupValues[3].toInt() >= 0 }.map { it.groupValues[1] to it.groupValues[2] }.distinct().toList()
+        val active = (ACTIVE_PROFILE.findAll(startLog).filter { it.groupValues[3].toInt() >= 0 }.map { it.groupValues[1] to it.groupValues[2] } +
+            LAYER_ACTIVE.findAll(startLog).map { it.groupValues[1] to it.groupValues[2] }).distinct().toList()
         appendLine("controllers, profile the system made active: " + if (active.isEmpty()) "none seen in the start of the log" else active.joinToString(", ") { (hand, profile) -> "$hand $profile" })
         val decisions = DECISION.findAll(startLog).map { it.groupValues[1].trim() }.distinct().toList()
         if (decisions.isEmpty()) appendLine("controllers, what the layer did: nothing said")
         else decisions.forEach { appendLine("controllers, what the layer did: $it") }
+        // The game's own words: a game that writes that its VR failed while the session of the headset runs falls back on controls on the screen, whatever the layer did.
+        GAME_SAYS_VR_FAILED.find(startLog)?.let {
+            appendLine("the game says itself that its VR failed (\"${it.value}\"), though the OpenXR session ran: it then shows controls on the screen. A fault of the game's own check is likely, not of the controllers")
+        }
+    }
+
+    /** Android's thermal status (0 none … 6 shutdown): from 3 (severe) the system holds the device back, and the frame rate falls with it. */
+    internal const val THERMAL_SEVERE = 3
+
+    private fun StringBuilder.appendThermal(status: Int?) {
+        if (status == null || status < THERMAL_SEVERE) return
+        appendLine("device temperature: thermal status $status (3 severe, 4 critical, 5 emergency, 6 shutdown) when this report was made: the heat of the device limits the frames per second, so a low frame rate here is not to be taken for a fault of the game")
+    }
+
+    /** One line of actions.txt (see xrlayer/action_trace.h): what an action of the game answered while it ran. */
+    internal data class ActionLine(val name: String, val kind: String, val reads: Int, val active: Int, val changes: Int, val game: String, val device: String)
+
+    internal fun parseActions(text: String): List<ActionLine> = text.lineSequence().filter { it.startsWith("action=") }.mapNotNull { line ->
+        val fields = line.split('|').mapNotNull { part -> part.indexOf('=').takeIf { it > 0 }?.let { part.substring(0, it) to part.substring(it + 1) } }.toMap()
+        val name = fields["action"] ?: return@mapNotNull null
+        ActionLine(name, fields["kind"].orEmpty(), fields["reads"]?.toIntOrNull() ?: 0, fields["active"]?.toIntOrNull() ?: 0, fields["changes"]?.toIntOrNull() ?: 0, fields["game"].orEmpty(), fields["device"].orEmpty())
+    }.toList()
+
+    /**
+     * What each action of the game answered (actions.txt, kept by the OpenXR layer): the ten that moved most, and the ones that were read and never active (no control of the
+     * device is bound to them). It says which control does what, and settles "this button opens the menu" or "this one does nothing" in one report.
+     */
+    private fun StringBuilder.appendActions(text: String) {
+        val all = parseActions(text)
+        if (all.isEmpty()) {
+            appendLine("controls, what each action of the game answered: nothing handed over (the layer left no table: an older layer, or the game never asked for the state of an action)")
+            return
+        }
+        val moved = all.filter { it.changes > 0 }.sortedWith(compareByDescending<ActionLine> { it.changes }.thenByDescending { it.active }).take(10)
+        appendLine("controls, what each action of the game answered (the " + (if (moved.isEmpty()) "none" else moved.size.toString()) + " that changed most):" + if (moved.isEmpty()) " none changed value: no button was pressed, or no control reached the game" else "")
+        moved.forEach { appendLine("  ${it.name} (${it.kind}): changed ${it.changes} times in ${it.active} active answers, bound by the game to ${it.game}, on the device to ${it.device}") }
+        val never = all.filter { it.reads > 0 && it.active == 0 }
+        if (never.isNotEmpty()) appendLine("controls, read by the game and never active (no control of the device answers them): " + never.take(15).joinToString(", ") { it.name } + if (never.size > 15) " and ${never.size - 15} more" else "")
     }
 
     private fun StringBuilder.appendExpansion(expansion: Expansion) {

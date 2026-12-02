@@ -58,7 +58,7 @@ internal data class LastRun(
     val stats: RunStats,
     /** How long the run lasted, in seconds, or 0 when it has not ended. */
     val seconds: Int,
-    /** The image the game drew as a percentage of the screen's, the way the resolution slider counts it (175 asked is 175 shown), or null when the screen is not known. */
+    /** The image the game drew as a percentage of the screen's, rounded, the way the resolution slider counts it (175 asked is 175 shown), or null when the screen or the image is not known. */
     val resolutionPercent: Int?,
     /** The image holds clearly more pixels than the device usually gives a game. */
     val highResolution: Boolean,
@@ -67,6 +67,8 @@ internal data class LastRun(
     val crashed: Boolean,
     /** The page tells the player that a lower resolution would help. */
     val adviseLowerResolution: Boolean,
+    /** The image the game drew and the size chosen for it, when the game drew another size than the one chosen (see [RunRules.drewOtherThanChosen]); null otherwise. */
+    val drewOther: Pair<Pair<Int, Int>, Pair<Int, Int>>? = null,
 )
 
 /**
@@ -90,11 +92,12 @@ internal fun lastRunFlow(
     LastRun(
         stats = stats,
         seconds = seconds,
-        resolutionPercent = if (screen != null && drawn != null) drawn.first * 100 / screen.first else null,
+        resolutionPercent = drawn?.let { RunRules.screenPercent(it.first, screen?.first) },
         highResolution = RunRules.highResolution(stats, deviceModel),
         stoppedAnswering = RunRules.couldNotKeepUp(stats, seconds) && RunRules.stoppedAnswering(stats, seconds),
         crashed = crashed,
         adviseLowerResolution = advise && closed[packageName] != stats.write(),
+        drewOther = RunRules.drewOtherThanChosen(stats),
     )
 }
 

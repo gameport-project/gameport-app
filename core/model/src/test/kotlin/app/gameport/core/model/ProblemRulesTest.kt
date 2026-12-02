@@ -12,13 +12,20 @@ class ProblemRulesTest {
 
     @Test
     fun `a run that held on clears the problem noted before it`() {
-        assertEquals(ProblemRules.AfterRun.CLEAR, ProblemRules.afterRun(60_000, problemNoted = true))
+        assertEquals(ProblemRules.AfterRun.CLEAR, ProblemRules.afterRun(30_000, problemNoted = true))
         assertEquals(ProblemRules.AfterRun.CLEAR, ProblemRules.afterRun(600_000, problemNoted = true))
     }
 
     @Test
-    fun `a medium run, or a long one with nothing noted, changes nothing`() {
-        assertEquals(ProblemRules.AfterRun.NOTHING, ProblemRules.afterRun(45_000, problemNoted = true))
+    fun `a run of half a minute or more with nothing noted changes nothing`() {
+        assertEquals(ProblemRules.AfterRun.NOTHING, ProblemRules.afterRun(45_000, problemNoted = false))
         assertEquals(ProblemRules.AfterRun.NOTHING, ProblemRules.afterRun(600_000, problemNoted = false))
+    }
+
+    @Test
+    fun `a run that has drawn frames for half a minute shows the game works, one that has not does not`() {
+        assertEquals(true, ProblemRules.runShowsItWorks(imageMeasured = true, handedOverSeconds = 30))
+        assertEquals(false, ProblemRules.runShowsItWorks(imageMeasured = true, handedOverSeconds = 29))
+        assertEquals(false, ProblemRules.runShowsItWorks(imageMeasured = false, handedOverSeconds = 120))
     }
 }

@@ -5,8 +5,14 @@ object ProblemRules {
     /** A run shorter than this closed too fast: a sign of trouble. */
     const val SHORT_SESSION_MS = 30_000L
 
-    /** A run at least this long shows the game works: the problem noted before it is cleared. */
-    const val WORKED_MS = 60_000L
+    /**
+     * A run at least this long shows the game works: the problem noted before it is cleared. It is the same bound as the short session's: a run is either too short or long enough,
+     * so a crash of an earlier run does not stay on the page beside a later run that went well.
+     */
+    const val WORKED_MS = SHORT_SESSION_MS
+
+    /** A run still going shows the game works once it has drawn frames (an image was measured) for [WORKED_MS]: the last run decides, so a problem noted before it is cleared then. */
+    fun runShowsItWorks(imageMeasured: Boolean, handedOverSeconds: Int): Boolean = imageMeasured && handedOverSeconds * 1000L >= WORKED_MS
 
     enum class AfterRun { NOTE_SHORT_SESSION, CLEAR, NOTHING }
 

@@ -386,4 +386,117 @@ class ReportDiagnosisTest {
         val text = ReportDiagnosis.of("", log, "", null)
         assertTrue(text, text.contains("controllers, what the layer did: present=touch presented=applied used=touch"))
     }
+
+    @Test
+    fun `a short process GamePort woke to fetch the saves is not taken for the run that was played`() {
+        // The game ran 22 s (process 24387); a process that never said "resumed" called last, at +0 s: it must not make the run look silent.
+        val calls = """
+            22:04:40 +0.5s pid=24387 log OK
+            22:04:41 +1.0s pid=24387 resumed OK
+            22:05:00 +20.0s pid=24387 log OK
+            22:05:02 +22.0s pid=24387 paused OK
+            22:05:22 +0.0s pid=24392 catchup OK
+        """.trimIndent()
+        val text = ReportDiagnosis.of("", "", "", null, sessionMillis = 22_000, calls = calls)
+        assertTrue(text, text.contains("process 24387"))
+        assertFalse(text, text.contains("Nothing came from the game"))
+    }
+
+    @Test
+    fun `the profile the layer says the runtime made active is read, and a profile kept for the translation is listed`() {
+        val startLog = """
+            GPXR    : xrSuggestInteractionProfileBindings(/interaction_profiles/valve/frame_controller_valve, 52 bindings, 26 actions) -> kept for the translation: this runtime does not know that profile
+            GPXR    : the game asks which controllers are in use (/user/hand/left): the runtime says /interaction_profiles/bytedance/pico4_controller, the game is told the Steam Frame's
+        """.trimIndent()
+        val text = ReportDiagnosis.of("", startLog, "", null)
+        assertTrue(text, text.contains("left /interaction_profiles/bytedance/pico4_controller"))
+        assertFalse(text, text.contains("none seen in the start of the log"))
+        assertTrue(text, text.contains("frame_controller_valve: 52 controls, 26 actions, kept by the layer to be translated"))
+        assertFalse(text, text.contains("(refused)"))
+    }
+
+    @Test
+    fun `a profile refused as it is and then translated is not told as a refusal`() {
+        val startLog = """
+            GPXR    : xrSuggestInteractionProfileBindings(/interaction_profiles/valve/frame_controller_valve, 52 bindings, 26 actions) -> -22
+            GPXR    : valve controls translated with the overrides: 39 binding(s) for the device (52 given, 0 without an equivalent:) -> 0
+        """.trimIndent()
+        val text = ReportDiagnosis.of("", startLog, "", null)
+        assertTrue(text, text.contains("refused by the runtime as it is, then translated by the layer"))
+        assertFalse(text, text.contains("(refused)"))
+    }
+
+    @Test
+    fun `a translation the runtime refused is not told as one that went through`() {
+        val startLog = """
+            GPXR    : xrSuggestInteractionProfileBindings(/interaction_profiles/valve/frame_controller_valve, 52 bindings, 26 actions) -> -22
+            GPXR    : valve controls translated /interaction_profiles/valve/frame_controller_valve: 39 binding(s) for the device (52 given, 0 without an equivalent:) -> -12
+        """.trimIndent()
+        val text = ReportDiagnosis.of("", startLog, "", null)
+        assertFalse(text, text.contains("then translated by the layer"))
+        assertTrue(text, text.contains("runtime answer -22 (refused)"))
+        // The same line ending in 0 is a translation that went through, and "-> 05" is not one.
+        val done = ReportDiagnosis.of("", startLog.replace("-> -12", "-> 0"), "", null)
+        assertTrue(done, done.contains("then translated by the layer"))
+        assertFalse(ReportDiagnosis.of("", startLog.replace("-> -12", "-> 05"), "", null).contains("then translated by the layer"))
+    }
+
+    @Test
+    fun `with several processes and none that said the game came to the screen, the last one is taken`() {
+        val calls = """
+            22:04:40 +0.5s pid=111 log OK
+            22:04:50 +10.0s pid=111 log OK
+            22:05:22 +0.5s pid=222 catchup OK
+            22:05:30 +8.0s pid=222 log OK
+        """.trimIndent()
+        val text = ReportDiagnosis.of("", "", "", null, sessionMillis = 8_000, calls = calls)
+        assertTrue(text, text.contains("process 222"))
+        assertFalse(text, text.contains("process 111"))
+    }
+
+    @Test
+    fun `an empty log says nothing was handed over, and no line about the controllers`() {
+        val text = ReportDiagnosis.of("", "", "", null)
+        assertTrue(text, text.contains("no log handed over"))
+        assertFalse(text, text.contains("controllers, profiles the game suggested"))
+        assertFalse(text, text.contains("the game says itself"))
+    }
+
+    @Test
+    fun `a game that writes that its VR failed while the session ran is told as such`() {
+        val failing = """
+            GPXR    : xrSuggestInteractionProfileBindings(/interaction_profiles/valve/frame_controller_valve, 52 bindings, 26 actions) -> 0
+            Unity   : Starting VR
+            Unity   : Failed initializing XR loader...
+        """.trimIndent()
+        val text = ReportDiagnosis.of("", failing, "", null)
+        assertTrue(text, text.contains("the game says itself that its VR failed"))
+        val healthy = ReportDiagnosis.of("", failing.lines().filterNot { it.contains("Failed") }.joinToString("\n"), "", null)
+        assertFalse(healthy, healthy.contains("the game says itself"))
+    }
+
+    @Test
+    fun `the heat of the device is told from a severe thermal status, and not before`() {
+        assertTrue(ReportDiagnosis.of("", "", "", null, thermalStatus = 3).contains("thermal status 3"))
+        assertTrue(ReportDiagnosis.of("", "", "", null, thermalStatus = 5).contains("thermal status 5"))
+        assertFalse(ReportDiagnosis.of("", "", "", null, thermalStatus = 2).contains("thermal status"))
+        assertFalse(ReportDiagnosis.of("", "", "", null).contains("thermal status"))
+    }
+
+    @Test
+    fun `the actions that moved most are listed, and the ones read and never active`() {
+        val actions = """
+            actions=3|shown=3
+            action=leftappmenu|kind=b|reads=600|active=600|changes=4|first=0.00|last=0.00|max=1.00|game=left/view/click|device=left/menu/click
+            action=righttrigger|kind=f|reads=600|active=600|changes=40|first=0.00|last=0.10|max=1.00|game=right/trigger/value|device=right/trigger/value
+            action=lefttool|kind=b|reads=600|active=0|changes=0|first=-|last=-|max=-|game=left/x/click|device=-
+        """.trimIndent()
+        val parsed = ReportDiagnosis.parseActions(actions)
+        assertTrue(parsed.size == 3)
+        assertTrue(parsed.first { it.name == "righttrigger" }.changes == 40)
+        val text = ReportDiagnosis.of("", "", "", null, actions = actions)
+        assertTrue(text, text.indexOf("righttrigger (f): changed 40 times") in 0 until text.indexOf("leftappmenu (b): changed 4 times"))
+        assertTrue(text, text.contains("read by the game and never active (no control of the device answers them): lefttool"))
+        assertTrue(ReportDiagnosis.of("", "", "", null).contains("nothing handed over"))
+    }
 }

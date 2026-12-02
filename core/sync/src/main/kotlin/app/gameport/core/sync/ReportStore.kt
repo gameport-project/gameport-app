@@ -73,6 +73,8 @@ class ReportStore @Inject constructor(
     fun noteRun(packageName: String, stats: app.gameport.core.model.RunStats) {
         prefs.edit().putString(RUNSTATS_PREFIX + packageName, stats.write()).apply()
         _runs.value = _runs.value + (packageName to stats)
+        // The last run decides: one that has drawn frames for as long as a run needs to show the game works clears the problem noted before it, without waiting for it to end.
+        if (packageName in _suspected.value && app.gameport.core.model.ProblemRules.runShowsItWorks(stats.shownImage != null, stats.handedOverSeconds)) dismiss(packageName)
     }
 
     /** Forgets what the run of the game measured and the advice the player closed for it: the card of the last run is gone until the next run measures something. */
@@ -92,6 +94,17 @@ class ReportStore @Inject constructor(
 
     /** Games that look like they had a problem, by package, until the player acts on it. */
     val suspected: StateFlow<Map<String, Suspicion>> = _suspected.asStateFlow()
+
+    init {
+        // A crash noted before a later run that held on stays on the page beside a good last run: with the bound of the rule today, that run clears it (a game left in that state by an
+        // earlier version is put right at the start, with no action from the player).
+        _suspected.value.filterValues { it == Suspicion.CRASH }.keys.forEach { packageName ->
+            val lasted = prefs.getLong(SESSION_PREFIX + packageName, -1L)
+            val ended = prefs.getLong(SESSION_END_PREFIX + packageName, -1L)
+            val noted = prefs.getLong(AT_PREFIX + packageName, Long.MAX_VALUE)
+            if (lasted >= app.gameport.core.model.ProblemRules.WORKED_MS && ended > noted) dismiss(packageName)
+        }
+    }
 
     /** What the patched game handed over: see `SessionLog` in the hook. Text comes gzip-compressed to fit in one call. */
     /**
@@ -115,6 +128,13 @@ class ReportStore @Inject constructor(
         extras.getByteArray("networkGz")?.let { gunzip(it)?.let { text -> File(folder, NETWORK).writeBytes(text) } }
         extras.getByteArray("threadsGz")?.let { gunzip(it)?.let { text -> File(folder, THREADS).writeBytes(text) } }
         extras.getByteArray("diagGz")?.let { gunzip(it)?.let { text -> saveDiagnostics(folder, String(text, Charsets.UTF_8)) } }
+        // What each action of the game answered (the layer's table, replaced at every hand-over, as it counts the run from its start).
+        extras.getString("actions")?.takeIf { it.isNotBlank() }?.let { File(folder, ACTIONS).writeText(it.take(MAX_CHARS)) }
+        // Every controller table of the game and what its controls did (the layer's files, replaced at every hand-over), and the ones the run before left (handed over once).
+        extras.getByteArray("controllerTablesGz")?.let { gunzip(it, MAX_CONTROLLER_BYTES)?.let { text -> File(folder, CONTROLLER_TABLES).writeBytes(text) } }
+        extras.getByteArray("controllerUsageGz")?.let { gunzip(it, MAX_CONTROLLER_BYTES)?.let { text -> File(folder, CONTROLLER_USAGE).writeBytes(text) } }
+        extras.getByteArray("previousControllerTablesGz")?.let { gunzip(it, MAX_CONTROLLER_BYTES)?.let { text -> File(folder, PREVIOUS_CONTROLLER_TABLES).writeBytes(text) } }
+        extras.getByteArray("previousControllerUsageGz")?.let { gunzip(it, MAX_CONTROLLER_BYTES)?.let { text -> File(folder, PREVIOUS_CONTROLLER_USAGE).writeBytes(text) } }
         extras.getByteArray("engineGz")?.let { gunzip(it)?.let { text -> File(folder, ENGINE_LOG).writeBytes(text) } }
         // What the OpenXR layer made of the frame rate asked for, replaced at every hand-over; the rates the runtime accepts are kept for the device, whichever game said them.
         extras.getString("refreshReport")?.let { report ->
@@ -211,7 +231,7 @@ class ReportStore @Inject constructor(
     /** Forgets everything kept for a game that was uninstalled. */
     fun forget(packageName: String) {
         File(directory, safe(packageName)).deleteRecursively()
-        prefs.edit().remove(packageName).remove(SESSION_PREFIX + packageName).remove(LAUNCH_PREFIX + packageName).remove(CALLRUN_PREFIX + packageName).remove(LAUNCH_PID_PREFIX + packageName).apply()
+        prefs.edit().remove(packageName).remove(SESSION_PREFIX + packageName).remove(SESSION_END_PREFIX + packageName).remove(LAUNCH_PREFIX + packageName).remove(CALLRUN_PREFIX + packageName).remove(LAUNCH_PID_PREFIX + packageName).apply()
         _suspected.value = _suspected.value - packageName
         synchronized(this) { launched.remove(packageName) }
     }
@@ -266,7 +286,7 @@ class ReportStore @Inject constructor(
     @Synchronized
     fun left(packageName: String, nowMillis: Long = System.currentTimeMillis()) {
         val start = launched.remove(packageName) ?: prefs.getLong(LAUNCH_PREFIX + packageName, -1L).takeIf { it >= 0 } ?: return
-        prefs.edit().remove(LAUNCH_PREFIX + packageName).putLong(SESSION_PREFIX + packageName, nowMillis - start).apply()
+        prefs.edit().remove(LAUNCH_PREFIX + packageName).putLong(SESSION_PREFIX + packageName, nowMillis - start).putLong(SESSION_END_PREFIX + packageName, nowMillis).apply()
         _sessionEnds.value += 1
         when (app.gameport.core.model.ProblemRules.afterRun(nowMillis - start, packageName in _suspected.value)) {
             app.gameport.core.model.ProblemRules.AfterRun.NOTE_SHORT_SESSION -> suspect(packageName, Suspicion.SHORT_SESSION)
@@ -321,6 +341,12 @@ class ReportStore @Inject constructor(
         const val NATIVE_GAPS = "native-gaps.txt"
         const val DIGEST = "log-digest.txt"
         const val STEAM_CALLS = "steam-calls.txt"
+        const val ACTIONS = "actions.txt"
+        const val CONTROLLER_TABLES = "controller-tables.txt"
+        const val CONTROLLER_USAGE = "controller-usage.txt"
+        const val PREVIOUS_CONTROLLER_TABLES = "previous-run-controller-tables.txt"
+        const val PREVIOUS_CONTROLLER_USAGE = "previous-run-controller-usage.txt"
+        const val MAX_CONTROLLER_BYTES = 400_000
         const val CALLS = "hook-calls.txt"
         const val PREVIOUS_BLACKBOX = "previous-run-blackbox.txt"
         const val PREVIOUS_DIGEST = "previous-log-digest.txt"
@@ -328,7 +354,8 @@ class ReportStore @Inject constructor(
         const val MAX_CALLS_BYTES = 60_000L
         const val CALLS_KEPT = 300
         /** The files of one run that the next run replaces or discards when it begins (the diagnostics are told apart by their prefix). */
-        val RUN_FILES = setOf(NETWORK, THREADS, LIBRARIES, NATIVE_GAPS, ENGINE_LOG, DIGEST, PERFORMANCE, STEAM_CALLS, LAUNCH)
+        val RUN_FILES = setOf(NETWORK, THREADS, LIBRARIES, NATIVE_GAPS, ENGINE_LOG, DIGEST, PERFORMANCE, STEAM_CALLS, LAUNCH, ACTIONS, CONTROLLER_TABLES, CONTROLLER_USAGE,
+            PREVIOUS_CONTROLLER_TABLES, PREVIOUS_CONTROLLER_USAGE)
         const val LAUNCH = "launch.txt"
         const val TOMBSTONE = "tombstone.pb"
         const val TOMBSTONE_INFO = "tombstone-info.txt"
@@ -337,6 +364,7 @@ class ReportStore @Inject constructor(
         const val MAX_CHARS = 600_000
         const val SHORT_SESSION_MS = app.gameport.core.model.ProblemRules.SHORT_SESSION_MS
         const val SESSION_PREFIX = "session:"
+        const val SESSION_END_PREFIX = "sessionend:"
         const val STEADINESS_PREFIX = "steadiness:"
         const val RUNSTATS_PREFIX = "runstats:"
         const val ADVICE_CLOSED_PREFIX = "advice_closed:"
