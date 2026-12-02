@@ -25,7 +25,19 @@ class ArrangedTest {
     private fun ids(games: List<Game>) = games.map { it.appId }
 
     @Test
-    fun `sorts by name by default`() = assertEquals(listOf(2, 3, 1), ids(content.arranged(DisplaySettings(), history).allGames))
+    fun `sorts by name when no game has a date and nothing else is chosen`() = assertEquals(listOf(2, 3, 1), ids(content.arranged(DisplaySettings(), history).allGames))
+
+    @Test
+    fun `recently added is the default sort`() = assertEquals(LibrarySort.RECENTLY_ADDED, DisplaySettings().sort)
+
+    @Test
+    fun `recently added puts what came into the account last first, the games with no date by name after`() {
+        val dated = Library(listOf(zelda.copy(addedAt = 100L), arizona.copy(addedAt = 300L), metro), false).toUiState("", LibraryTab.VR, showTabs = false)
+        // Arizona (300) came last, then Zelda (100); Metro has no date and follows.
+        assertEquals(listOf(2, 1, 3), ids(dated.arranged(DisplaySettings(), history).allGames))
+        // Another sort is not touched by the date.
+        assertEquals(listOf(2, 3, 1), ids(dated.arranged(DisplaySettings(sort = LibrarySort.NAME), history).allGames))
+    }
 
     @Test
     fun `recently played puts the games started here first, then installed ones, then the others`() {

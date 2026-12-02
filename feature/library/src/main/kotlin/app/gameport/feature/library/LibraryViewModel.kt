@@ -205,6 +205,8 @@ internal fun LibraryUiState.Content.arranged(display: DisplaySettings, history: 
     val unplayedAnywhere = (if (byTab) visible else everywhere).filter { it.appId in installedIds && it.appId !in history.lastPlayed }.sortedWith(newestInstall.then(byName))
     val others = visible.filter { it.appId !in installedIds }.sortedWith(byName)
     val sorted = when (display.sort) {
+        // What came into the account last comes first; the games with no date (offline) follow, by name.
+        LibrarySort.RECENTLY_ADDED -> visible.sortedWith(compareByDescending<Game> { it.addedAt ?: 0L }.then(byName))
         LibrarySort.NAME -> visible.sortedWith(byName)
         LibrarySort.RECENTLY_PLAYED -> played + unplayed + others
         LibrarySort.RECENTLY_INSTALLED -> visible.filter { it.appId in installedIds }.sortedWith(newestInstall.then(byName)) + others

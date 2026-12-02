@@ -46,6 +46,7 @@ class JavaSteamLibraryRepository @Inject constructor(
     auth: SteamAuthRepository,
     private val age: app.gameport.core.settings.AgeStore,
     private val adult: app.gameport.core.settings.AdultApps,
+    private val known: KnownAndroidApps,
 ) : SteamLibraryRepository {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -59,7 +60,7 @@ class JavaSteamLibraryRepository @Inject constructor(
         .distinctUntilChanged()
         .flatMapLatest { (session, offline, state) ->
             when {
-                session != null -> session.androidGames(cacheStore)
+                session != null -> session.androidGames(cacheStore, known.ids())
                 // Without a connection the library is what the last scan saved.
                 offline && state is AuthState.SignedIn -> offlineLibrary(cacheStore, state.account.steamId and 0xFFFFFFFFL)
                 else -> emptyFlow()

@@ -19,7 +19,8 @@ object SteamWorkshopFetch {
     /** Each step with Steam gets this long; a step that does not answer in time ends the download, and the player is told. */
     private const val STEP_TIMEOUT_MS = 30_000L
 
-    suspend fun fetch(session: SteamSession, appId: Int, depotId: Int, manifestId: Long, directory: File, onProgress: (Float) -> Unit) = coroutineScope {
+    /** [only] keeps the download to the files whose path it accepts (null: all of them): the APK of a game without its gigabytes of data. */
+    suspend fun fetch(session: SteamSession, appId: Int, depotId: Int, manifestId: Long, directory: File, onProgress: (Float) -> Unit, only: ((String) -> Boolean)? = null) = coroutineScope {
         val content = session.client.getHandler(SteamContent::class.java) ?: throw IOException("No content handler")
         val key = withTimeout(STEP_TIMEOUT_MS) { session.apps.getDepotDecryptionKey(depotId, appId).await().depotKey }
         val servers = withTimeout(STEP_TIMEOUT_MS) { content.getServersForSteamPipe(null, 8, this@coroutineScope).await() }
@@ -40,7 +41,7 @@ object SteamWorkshopFetch {
         if (manifest == null) throw IOException("The manifest could not be read: ${failure?.message}")
 
         val root = directory.canonicalFile
-        val files = manifest.files
+        val files = manifest.files.filter { only == null || only(it.fileName.replace('\\', '/')) }
         val total = files.sumOf { it.totalSize }.coerceAtLeast(1L)
         var done = 0L
         for (file in files) {

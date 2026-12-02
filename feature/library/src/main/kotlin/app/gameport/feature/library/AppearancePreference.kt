@@ -86,6 +86,7 @@ internal class InstallerLibraryActions @Inject constructor(
     private val settings: UserSettings,
     private val installer: GameInstallRepository,
     private val history: PlayHistoryStore,
+    private val notices: app.gameport.core.settings.GameNotices,
 ) : LibraryActions {
     override fun hide(appId: Int) = history.setHidden(appId, true)
 
@@ -97,8 +98,9 @@ internal class InstallerLibraryActions @Inject constructor(
 
     override fun setSort(sort: LibrarySort) = settings.updateDisplay { it.copy(sort = sort) }
 
+    // The game's page explains first what it must: a missing permission, or a message of this game (kept in the relay) that the player has not been told yet.
     override fun playIntent(game: Game): Intent? =
-        if (installer.storagePermissionBlocksPlay(game.appId)) null else installer.launchIntent(game.appId, game.androidBuild?.isVr)
+        if (installer.storagePermissionBlocksPlay(game.appId) || notices.pending(game.appId) != null) null else installer.launchIntent(game.appId, game.androidBuild?.isVr)
 }
 
 @Module

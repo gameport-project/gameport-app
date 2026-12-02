@@ -62,7 +62,14 @@ object SteamInspector {
      * The files of [manifestId] of [depotId] as (path, size), or null when the manifest could not be read. Public to anyone who owns the game: it is the list the
      * downloader itself reads, so the sizes of what the game should hold are known without downloading any of it.
      */
-    suspend fun manifestFiles(session: SteamSession, appId: Int, depotId: Int, manifestId: Long, branch: String = "public"): List<Pair<String, Long>>? = coroutineScope {
+    suspend fun manifestFiles(session: SteamSession, appId: Int, depotId: Int, manifestId: Long, branch: String = "public"): List<Pair<String, Long>>? =
+        manifestEntries(session, appId, depotId, manifestId, branch)?.map { it.path to it.size }
+
+    /**
+     * The files of [manifestId] of [depotId] with three of their pieces each (the first, the middle and the last), or null when the manifest could not be read. A
+     * piece's checksum is the one JavaSteam checks a downloaded piece against (`Util.validateSteam3FileChecksums`: Adler-32 of the uncompressed bytes, started from 0).
+     */
+    suspend fun manifestEntries(session: SteamSession, appId: Int, depotId: Int, manifestId: Long, branch: String = "public"): List<app.gameport.core.steam.ManifestFile>? = coroutineScope {
         runCatching {
             val content = session.client.getHandler(SteamContent::class.java) ?: return@coroutineScope null
             val key = session.apps.getDepotDecryptionKey(depotId, appId).await().depotKey
@@ -71,7 +78,11 @@ object SteamInspector {
             val cdn = Client(session.client)
             for (server in servers) {
                 val manifest = runCatching { cdn.downloadManifestFuture(depotId, manifestId, code, server, key).await() }.getOrNull() ?: continue
-                return@coroutineScope manifest.files.filter { it.totalSize > 0 }.map { it.fileName to it.totalSize }
+                return@coroutineScope manifest.files.filter { it.totalSize > 0 }.map { file ->
+                    val chunks = file.chunks.sortedBy { it.offset }
+                    val samples = listOfNotNull(chunks.firstOrNull(), chunks.getOrNull(chunks.size / 2), chunks.lastOrNull()).distinct()
+                    app.gameport.core.steam.ManifestFile(file.fileName, file.totalSize, samples.map { app.gameport.core.steam.ManifestChunk(it.offset, it.uncompressedLength, it.checksum) })
+                }
             }
             null
         }.getOrNull()

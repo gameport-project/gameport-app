@@ -128,6 +128,8 @@ data class Game(
     val isAdult: Boolean = false,
     /** The accounts of the family that have this game, the signed-in one included when it does. Empty when Steam did not tell (offline). */
     val owners: List<Long> = emptyList(),
+    /** When the game came into the account (the date of its licence, in seconds), or null when Steam did not tell (offline). It orders the library by what was added last. */
+    val addedAt: Long? = null,
 ) {
     /** Portrait capsule, used in grids. */
     val capsuleUrl: String get() = artwork.capsule?.let { SteamImages.asset(appId, it) } ?: SteamImages.asset(appId, "library_600x900.jpg")

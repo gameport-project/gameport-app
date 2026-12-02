@@ -50,6 +50,8 @@ import kotlinx.coroutines.sync.withPermit
  */
 internal fun SteamSession.androidGames(
     cacheStore: LibraryCacheStore,
+    /** The apps the public catalogue says have an Android build (see [app.gameport.core.steam.KnownAndroidApps]): read first, and all the list needs; null reads every app, as before. */
+    known: Set<Int>? = null,
     now: () -> Long = System::currentTimeMillis,
 ): Flow<Library> = channelFlow {
     val startedAt = now()
@@ -87,7 +89,14 @@ internal fun SteamSession.androidGames(
             if (pkg in ownedPackages) owned += apps
             ownersOfPackage[pkg]?.let { who -> apps.forEach { owners.getOrPut(it) { linkedSetOf() } += who } }
         }
-        return libraryOf(games.values.filter { it.appId in visible }, owned, visible, dlcNames, scanning, dlcApps.values, scan, owners)
+        // When each game came into the account: the earliest date of the licences that grant it.
+        val added = HashMap<Int, Long>()
+        for (license in licenses) {
+            val grants = packageApps[license.packageID] ?: continue
+            val at = license.timeCreated.time / 1000
+            grants.forEach { app -> added.merge(app, at) { a, b -> minOf(a, b) } }
+        }
+        return libraryOf(games.values.filter { it.appId in visible }, owned, visible, dlcNames, scanning, dlcApps.values, scan, owners, added)
     }
 
     fun persist() = cacheStore.save(
@@ -120,37 +129,48 @@ internal fun SteamSession.androidGames(
 
     Log.d(TAG, "packages resolved: ${requests.size} asked, ${packageApps.size} known, at ${now() - startedAt} ms")
 
-    // 2. Apps we have not inspected yet: is there an Android depot?
+    // 2. Apps we have not inspected yet: is there an Android depot? The ones the public catalogue lists come first and are all the library shows (a few dozen out of the
+    // thousands of apps an account holds), so the games are there within seconds; the others are read afterwards, quietly, in case one is not in the catalogue yet.
     val toInspect = packageApps.entries.filter { it.key in packageIds }.flatMap { it.value }.distinct()
         .filter { it !in checkedApps }
+    val urgent = if (known == null) toInspect else toInspect.filter { it in known }
+    val later = if (known == null) emptyList() else toInspect.filter { it !in known }
     var inspected = 0
-    if (toInspect.isNotEmpty()) send(snapshot(scanning = true, scan = ScanProgress(0, toInspect.size)))
-    toInspect.chunked(PICS_CHUNK).map { chunk ->
-        async {
-            semaphore.withPermit {
-                val tokens = apps.picsGetAccessTokens(chunk, emptyList()).await().appTokens
-                val chunkStart = now()
-                val result = apps.picsGetProductInfo(chunk.map { PICSRequest(it, tokens[it] ?: 0L) }, emptyList()).await()
-                Log.d(TAG, "app chunk of ${chunk.size}: ${now() - chunkStart} ms, ${result.results.sumOf { it.apps.size }} apps, ${result.results.sumOf { it.unknownApps.size }} unknown")
-                lock.withLock {
-                    for (callback in result.results) {
-                        for (app in callback.apps.values) {
-                            checkedApps += app.id
-                            app.keyValues.toAndroidGame(app.id)?.let { game ->
-                                if (SaveRulesChange.differ(games[app.id]?.saveRules ?: knownRules[app.id], game.saveRules)) rulesChanged += app.id
-                                games[app.id] = game
-                            }
-                            app.keyValues.toAndroidDlc(app.id)?.let { dlc -> dlcApps[app.id] = dlc; dlcNames[app.id] = dlc.name }
+
+    /** Reads [chunk] and keeps its Android builds. With a [total] the library says how far the games have got; without one (the quiet read) it only says so when something was found. */
+    suspend fun inspectChunk(chunk: List<Int>, total: Int?, gate: Semaphore) {
+        gate.withPermit {
+            val tokens = apps.picsGetAccessTokens(chunk, emptyList()).await().appTokens
+            val chunkStart = now()
+            val result = apps.picsGetProductInfo(chunk.map { PICSRequest(it, tokens[it] ?: 0L) }, emptyList()).await()
+            Log.d(TAG, "app chunk of ${chunk.size}: ${now() - chunkStart} ms, ${result.results.sumOf { it.apps.size }} apps, ${result.results.sumOf { it.unknownApps.size }} unknown")
+            lock.withLock {
+                val before = games.size + dlcApps.size
+                for (callback in result.results) {
+                    for (app in callback.apps.values) {
+                        checkedApps += app.id
+                        app.keyValues.toAndroidGame(app.id)?.let { game ->
+                            if (SaveRulesChange.differ(games[app.id]?.saveRules ?: knownRules[app.id], game.saveRules)) rulesChanged += app.id
+                            games[app.id] = game
                         }
+                        app.keyValues.toAndroidDlc(app.id)?.let { dlc -> dlcApps[app.id] = dlc; dlcNames[app.id] = dlc.name }
                     }
+                }
+                // Saved at each block, not only at the end: a scan that is cancelled (another one starts, the headset sleeps) resumes with what it already read.
+                persist()
+                if (total != null) {
                     inspected += chunk.size
-                    // Saved at each block, not only at the end: a scan that is cancelled (another one starts, the headset sleeps) resumes with what it already read.
-                    persist()
-                    send(snapshot(scanning = true, scan = ScanProgress(inspected, toInspect.size)))
+                    send(snapshot(scanning = true, scan = ScanProgress(inspected, total)))
+                } else if (games.size + dlcApps.size != before) {
+                    send(snapshot(scanning = false))
                 }
             }
         }
-    }.awaitAll()
+    }
+
+    if (urgent.isNotEmpty()) send(snapshot(scanning = true, scan = ScanProgress(0, urgent.size)))
+    // Small blocks for the games, so the figure moves block after block instead of staying still until the first big one is done.
+    urgent.chunked(if (known == null) PICS_CHUNK else URGENT_CHUNK).map { chunk -> async { inspectChunk(chunk, urgent.size, semaphore) } }.awaitAll()
 
     // 3. Names of the DLC that games' depots belong to, so they can be listed.
     val unnamedDlc = games.values.flatMap { g -> g.depots.mapNotNull { it.dlcAppId } }.distinct().filter { it !in dlcNames }
@@ -164,10 +184,17 @@ internal fun SteamSession.androidGames(
         }
     }
 
-    Log.d(TAG, "apps inspected: ${toInspect.size}, android games: ${games.size}, done at ${now() - startedAt} ms")
+    Log.d(TAG, "apps inspected: ${urgent.size}, android games: ${games.size}, done at ${now() - startedAt} ms")
     lock.withLock {
         persist()
         send(snapshot(scanning = false))
+    }
+    // The rest of the account, once the games are shown: two requests at a time, nothing on screen unless something is found.
+    if (later.isNotEmpty()) {
+        val quiet = Semaphore(QUIET_PARALLEL_REQUESTS)
+        later.chunked(PICS_CHUNK).map { chunk -> async { inspectChunk(chunk, null, quiet) } }.awaitAll()
+        lock.withLock { persist() }
+        Log.d(TAG, "the rest of the account read: ${later.size} apps, android games: ${games.size}, done at ${now() - startedAt} ms")
     }
     awaitClose()
 }
@@ -182,6 +209,8 @@ internal fun libraryOf(
     dlcApps: Collection<CachedDlcApp> = emptyList(),
     scan: ScanProgress? = null,
     owners: Map<Int, Set<Long>> = emptyMap(),
+    /** When each game came into the account, in seconds. */
+    addedAt: Map<Int, Long> = emptyMap(),
 ): Library {
     val list = shown.map { game ->
         val depots = game.depots.map { AndroidDepot(it.id, it.dlcAppId, it.installBytes, it.downloadBytes, it.manifestId) }
@@ -198,6 +227,7 @@ internal fun libraryOf(
             parentAppId = game.parent,
             isAdult = game.adult,
             owners = owners[game.appId]?.toList().orEmpty(),
+            addedAt = addedAt[game.appId],
             androidBuild = AndroidBuild(
                 packageName = null,
                 isVr = game.isVr,
@@ -339,5 +369,11 @@ private val LISTED_TYPES = setOf("game", "demo", "beta")
 private const val TAG = "GPLibrary"
 private const val PICS_CHUNK = 200
 private const val PARALLEL_REQUESTS = 6
+
+/** The apps read at a time when the games are known from the catalogue: few, so a small block answers fast and the figure of the library moves. */
+private const val URGENT_CHUNK = 12
+
+/** The requests at a time for the rest of the account, read once the games are shown. */
+private const val QUIET_PARALLEL_REQUESTS = 2
 private const val VR_TAG = 21978
 private const val CACHE_TTL_MS = 24L * 60 * 60 * 1000

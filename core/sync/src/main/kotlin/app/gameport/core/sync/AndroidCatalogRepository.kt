@@ -151,6 +151,9 @@ class AndroidCatalogRepository internal constructor(
 
     val current: AndroidCatalog? get() = catalog.value?.visibleTo(canSeeAdult.value)
 
+    /** Every app the catalogue lists, adult ones included (what the scan of the account reads first is not what the screens show), or null when there is no catalogue. */
+    fun knownAppIds(): Set<Int>? = catalog.value?.apps?.mapTo(HashSet()) { it.appid }?.takeIf { it.isNotEmpty() }
+
     /** Asks for a newer file when the one kept is old. Safe to call whenever a screen that needs the catalog opens. */
     suspend fun refreshIfStale() {
         lock.withLock {

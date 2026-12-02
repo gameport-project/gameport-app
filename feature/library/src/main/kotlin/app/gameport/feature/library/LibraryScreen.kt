@@ -489,6 +489,7 @@ private enum class RowKind(val title: Int) {
 private fun SortPill(sort: LibrarySort, onSelect: (LibrarySort) -> Unit) {
     var open by remember { mutableStateOf(false) }
     fun label(value: LibrarySort) = when (value) {
+        LibrarySort.RECENTLY_ADDED -> R.string.library_sort_added
         LibrarySort.NAME -> R.string.library_sort_name
         LibrarySort.RECENTLY_PLAYED -> R.string.library_sort_played
         LibrarySort.RECENTLY_INSTALLED -> R.string.library_sort_installed
