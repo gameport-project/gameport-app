@@ -84,7 +84,7 @@ class HttpReportsTransport(private val address: String) : ReportsTransport {
  * a connection. It is asked again when it is older than a few minutes; an answer that cannot be read never replaces the one kept.
  */
 @Singleton
-class CompatRepository @Inject constructor(@ApplicationContext private val context: Context, private val device: app.gameport.core.device.DeviceProfile, private val incompatible: app.gameport.core.settings.IncompatibleGames) {
+class CompatRepository @Inject constructor(@ApplicationContext private val context: Context, private val device: app.gameport.core.device.DeviceProfile, private val incompatible: app.gameport.core.settings.IncompatibleGames, private val notices: app.gameport.core.settings.GameNotices) {
     private val file = File(context.cacheDir, "compat-summary.json")
     private val lock = Mutex()
     private val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
@@ -145,6 +145,8 @@ class CompatRepository @Inject constructor(@ApplicationContext private val conte
     /** Asks the relay again when what is kept is old. Safe to call whenever a page opens. */
     suspend fun refreshIfStale() {
         incompatible.refreshIfStale()
+        // The messages of the games are read the same way, whenever a page opens.
+        notices.refreshIfStale()
         // The made-up totals of a debug build stay as they are.
         if (debugSummary != null) return
         lock.withLock {

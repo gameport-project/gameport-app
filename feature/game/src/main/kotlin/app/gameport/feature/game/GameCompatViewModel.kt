@@ -63,6 +63,23 @@ class GameCompatViewModel @Inject constructor(
     val showOvrPluginStandIn: StateFlow<Boolean> = combine(installer.observeOvrPluginStandIn(appId), gameSettings) { held, chosen -> held || !chosen.ovrPluginStandIn }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), false)
 
+    /** The disguise of the name and the logo is offered where the system can block a game it takes for one of its store's: a Pico, a Quest from Horizon OS 2.10. */
+    val showPicoDisguise: Boolean = installer.storeDisguiseAvailable
+
+    /** On gives the game GamePort's name and logo (a change patches it again, which applies it). */
+    fun onPicoDisguiseChosen(on: Boolean) {
+        if (gameSettings.value.picoDisguise == on) return
+        settings.set(appId, gameSettings.value.copy(picoDisguise = on))
+        installer.repatch(appId)
+    }
+
+    /** On adds the permission to reach all the files of the device to the game's manifest, off takes away the one GamePort added: the game is patched again either way. */
+    fun onAllFilesAccessChosen(on: Boolean) {
+        if (gameSettings.value.allFilesAccess == on) return
+        settings.set(appId, gameSettings.value.copy(allFilesAccess = on))
+        installer.repatch(appId)
+    }
+
     /** The choice of the foveation that follows the eyes is offered on a Pico, where a runtime may crash on it when the device has no eye tracking. */
     val showEyeFoveation: Boolean = device.vrPlatform?.id == "pico"
 

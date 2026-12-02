@@ -106,7 +106,9 @@ class GameIssuesRepository @Inject constructor(
     private fun refusedByDevice(appId: Int, packageName: String): Boolean {
         if (!app.gameport.core.model.vr.VrPlatforms.renameMayHelp(device.vrPlatform?.id)) return false
         val wanted = installer.offeredRenamedPackage(appId) ?: return false
-        if (wanted == packageName) return false
+        // Already under the name of GamePort's own: what is left to try is the disguise of the name and the logo, where this system has it, and only while the copy installed
+        // does not carry it (what the game's settings say is not enough: a copy patched before the disguise reached this system has the choice and not the look).
+        if (wanted == packageName && (!installer.storeDisguiseAvailable || installer.carriesStoreDisguise(packageName))) return false
         val launched = events.lastTimeOf(appId, app.gameport.core.install.LAUNCH_NOTE) ?: return false
         // The game changed since that run: it was patched again, updated, or installed under another name. The run was another copy, and the player is left to try this one.
         val installedAt = installer.installedAt(appId) ?: return false

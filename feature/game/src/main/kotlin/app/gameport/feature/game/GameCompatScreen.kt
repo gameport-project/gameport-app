@@ -54,7 +54,7 @@ fun GameCompatScreen(onBack: () -> Unit, viewModel: GameCompatViewModel = hiltVi
     val showOpenInVr by viewModel.showOpenInVr.collectAsStateWithLifecycle()
     val showOvrPluginStandIn by viewModel.showOvrPluginStandIn.collectAsStateWithLifecycle()
     val renameNeeded by viewModel.renameNeeded.collectAsStateWithLifecycle()
-    GameCompatContent(mapping, settings, stageFallback, gameName, onBack, viewModel::onUseFrameChanged, viewModel::onRecenterChosen, showOpenInVr, viewModel::onOpenInVrChosen, showOvrPluginStandIn, viewModel::onOvrPluginStandInChosen, viewModel::onPassthroughChosen, viewModel.passthroughListed, viewModel.showEyeFoveation, viewModel::onEyeFoveationChosen, viewModel.showHaptics, viewModel::onHapticsChosen, viewModel::onPackageNameChosen, viewModel.refusesReSignedGames, renameNeeded, viewModel.controllerDeviceFamily, viewModel::onPresentedChosen)
+    GameCompatContent(mapping, settings, stageFallback, gameName, onBack, viewModel::onUseFrameChanged, viewModel::onRecenterChosen, showOpenInVr, viewModel::onOpenInVrChosen, showOvrPluginStandIn, viewModel::onOvrPluginStandInChosen, viewModel::onPassthroughChosen, viewModel.passthroughListed, viewModel.showEyeFoveation, viewModel::onEyeFoveationChosen, viewModel.showHaptics, viewModel::onHapticsChosen, viewModel::onPackageNameChosen, viewModel.refusesReSignedGames, renameNeeded, viewModel.controllerDeviceFamily, viewModel::onPresentedChosen, showPicoDisguise = viewModel.showPicoDisguise, onPicoDisguiseChosen = viewModel::onPicoDisguiseChosen, onAllFilesAccessChosen = viewModel::onAllFilesAccessChosen)
 }
 
 /** The page of the options, from what it shows: the screen feeds it from the game, the tour of the page feeds it made-up values. */
@@ -82,6 +82,9 @@ internal fun GameCompatContent(
     renameNeeded: Boolean = false,
     deviceFamily: String? = null,
     onPresentedChosen: (app.gameport.core.model.PresentedControllers) -> Unit = {},
+    showPicoDisguise: Boolean = false,
+    onPicoDisguiseChosen: (Boolean) -> Unit = {},
+    onAllFilesAccessChosen: (Boolean) -> Unit = {},
 ) {
     val choice = ControllerChoiceState.of(mapping, deviceFamily)
     Scaffold { padding ->
@@ -162,6 +165,20 @@ internal fun GameCompatContent(
                     labels = listOf(R.string.gamecompat_mode_auto, R.string.gamecompat_mode_off).map { stringResource(it) },
                     selected = if (settings.ovrPluginStandIn) 0 else 1,
                     onSelect = { onOvrPluginStandInChosen(it == 0) },
+                )
+                if (showPicoDisguise) ChoiceBox(
+                    title = stringResource(R.string.gamecompat_pico_disguise),
+                    legend = stringResource(R.string.gamecompat_pico_disguise_legend),
+                    labels = listOf(R.string.gamecompat_mode_off, R.string.gamecompat_mode_on).map { stringResource(it) },
+                    selected = if (settings.picoDisguise) 1 else 0,
+                    onSelect = { onPicoDisguiseChosen(it == 1) },
+                )
+                ChoiceBox(
+                    title = stringResource(R.string.gamecompat_all_files),
+                    legend = stringResource(R.string.gamecompat_all_files_legend),
+                    labels = listOf(R.string.gamecompat_mode_off, R.string.gamecompat_mode_on).map { stringResource(it) },
+                    selected = if (settings.allFilesAccess) 1 else 0,
+                    onSelect = { onAllFilesAccessChosen(it == 1) },
                 )
             }
         }

@@ -3,6 +3,9 @@ package app.gameport.feature.game
 import app.gameport.core.model.reportable
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
+import android.os.SystemClock
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -133,6 +136,7 @@ class GameViewModel @Inject constructor(
     saves: app.gameport.core.sync.SaveStateRepository,
     private val compat: app.gameport.core.sync.CompatRepository,
     incompatibleGames: app.gameport.core.settings.IncompatibleGames,
+    private val gameNotices: app.gameport.core.settings.GameNotices,
     private val launchOptions: app.gameport.core.steam.LaunchOptionsRepository,
     private val verdicts: app.gameport.core.settings.GameVerdicts,
     private val mediaRepository: app.gameport.core.sync.MediaRepository,
@@ -302,12 +306,16 @@ class GameViewModel @Inject constructor(
 
     fun onRepatch() = installer.repatch(appId)
 
+    /** True when this system is got round with GamePort's name and logo as well as a name of GamePort's own: the card of a refused game says so. */
+    val storeDisguise: Boolean get() = installer.storeDisguiseAvailable
+
     /**
      * Installs the game again under a name of GamePort's own: what a device that refused to start it needs (see [GameIssue.RefusedByDevice]). The choice is written
      * down as well, so the game is patched and updated that way from then on, and the patch is what puts it there.
      */
     fun onReinstallRenamed() {
-        gameSettingsStore.set(appId, gameSettingsStore.get(appId).copy(packageName = app.gameport.core.model.PackageNameMode.ON))
+        // Where the system blocks a game by what it knows of its store, GamePort's name and logo go with the name of GamePort's own; elsewhere the choice changes nothing.
+        gameSettingsStore.set(appId, gameSettingsStore.get(appId).copy(packageName = app.gameport.core.model.PackageNameMode.ON, picoDisguise = true))
         installer.repatch(appId)
     }
 
@@ -405,14 +413,18 @@ class GameViewModel @Inject constructor(
     /** The libraries that would go with a report of this game. */
     internal suspend fun librariesPlan(game: Game) = reportSender.librariesPlan(game)
 
-    internal fun onSendReport(game: Game, description: String? = null, symptoms: Set<app.gameport.core.model.Symptom> = emptySet(), discord: String? = null, withLibraries: Boolean = false) {
+    internal fun onSendReport(game: Game, description: String? = null, symptoms: Set<app.gameport.core.model.Symptom> = emptySet(), discord: String? = null, withLibraries: Boolean = false, works: Boolean = false) {
         if (_reportProgress.value == ReportProgress.Working) return
         // The Discord name is kept for the next report, so the field is filled in and never asked again; what is typed now replaces it, and an emptied field removes it.
         if (discord != null) verdicts.setDiscordName(discord)
         // A problem reported by hand counts as "it did not work" for the players' totals, unless the player already said so; what was ticked goes with that answer.
         val version = context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
-        verdicts.reportedProblem(appId, version, java.time.LocalDate.now().toString())
-        if (symptoms.isNotEmpty()) verdicts.setIssues(appId, symptoms)
+        // A player who says the game works keeps that answer (with the controls code when they ticked it): the report is only help, not a failure.
+        if (works) verdicts.reportedWorking(appId, version, java.time.LocalDate.now().toString(), noControls = app.gameport.core.model.Symptom.NO_CONTROLS in symptoms)
+        else {
+            verdicts.reportedProblem(appId, version, java.time.LocalDate.now().toString())
+            if (symptoms.isNotEmpty()) verdicts.setIssues(appId, symptoms)
+        }
         viewModelScope.launch {
             _reportProgress.value = ReportProgress.Working
             val failure = ((uiState.value as? GameUiState.Content)?.install as? InstallState.Failed)?.error?.takeIf { it.reportable }?.toString()
@@ -464,18 +476,19 @@ class GameViewModel @Inject constructor(
     fun onControllersNoticeRead() = controllerMappings.markNoticeSeen(appId)
 
     /**
-     * Permissions are granted outside GamePort: check the game's issues again when the page is shown. A run started from GamePort also answers through its hook a few
-     * seconds in — a device that refuses the game never does — so the page looks again for a short while: the card of a refusal is there without the player having to
-     * leave the page and come back.
+     * The game's issues are checked again each time the page is shown, which is also when the player comes back from a system page where they gave a permission. Only a run
+     * started from GamePort a moment ago is looked at again for a few seconds, since its hook answers a few seconds in (a device that refuses the game never does): the card of
+     * a refusal is there without the player having to leave the page and come back. Nothing else is polled.
      */
     fun refreshIssues() {
         issuesRepository.refresh()
         // A renamed install whose old copy was not removed is finished when the page is opened: the player is there to confirm.
         installer.removeLeftoverCopy(appId)
-        lookAgainWhileALaunchIsAnswered()
+        if (launchedAt != 0L && SystemClock.elapsedRealtime() - launchedAt < LAUNCH_WATCH_MS) lookAgainWhileALaunchIsAnswered()
     }
 
     private var answerWatch: Job? = null
+    private var launchedAt = 0L
 
     /** Looks again a few times over the window in which the hook of a run started from GamePort answers, then stops. */
     private fun lookAgainWhileALaunchIsAnswered() {
@@ -488,16 +501,57 @@ class GameViewModel @Inject constructor(
         }
     }
 
+    private var accessWatch: Job? = null
+
+    /**
+     * The system tells no one when a game is given a permission, so after the player is sent to the page of the permissions the page asks the one cheap question (is the access
+     * there) once a second, and stops at the first yes, when the player chose to play without it, or after [ACCESS_WATCH_MS]. The rest of the issues are only computed again when
+     * the answer changed.
+     */
+    private fun watchStorageAccess() {
+        accessWatch?.cancel()
+        accessWatch = viewModelScope.launch {
+            val until = SystemClock.elapsedRealtime() + ACCESS_WATCH_MS
+            while (SystemClock.elapsedRealtime() < until) {
+                delay(ACCESS_WATCH_EVERY_MS)
+                if (!withContext(Dispatchers.IO) { installer.storagePermissionBlocksPlay(appId) }) {
+                    issuesRepository.refresh()
+                    return@launch
+                }
+            }
+        }
+    }
+
     fun conflictIntent() = issuesRepository.conflictIntent(appId)
 
     fun storagePermissionBlocksPlay() = installer.storagePermissionBlocksPlay(appId)
 
-    fun onPermissionsOpened() = installer.markStoragePermissionSettingsOpened(appId)
+    fun onPermissionsOpened() {
+        installer.markStoragePermissionSettingsOpened(appId)
+        watchStorageAccess()
+    }
+
+    fun onPlayWithoutStorageAccess() {
+        accessWatch?.cancel()
+        installer.acceptWithoutStorageAccess(appId)
+        issuesRepository.refresh()
+    }
 
     fun appSettingsIntent() = installer.appSettingsIntent(appId)
 
     /** Intent that starts the installed game, or null if it is gone. */
-    fun launchIntent() = installer.launchIntent(appId, (uiState.value as? GameUiState.Content)?.game?.androidBuild?.isVr)
+    fun launchIntent() = installer.launchIntent(appId, (uiState.value as? GameUiState.Content)?.game?.androidBuild?.isVr)?.also { launchedAt = SystemClock.elapsedRealtime() }
+
+    /** The messages of this game on this device (kept in the relay, edited in the console, apart from the compatibility): on its page, told or not. */
+    val notices: StateFlow<List<app.gameport.core.model.GameNotice>> = gameNotices.lists.map { it.forGame(appId) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, gameNotices.list.forGame(appId))
+
+    /** The first message of this game the player has not been told yet: said when the game is started, until they press "Understood". Null when there is none. */
+    val pendingNotice: StateFlow<app.gameport.core.model.GameNotice?> = combine(gameNotices.lists, gameNotices.told) { list, told -> list.pending(appId, told) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, gameNotices.pending(appId))
+
+    /** The player pressed "Understood": that message is not said again when the game starts; it stays on the page of the game. */
+    fun onNoticeAcknowledged() { pendingNotice.value?.let(gameNotices::acknowledge) }
 
     private companion object {
         const val STOP_TIMEOUT_MS = 5_000L
@@ -505,6 +559,13 @@ class GameViewModel @Inject constructor(
         /** How long and how often the page looks again after it is shown, while the hook of a run started from GamePort has still not answered (see [refreshIssues]). */
         const val LOOK_AGAIN_EVERY_MS = 2_000L
         const val LOOK_AGAIN_COUNT = 5
+
+        /** A run started from GamePort less than this long ago is the one the page looks again for. */
+        const val LAUNCH_WATCH_MS = 90_000L
+
+        /** How often and for how long the page asks whether the access to files was given, once the player was sent to the page of the permissions (see [watchStorageAccess]). */
+        const val ACCESS_WATCH_EVERY_MS = 1_000L
+        const val ACCESS_WATCH_MS = 120_000L
     }
 }
 

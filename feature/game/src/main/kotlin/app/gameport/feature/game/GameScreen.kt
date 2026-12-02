@@ -205,20 +205,75 @@ fun GameScreen(onBack: () -> Unit, onOpenSettings: () -> Unit, onOpenSaves: () -
         viewModel.appSettingsIntent()?.let { runCatching { context.startActivity(it) } }
         Unit
     }
-    val play = { viewModel.launchIntent()?.let(context::startActivity); Unit }
+    val launch = { viewModel.launchIntent()?.let(context::startActivity); Unit }
+    // The message of this game (kept in the relay, apart from its compatibility) that the player has not been told yet comes first: the game starts when they say they understood it.
+    // It stays on the page after, as a card.
+    val notices by viewModel.notices.collectAsStateWithLifecycle()
+    val pendingNotice by viewModel.pendingNotice.collectAsStateWithLifecycle()
+    var showingNotice by remember { mutableStateOf(false) }
+    val noticeLanguage = LocalConfiguration.current.locales[0].language
+    val play = { if (pendingNotice != null) showingNotice = true else launch() }
+    pendingNotice?.takeIf { showingNotice }?.let { notice ->
+        BackdropDialog(
+            onDismissRequest = { showingNotice = false },
+            // In the colour of the card of the message: orange for a warning, the accent of the app for an information.
+            title = {
+                val tint = if (notice.isInfo) MaterialTheme.colorScheme.primary else CompatOrange
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Icon(if (notice.isInfo) Icons.Filled.Info else Icons.Filled.Warning, contentDescription = null, tint = tint, modifier = Modifier.size(26.dp))
+                    Text(notice.title.pick(noticeLanguage), color = tint, fontWeight = FontWeight.Bold)
+                }
+            },
+            text = { Text(notice.text.pick(noticeLanguage).replaceFirstChar { it.uppercase() }) },
+            confirmButton = {
+                val tint = if (notice.isInfo) MaterialTheme.colorScheme.primary else CompatOrange
+                Button(
+                    onClick = {
+                        showingNotice = false
+                        viewModel.onNoticeAcknowledged()
+                        launch()
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = tint, contentColor = if (notice.isInfo) MaterialTheme.colorScheme.onPrimary else Color(0xFF1A1206)),
+                ) {
+                    Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.game_warning_understood))
+                }
+            },
+            dismissButton = {
+                GlassButton(onClick = { showingNotice = false }) {
+                    Icon(Icons.Filled.Close, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.game_settings_cancel))
+                }
+            },
+        )
+    }
     if (explainingStorage) {
         BackdropDialog(
             onDismissRequest = { explainingStorage = false },
             title = { Text(stringResource(R.string.game_storage_title)) },
             text = { Text(stringResource(R.string.game_storage_text)) },
+            // The access is asked for, never required: the player can always start the game as it is.
             confirmButton = {
-                GlassButton(onClick = {
-                    explainingStorage = false
-                    openPermissions()
-                }) {
-                    Icon(Icons.Filled.Settings, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.game_storage_open))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    GlassButton(onClick = {
+                        explainingStorage = false
+                        viewModel.onPlayWithoutStorageAccess()
+                        play()
+                    }) {
+                        Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.game_play_anyway))
+                    }
+                    GlassButton(onClick = {
+                        explainingStorage = false
+                        openPermissions()
+                    }) {
+                        Icon(Icons.Filled.Settings, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.game_storage_open))
+                    }
                 }
             },
             dismissButton = {
@@ -240,7 +295,7 @@ fun GameScreen(onBack: () -> Unit, onOpenSettings: () -> Unit, onOpenSaves: () -
     val report = ReportActions(
         suspicion = suspicion,
         progress = reportProgress,
-        onSend = { text, symptoms, discord, libraries -> shownGame?.let { viewModel.onSendReport(it, text, symptoms, discord, libraries) } },
+        onSend = { text, symptoms, discord, libraries, works -> shownGame?.let { viewModel.onSendReport(it, text, symptoms, discord, libraries, works) } },
         librariesPlan = { shownGame?.let { viewModel.librariesPlan(it) } },
         onTicket = { shownGame?.let { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, viewModel.ticketUri(it))) } } },
         onDismissProblem = viewModel::onDismissProblem,
@@ -253,6 +308,7 @@ fun GameScreen(onBack: () -> Unit, onOpenSettings: () -> Unit, onOpenSaves: () -
     )
     GameContent(
         uiState = uiState,
+        notices = notices,
         connection = connection,
         onOpenSteamSettings = onOpenSteamSettings,
         report = report,
@@ -297,6 +353,7 @@ fun GameScreen(onBack: () -> Unit, onOpenSettings: () -> Unit, onOpenSaves: () -
         onOpenPermissions = openPermissions,
         onRepatch = viewModel::onRepatch,
         onReinstallRenamed = viewModel::onReinstallRenamed,
+        storeDisguise = viewModel.storeDisguise,
         onTurnOffPerformance = viewModel::onTurnOffPerformance,
         onUpdate = viewModel::onUpdate,
         onResolveConflict = { viewModel.conflictIntent()?.let { runCatching { context.startActivity(it) } }; Unit },
@@ -346,6 +403,7 @@ internal fun GameContent(
     onResolveConflict: () -> Unit,
     onRepatch: () -> Unit,
     onReinstallRenamed: () -> Unit = {},
+    storeDisguise: Boolean = false,
     onTurnOffPerformance: () -> Unit = {},
 
     onUpdate: () -> Unit,
@@ -362,6 +420,8 @@ internal fun GameContent(
     onCompatDetailsOpened: () -> Unit = {},
     /** The card that asks whether the controls worked, once a run with the player's own mapping ended. */
     controllerFeedback: ControllerFeedbackAsk = ControllerFeedbackAsk(),
+    /** The messages of the game (kept in the relay, apart from its compatibility): cards on its page, told or not. */
+    notices: List<app.gameport.core.model.GameNotice> = emptyList(),
 ) {
     Scaffold { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
@@ -378,6 +438,7 @@ internal fun GameContent(
                     repatch = uiState.repatch,
                     onRepatch = onRepatch,
                     onReinstallRenamed = onReinstallRenamed,
+                    storeDisguise = storeDisguise,
                     onTurnOffPerformance = onTurnOffPerformance,
                     performanceChoices = uiState.performanceChoices,
                     onUpdate = onUpdate,
@@ -406,6 +467,7 @@ internal fun GameContent(
                     compat = uiState.compat,
                     incompatible = uiState.incompatible,
                     caution = uiState.warning,
+                    notices = notices,
                     compatDetail = CompatDetailInfo(uiState.compatCounts, uiState.deviceKind, uiState.deviceModel, uiState.appVersion, compatReports, onCompatDetailsOpened),
                     vrDevice = uiState.vrDevice,
                     performanceDevice = uiState.performanceDevice,
@@ -461,6 +523,7 @@ private fun GameDetails(
     repatch: Repatch,
     onRepatch: () -> Unit,
     onReinstallRenamed: () -> Unit = {},
+    storeDisguise: Boolean = false,
     onTurnOffPerformance: () -> Unit = {},
     onUpdate: () -> Unit,
     speedUnit: SpeedUnit,
@@ -490,6 +553,8 @@ private fun GameDetails(
     incompatible: app.gameport.core.model.IncompatibleReason?,
     /** What is to be known about the game on this device though it runs: shown on the page, in orange. */
     caution: app.gameport.core.model.IncompatibleReason? = null,
+    /** The messages of the game, apart from its compatibility: a card each under the compatibility, in orange for a warning, blue for an information. */
+    notices: List<app.gameport.core.model.GameNotice> = emptyList(),
     /** What the details behind the compatibility label show besides the verdict. */
     compatDetail: CompatDetailInfo = CompatDetailInfo(),
     favorite: Boolean,
@@ -931,7 +996,9 @@ private fun GameDetails(
                 val canPlayHere = expansionMissing == null && !refused && (install as? InstallState.Installed)?.let { it.otherGamePort == null } == true
                 // A game on the list of incompatible games that is installed anyway has its button in the red card, "Play anyway"; the orange card holds it only when there is no red one.
                 val playInRed = incompatible != null && canPlayHere
-                val playInCaution = caution != null && incompatible == null && canPlayHere
+                // The messages of the game are cards too: when the game can be played, the button is in the last of them (else in the orange card of the warning, if there is one).
+                val noticesHoldPlay = notices.isNotEmpty() && incompatible == null && canPlayHere
+                val playInCaution = (caution != null || notices.isNotEmpty()) && incompatible == null && canPlayHere
                 val playInCard = expansionMissing != null || refused || playInCaution || playInRed
                 // Play is in a card and nothing else is drawn here: the row is left out, an empty one would still add its own gap between the two cards around it.
                 // The step of the tour about the buttons then points at the card that holds Play.
@@ -939,7 +1006,13 @@ private fun GameDetails(
                 val compatCards: @Composable () -> Unit = {
                     CompatDetails(
                         compat, incompatible, caution,
-                        onPlay = if (playInCaution || playInRed) ({ if (updatePending || patchPending) choosingPlay = true else onPlay() }) else null,
+                        onPlay = if ((playInCaution && !noticesHoldPlay) || playInRed) ({ if (updatePending || patchPending) choosingPlay = true else onPlay() }) else null,
+                        playLabel = if (playChannel != null) stringResource(R.string.game_play_channel, playChannel) else stringResource(R.string.game_play),
+                        playEnabled = repatch !is Repatch.Running,
+                    )
+                    NoticeCards(
+                        notices,
+                        onPlay = if (noticesHoldPlay) ({ if (updatePending || patchPending) choosingPlay = true else onPlay() }) else null,
                         playLabel = if (playChannel != null) stringResource(R.string.game_play_channel, playChannel) else stringResource(R.string.game_play),
                         playEnabled = repatch !is Repatch.Running,
                     )
@@ -1000,7 +1073,7 @@ private fun GameDetails(
                     // Installing it again under a name of GamePort's own is the way past a device that refuses the name the game carries: the button asks for that
                     // name, and not for whatever the game's own choice of name happens to be.
                     Box(if (actionsEmpty && expansionMissing == null) Modifier.tourTarget(TourIds.GAME_ACTIONS) else Modifier) {
-                        RefusedCard(onReinstall = onReinstallRenamed, busy = repatch is Repatch.Running)
+                        RefusedCard(onReinstall = onReinstallRenamed, busy = repatch is Repatch.Running, withLogo = storeDisguise)
                     }
                 }
                 // After a run with the player's own controller mapping: a card asking whether the controls worked, gone once answered.
@@ -1439,13 +1512,13 @@ private fun ExpansionMissingCard(missing: Int, onRepair: () -> Unit, onPlay: () 
 
 /** The card of a game this device refused to start: what was seen, and the button that installs it again under a name the device accepts. */
 @Composable
-private fun RefusedCard(onReinstall: () -> Unit, busy: Boolean) {
+private fun RefusedCard(onReinstall: () -> Unit, busy: Boolean, withLogo: Boolean) {
     Column(Modifier.fillMaxWidth().glass(CardShape).padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Icon(Icons.Filled.Warning, contentDescription = null, tint = CompatOrange, modifier = Modifier.size(26.dp))
             Text(stringResource(R.string.game_refused_title), style = MaterialTheme.typography.titleMedium)
         }
-        Text(stringResource(R.string.game_refused_body), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(if (withLogo) R.string.game_refused_body else R.string.game_refused_body_rename), color = MaterialTheme.colorScheme.onSurfaceVariant)
         // Playing as it is is not offered: the device stops the game before it runs, so there is nothing to play.
         Button(onClick = onReinstall, enabled = !busy) {
             Icon(Icons.Filled.Build, contentDescription = null, modifier = Modifier.size(20.dp))
@@ -1747,11 +1820,14 @@ private fun IssuesPanel(
                 onSecondAction = onDismissRateReset,
             )
         }
-        // The last run could not keep up with an image much larger than usual for this device: a lower resolution often helps, and the Performance page is one tap away.
+        // The last run could not keep up with an image much larger than usual for this device (the one it really drew): a lower resolution often helps, and the Performance page
+        // is one tap away.
         lowerResolution?.let {
             val image = it.stats.shownImage
+            val percent = it.resolutionPercent
             IssueRow(
-                message = stringResource(R.string.issue_resolution_slow, image?.first ?: 0, image?.second ?: 0),
+                message = if (percent != null) stringResource(R.string.issue_resolution_slow, image?.first ?: 0, image?.second ?: 0, percent)
+                else stringResource(R.string.issue_resolution_slow_no_screen, image?.first ?: 0, image?.second ?: 0),
                 action = stringResource(R.string.issue_rate_change),
                 onAction = { onCloseResolutionAdvice(); onChangeRate() },
                 secondAction = stringResource(R.string.issue_dismiss),
@@ -1764,8 +1840,9 @@ private fun IssuesPanel(
                 stringResource(if (it.crash) R.string.issue_problem_crash else R.string.issue_problem_short),
                 stringResource(R.string.issue_problem_action),
                 onReport,
-                secondAction = stringResource(R.string.issue_dismiss),
-                onSecondAction = onDismissProblem,
+                // The way out of this card is a cross, after the buttons that do something.
+                closeAction = onDismissProblem,
+                closeLabel = stringResource(R.string.issue_dismiss),
                 // The game closed within seconds or crashed: the same checks as the menu's entry, in the same window.
                 troubleshootAction = stringResource(R.string.troubleshoot_button),
                 onTroubleshootAction = onTroubleshoot,
@@ -1807,6 +1884,9 @@ private fun IssueRow(
     /** The troubleshooting, offered beside the other buttons with its own icon (the same as in the menu of the page). */
     troubleshootAction: String? = null,
     onTroubleshootAction: () -> Unit = {},
+    /** A way to dismiss the card as a round button with a cross, after the other buttons, instead of a text button ([closeLabel] is what a screen reader says). */
+    closeAction: (() -> Unit)? = null,
+    closeLabel: String = "",
 ) {
     Column(Modifier.fillMaxWidth().glass(RoundedCornerShape(16.dp)).padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -1831,6 +1911,14 @@ private fun IssueRow(
                 }
                 if (secondAction != null) GlassButton(onClick = onSecondAction) { Text(secondAction) }
                 if (action != null) GlassButton(onClick = onAction, enabled = enabled) { Text(action) }
+                // The same button as the others (same height, same outline, same gap), with a cross and no text: a square the height of the buttons beside it.
+                if (closeAction != null) GlassButton(
+                    onClick = closeAction,
+                    modifier = Modifier.size(ButtonDefaults.MinHeight),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
+                ) {
+                    Icon(Icons.Filled.Close, contentDescription = closeLabel, modifier = Modifier.size(18.dp))
+                }
             }
             if (maxWidth < 520.dp) {
                 // On a narrow screen (a phone) the buttons go under the message, instead of squeezing it into a thin column.
@@ -1839,7 +1927,7 @@ private fun IssueRow(
                         badge()
                         Text(message, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                     }
-                    if (secondAction != null || action != null || troubleshootAction != null) {
+                    if (secondAction != null || action != null || troubleshootAction != null || closeAction != null) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) { buttons() }
                     }
                 }
@@ -2078,18 +2166,32 @@ private fun CompatDetails(
     warning?.let { WarningNote(it.title.pick(language), it.text.pick(language), onPlay.takeIf { incompatible == null }, playLabel, playEnabled) }
 }
 
-/** What is to be known about a game that runs: in orange, with a warning sign, always on the page of the game it is about. */
+/** The messages of the game, apart from its compatibility: a card each, always on the page of the game they are about. */
 @Composable
-private fun WarningNote(title: String, text: String, onPlay: (() -> Unit)? = null, playLabel: String = "", playEnabled: Boolean = true) {
+private fun NoticeCards(notices: List<app.gameport.core.model.GameNotice>, onPlay: (() -> Unit)? = null, playLabel: String = "", playEnabled: Boolean = true) {
+    val language = LocalConfiguration.current.locales[0].language
+    // The button of Play stands in the last card, under what the messages say, like in the card of a warning.
+    notices.forEachIndexed { index, notice ->
+        WarningNote(notice.title.pick(language), notice.text.pick(language), onPlay.takeIf { index == notices.lastIndex }, playLabel, playEnabled, info = notice.isInfo)
+    }
+}
+
+/**
+ * What is to be known about a game that runs: in orange, with a warning sign, always on the page of the game it is about. An information ([info]) has the same card in the
+ * colour of the page's own accent and an information sign: said without alarm.
+ */
+@Composable
+private fun WarningNote(title: String, text: String, onPlay: (() -> Unit)? = null, playLabel: String = "", playEnabled: Boolean = true, info: Boolean = false) {
     val shape = RoundedCornerShape(16.dp)
+    val tint = if (info) MaterialTheme.colorScheme.primary else CompatOrange
     Row(
-        Modifier.fillMaxWidth().glass(shape).border(1.dp, CompatOrange.copy(alpha = 0.7f), shape).padding(horizontal = 14.dp, vertical = 12.dp),
+        Modifier.fillMaxWidth().glass(shape).border(1.dp, tint.copy(alpha = 0.7f), shape).padding(horizontal = 14.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.Top,
     ) {
-        Icon(Icons.Filled.Warning, contentDescription = null, tint = CompatOrange, modifier = Modifier.size(22.dp))
+        Icon(if (info) Icons.Filled.Info else Icons.Filled.Warning, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = CompatOrange)
+            Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = tint)
             Text(text.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.bodyMedium)
             // The game can be played as it is: the button stands here, in the card that says what to know first.
             if (onPlay != null) {

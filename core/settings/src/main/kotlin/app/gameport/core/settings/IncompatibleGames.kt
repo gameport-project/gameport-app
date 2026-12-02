@@ -99,6 +99,5 @@ class IncompatibleGames @Inject constructor(@ApplicationContext private val cont
         const val RELAY = "https://gameport-relay.gameport.workers.dev"
         const val TIMEOUT_MS = 10_000
         const val SHOW_ANYWAY = "show_anyway"
-        const val ACKNOWLEDGED = "acknowledged"
-    }
+        const val ACKNOWLEDGED = "acknowledged"    }
 }
