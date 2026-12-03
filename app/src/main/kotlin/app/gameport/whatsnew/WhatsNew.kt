@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material.icons.filled.Key
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
@@ -36,6 +37,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import app.gameport.feature.settings.FeaturePage
+import app.gameport.feature.settings.NewFeaturesDialog
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -62,9 +68,14 @@ import app.gameport.core.model.pick
 @Composable
 fun WhatsNewHost(viewModel: WhatsNewViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    // The news first; once it is closed, the games confirmed as incompatible that the player was not told about yet.
+    // Once the news is validated, the pictured window of the new pages comes, so that nobody passes by without seeing them.
+    var features by rememberSaveable { mutableStateOf(false) }
+    val requested by viewModel.featuresRequested.collectAsStateWithLifecycle()
+    // The news first; then the new pages; once they are closed, the games confirmed as incompatible that the player was not told about yet.
     if (state != null) {
-        WhatsNewDialog(state!!, onPatchAll = viewModel::onPatchAll, onLater = viewModel::onLater, onStop = viewModel::onStop, onClose = viewModel::onClose)
+        WhatsNewDialog(state!!, onPatchAll = viewModel::onPatchAll, onLater = viewModel::onLater, onStop = viewModel::onStop, onClose = { viewModel.onClose(); features = true })
+    } else if (features || requested != null) {
+        NewFeaturesDialog(start = requested ?: FeaturePage.PERFORMANCE, onClose = { features = false; viewModel.onFeaturesClosed() })
     } else {
         IncompatibleNoticeHost()
     }
@@ -228,6 +239,7 @@ private fun WindowIcon(name: String) {
         "celebration" -> Icon(Icons.Filled.Celebration, contentDescription = null, tint = Color(0xFFFFB300), modifier = size)
         "speed" -> Icon(Icons.Filled.Speed, contentDescription = null, tint = app.gameport.core.designsystem.PerformanceTeal, modifier = size)
         "tune" -> Icon(Icons.Filled.Tune, contentDescription = null, tint = app.gameport.core.designsystem.PerformanceTeal, modifier = size)
+        "bell" -> Icon(Icons.Filled.Notifications, contentDescription = null, tint = Color(0xFFFF8A3D), modifier = size)
         "description" -> Icon(Icons.Filled.Description, contentDescription = null, tint = tint, modifier = size)
         else -> Icon(Icons.Filled.Info, contentDescription = null, tint = tint, modifier = size)
     }

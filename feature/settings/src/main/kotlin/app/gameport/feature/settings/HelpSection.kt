@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.Storefront
 import androidx.compose.material.icons.filled.VideogameAsset
 import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -90,6 +91,23 @@ internal fun HelpSection(onStartComplete: () -> Unit, onStartTour: (TourKind) ->
             }
         }
         Text(stringResource(R.string.help_tours_page_hint), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+    }
+
+    // The pictured window of the new pages, found again here after it was shown with the news.
+    var features by remember { mutableStateOf<FeaturePage?>(null) }
+    features?.let { page -> NewFeaturesDialog(start = page, onClose = { features = null }) }
+    HelpBlock(R.string.help_features_title) {
+        Text(stringResource(R.string.help_features_text), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.readable())
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = { features = FeaturePage.PERFORMANCE }) {
+                Icon(Icons.Filled.Speed, contentDescription = null)
+                Text(stringResource(R.string.help_features_perf), modifier = Modifier.padding(start = 8.dp))
+            }
+            OutlinedButton(onClick = { features = FeaturePage.CONTROLLERS }) {
+                Icon(Icons.Filled.SportsEsports, contentDescription = null)
+                Text(stringResource(R.string.help_features_pad), modifier = Modifier.padding(start = 8.dp))
+            }
+        }
     }
 
     HelpBlock(R.string.help_compat_title) {

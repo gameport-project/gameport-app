@@ -117,6 +117,11 @@ class WhatsNewViewModel @Inject constructor(
         if (previewing != null) previewState(previewing, simulated) else real
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
+    /** The page of the new-pages window asked for by a debug build, or null. */
+    val featuresRequested: StateFlow<app.gameport.feature.settings.FeaturePage?> = preview.features
+
+    fun onFeaturesClosed() = preview.showFeatures(null)
+
     fun onPatchAll() {
         if (preview.mode.value != null) return simulate()
         viewModelScope.launch {
