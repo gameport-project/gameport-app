@@ -430,7 +430,7 @@
     <string name="gamecompat_open_in_vr">Open the game itself in VR</string>
     <string name="gamecompat_open_in_vr_legend">Some games start with a first screen that then opens the game itself. By default the game itself opens in VR too, instead of in a flat window. Turning it off is for a game that does not work that way. A change patches the game again.</string>
     <string name="gamecompat_pico_disguise">Disguise the game for the store of this device</string>
-    <string name="gamecompat_pico_disguise_legend">This device can take a game for one of its store\'s, then block or close it. With this on, the game carries GamePort in its name and GamePort\'s logo on its icon, so it is no longer mistaken for it. A change patches the game again. The logo stays on the icon after the choice is turned off, until the game is installed again.</string>
+    <string name="gamecompat_pico_disguise_legend">This device can take a game for one of its store\'s, then block or close it. With this on, the game carries GamePort in its name and GamePort\'s logo on its icon, so it is no longer mistaken for it. The game is also installed under a name of GamePort\'s own: what it kept on this device starts again from zero, and the saves Steam syncs come back. A change patches the game again. The logo stays on the icon after the choice is turned off, until the game is installed again.</string>
     <string name="gamecompat_all_files">Access to all the files</string>
     <string name="gamecompat_all_files_legend">With this on, the game can ask for access to all the files of this device, for the content it keeps in shared storage, such as custom songs. The game then sees every file of this device. The access is granted in the settings of this device before playing. A change patches the game again.</string>
     <string name="gamecompat_mode_auto">Automatic</string>
@@ -594,9 +594,35 @@
         <item quantity="one">%1$d player says it works</item>
         <item quantity="other">%1$d players say it works</item>
     </plurals>
+    <string name="controllers_community_title">Community</string>
+    <string name="controllers_community_intro">Mappings that work for this game according to players, on this kind of device. Applying one is a single step that can be undone.</string>
+    <string name="controllers_vote">Vote</string>
+    <string name="controllers_vote_change">Change vote</string>
+    <string name="controllers_vote_question">Does this mapping work?</string>
+    <string name="controllers_vote_hint">The last answer counts, and it can be changed at any time.</string>
+    <string name="controllers_vote_none">No vote for the current mapping</string>
+    <string name="controllers_vote_given">Vote saved: %1$s</string>
     <string name="controllers_community_apply">Apply</string>
     <string name="controllers_community_current">Current mapping</string>
     <string name="controllers_community_unused">Nothing to apply: the game uses none of these controls.</string>
     <string name="controllers_community_auto">Automatic</string>
     <string name="controllers_community_conflict">Some of these controls already go where earlier choices sent them. Replace sends them where this mapping says, Add keeps what they do and adds these buttons.</string>
+    <string name="controllers_game_table_title">The game\'s controls table</string>
+    <plurals name="controllers_game_table_count">
+        <item quantity="one">%1$d control used</item>
+        <item quantity="other">%1$d controls used</item>
+    </plurals>
+    <string name="controllers_game_table_translated">The Steam Frame controls the game uses. Hovering or touching a key shows the button of this device it is linked to.</string>
+    <string name="controllers_game_table_as_is">The controls the game reads, as it gave them at its last start.</string>
+    <string name="controllers_game_table_fold">Fold the table</string>
+    <string name="controllers_game_table_unfold">Unfold the table</string>
+    <string name="controllers_game_table_linked">Linked to a button of this device</string>
+    <string name="controllers_game_table_unlinked">Linked to nothing</string>
+    <string name="controllers_game_table_goes_nowhere">This control is not linked to any button of this device.</string>
+    <string name="controllers_game_table_b_title">Keys the game uses</string>
+    <string name="controllers_key_trigger">Trig.</string>
+    <string name="controllers_key_squeeze">Grip</string>
+    <string name="controllers_key_bumper">Bump.</string>
+    <string name="controllers_key_stick">Stick</string>
+    <string name="controllers_key_view">View</string>
 </resources>

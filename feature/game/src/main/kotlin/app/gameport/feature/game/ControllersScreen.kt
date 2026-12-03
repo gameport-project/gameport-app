@@ -1,5 +1,25 @@
 package app.gameport.feature.game
 
+import androidx.compose.foundation.layout.offset
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.Menu
+import app.gameport.core.designsystem.LocalBackdropColors
+import app.gameport.core.designsystem.GlassBorder
+import app.gameport.core.designsystem.GlassFill
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.material.icons.filled.LinkOff
+import androidx.compose.material.icons.filled.Link
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.hoverable
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.draw.rotate
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.SportsEsports
+import androidx.compose.material.icons.filled.ExpandMore
 import app.gameport.core.designsystem.TourIds
 import app.gameport.core.designsystem.tourTarget
 import androidx.compose.foundation.background
@@ -312,6 +332,8 @@ internal fun ControllersContent(
                         val currentPreset = if (onAutomatic) null else mapping.chosenPreset
                         // Only the presets that change something for this game are offered: one that touches controls the game does not use would do nothing.
                         val offered = remember(mapping.detected) { ControllerPreset.entries.filter { it.changesFor(mapping.detected).isNotEmpty() } }
+                        // What the game uses on the Steam Frame's controllers, above the mapping choices, folded until opened.
+                        GameTableCompact(mapping)
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box {
                             GlassButton(onClick = { presetMenu = true }) {
@@ -408,6 +430,9 @@ internal fun ControllersContent(
                                 Icon(Icons.AutoMirrored.Filled.Redo, null, modifier = Modifier.padding(end = 8.dp))
                                 Text(stringResource(R.string.controllers_redo))
                             }
+                            GlassButton(onClick = { confirmingReset = true }, enabled = mapping.overrides.isNotEmpty(), modifier = Modifier.tourTarget(TourIds.CONTROLLERS_RESET)) {
+                                Text(stringResource(R.string.controllers_reset))
+                            }
                             Spacer(Modifier.weight(1f))
                             GlassButton(onClick = { deviceFirst = !deviceFirst }) {
                                 Icon(Icons.Filled.SwapHoriz, null, modifier = Modifier.padding(end = 8.dp))
@@ -431,11 +456,161 @@ internal fun ControllersContent(
                         }
                     }
 
-                    GlassButton(onClick = { confirmingReset = true }, enabled = mapping.overrides.isNotEmpty(), modifier = Modifier.padding(bottom = 24.dp).tourTarget(TourIds.CONTROLLERS_RESET)) {
-                        Text(stringResource(R.string.controllers_reset))
-                    }
                     if (feedback != null) ControllerFeedbackSections(mapping, feedback, onChoose)
                 }
+            }
+        }
+    }
+}
+
+private val KEY_LINKED = Color(0xFF4CC38A)
+private val KEY_UNLINKED = Color(0xFFFF9800)
+
+/** A colour dot and its meaning, under the panels. */
+@Composable
+private fun KeyLegend(color: Color, text: String) {
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(10.dp).clip(CircleShape).background(color))
+        Text(text, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/**
+ * Second proposal for the table of the game, under the first: dense round keys (a stick, letters, arrows, short words) with a ring that says whether the control goes to a button of this
+ * device, many to a line. Hovering or touching one opens the card with the button it goes to, the arrow drawn large.
+ */
+@Composable
+private fun GameTableCompact(mapping: ControllerMapping) {
+    val translated = mapping.translated && mapping.detected.isNotEmpty()
+    val controls = (if (translated) mapping.detected else mapping.tableControls).filter { it.group != "thumbrest" }
+    if (controls.isEmpty()) return
+    var open by remember { mutableStateOf(false) }
+    val turn by androidx.compose.animation.core.animateFloatAsState(if (open) 180f else 0f, label = "compact chevron")
+    val shape = RoundedCornerShape(16.dp)
+    Column(Modifier.fillMaxWidth().widthIn(max = 720.dp).glass(shape).clip(shape)) {
+        Row(
+            Modifier.fillMaxWidth().clickable { open = !open }.padding(horizontal = 16.dp, vertical = 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Filled.SportsEsports, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(26.dp))
+            Text(stringResource(R.string.controllers_game_table_b_title), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+            Icon(Icons.Filled.ExpandMore, contentDescription = null, modifier = Modifier.rotate(turn))
+        }
+        androidx.compose.animation.AnimatedVisibility(visible = open) {
+            Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    val hands = listOf(Hand.LEFT, Hand.RIGHT).map { hand ->
+                        hand to controls.filter { it.hand == hand }.sortedBy { ORDER.indexOf(it.group).let { i -> if (i < 0) ORDER.size else i } }
+                    }.filter { it.second.isNotEmpty() }
+                    val panel: @Composable (Hand, List<ControlRef>, Modifier) -> Unit = { hand, ofHand, modifier ->
+                        Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(stringResource(if (hand == Hand.LEFT) R.string.controllers_left else R.string.controllers_right), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                ofHand.forEach { source -> CompactKey(source, if (translated) mapping.targetsFor(source) else null) }
+                            }
+                        }
+                    }
+                    if (maxWidth >= 560.dp && hands.size > 1) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) { hands.forEach { (hand, ofHand) -> panel(hand, ofHand, Modifier.weight(1f)) } }
+                    } else {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { hands.forEach { (hand, ofHand) -> panel(hand, ofHand, Modifier.fillMaxWidth()) } }
+                    }
+                }
+                if (translated) Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    KeyLegend(KEY_LINKED, stringResource(R.string.controllers_game_table_linked))
+                    KeyLegend(KEY_UNLINKED, stringResource(R.string.controllers_game_table_unlinked))
+                }
+            }
+        }
+    }
+}
+
+/** What a compact key shows: an icon for the menu and the pad's directions, the letter of a face button, a short word for the rest. */
+@Composable
+private fun CompactKeySymbol(group: String, color: Color) {
+    val icon: androidx.compose.ui.graphics.vector.ImageVector? = when (group) {
+        "menu" -> Icons.Filled.Menu
+        "dpad_up" -> Icons.Filled.ArrowUpward
+        "dpad_down" -> Icons.Filled.ArrowDownward
+        "dpad_left" -> Icons.AutoMirrored.Filled.ArrowBack
+        "dpad_right" -> Icons.AutoMirrored.Filled.ArrowForward
+        else -> null
+    }
+    if (icon != null) Icon(icon, contentDescription = controlLabel(group), tint = color, modifier = Modifier.size(24.dp))
+    else Text(
+        when (group) {
+            "a", "b", "x", "y" -> group.uppercase()
+            "thumbstick" -> stringResource(R.string.controllers_key_stick)
+            "view" -> stringResource(R.string.controllers_key_view)
+            "trigger" -> stringResource(R.string.controllers_key_trigger)
+            "squeeze" -> stringResource(R.string.controllers_key_squeeze)
+            "bumper", "shoulder" -> stringResource(R.string.controllers_key_bumper)
+            else -> controlLabel(group).take(4)
+        },
+        style = MaterialTheme.typography.titleSmall,
+        color = color,
+        maxLines = 1,
+    )
+}
+
+/** A compact key: a round key of one size for all, its symbol, a ring green when linked and orange when linked to nothing; the card with its destination opens on hover or touch. */
+@Composable
+private fun CompactKey(source: ControlRef, targets: List<ControlRef>?, keySize: androidx.compose.ui.unit.Dp = 52.dp) {
+    val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    var pinned by remember { mutableStateOf(false) }
+    val state = when {
+        targets == null -> Color.White.copy(alpha = 0.55f)
+        targets.isEmpty() -> KEY_UNLINKED
+        else -> KEY_LINKED
+    }
+    val shape = if (source.group.startsWith("dpad") || source.group in listOf("trigger", "bumper", "shoulder", "squeeze")) RoundedCornerShape(14.dp) else CircleShape
+    Box {
+        Box(
+            Modifier
+                .size(keySize)
+                .clip(shape)
+                .background(state.copy(alpha = 0.14f))
+                .border(2.dp, state, shape)
+                .hoverable(interaction)
+                .clickable(interactionSource = interaction, indication = null) { pinned = !pinned },
+            contentAlignment = Alignment.Center,
+        ) { CompactKeySymbol(source.group, Color.White) }
+        if ((hovered || pinned) && targets != null) KeyCard(source, targets) { pinned = false }
+    }
+}
+
+/** The card that opens under a key: its name, then an arrow drawn large and the buttons of this device it goes to (or that it goes nowhere). */
+@Composable
+private fun KeyCard(source: ControlRef, targets: List<ControlRef>, onDismiss: () -> Unit) {
+    val gap = with(LocalDensity.current) { 6.dp.roundToPx() }
+    val colors = LocalBackdropColors.current.toList()
+    androidx.compose.ui.window.Popup(
+        popupPositionProvider = remember(gap) {
+            object : androidx.compose.ui.window.PopupPositionProvider {
+                override fun calculatePosition(anchorBounds: androidx.compose.ui.unit.IntRect, windowSize: androidx.compose.ui.unit.IntSize, layoutDirection: androidx.compose.ui.unit.LayoutDirection, popupContentSize: androidx.compose.ui.unit.IntSize) =
+                    androidx.compose.ui.unit.IntOffset(
+                        (anchorBounds.left + (anchorBounds.width - popupContentSize.width) / 2).coerceIn(0, (windowSize.width - popupContentSize.width).coerceAtLeast(0)),
+                        anchorBounds.bottom + gap,
+                    )
+            }
+        },
+        onDismissRequest = onDismiss,
+    ) {
+        val card = RoundedCornerShape(14.dp)
+        Row(
+            Modifier.background(Brush.linearGradient(colors), card).background(GlassFill, card).border(1.dp, GlassBorder, card).padding(horizontal = 14.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            GlassChip(label = controlLabel(source.group), contentColor = Color.White)
+            if (targets.isEmpty()) {
+                Icon(Icons.Filled.LinkOff, contentDescription = null, tint = KEY_UNLINKED, modifier = Modifier.size(22.dp))
+                Text(stringResource(R.string.controllers_game_table_goes_nowhere), style = MaterialTheme.typography.bodySmall, color = KEY_UNLINKED)
+            } else {
+                Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = KEY_LINKED, modifier = Modifier.size(28.dp))
+                targets.forEach { GlassChip(label = targetLabel(it), contentColor = Color.White) }
             }
         }
     }

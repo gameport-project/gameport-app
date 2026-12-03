@@ -95,32 +95,14 @@ internal fun ControllerFeedbackSections(mapping: ControllerMapping, page: Contro
     }
     val currentText = ControllerFingerprint.of(mapping).mapping
 
-    Column(Modifier.fillMaxWidth().widthIn(max = 720.dp).glass(RoundedCornerShape(16.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(stringResource(R.string.controllers_feedback_section), style = MaterialTheme.typography.titleMedium)
-        Text(stringResource(R.string.controllers_feedback_hint), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            ControllerAnswer.entries.forEach { answer -> AnswerButton(answer, selected = page.answer == answer, enabled = currentText.isNotEmpty()) { page.onAnswer(answer) } }
-        }
-        if (page.answer == null) Text(stringResource(R.string.controllers_feedback_unanswered), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-    }
-
-    Column(Modifier.fillMaxWidth().widthIn(max = 720.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(stringResource(R.string.controllers_community_section), style = MaterialTheme.typography.titleMedium)
-        Text(stringResource(R.string.controllers_community_hint), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-        if (page.community.isEmpty()) {
-            Text(stringResource(R.string.controllers_community_empty), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
-        }
-        page.community.forEach { received ->
-            CommunityRow(mapping, received, isCurrent = received.mapping == currentText) { changes ->
-                if (conflictsWithChoices(mapping, changes)) pending = changes else onChoose(changes)
-            }
-        }
-    }
+    val apply: (Map<ControlRef, List<ControlRef>>) -> Unit = { changes -> if (conflictsWithChoices(mapping, changes)) pending = changes else onChoose(changes) }
+    // One "Community" group: the vote button on top of the mappings players say work.
+    CommunityGroup(mapping, page, currentText, apply)
 }
 
 /** One answer of the three, as a button with its mark: the one given is outlined in its colour and tinted. */
 @Composable
-private fun AnswerButton(answer: ControllerAnswer, selected: Boolean, enabled: Boolean, onClick: () -> Unit) {
+internal fun AnswerButton(answer: ControllerAnswer, selected: Boolean, enabled: Boolean, onClick: () -> Unit) {
     val tint = answer.tint()
     OutlinedButton(
         onClick = onClick,
@@ -136,7 +118,7 @@ private fun AnswerButton(answer: ControllerAnswer, selected: Boolean, enabled: B
 }
 
 @Composable
-private fun CommunityRow(mapping: ControllerMapping, received: CommunityMapping, isCurrent: Boolean, onApply: (Map<ControlRef, List<ControlRef>>) -> Unit) {
+internal fun CommunityRow(mapping: ControllerMapping, received: CommunityMapping, isCurrent: Boolean, onApply: (Map<ControlRef, List<ControlRef>>) -> Unit) {
     var open by rememberSaveable(received.mapping) { mutableStateOf(false) }
     val shown = received.changesFor(mapping.detected)
     val changes = changesToApply(mapping, received)

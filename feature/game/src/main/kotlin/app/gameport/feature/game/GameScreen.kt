@@ -13,6 +13,7 @@ import app.gameport.core.designsystem.ConnectionNotice
 import app.gameport.core.model.SteamConnection
 import app.gameport.core.designsystem.installErrorText
 import app.gameport.core.model.VersionOption
+import app.gameport.core.designsystem.BellCard
 import app.gameport.core.designsystem.GlassIconButton
 import android.text.format.Formatter
 import androidx.compose.foundation.background
@@ -836,14 +837,13 @@ private fun GameDetails(
             ) {
                 // The bell: the notifications of the game, what wants a look. It carries their number, and the card below points at it.
                 if (hasNotes) {
-                    Box(Modifier.tourTarget(TourIds.GAME_NOTES).onGloballyPositioned { bellCenterPx = it.positionInParent().x + it.size.width / 2f }) {
-                        GlassIconButton(onClick = { notesShown = !notesShown }, modifier = Modifier.size(40.dp).background(buttonFill, CircleShape)) {
-                            Icon(Icons.Filled.Notifications, contentDescription = stringResource(R.string.game_notifications_title))
-                        }
-                        Box(Modifier.align(Alignment.TopEnd).size(16.dp).clip(CircleShape).background(Color(0xFFFF9800)), contentAlignment = Alignment.Center) {
-                            Text(notes.size.toString(), style = MaterialTheme.typography.labelSmall, color = Color(0xFF1B1B1B))
-                        }
-                    }
+                    app.gameport.core.designsystem.NotificationBell(
+                        count = notes.size,
+                        onClick = { notesShown = !notesShown },
+                        contentDescription = stringResource(R.string.game_notifications_title),
+                        modifier = Modifier.tourTarget(TourIds.GAME_NOTES).onGloballyPositioned { bellCenterPx = it.positionInParent().x + it.size.width / 2f },
+                        buttonModifier = Modifier.background(buttonFill, CircleShape),
+                    )
                 }
                 // Opens the actions of the game. The steps of the tour that point at the buttons inside it point here.
                 Box(Modifier.tourTarget(TourIds.GAME_MENU)) {
@@ -1407,36 +1407,11 @@ private fun GameActionsOverlay(
 }
 
 /**
- * The notifications of the game in one card under the bell, an arrow on its top edge pointing at the bell ([arrowFromRightPx] is how far from the right edge the bell's centre is).
- * One line for each, as wide as the card, its words from the left; tapping a line opens the page it is about. The cross closes the card, the bell opens it again.
+ * The notifications of the game in one card under the bell ([BellCard]). One line for each, as wide as the card, its words from the left; tapping a line opens the page it is about.
  */
 @Composable
 private fun NotificationCard(notes: List<NoteItem>, title: String, closeLabel: String, readLabel: String, arrowFromRightPx: Float, onClose: () -> Unit, maxHeight: Dp = Dp.Unspecified) {
-    val colors = LocalBackdropColors.current.toList()
-    val arrowHeight = 11.dp
-    val fromRight = with(LocalDensity.current) { arrowFromRightPx.toDp() }
-    // One shape for the card and its arrow: the edge is drawn once, all around, so nothing separates the arrow from the card.
-    val bubble = remember(fromRight) { BubbleShape(corner = 16.dp, arrowWidth = 22.dp, arrowHeight = arrowHeight, arrowFromRight = fromRight) }
-    Column(
-        // At least as wide as the arrow's place needs: the arrow stands on the straight part of the top edge, never on the rounded corner.
-        Modifier
-            .widthIn(min = fromRight + 36.dp, max = maxOf(NOTES_MAX_WIDTH, fromRight + 36.dp))
-            .width(IntrinsicSize.Max)
-            .background(Brush.linearGradient(colors), bubble)
-            .background(GlassFill, bubble)
-            .border(1.dp, GlassBorder, bubble)
-            .padding(start = 12.dp, end = 12.dp, top = arrowHeight + 8.dp, bottom = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(title, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
-            GlassIconButton(onClick = onClose, modifier = Modifier.size(28.dp)) { Icon(Icons.Filled.Close, contentDescription = closeLabel, modifier = Modifier.size(16.dp)) }
-        }
-        // The title and its cross stay in view; the notes scroll under them when there are more than the card can show.
-        Column(
-            Modifier.heightIn(max = if (maxHeight == Dp.Unspecified) Dp.Infinity else maxHeight - arrowHeight - 52.dp).verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
+    BellCard(title = title, closeLabel = closeLabel, arrowOffsetPx = arrowFromRightPx, onClose = onClose, maxHeight = maxHeight, maxWidth = NOTES_MAX_WIDTH) {
         notes.forEach { note ->
             Column(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).let { base -> note.onClick?.let { base.clickable(onClick = it) } ?: base }.padding(horizontal = 4.dp, vertical = 6.dp),
@@ -1460,7 +1435,6 @@ private fun NotificationCard(notes: List<NoteItem>, title: String, closeLabel: S
                     }
                 }
             }
-        }
         }
     }
 }
@@ -1525,33 +1499,6 @@ private fun RefusedCard(onReinstall: () -> Unit, busy: Boolean, withLogo: Boolea
             Spacer(Modifier.width(8.dp))
             Text(stringResource(R.string.issue_refused_action))
         }
-    }
-}
-
-/** A rounded card with a small arrow on its top edge, [arrowFromRight] from the right edge to the arrow's centre, as one outline. */
-private class BubbleShape(private val corner: Dp, private val arrowWidth: Dp, private val arrowHeight: Dp, private val arrowFromRight: Dp) : androidx.compose.ui.graphics.Shape {
-    override fun createOutline(size: Size, layoutDirection: androidx.compose.ui.unit.LayoutDirection, density: androidx.compose.ui.unit.Density): androidx.compose.ui.graphics.Outline {
-        val r = with(density) { corner.toPx() }
-        val aw = with(density) { arrowWidth.toPx() }
-        val ah = with(density) { arrowHeight.toPx() }
-        val centre = size.width - with(density) { arrowFromRight.toPx() }
-        val top = ah
-        val path = androidx.compose.ui.graphics.Path().apply {
-            moveTo(r, top)
-            lineTo(centre - aw / 2f, top)
-            lineTo(centre, 0f)
-            lineTo(centre + aw / 2f, top)
-            lineTo(size.width - r, top)
-            arcTo(androidx.compose.ui.geometry.Rect(size.width - 2 * r, top, size.width, top + 2 * r), -90f, 90f, false)
-            lineTo(size.width, size.height - r)
-            arcTo(androidx.compose.ui.geometry.Rect(size.width - 2 * r, size.height - 2 * r, size.width, size.height), 0f, 90f, false)
-            lineTo(r, size.height)
-            arcTo(androidx.compose.ui.geometry.Rect(0f, size.height - 2 * r, 2 * r, size.height), 90f, 90f, false)
-            lineTo(0f, top + r)
-            arcTo(androidx.compose.ui.geometry.Rect(0f, top, 2 * r, top + 2 * r), 180f, 90f, false)
-            close()
-        }
-        return androidx.compose.ui.graphics.Outline.Generic(path)
     }
 }
 
@@ -1805,8 +1752,8 @@ private fun IssuesPanel(
                 message = stringResource(R.string.issue_patch_failed, installErrorText(repatch.error)),
                 action = stringResource(R.string.game_retry),
                 onAction = if (updateAvailable) onUpdate else onRepatch,
-                secondAction = stringResource(R.string.issue_dismiss),
-                onSecondAction = onDismissRepatchError,
+                closeAction = onDismissRepatchError,
+                closeLabel = stringResource(R.string.issue_dismiss),
             )
         }
         // The frame rate chosen was not accepted by the device: it was put back to the game's own, and the rates the device accepts are said.
@@ -1816,8 +1763,8 @@ private fun IssuesPanel(
                 info = true,
                 action = stringResource(R.string.issue_rate_change),
                 onAction = { onDismissRateReset(); onChangeRate() },
-                secondAction = stringResource(R.string.issue_dismiss),
-                onSecondAction = onDismissRateReset,
+                closeAction = onDismissRateReset,
+                closeLabel = stringResource(R.string.issue_dismiss),
             )
         }
         // The last run could not keep up with an image much larger than usual for this device (the one it really drew): a lower resolution often helps, and the Performance page
@@ -1830,8 +1777,9 @@ private fun IssuesPanel(
                 else stringResource(R.string.issue_resolution_slow_no_screen, image?.first ?: 0, image?.second ?: 0),
                 action = stringResource(R.string.issue_rate_change),
                 onAction = { onCloseResolutionAdvice(); onChangeRate() },
-                secondAction = stringResource(R.string.issue_dismiss),
-                onSecondAction = onCloseResolutionAdvice,
+                // The way out is the round cross, after the button that does something, as on the other cards.
+                closeAction = onCloseResolutionAdvice,
+                closeLabel = stringResource(R.string.issue_dismiss),
             )
         }
         // A problem the game seems to have had: the report that can be sent is offered here, on the page (the rest of what is said about the game is in the notifications).
@@ -1847,8 +1795,8 @@ private fun IssuesPanel(
                 troubleshootAction = stringResource(R.string.troubleshoot_button),
                 onTroubleshootAction = onTroubleshoot,
             )
-            // The game closed on its own while the player had choices on the Performance page: they may be the cause, and one button turns them off.
-            performanceChoices?.let { choices ->
+            // The game crashed while the player had choices on the Performance page: they may be the cause, and one button turns them off. A game that merely closed early is not blamed on them.
+            performanceChoices?.takeIf { _ -> it.crash }?.let { choices ->
                 val levels = stringResource(R.string.issue_performance_levels)
                 val on = buildList {
                     if (choices.refreshRate != 0) add("${choices.refreshRate} Hz")
@@ -1859,6 +1807,9 @@ private fun IssuesPanel(
                     stringResource(R.string.issue_performance_crash, on),
                     stringResource(R.string.issue_performance_action),
                     onTurnOffPerformance,
+                    // The way out is the same cross as the card above, which it belongs to: closing one closes both, since the advice only exists for that problem.
+                    closeAction = onDismissProblem,
+                    closeLabel = stringResource(R.string.issue_dismiss),
                 )
             }
         }

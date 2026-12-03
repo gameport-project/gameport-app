@@ -69,7 +69,9 @@ class GameCompatViewModel @Inject constructor(
     /** On gives the game GamePort's name and logo (a change patches it again, which applies it). */
     fun onPicoDisguiseChosen(on: Boolean) {
         if (gameSettings.value.picoDisguise == on) return
-        settings.set(appId, gameSettings.value.copy(picoDisguise = on))
+        // The disguise goes with a name of GamePort's own, as on the card of a blocked game: with its own name the game would only be patched in place, and still be known by the system.
+        val current = gameSettings.value
+        settings.set(appId, current.copy(picoDisguise = on, packageName = if (on) app.gameport.core.model.PackageNameMode.ON else current.packageName))
         installer.repatch(appId)
     }
 

@@ -799,6 +799,8 @@ class GameInstallRepository @Inject constructor(
         val installedNow = installedPackage(appId)
         // Automatic decides for a game that is not on the device yet. One that is already there is left as it is, whichever name it carries: a game that works is never
         // moved by a patch that runs by itself, and one that does not start is moved by the player's own choice (its page offers it).
+        // A game disguised for its store (GamePort's name and logo) is also under a name of GamePort's own, as the card of a blocked game does it: one that carries the disguise but still its own name is moved.
+        if (mode == PackageNameMode.AUTO && installedNow != null && gameSettings.get(appId).picoDisguise && packages.storeDisguise && packages.originalPackageOf(installedNow) == null) return RenamedPackages.nameFor(appId)
         if (mode == PackageNameMode.AUTO && installedNow != null) return installedNow.takeIf { packages.originalPackageOf(it) != null }
         return RenamedPackages.chosen(mode, appId, VrPlatforms.refusesReSignedGames(packages.vrFamily))
     }

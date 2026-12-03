@@ -429,7 +429,7 @@
     <string name="gamecompat_open_in_vr">Ouvrir le jeu lui-même en VR</string>
     <string name="gamecompat_open_in_vr_legend">Certains jeux démarrent par un premier écran qui ouvre ensuite le jeu lui-même. Par défaut le jeu lui-même s\'ouvre aussi en VR, au lieu d\'une fenêtre plate. Désactiver sert pour un jeu qui ne fonctionne pas ainsi. Un changement patche de nouveau le jeu.</string>
     <string name="gamecompat_pico_disguise">Déguiser le jeu pour la boutique de cet appareil</string>
-    <string name="gamecompat_pico_disguise_legend">Cet appareil peut prendre un jeu pour un de ceux de sa boutique, puis le bloquer ou le fermer. Activé, le jeu porte GamePort dans son nom et le logo de GamePort sur son icône, et n\'est plus confondu avec lui. Un changement patche de nouveau le jeu. Le logo reste sur l\'icône après la désactivation, jusqu\'à une nouvelle installation du jeu.</string>
+    <string name="gamecompat_pico_disguise_legend">Cet appareil peut prendre un jeu pour un de ceux de sa boutique, puis le bloquer ou le fermer. Activé, le jeu porte GamePort dans son nom et le logo de GamePort sur son icône, et n\'est plus confondu avec lui. Le jeu est aussi installé sous un nom propre à GamePort : ce qu\'il gardait sur cet appareil repart de zéro, et les sauvegardes que Steam synchronise reviennent. Un changement patche de nouveau le jeu. Le logo reste sur l\'icône après la désactivation, jusqu\'à une nouvelle installation du jeu.</string>
     <string name="gamecompat_all_files">Accès à tous les fichiers</string>
     <string name="gamecompat_all_files_legend">Activé, le jeu peut demander l\'accès à tous les fichiers de cet appareil, pour le contenu qu\'il garde dans le stockage partagé, comme des morceaux personnalisés. Le jeu voit alors tous les fichiers de cet appareil. L\'accès s\'accorde dans les réglages de cet appareil avant de jouer. Un changement patche de nouveau le jeu.</string>
     <string name="gamecompat_mode_auto">Automatique</string>
@@ -593,9 +593,35 @@
         <item quantity="one">%1$d joueur dit que ça fonctionne</item>
         <item quantity="other">%1$d joueurs disent que ça fonctionne</item>
     </plurals>
+    <string name="controllers_community_title">Communauté</string>
+    <string name="controllers_community_intro">Mappings qui fonctionnent pour ce jeu d\'après les joueurs, sur ce type d\'appareil. En appliquer un se fait en une seule étape, qui peut être annulée.</string>
+    <string name="controllers_vote">Voter</string>
+    <string name="controllers_vote_change">Modifier le vote</string>
+    <string name="controllers_vote_question">Ce mapping fonctionne-t-il ?</string>
+    <string name="controllers_vote_hint">La dernière réponse compte, et elle peut être changée à tout moment.</string>
+    <string name="controllers_vote_none">Aucun vote pour le mapping actuel</string>
+    <string name="controllers_vote_given">Vote enregistré : %1$s</string>
     <string name="controllers_community_apply">Appliquer</string>
     <string name="controllers_community_current">Mapping actuel</string>
     <string name="controllers_community_unused">Rien à appliquer : le jeu n\'utilise aucune de ces touches.</string>
     <string name="controllers_community_auto">Automatique</string>
     <string name="controllers_community_conflict">Certaines de ces touches vont déjà là où des choix précédents les ont envoyées. Remplacer les envoie où ce mapping le dit, Ajouter garde ce qu\'elles font et ajoute ces boutons.</string>
+    <string name="controllers_game_table_title">Table de commandes du jeu</string>
+    <plurals name="controllers_game_table_count">
+        <item quantity="one">%1$d commande utilisée</item>
+        <item quantity="other">%1$d commandes utilisées</item>
+    </plurals>
+    <string name="controllers_game_table_translated">Les commandes du Steam Frame que le jeu utilise. Survoler ou toucher une touche montre le bouton de cet appareil auquel elle est reliée.</string>
+    <string name="controllers_game_table_as_is">Les commandes que le jeu lit, telles qu\'il les a données à son dernier démarrage.</string>
+    <string name="controllers_game_table_fold">Replier la table</string>
+    <string name="controllers_game_table_unfold">Déplier la table</string>
+    <string name="controllers_game_table_linked">Reliée à un bouton de cet appareil</string>
+    <string name="controllers_game_table_unlinked">Reliée à rien</string>
+    <string name="controllers_game_table_goes_nowhere">Cette commande n\'est reliée à aucun bouton de cet appareil.</string>
+    <string name="controllers_game_table_b_title">Touches utilisées par le jeu</string>
+    <string name="controllers_key_trigger">Gâch.</string>
+    <string name="controllers_key_squeeze">Poig.</string>
+    <string name="controllers_key_bumper">Bump.</string>
+    <string name="controllers_key_stick">Joy</string>
+    <string name="controllers_key_view">Vue</string>
 </resources>
