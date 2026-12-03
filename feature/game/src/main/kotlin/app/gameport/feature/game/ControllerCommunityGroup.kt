@@ -26,6 +26,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -61,7 +62,12 @@ private fun VoteDialog(page: ControllerFeedbackPage, enabled: Boolean, onDismiss
 /** The button that opens the vote, labelled "Vote" or "Change vote" once an answer exists. */
 @Composable
 private fun VoteButton(page: ControllerFeedbackPage, enabled: Boolean, onClick: () -> Unit) {
-    GlassButton(onClick = onClick, enabled = enabled) {
+    // The one action of the card is the one filled button of the page.
+    androidx.compose.material3.Button(
+        onClick = onClick,
+        enabled = enabled,
+        colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color.White.copy(alpha = 0.92f), contentColor = Color(0xFF14192A)),
+    ) {
         Icon(Icons.Filled.ThumbUp, contentDescription = null, modifier = Modifier.padding(end = 8.dp).size(18.dp))
         Text(stringResource(if (page.answer == null) R.string.controllers_vote else R.string.controllers_vote_change), maxLines = 1)
     }
@@ -83,9 +89,9 @@ private fun VoteState(page: ControllerFeedbackPage) {
 internal fun CommunityGroup(mapping: ControllerMapping, page: ControllerFeedbackPage, currentText: String, onApply: (Map<ControlRef, List<ControlRef>>) -> Unit) {
     var voting by rememberSaveable { mutableStateOf(false) }
     if (voting) VoteDialog(page, enabled = currentText.isNotEmpty()) { voting = false }
-    Column(Modifier.fillMaxWidth().widthIn(max = 720.dp).glass(RoundedCornerShape(16.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxWidth().glass(RoundedCornerShape(16.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Icon(Icons.Filled.Groups, contentDescription = null, modifier = Modifier.size(22.dp))
+            Icon(Icons.Filled.Groups, contentDescription = null, tint = app.gameport.core.designsystem.KindBlue, modifier = Modifier.size(22.dp))
             Text(stringResource(R.string.controllers_community_title), style = MaterialTheme.typography.titleMedium)
         }
         Text(stringResource(R.string.controllers_community_intro), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

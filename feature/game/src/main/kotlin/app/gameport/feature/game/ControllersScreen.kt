@@ -39,6 +39,8 @@ import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.filled.RestartAlt
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.OutlinedTextField
 import app.gameport.core.model.SavedControllerProfile
 import androidx.compose.material.icons.filled.Add
@@ -84,6 +86,7 @@ import app.gameport.core.designsystem.DangerButton
 import app.gameport.core.designsystem.DangerTextButton
 import app.gameport.core.designsystem.GlassButton
 import app.gameport.core.designsystem.glass
+import app.gameport.core.designsystem.infoGlass
 import app.gameport.core.model.ControlRef
 import app.gameport.core.model.ControllerLayout
 import app.gameport.core.model.ControllerPreset
@@ -271,15 +274,19 @@ internal fun ControllersContent(
             Modifier.fillMaxSize().padding(padding).padding(horizontal = 32.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                BackButton(onClick = onBack)
-                Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.controllers_title), style = MaterialTheme.typography.headlineMedium)
-                    Text(gameName, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                app.gameport.core.designsystem.TourHelpButton(app.gameport.core.model.TourKind.GAME_CONTROLLERS)
+            app.gameport.core.designsystem.PageHeader(onBack, stringResource(R.string.controllers_title), gameName, tour = app.gameport.core.model.TourKind.GAME_CONTROLLERS) {
+                Icon(Icons.Filled.SportsEsports, contentDescription = null, tint = app.gameport.core.designsystem.KindBlue, modifier = Modifier.size(52.dp))
             }
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                // At the very top, and only when GamePort matches the Steam Frame's controls to this device: the games were made for it, some name its controllers alone and others go beyond.
+                if (mapping.translated)                 Row(
+                    Modifier.fillMaxWidth().infoGlass(RoundedCornerShape(16.dp)).padding(horizontal = 16.dp, vertical = 14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    Icon(Icons.Filled.SportsEsports, contentDescription = null, tint = app.gameport.core.designsystem.KindBlue, modifier = Modifier.size(24.dp))
+                    Text(stringResource(R.string.controllers_origin_note), style = MaterialTheme.typography.bodyMedium)
+                }
                 // When the game has more than one table of controls (its Steam Frame's, its Quest's), which one is read can be chosen here, next to the presets. It is shown whatever the
                 // table in use, so a choice can always be taken back.
                 val tables = ControllerChoiceState.of(mapping, deviceFamily)
@@ -303,7 +310,7 @@ internal fun ControllersContent(
                 if (mapping.automatic) {
                     // Told in a card of information, like the other notices of the page, not as a bare line of text.
                     Row(
-                        Modifier.fillMaxWidth().widthIn(max = 720.dp).glass(RoundedCornerShape(16.dp)).padding(horizontal = 16.dp, vertical = 14.dp),
+                        Modifier.fillMaxWidth().glass(RoundedCornerShape(16.dp)).padding(horizontal = 16.dp, vertical = 14.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.Top,
                     ) {
@@ -337,6 +344,7 @@ internal fun ControllersContent(
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box {
                             GlassButton(onClick = { presetMenu = true }) {
+                                Icon(Icons.Filled.Tune, null, modifier = Modifier.padding(end = 8.dp))
                                 Text(
                                     stringResource(
                                         R.string.controllers_preset_label,
@@ -431,6 +439,7 @@ internal fun ControllersContent(
                                 Text(stringResource(R.string.controllers_redo))
                             }
                             GlassButton(onClick = { confirmingReset = true }, enabled = mapping.overrides.isNotEmpty(), modifier = Modifier.tourTarget(TourIds.CONTROLLERS_RESET)) {
+                                Icon(Icons.Filled.RestartAlt, null, modifier = Modifier.padding(end = 8.dp))
                                 Text(stringResource(R.string.controllers_reset))
                             }
                             Spacer(Modifier.weight(1f))
@@ -440,19 +449,30 @@ internal fun ControllersContent(
                             }
                         }
                         ControllerStage(mapping, deviceFamily, focused, select, onToggleTarget = requestLink, deviceFirst = deviceFirst)
-                        // The list stays available, folded: the same choices, for a screen reader or a finger that misses a small control.
-                        GlassButton(onClick = { showList = !showList }) {
-                            Icon(Icons.AutoMirrored.Filled.List, null, modifier = Modifier.padding(end = 8.dp))
-                            Text(stringResource(if (showList) R.string.controllers_list_hide else R.string.controllers_list_show))
-                        }
-                        if (showList) BoxWithConstraints(Modifier.fillMaxWidth()) {
-                            val wide = maxWidth >= 720.dp
-                            val cards: @Composable (Modifier) -> Unit = { modifier ->
-                                ControllerCard(Hand.LEFT, mapping, selectFromList, modifier)
-                                ControllerCard(Hand.RIGHT, mapping, selectFromList, modifier)
+                        // The list stays available, folded in a card like the one of the keys the game uses: the same choices, for a screen reader or a finger that misses a small control.
+                        val listShape = RoundedCornerShape(16.dp)
+                        val listTurn by androidx.compose.animation.core.animateFloatAsState(if (showList) 180f else 0f, label = "list chevron")
+                        Column(Modifier.fillMaxWidth().infoGlass(listShape).clip(listShape)) {
+                            Row(
+                                Modifier.fillMaxWidth().clickable { showList = !showList }.padding(horizontal = 16.dp, vertical = 14.dp),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(Icons.AutoMirrored.Filled.List, contentDescription = null, tint = app.gameport.core.designsystem.KindBlue, modifier = Modifier.size(24.dp))
+                                Text(stringResource(R.string.controllers_list_show), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                                Icon(Icons.Filled.ExpandMore, contentDescription = null, modifier = Modifier.rotate(listTurn))
                             }
-                            if (wide) Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) { cards(Modifier.weight(1f)) }
-                            else Column(verticalArrangement = Arrangement.spacedBy(16.dp)) { cards(Modifier.fillMaxWidth()) }
+                            androidx.compose.animation.AnimatedVisibility(visible = showList) {
+                                BoxWithConstraints(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
+                                    val wide = maxWidth >= 720.dp
+                                    val cards: @Composable (Modifier) -> Unit = { modifier ->
+                                        ControllerCard(Hand.LEFT, mapping, selectFromList, modifier)
+                                        ControllerCard(Hand.RIGHT, mapping, selectFromList, modifier)
+                                    }
+                                    if (wide) Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) { cards(Modifier.weight(1f)) }
+                                    else Column(verticalArrangement = Arrangement.spacedBy(16.dp)) { cards(Modifier.fillMaxWidth()) }
+                                }
+                            }
                         }
                     }
 
@@ -463,12 +483,12 @@ internal fun ControllersContent(
     }
 }
 
-private val KEY_LINKED = Color(0xFF4CC38A)
-private val KEY_UNLINKED = Color(0xFFFF9800)
+internal val KEY_LINKED = Color(0xFF4CC38A)
+internal val KEY_UNLINKED = Color(0xFFFF9800)
 
 /** A colour dot and its meaning, under the panels. */
 @Composable
-private fun KeyLegend(color: Color, text: String) {
+internal fun KeyLegend(color: Color, text: String) {
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(10.dp).clip(CircleShape).background(color))
         Text(text, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -480,20 +500,20 @@ private fun KeyLegend(color: Color, text: String) {
  * device, many to a line. Hovering or touching one opens the card with the button it goes to, the arrow drawn large.
  */
 @Composable
-private fun GameTableCompact(mapping: ControllerMapping) {
+internal fun GameTableCompact(mapping: ControllerMapping) {
     val translated = mapping.translated && mapping.detected.isNotEmpty()
     val controls = (if (translated) mapping.detected else mapping.tableControls).filter { it.group != "thumbrest" }
     if (controls.isEmpty()) return
     var open by remember { mutableStateOf(false) }
     val turn by androidx.compose.animation.core.animateFloatAsState(if (open) 180f else 0f, label = "compact chevron")
     val shape = RoundedCornerShape(16.dp)
-    Column(Modifier.fillMaxWidth().widthIn(max = 720.dp).glass(shape).clip(shape)) {
+    Column(Modifier.fillMaxWidth().infoGlass(shape).clip(shape)) {
         Row(
             Modifier.fillMaxWidth().clickable { open = !open }.padding(horizontal = 16.dp, vertical = 14.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(Icons.Filled.SportsEsports, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(26.dp))
+            Icon(Icons.Filled.SportsEsports, contentDescription = null, tint = app.gameport.core.designsystem.KindBlue, modifier = Modifier.size(24.dp))
             Text(stringResource(R.string.controllers_game_table_b_title), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
             Icon(Icons.Filled.ExpandMore, contentDescription = null, modifier = Modifier.rotate(turn))
         }
@@ -556,7 +576,7 @@ private fun CompactKeySymbol(group: String, color: Color) {
 
 /** A compact key: a round key of one size for all, its symbol, a ring green when linked and orange when linked to nothing; the card with its destination opens on hover or touch. */
 @Composable
-private fun CompactKey(source: ControlRef, targets: List<ControlRef>?, keySize: androidx.compose.ui.unit.Dp = 52.dp) {
+internal fun CompactKey(source: ControlRef, targets: List<ControlRef>?, keySize: androidx.compose.ui.unit.Dp = 52.dp) {
     val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
     var pinned by remember { mutableStateOf(false) }
@@ -571,7 +591,7 @@ private fun CompactKey(source: ControlRef, targets: List<ControlRef>?, keySize: 
             Modifier
                 .size(keySize)
                 .clip(shape)
-                .background(state.copy(alpha = 0.14f))
+                .background(Color.White.copy(alpha = 0.07f))
                 .border(2.dp, state, shape)
                 .hoverable(interaction)
                 .clickable(interactionSource = interaction, indication = null) { pinned = !pinned },
@@ -627,7 +647,7 @@ private fun ControllerCard(hand: Hand, mapping: ControllerMapping, onSelect: (Co
         if (controls.isEmpty()) Text(stringResource(R.string.controllers_none), color = MaterialTheme.colorScheme.onSurfaceVariant)
         controls.forEach { source ->
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { onSelect(source) }.padding(vertical = 4.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { onSelect(source) }.padding(horizontal = 10.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -765,7 +785,7 @@ private fun RealTableCard(mapping: ControllerMapping, canChoose: Boolean) {
             .groupBy { it.hand }
     }
     Column(
-        Modifier.fillMaxWidth().widthIn(max = 720.dp).glass(RoundedCornerShape(16.dp)).padding(horizontal = 16.dp, vertical = 12.dp),
+        Modifier.fillMaxWidth().glass(RoundedCornerShape(16.dp)).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Text(stringResource(R.string.controllers_real_title), style = MaterialTheme.typography.titleMedium)
