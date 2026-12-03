@@ -15,6 +15,10 @@ trap 'rm -rf "$out"' EXIT
 "${CXX:-c++}" -std=c++17 -Wall -Wextra -o "$out/image_size_test" "$root/xrlayer/test/image_size_test.cpp"
 "$out/image_size_test"
 
+# Where a game's access to the expansion folder of its original package is sent (xrlayer/obb_redirect.h).
+"${CXX:-c++}" -std=c++17 -Wall -Wextra -o "$out/obb_redirect_test" "$root/xrlayer/test/obb_redirect_test.cpp"
+"$out/obb_redirect_test"
+
 # What each action of the game answered, as the layer keeps it for the report (xrlayer/action_trace.h).
 "${CXX:-c++}" -std=c++17 -Wall -Wextra -o "$out/action_trace_test" "$root/xrlayer/test/action_trace_test.cpp"
 "$out/action_trace_test"

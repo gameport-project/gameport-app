@@ -88,7 +88,10 @@ final class WorkshopRedirect extends Instrumentation {
         return call(forActivity, who, contextThread, token, target, redirected(intent), requestCode, options);
     }
 
+    // A request for permissions comes this way too: when its answer is already known, it is given without the system's screen (see PermissionShortcut).
     public ActivityResult execStartActivity(Context who, IBinder contextThread, IBinder token, String target, Intent intent, int requestCode, Bundle options) {
+        ActivityResult known = PermissionShortcut.answer(who, target, intent);
+        if (known != null) return known;
         return call(forName, who, contextThread, token, target, redirected(intent), requestCode, options);
     }
 

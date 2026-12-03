@@ -54,6 +54,16 @@ public final class GamePortHookProvider extends ContentProvider {
         if (context == null) return false;
         // The Workshop page the game opens from its own button is handed to GamePort instead of the browser.
         WorkshopRedirect.install(context);
+        // The package the game was made under, for the OpenXR layer: a game that names the expansion folder of that package in its data reads the installed one.
+        try {
+            android.os.Bundle meta = context.getPackageManager().getApplicationInfo(context.getPackageName(), android.content.pm.PackageManager.GET_META_DATA).metaData;
+            String original = meta == null ? null : meta.getString("app.gameport.original_package");
+            if (original != null && !original.isEmpty() && !original.equals(context.getPackageName())) {
+                android.system.Os.setenv("GAMEPORT_ORIGINAL_PACKAGE", original, true);
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "could not tell the layer the game's original package", t);
+        }
         // The copy Unity made of the game's code on an earlier run is dropped when the game was installed again since: it would hide what a patch changed in the code (see Il2cppCache).
         try {
             File external = context.getExternalFilesDir(null);

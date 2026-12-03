@@ -16,7 +16,18 @@
 //   GAMEPORT_XR_EYE_CM=<number>   standing eye height, in centimetres
 
 #include <android/log.h>
+#include <dirent.h>
 #include <dlfcn.h>
+#ifdef __ANDROID__
+#include <elf.h>
+#endif
+#include <fcntl.h>
+#include <inttypes.h>
+#include <limits.h>
+#include <stdarg.h>
+#include <sys/mman.h>
+#include <sys/stat.h>
+#include <unistd.h>
 #if defined(__ANDROID__) || defined(__linux__)
 #include <link.h>
 #define GP_HAS_PHDR 1
@@ -51,6 +62,7 @@
 #include "profile_signature.h"
 #include "haptic_scale.h"
 #include "image_size.h"
+#include "obb_redirect.h"
 
 #define TAG "GPXR"
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, TAG, __VA_ARGS__)
@@ -3041,11 +3053,266 @@ XrResult XRAPI_CALL Layer_xrCreateApiLayerInstance(const XrInstanceCreateInfo* i
     return result;
 }
 
+// ---- The expansion folder of the original package (see obb_redirect.h) ----
+//
+// The game's own libraries (those in its native library folder) have their imports of the C library's file functions pointed at the ones below, which send a path
+// in the original package's expansion folder to the same file in the installed package's folder, only to read, and only when the original path does not exist and
+// the mapped one does. Everything else goes to the C library unchanged. The original name comes from the hook (GAMEPORT_ORIGINAL_PACKAGE, from the manifest); without
+// it, or when it is the installed name, nothing is installed. Libraries loaded after the layer are not changed: the engines load theirs before they start OpenXR.
+
+#ifdef __ANDROID__
+std::string g_obbOriginal;
+std::string g_obbInstalled;
+std::atomic<int> g_obbTold{0};
+
+// The path to use in place of [path], written into [buffer], or [path] itself.
+const char* ObbPath(const char* path, char* buffer, size_t size) {
+    if (!path || !strstr(path, "Android/obb/")) return path;
+    const std::string mapped = gp::MapObbPath(path, g_obbOriginal, g_obbInstalled);
+    if (mapped.empty() || mapped.size() >= size) return path;
+    if (access(path, F_OK) == 0 || access(mapped.c_str(), F_OK) != 0) return path;
+    memcpy(buffer, mapped.c_str(), mapped.size() + 1);
+    if (g_obbTold.fetch_add(1) < 20) LOGI("expansion file of the original package read from the installed one: %s", buffer);
+    return buffer;
+}
+
+bool OpensToWrite(int flags) { return (flags & (O_WRONLY | O_RDWR | O_CREAT | O_TRUNC | O_APPEND)) != 0; }
+
+bool ModeWrites(const char* mode) { return !mode || strpbrk(mode, "wa+") != nullptr; }
+
+int Obb_open(const char* path, int flags, ...) {
+    va_list args;
+    va_start(args, flags);
+    const mode_t mode = (flags & (O_CREAT | O_TMPFILE)) ? (mode_t)va_arg(args, int) : 0;
+    va_end(args);
+    char buffer[PATH_MAX];
+    return open(OpensToWrite(flags) ? path : ObbPath(path, buffer, sizeof(buffer)), flags, mode);
+}
+
+int Obb_open_2(const char* path, int flags) {
+    char buffer[PATH_MAX];
+    return open(OpensToWrite(flags) ? path : ObbPath(path, buffer, sizeof(buffer)), flags, 0);
+}
+
+int Obb_openat(int dir, const char* path, int flags, ...) {
+    va_list args;
+    va_start(args, flags);
+    const mode_t mode = (flags & (O_CREAT | O_TMPFILE)) ? (mode_t)va_arg(args, int) : 0;
+    va_end(args);
+    char buffer[PATH_MAX];
+    return openat(dir, OpensToWrite(flags) ? path : ObbPath(path, buffer, sizeof(buffer)), flags, mode);
+}
+
+int Obb_openat_2(int dir, const char* path, int flags) {
+    char buffer[PATH_MAX];
+    return openat(dir, OpensToWrite(flags) ? path : ObbPath(path, buffer, sizeof(buffer)), flags, 0);
+}
+
+FILE* Obb_fopen(const char* path, const char* mode) {
+    char buffer[PATH_MAX];
+    return fopen(ModeWrites(mode) ? path : ObbPath(path, buffer, sizeof(buffer)), mode);
+}
+
+int Obb_stat(const char* path, struct stat* out) {
+    char buffer[PATH_MAX];
+    return stat(ObbPath(path, buffer, sizeof(buffer)), out);
+}
+
+int Obb_lstat(const char* path, struct stat* out) {
+    char buffer[PATH_MAX];
+    return lstat(ObbPath(path, buffer, sizeof(buffer)), out);
+}
+
+int Obb_fstatat(int dir, const char* path, struct stat* out, int flags) {
+    char buffer[PATH_MAX];
+    return fstatat(dir, ObbPath(path, buffer, sizeof(buffer)), out, flags);
+}
+
+int Obb_access(const char* path, int how) {
+    char buffer[PATH_MAX];
+    return access((how & W_OK) ? path : ObbPath(path, buffer, sizeof(buffer)), how);
+}
+
+int Obb_faccessat(int dir, const char* path, int how, int flags) {
+    char buffer[PATH_MAX];
+    return faccessat(dir, (how & W_OK) ? path : ObbPath(path, buffer, sizeof(buffer)), how, flags);
+}
+
+DIR* Obb_opendir(const char* path) {
+    char buffer[PATH_MAX];
+    return opendir(ObbPath(path, buffer, sizeof(buffer)));
+}
+
+char* Obb_realpath(const char* path, char* resolved) {
+    char buffer[PATH_MAX];
+    return realpath(ObbPath(path, buffer, sizeof(buffer)), resolved);
+}
+
+struct ObbImport {
+    const char* name;
+    void* replacement;
+};
+
+const ObbImport kObbImports[] = {
+    {"open", (void*)Obb_open},           {"open64", (void*)Obb_open},       {"__open_2", (void*)Obb_open_2},     {"openat", (void*)Obb_openat},
+    {"openat64", (void*)Obb_openat},     {"__openat_2", (void*)Obb_openat_2}, {"fopen", (void*)Obb_fopen},       {"fopen64", (void*)Obb_fopen},
+    {"stat", (void*)Obb_stat},           {"stat64", (void*)Obb_stat},       {"lstat", (void*)Obb_lstat},         {"lstat64", (void*)Obb_lstat},
+    {"fstatat", (void*)Obb_fstatat},     {"fstatat64", (void*)Obb_fstatat}, {"access", (void*)Obb_access},       {"faccessat", (void*)Obb_faccessat},
+    {"opendir", (void*)Obb_opendir},     {"realpath", (void*)Obb_realpath},
+};
+
+void* ObbReplacement(const char* name) {
+    for (const ObbImport& import : kObbImports) if (strcmp(import.name, name) == 0) return import.replacement;
+    return nullptr;
+}
+
+// The protection a page of the process has now, from /proc/self/maps (PROT_READ when it cannot be told: a relocated table is read-only once loaded).
+int PageProtection(uintptr_t address) {
+    int protection = PROT_READ;
+    FILE* maps = fopen("/proc/self/maps", "r");
+    if (!maps) return protection;
+    char line[512];
+    while (fgets(line, sizeof(line), maps)) {
+        uintptr_t from = 0, to = 0;
+        char perms[8] = {0};
+        if (sscanf(line, "%" SCNxPTR "-%" SCNxPTR " %7s", &from, &to, perms) != 3) continue;
+        if (address < from || address >= to) continue;
+        protection = (perms[0] == 'r' ? PROT_READ : 0) | (perms[1] == 'w' ? PROT_WRITE : 0) | (perms[2] == 'x' ? PROT_EXEC : 0);
+        break;
+    }
+    fclose(maps);
+    return protection;
+}
+
+// Points one relocated slot at [replacement]; false when the page cannot be written.
+bool WriteSlot(uintptr_t slot, void* replacement) {
+    const uintptr_t pageSize = (uintptr_t)sysconf(_SC_PAGESIZE);
+    const uintptr_t page = slot & ~(pageSize - 1);
+    const int before = PageProtection(slot);
+    if (!(before & PROT_WRITE) && mprotect((void*)page, pageSize, before | PROT_READ | PROT_WRITE) != 0) return false;
+    *(void**)slot = replacement;
+    if (!(before & PROT_WRITE)) mprotect((void*)page, pageSize, before);
+    return true;
+}
+
+struct ObbScan {
+    std::string libraryFolder;
+    int libraries = 0;
+    int slots = 0;
+};
+
+// The relocations of a table ([table], [size] bytes) of one library that name one of the file functions above.
+void PatchRelocations(uintptr_t base, const ElfW(Rela)* table, size_t size, const ElfW(Sym)* symbols, const char* names, ObbScan* scan) {
+    if (!table || !symbols || !names) return;
+    for (size_t i = 0; i < size / sizeof(ElfW(Rela)); i++) {
+        const uint32_t type = ELF64_R_TYPE(table[i].r_info);
+        if (type != R_AARCH64_JUMP_SLOT && type != R_AARCH64_GLOB_DAT && type != R_AARCH64_ABS64) continue;
+        const uint32_t index = ELF64_R_SYM(table[i].r_info);
+        if (index == 0) continue;
+        void* replacement = ObbReplacement(names + symbols[index].st_name);
+        if (replacement && WriteSlot(base + table[i].r_offset, replacement)) scan->slots++;
+    }
+}
+
+int PatchLibrary(struct dl_phdr_info* info, size_t, void* data) {
+    ObbScan* scan = (ObbScan*)data;
+    const char* name = info->dlpi_name;
+    if (!name || strncmp(name, scan->libraryFolder.c_str(), scan->libraryFolder.size()) != 0) return 0;
+    if (strstr(name, "libXrApiLayer_gameport")) return 0;
+    const ElfW(Dyn)* dynamic = nullptr;
+    for (int i = 0; i < info->dlpi_phnum; i++) {
+        if (info->dlpi_phdr[i].p_type == PT_DYNAMIC) dynamic = (const ElfW(Dyn)*)(info->dlpi_addr + info->dlpi_phdr[i].p_vaddr);
+    }
+    if (!dynamic) return 0;
+    const uintptr_t base = info->dlpi_addr;
+    // The dynamic section of a library holds addresses as linked; they are moved by the load address when they are below it.
+    auto at = [base](ElfW(Addr) value) { return (uintptr_t)(value < base ? base + value : value); };
+    const ElfW(Rela)* plt = nullptr;
+    const ElfW(Rela)* rela = nullptr;
+    size_t pltSize = 0, relaSize = 0;
+    const ElfW(Sym)* symbols = nullptr;
+    const char* names = nullptr;
+    for (const ElfW(Dyn)* entry = dynamic; entry->d_tag != DT_NULL; entry++) {
+        switch (entry->d_tag) {
+            case DT_JMPREL: plt = (const ElfW(Rela)*)at(entry->d_un.d_ptr); break;
+            case DT_PLTRELSZ: pltSize = entry->d_un.d_val; break;
+            case DT_RELA: rela = (const ElfW(Rela)*)at(entry->d_un.d_ptr); break;
+            case DT_RELASZ: relaSize = entry->d_un.d_val; break;
+            case DT_SYMTAB: symbols = (const ElfW(Sym)*)at(entry->d_un.d_ptr); break;
+            case DT_STRTAB: names = (const char*)at(entry->d_un.d_ptr); break;
+            default: break;
+        }
+    }
+    const int before = scan->slots;
+    PatchRelocations(base, plt, pltSize, symbols, names, scan);
+    PatchRelocations(base, rela, relaSize, symbols, names, scan);
+    if (scan->slots > before) scan->libraries++;
+    return 0;
+}
+
+// The package this process runs, from its command line (without a ":process" suffix).
+std::string RunningPackage() {
+    char cmd[256] = {0};
+    FILE* in = fopen("/proc/self/cmdline", "r");
+    if (!in) return "";
+    size_t n = fread(cmd, 1, sizeof(cmd) - 1, in);
+    fclose(in);
+    cmd[n] = 0;
+    std::string name = cmd;
+    const size_t colon = name.find(':');
+    return colon == std::string::npos ? name : name.substr(0, colon);
+}
+
+// The folder the game's native libraries were loaded from (the one of libmain.so, which every engine on Android loads first), with its final "/".
+std::string GameLibraryFolder() {
+    struct Found {
+        std::string folder;
+    } found;
+    dl_iterate_phdr(
+        [](struct dl_phdr_info* info, size_t, void* data) {
+            const char* name = info->dlpi_name;
+            const char* slash = name ? strrchr(name, '/') : nullptr;
+            if (slash && (strcmp(slash, "/libmain.so") == 0 || strcmp(slash, "/libunity.so") == 0 || strcmp(slash, "/libUnreal.so") == 0 || strcmp(slash, "/libUE4.so") == 0)) {
+                ((Found*)data)->folder.assign(name, slash - name + 1);
+                return 1;
+            }
+            return 0;
+        },
+        &found);
+    return found.folder;
+}
+
+void InstallObbRedirect() {
+    static std::once_flag once;
+    std::call_once(once, [] {
+        const char* original = getenv("GAMEPORT_ORIGINAL_PACKAGE");
+        g_obbInstalled = RunningPackage();
+        if (!original || !original[0] || g_obbInstalled.empty() || g_obbInstalled == original) return;
+        g_obbOriginal = original;
+        ObbScan scan;
+        scan.libraryFolder = GameLibraryFolder();
+        // Only the game's own libraries, never the system's: without their folder nothing is changed.
+        if (scan.libraryFolder.empty() || scan.libraryFolder.find(g_obbInstalled) == std::string::npos) {
+            LOGI("expansion folder of the original package: the game's library folder is not known, left alone");
+            return;
+        }
+        dl_iterate_phdr(PatchLibrary, &scan);
+        LOGI("expansion folder of the original package (%s) mapped to the installed one: %d import(s) in %d librar%s", original, scan.slots, scan.libraries,
+             scan.libraries == 1 ? "y" : "ies");
+    });
+}
+
+#else
+// The host tests have no Android loader to look into.
+void InstallObbRedirect() {}
+#endif
+
 }  // namespace
 
 extern "C" __attribute__((visibility("default"))) XrResult XRAPI_CALL xrNegotiateLoaderApiLayerInterface(
     const XrNegotiateLoaderInfo* loaderInfo, const char*, XrNegotiateApiLayerRequest* request) {
     if (!loaderInfo || !request) return XR_ERROR_INITIALIZATION_FAILED;
+    InstallObbRedirect();
     request->layerInterfaceVersion = XR_CURRENT_LOADER_API_LAYER_VERSION;
     request->layerApiVersion = XR_CURRENT_API_VERSION;
     request->getInstanceProcAddr = Layer_xrGetInstanceProcAddr;

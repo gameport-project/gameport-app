@@ -17,7 +17,7 @@ Terms: C is the version code Android gives the installed package, V0 the origina
 | Puzzling Places | Unreal 5 | same as Roboquest | |
 | Escape Simulator | Unity | `<folder>/main.<C>.<P>.obb`, `<folder>/patch.<C>.<P>.obb` | That the number is C is shown by history, not by the binary. Its assets folder is never touched. |
 | Hard Bullet | Unity | `main.<C>.<P>.obb` and many others (26 files) | Files placed correctly in a report; nothing to rename. |
-| Forefront | Unity 6 | `main.<C>.<P>.obb` | `main.67` renamed and paired through the Unity GUID. |
+| Forefront | Unity 6 | `main.<C>.<P>.obb`, and 14 Addressables map bundles `map_*_scenes_all.bundle` next to it | `main.67` renamed and paired through the Unity GUID. The Addressables catalog (`assets/aa/catalog.json`, inside the main OBB) names the maps with the **original** package, written at build time and relative: `sdcard/Android/obb/com.TriangleFactory.Forefront/map_*.bundle`. The files are in the installed package's folder, so every map failed to load ("Invalid path in AssetBundleProvider", endless loading, kick from online matches). The OpenXR layer sends those reads to the installed package's folder (see below). |
 
 Facts that hold for every Unreal APK:
 
@@ -26,6 +26,15 @@ Facts that hold for every Unreal APK:
   A size match proves "same build"; a size that does not match proves nothing. Never turn a missing size into a refusal to rename. What tells two builds apart is the content of the files against the plan's pieces, the release file and the Unity GUID.
 - The APK GamePort installs is the patched one (package renamed, hook and layer added, dex added). Reading the facts from it must give the same answer as from the
   original.
+
+## Paths that name the original package
+
+A game can name the expansion folder of its original package in its data rather than build it from the running package (Forefront). The files stay in the installed
+package's folder; the OpenXR layer (`xrlayer/obb_redirect.h`, interception in `gameport_xr_layer.cpp`) points the file imports of the game's own libraries (open, fopen,
+stat, access, opendir, realpath and their variants) at functions that send a path under `Android/obb/<original package>` on the shared storage (absolute or relative)
+to the same path under `Android/obb/<installed package>`, only to read, and only when the original path does not exist and the mapped one does. The original name comes
+from the manifest (`app.gameport.original_package`, given by the hook as `GAMEPORT_ORIGINAL_PACKAGE`). Nothing is renamed or copied. Limits: only VR games (the layer
+is only in them), only libraries loaded before the game starts OpenXR.
 
 ## What must never be touched
 
