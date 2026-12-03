@@ -83,6 +83,7 @@ object ApkEngine {
         String(ByteArray(256).let { buffer -> buffer.copyOf(input.read(buffer).coerceAtLeast(0)) }, Charsets.US_ASCII).trim().takeIf { it.isNotEmpty() && it.length <= 64 && it.all { c -> c.isLetterOrDigit() || c == '-' } }
 
     /**
+     * See hook/OBB-GAMES.md: a size the dex carries can differ from the real file by a few bytes (Red Matter 2), so a missing size never proves two builds.
      * The values of `const-wide` (opcode 0x18, eight bytes) and `const-wide/32` (opcode 0x17, four bytes, sign-extended) found at even places of a dex, kept between
      * [MIN_SIZE] and [MAX_SIZE]. The packaging step of Unreal writes the sizes of the expansion files it built with them; other constants of that range are rare
      * enough not to matter: a size counts only when a file of exactly that size is found.

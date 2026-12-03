@@ -20,6 +20,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
+ * READ hook/OBB-GAMES.md FIRST: the games seen, what each engine accepts, and the incidents. Update it with every change of this rule.
+ *
  * The one rule that names a game's expansion files (OBB), shared by GamePort and by the hook in the game: both run this same code, so a decision is the same on
  * either side. It reads only the folder and the plan, never the history of older rules, so every state an older GamePort left converges on the update that brings it.
  *
@@ -349,6 +351,15 @@ public final class ObbRule {
             return this;
         }
 
+        /**
+         * The input as the hook of a game already patched must receive it: the hook carries the rule it was built with, and an older one refuses to rename when a size of the APK
+         * is not in the folder (Red Matter 2). So the sizes are left out and the verdict GamePort reached is handed over: the same build, unless a release file or a GUID said
+         * otherwise. The current rule gives the same operations with or without the sizes.
+         */
+        public Input forHook() {
+            return copy().apkSizes(null).sameBuild(Boolean.FALSE.equals(sameBuild) ? Boolean.FALSE : Boolean.TRUE);
+        }
+
         public Input copy() {
             Input c = new Input().sheet(sheet).plan(plan, planSource).folder(folder).codes(installedCode, originalCode).packages(packageName, otherPackages)
                     .apkSizes(apkSizes).sameBuild(sameBuild).cleanup(cleanup);
@@ -673,6 +684,29 @@ public final class ObbRule {
         return plan;
     }
 
+    /**
+     * Whether the main and patch files of the folder hold what the plan lists: FALSE when one of them is of the plan's size and its content is not the plan's (another
+     * build), TRUE when every one that could be checked is, null when nothing could be checked (no pieces in the plan, or no check).
+     */
+    private static Boolean contentVerdict(Input in, List<PlanFile> plan, List<String> aliases, ContentCheck check) {
+        if (check == null || in.folder == null) return null;
+        boolean any = false;
+        for (PlanFile file : plan) {
+            if (file.chunks.isEmpty() || !isMainOrPatch(file, aliases)) continue;
+            String shape = shapeOf(file.name, aliases);
+            for (Map.Entry<String, Long> e : in.folder.entrySet()) {
+                if (e.getValue() != file.size || e.getKey().endsWith(ASIDE) || e.getKey().indexOf('/') >= 0) continue;
+                Name n = parse(e.getKey(), aliases);
+                if (n == null || !shapeOf(e.getKey(), aliases).equals(shape)) continue;
+                Boolean same = check.same(e.getKey(), file);
+                if (same == null) continue;
+                if (!same) return Boolean.FALSE;
+                any = true;
+            }
+        }
+        return any ? Boolean.TRUE : null;
+    }
+
     private static boolean isMainOrPatch(PlanFile file, List<String> aliases) {
         Name n = parse(file.name, aliases);
         return n != null && n.role != null && n.prefix.isEmpty() && (n.role.equals("main") || n.role.equals("patch"));
@@ -729,12 +763,19 @@ public final class ObbRule {
             if (found > 0 && unknown.isEmpty()) {
                 d.pairing = "paired";
                 why = "every main and patch size is one the APK carries";
-            } else if (found > 0) {
-                d.pairing = "mismatch";
-                why = "the APK does not carry the size of " + unknown;
             } else {
-                d.pairing = Boolean.TRUE.equals(in.sameBuild) ? "paired" : "unconfirmed";
-                why = "the APK carries none of the sizes";
+                // A size in the APK is a hint, never a proof of another build: Red Matter 2 carries 2779543833 for a main of 2779543830 bytes and its engine never checks
+                // sizes (see hook/OBB-GAMES.md). Only the release file or the GUID may say "mismatch"; a gap leaves the pairing unconfirmed and renames, deleting nothing.
+                // What can tell is the content: the pieces of the stored plan checked against the file (the depot's own list of the build the APK came from).
+                Boolean byContent = contentVerdict(in, plan, aliases, check);
+                if (Boolean.FALSE.equals(byContent)) {
+                    d.pairing = "mismatch";
+                    why = "the content of a main or patch file is not the one the build's plan lists";
+                } else {
+                    d.pairing = Boolean.TRUE.equals(byContent) || Boolean.TRUE.equals(in.sameBuild) ? "paired" : "unconfirmed";
+                    why = (found > 0 ? "the APK does not carry the size of " + unknown : "the APK carries none of the sizes") + ", which does not tell two builds apart"
+                            + (Boolean.TRUE.equals(byContent) ? "; the content matches the plan" : "");
+                }
             }
         } else if (Boolean.TRUE.equals(in.sameBuild)) {
             d.pairing = "paired";
