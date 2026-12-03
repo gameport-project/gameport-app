@@ -380,6 +380,18 @@ class ReportDiagnosisTest {
     }
 
     @Test
+    fun `with automatic the report says which table GamePort picked`() {
+        val touch = ReportDiagnosis.of("", "", "", null, controllerChoice = ReportDiagnosis.ControllerChoice("auto", "", "touch"))
+        assertTrue(touch, touch.contains("table the last run used (picked by GamePort): the Touch (Quest) controls"))
+        val frame = ReportDiagnosis.of("", "", "", null, controllerChoice = ReportDiagnosis.ControllerChoice("auto", "", "frame"))
+        assertTrue(frame, frame.contains("(picked by GamePort): the Steam Frame's controls"))
+        val chosen = ReportDiagnosis.of("", "", "", null, controllerChoice = ReportDiagnosis.ControllerChoice("touch", "applied", "touch"))
+        assertTrue(chosen, chosen.contains("table the last run used: the Touch (Quest) controls") && !chosen.contains("picked by GamePort"))
+        val unknown = ReportDiagnosis.of("", "", "", null, controllerChoice = ReportDiagnosis.ControllerChoice("auto", ""))
+        assertTrue(unknown, unknown.contains("not reported"))
+    }
+
+    @Test
     fun `the layer's line about the choice is told among what it did`() {
         val log = "I GPXR : xrSuggestInteractionProfileBindings(/interaction_profiles/oculus/touch_controller, 30 bindings, 12 actions) -> 0\n" +
             "I GPXR : present=touch presented=applied used=touch\n"

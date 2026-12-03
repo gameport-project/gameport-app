@@ -17,7 +17,11 @@ object ReportDiagnosis {
     data class Launch(val launchedAtMillis: Long?, val dataAtMillis: Long?, val nowMillis: Long, val onPico: Boolean = false)
 
     /** What the player chose for the controllers presented to the game ([presented]: `auto`, `frame` or `touch`) and what became of it the last run ([applied]: `applied`, `fallback`, `ignored`, or empty when not reported). */
-    data class ControllerChoice(val presented: String, val applied: String)
+    /**
+     * What the player chose for the controllers, what became of it, and the table the last run really used (`frame`, `touch`, `native`, `none`, or empty when the run did not say):
+     * with "auto" this is what shows which of the game's controller tables GamePort picked.
+     */
+    data class ControllerChoice(val presented: String, val applied: String, val used: String = "")
 
     /** The manifest metadata a game installed under a name of GamePort's own carries, holding the package name its APK came with (see the patch `package_rename`). */
     private const val RENAMED_PACKAGE = "app.gameport.original_package"
@@ -319,9 +323,21 @@ object ReportDiagnosis {
      * runtime answered), the profile the system made active, and what GamePort's layer did about it. A game that has controls for the device's own controllers
      * is left alone by the layer; one that has none is translated. The three lines are what tells the two apart in a report.
      */
+    private fun tableWords(used: String) = when (used) {
+        "frame" -> "the Steam Frame's controls, translated onto the device's"
+        "touch" -> "the Touch (Quest) controls, translated onto the device's"
+        "native" -> "the game's own controls for this device, left as they are"
+        "none" -> "none: the game has no controls for any controller"
+        else -> "not reported (the last run did not say, or the game has not run with this version)"
+    }
+
     private fun StringBuilder.appendControllers(startLog: String, choice: ControllerChoice?) {
         // What the player chose is told whatever the log holds: it is the setting, not a line of the run.
-        choice?.let { appendLine("controllers, what the player chose: presented=${it.presented}, applied=${it.applied.ifEmpty { "not reported" }}") }
+        choice?.let {
+            appendLine("controllers, what the player chose: presented=${it.presented}, applied=${it.applied.ifEmpty { "not reported" }}")
+            // Whatever was chosen, the table the game was really read through at its last start: with "auto", the one GamePort picked for it.
+            appendLine("controllers, table the last run used${if (it.presented == "auto") " (picked by GamePort)" else ""}: ${tableWords(it.used)}")
+        }
         if (startLog.isBlank() || startLog.startsWith("(")) return
         leftOutControls(startLog).forEach {
             fun say(text: String) = text.trim().ifEmpty { "none" }
