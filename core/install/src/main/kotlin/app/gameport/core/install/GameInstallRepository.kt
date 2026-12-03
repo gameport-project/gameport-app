@@ -1818,7 +1818,7 @@ class GameInstallRepository @Inject constructor(
 
     /** The written form of the rule's input for the hook of [packageName] (see `ObbRule.Input.encode`), or null when GamePort does not know the game. */
     fun obbRuleFor(packageName: String): String? = runCatching {
-        if (belongsToOtherGamePort(packageName) || appIdOf(packageName) == null) null else obbRuleInput(packageName)?.encode()
+        if (belongsToOtherGamePort(packageName) || appIdOf(packageName) == null) null else obbRuleInput(packageName)?.forHook()?.encode()
     }.getOrNull()
 
     /**

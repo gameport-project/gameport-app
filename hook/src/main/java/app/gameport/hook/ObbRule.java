@@ -20,6 +20,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
+ * READ hook/OBB-GAMES.md FIRST: the games seen, what each engine accepts, and the incidents. Update it with every change of this rule.
+ *
  * The one rule that names a game's expansion files (OBB), shared by GamePort and by the hook in the game: both run this same code, so a decision is the same on
  * either side. It reads only the folder and the plan, never the history of older rules, so every state an older GamePort left converges on the update that brings it.
  *
@@ -347,6 +349,15 @@ public final class ObbRule {
         public Input cleanup(boolean cleanup) {
             this.cleanup = cleanup;
             return this;
+        }
+
+        /**
+         * The input as the hook of a game already patched must receive it: the hook carries the rule it was built with, and an older one refuses to rename when a size of the APK
+         * is not in the folder (Red Matter 2). So the sizes are left out and the verdict GamePort reached is handed over: the same build, unless a release file or a GUID said
+         * otherwise. The current rule gives the same operations with or without the sizes.
+         */
+        public Input forHook() {
+            return copy().apkSizes(null).sameBuild(Boolean.FALSE.equals(sameBuild) ? Boolean.FALSE : Boolean.TRUE);
         }
 
         public Input copy() {
@@ -729,12 +740,11 @@ public final class ObbRule {
             if (found > 0 && unknown.isEmpty()) {
                 d.pairing = "paired";
                 why = "every main and patch size is one the APK carries";
-            } else if (found > 0) {
-                d.pairing = "mismatch";
-                why = "the APK does not carry the size of " + unknown;
             } else {
+                // A size in the APK is a hint, never a proof of another build: Red Matter 2 carries 2779543833 for a main of 2779543830 bytes and its engine never checks
+                // sizes (see hook/OBB-GAMES.md). Only the release file or the GUID may say "mismatch"; a gap leaves the pairing unconfirmed and renames, deleting nothing.
                 d.pairing = Boolean.TRUE.equals(in.sameBuild) ? "paired" : "unconfirmed";
-                why = "the APK carries none of the sizes";
+                why = (found > 0 ? "the APK does not carry the size of " + unknown : "the APK carries none of the sizes") + ", which does not tell two builds apart";
             }
         } else if (Boolean.TRUE.equals(in.sameBuild)) {
             d.pairing = "paired";

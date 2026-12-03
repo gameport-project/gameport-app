@@ -317,9 +317,38 @@ public class ObbRuleTest {
         assertTrue(byRelease.ops.isEmpty());
         assertEquals("mismatch", byRelease.pairing);
         ObbRule.Decision bySizes = ObbRule.decide(input(sheet("unreal", RED_MATTER), RM2_PLAN, f, 75, 75).apkSizes(new HashSet<>(Arrays.asList(2779L, 9999L))), null);
-        assertTrue(bySizes.ops.isEmpty());
-        assertEquals("mismatch", bySizes.pairing);
-        assertTrue(bySizes.missing.isEmpty());
+        // A size the APK does not carry is a hint, not a proof: nothing is refused (Red Matter 2, see hook/OBB-GAMES.md), but nothing is deleted either.
+        assertEquals("unconfirmed", bySizes.pairing);
+        assertEquals(Collections.singletonList("RENAME patch.75." + P + ".obb -> patch.0." + P + ".obb"), ops(bySizes));
+    }
+
+    @Test
+    public void redMatter2WithItsRealSizesIsRenamedAlthoughTheApkCarriesMainThreeBytesMore() {
+        // Real values: the Steam files are main 2779543830, patch 3220711191, overflow1 2922019579; the APK's table says 2779543833 and 3220711191, among other constants.
+        String orig = ORIGINAL;
+        Map<String, Long> f = folder("main.75." + orig + ".obb", 2779543830L, "patch.0." + orig + ".obb", 3220711191L, "overflow1." + orig + ".obb", 2922019579L, "vrpreferences.json", 172L);
+        List<ObbRule.PlanFile> p = plan("main.75." + orig + ".obb", 2779543830L, "patch.0." + orig + ".obb", 3220711191L, "overflow1." + orig + ".obb", 2922019579L);
+        Set<Long> sizes = new HashSet<>(Arrays.asList(2779543833L, 3220711191L, 1179650L, 4294967295L));
+        ObbRule.Decision d = ObbRule.decide(input(sheet("unreal", RED_MATTER), p, f, 75, 75).apkSizes(sizes), null);
+        assertEquals(Arrays.asList(
+                "RENAME main.75." + orig + ".obb -> main.75." + P + ".obb",
+                "RENAME overflow1." + orig + ".obb -> overflow1." + P + ".obb",
+                "RENAME patch.0." + orig + ".obb -> patch.0." + P + ".obb"), sorted(ops(d)));
+        assertEquals("unconfirmed", d.pairing);
+        // The same without a stored plan, and with the APK's sizes altogether absent from the folder: still renamed.
+        ObbRule.Decision noPlan = ObbRule.decide(input(sheet("unreal", RED_MATTER), null, f, 75, 75).apkSizes(sizes), null);
+        assertEquals(3, ops(noPlan).size());
+    }
+
+    @Test
+    public void whatTheHookIsHandedCarriesNoSizesAndKeepsAProvenMismatch() {
+        Map<String, Long> f = folder("main.75." + ORIGINAL + ".obb", 2779543830L, "patch.0." + ORIGINAL + ".obb", 3220711191L);
+        ObbRule.Input in = input(sheet("unreal", RED_MATTER), null, f, 75, 75).apkSizes(new HashSet<>(Arrays.asList(2779543833L, 3220711191L)));
+        String handed = in.forHook().encode();
+        assertFalse(handed.contains("apksizes"));
+        assertTrue(handed.contains("samebuild\ttrue"));
+        // Another build proven by the release file or a GUID is still handed over as another build.
+        assertTrue(in.copy().sameBuild(Boolean.FALSE).forHook().encode().contains("samebuild\tfalse"));
     }
 
     @Test
