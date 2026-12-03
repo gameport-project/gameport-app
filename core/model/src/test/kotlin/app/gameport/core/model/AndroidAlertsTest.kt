@@ -48,7 +48,7 @@ class AndroidAlertsTest {
     @Test
     fun aDismissedAlertIsNotMadeAgainByTheSameCatalog() {
         val alerted = start.checked(setOf(1, 2, 3), owned = setOf(3), wished = emptySet(), now = 20)
-        val again = alerted.dismissed(3).copy(known = start.known).checked(setOf(1, 2, 3), owned = setOf(3), wished = emptySet(), now = 40)
+        val again = alerted.dismissed(3).checked(setOf(1, 2, 3), owned = setOf(3), wished = emptySet(), now = 40)
         assertTrue(again.alerts.isEmpty())
     }
 
