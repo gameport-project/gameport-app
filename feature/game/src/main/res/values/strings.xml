@@ -535,6 +535,13 @@
     <string name="issue_performance_action">Turn them off</string>
     <string name="issue_performance_levels">processor and graphics levels</string>
     <string name="gameperf_title">Performance</string>
+    <string name="gameperf_hover_title">Changed for this game</string>
+    <string name="gameperf_hover_close">Close</string>
+    <string name="gameperf_hover_resolution">Image resolution</string>
+    <string name="gameperf_hover_refresh">Frame rate</string>
+    <string name="gameperf_hover_size">%1$d × %2$d for one eye</string>
+    <string name="gameperf_hover_percent">%1$d %%</string>
+    <string name="gameperf_hover_hertz">%1$d Hz</string>
     <string name="gameperf_button">Performance</string>
 
     <!-- The card of the last run, under the one of the size and the version -->

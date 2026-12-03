@@ -534,6 +534,13 @@
     <string name="issue_performance_action">Les désactiver</string>
     <string name="issue_performance_levels">niveaux du processeur et du graphique</string>
     <string name="gameperf_title">Performances</string>
+    <string name="gameperf_hover_title">Modifié pour ce jeu</string>
+    <string name="gameperf_hover_close">Fermer</string>
+    <string name="gameperf_hover_resolution">Résolution de l\'image</string>
+    <string name="gameperf_hover_refresh">Fréquence d\'images</string>
+    <string name="gameperf_hover_size">%1$d × %2$d pour un œil</string>
+    <string name="gameperf_hover_percent">%1$d %%</string>
+    <string name="gameperf_hover_hertz">%1$d Hz</string>
     <string name="gameperf_button">Performances</string>
 
     <!-- La carte de la dernière partie, sous celle de la taille et de la version -->
