@@ -25,6 +25,9 @@ val GlassBorder = Color.White.copy(alpha = 0.14f)
 
 fun Modifier.glass(shape: Shape): Modifier = this.clip(shape).background(GlassFill).border(1.dp, GlassBorder, shape)
 
+/** The glass of a card that informs: a faint blue tint and a fine blue outline, never used for a card that asks for a choice. */
+fun Modifier.infoGlass(shape: Shape): Modifier = this.clip(shape).background(GlassFill).background(KindBlue.copy(alpha = 0.07f), shape).border(1.dp, KindBlue.copy(alpha = 0.35f), shape)
+
 @Composable
 fun glassTextFieldColors() = OutlinedTextFieldDefaults.colors(
     focusedContainerColor = GlassFill,

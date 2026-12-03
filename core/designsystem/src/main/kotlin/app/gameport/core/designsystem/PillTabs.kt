@@ -39,6 +39,8 @@ fun PillTabs(
     textStyle: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.labelLarge,
     /** Each tab takes the share of the width its label needs, instead of the same as the others: for labels of very different lengths, so the longest is not squeezed. */
     fitLabels: Boolean = false,
+    /** The colour of the chosen tab; white by default. */
+    accent: Color? = null,
 ) {
     val shape = RoundedCornerShape(50)
     BoxWithConstraints(
@@ -62,7 +64,7 @@ fun PillTabs(
                 .fillMaxHeight()
                 .padding(if (height < TAB_HEIGHT) 3.dp else 4.dp)
                 .clip(shape)
-                .background(Color.White.copy(alpha = 0.92f)),
+                .background(accent ?: Color.White.copy(alpha = 0.92f)),
         )
         Row(Modifier.fillMaxHeight()) {
             labels.forEachIndexed { index, label ->
