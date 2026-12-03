@@ -80,10 +80,9 @@ class ControllerMappingStore @Inject constructor(
         if (!get(appId).noticeSeen) update(appId) { it.copy(noticeSeen = true) }
     }
 
-    /** The text the OpenXR layer reads for [appId]: empty unless the player customises. */
+    /** The text the OpenXR layer reads for [appId]: empty unless the player customises the Steam Frame's controls (see [ControllerMapping.layerConfig]). */
     fun layerConfig(appId: Int): String {
-        val mapping = get(appId)
-        return if (mapping.enabled) ControllerLayout.encode(mapping.overrides) else ""
+        return get(appId).layerConfig()
     }
 
     private fun update(appId: Int, change: (ControllerMapping) -> ControllerMapping) {

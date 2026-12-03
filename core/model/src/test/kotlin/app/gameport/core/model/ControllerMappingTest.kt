@@ -341,4 +341,44 @@ class ControllerMappingTest {
         // An old file of a past choice for a game now set to automatic is not taken either.
         assertEquals("", ControllerMapping().withDetected(list("right:a"), "valve", both = false, silent = false, result = "fallback", present = "frame").presentedResult)
     }
+
+    // The mapping of the report of a Red Matter 2 player: customised for the Steam Frame's table (A and B of the Frame sent to the left X and Y), then the game was presented through its
+    // Touch table. The same names mean other buttons there.
+    private val frameLinks = mapOf("right:a" to "left:x", "right:b" to "left:y", "right:x" to "right:a", "right:y" to "right:b")
+    private val touchControls = list("left:menu", "left:squeeze", "left:thumbstick", "left:trigger", "right:a", "right:b", "right:menu", "right:squeeze", "right:thumbstick", "right:trigger")
+
+    @Test
+    fun `links made for the Frame's table are not sent when the game is read through its Touch table`() {
+        val mapping = ControllerMapping(
+            detected = touchControls, source = "touch", enabled = true, overrides = frameLinks, both = true,
+            presented = PresentedControllers.TOUCH, used = "touch",
+        )
+        assertEquals("", mapping.layerConfig())
+    }
+
+    @Test
+    fun `links made for the Frame's table are not sent when automatic reads a game that has both tables through the Touch's`() {
+        val mapping = ControllerMapping(detected = touchControls, source = "touch", enabled = true, overrides = frameLinks, both = true, used = "touch")
+        assertEquals("", mapping.layerConfig())
+    }
+
+    @Test
+    fun `links made for the Frame's table are sent when the Frame's table is put on the device`() {
+        val frame = list("right:a", "right:b", "right:x", "right:y", "left:thumbstick", "left:trigger")
+        val forced = ControllerMapping(detected = frame, source = "valve", enabled = true, overrides = frameLinks, both = true, presented = PresentedControllers.FRAME)
+        assertTrue(forced.layerConfig().contains("right:a=left:x"))
+        val automatic = ControllerMapping(detected = frame, source = "valve", enabled = true, overrides = frameLinks)
+        assertTrue(automatic.layerConfig().contains("right:b=left:y"))
+    }
+
+    @Test
+    fun `a mapping nobody customised sends nothing, and the links come back when the Frame's table is used again`() {
+        val frame = list("right:a", "right:b", "right:x", "right:y")
+        assertEquals("", ControllerMapping(detected = frame, source = "valve", overrides = frameLinks).layerConfig())
+        val kept = ControllerMapping(detected = touchControls, source = "touch", enabled = true, overrides = frameLinks, both = true, presented = PresentedControllers.TOUCH, used = "touch")
+        assertEquals("", kept.layerConfig())
+        // Back to the Frame's table: the links were kept, not erased.
+        val back = kept.copy(detected = frame, source = "valve", presented = PresentedControllers.FRAME, presentedResult = "applied", used = "frame")
+        assertTrue(back.layerConfig().contains("right:a=left:x"))
+    }
 }

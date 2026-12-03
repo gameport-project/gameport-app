@@ -248,6 +248,13 @@ data class ControllerMapping(
         PresentedControllers.FRAME -> presentedResult == "fallback" && (used == "native" || used == "touch")
     }
 
+    /**
+     * The text the layer reads: the player's links, only while the Steam Frame's controls are the ones put on this device's controllers. They were made for that table; the
+     * Touch's table has controls of the same names (right:a, right:b) that mean other buttons, so a mapping kept from the Frame's table must not reach it: a game read through
+     * its Touch table would have its A and B sent to the left X and Y, and the device's A and B would reach nothing. A mapping nobody customised sends nothing.
+     */
+    fun layerConfig(): String = if (enabled && translated) ControllerLayout.encode(overrides) else ""
+
     /** Where [source] goes now. */
     fun targetsFor(source: ControlRef): List<ControlRef> = allocation()[source].orEmpty()
 
