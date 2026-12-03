@@ -27,6 +27,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.BorderStroke
 import app.gameport.core.designsystem.CompatOrange
 import app.gameport.core.designsystem.glass
+import app.gameport.core.designsystem.PerformanceOrange
+import app.gameport.core.designsystem.PerformanceViolet
+import androidx.compose.material.icons.filled.AspectRatio
+import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.Memory
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Alignment
 import androidx.compose.material3.Text
@@ -131,7 +136,7 @@ internal fun GamePerformanceContent(
     Scaffold { padding ->
         Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 32.dp)) {
             PageHeader(onBack, stringResource(R.string.gameperf_title), gameName) {
-                Icon(Icons.Filled.Speed, contentDescription = null, tint = PerformanceTeal, modifier = Modifier.size(52.dp))
+                Icon(Icons.Filled.Speed, contentDescription = null, tint = app.gameport.core.designsystem.KindBlue, modifier = Modifier.size(52.dp))
             }
             // The page keeps a margin at its bottom like the one at its top.
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -158,6 +163,7 @@ internal fun GamePerformanceContent(
                     },
                     accent = PerformanceTeal,
                     fitLabels = true,
+                    icon = Icons.Filled.Speed,
                 )
                 refreshOutcome?.let { RefreshOutcomeNotice(it) }
                 if (refreshNeedsPatch) PatchAgainRow(onPatchAgain)
@@ -168,6 +174,7 @@ internal fun GamePerformanceContent(
                     selected = performance.LEVELS.indexOf(settings.cpuLevel).coerceAtLeast(0),
                     onSelect = { onCpuLevelChosen(performance.LEVELS[it]) },
                     accent = PerformanceTeal,
+                    icon = Icons.Filled.Memory,
                 )
                 ChoiceBox(
                     title = stringResource(R.string.gameperf_gpu_level),
@@ -176,6 +183,7 @@ internal fun GamePerformanceContent(
                     selected = performance.LEVELS.indexOf(settings.gpuLevel).coerceAtLeast(0),
                     onSelect = { onGpuLevelChosen(performance.LEVELS[it]) },
                     accent = PerformanceTeal,
+                    icon = Icons.Filled.GraphicEq,
                 )
             }
         }
@@ -191,7 +199,7 @@ private val DefaultMark = Color(0xFFFFC107)
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ResolutionBox(percent: Int, eyeSides: EyeSides, onChosen: (Int) -> Unit, cap: Int? = null, rate: Int = 0, lastRun: LastRun? = null) {
+internal fun ResolutionBox(percent: Int, eyeSides: EyeSides, onChosen: (Int) -> Unit, cap: Int? = null, rate: Int = 0, lastRun: LastRun? = null) {
     val custom = percent != PerformanceTuning.DEFAULT_RESOLUTION
     val screen = eyeSides.screen
     val shown = if (custom) screen?.let { PerformanceTuning.scaledSizes(it.first, it.second, percent) } else null
@@ -199,10 +207,13 @@ private fun ResolutionBox(percent: Int, eyeSides: EyeSides, onChosen: (Int) -> U
     val maxStep = minOf(cap ?: PerformanceTuning.MAX_RESOLUTION, PerformanceTuning.maxPercent(screen))
     val max = maxStep.toFloat()
     Column(
-        Modifier.fillMaxWidth().widthIn(max = 720.dp).glass(RoundedCornerShape(16.dp)).padding(horizontal = 16.dp, vertical = 12.dp),
+        Modifier.fillMaxWidth().glass(RoundedCornerShape(16.dp)).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text(stringResource(R.string.gameperf_resolution), style = MaterialTheme.typography.titleMedium)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Icon(Icons.Filled.AspectRatio, contentDescription = null, tint = app.gameport.core.designsystem.KindBlue, modifier = Modifier.size(22.dp))
+            Text(stringResource(R.string.gameperf_resolution), style = MaterialTheme.typography.titleMedium)
+        }
         Text(
             if (screen != null) stringResource(R.string.gameperf_resolution_legend, PerformanceTuning.CUSTOM_START, screen.first, screen.second)
             else stringResource(R.string.gameperf_resolution_legend_no_screen, PerformanceTuning.CUSTOM_START),
@@ -226,8 +237,8 @@ private fun ResolutionBox(percent: Int, eyeSides: EyeSides, onChosen: (Int) -> U
                     valueRange = min..max,
                     modifier = Modifier.weight(1f),
                     colors = SliderDefaults.colors(
-                        thumbColor = MaterialTheme.colorScheme.onSurface,
-                        activeTrackColor = MaterialTheme.colorScheme.onSurface,
+                        thumbColor = app.gameport.core.designsystem.KindBlue,
+                        activeTrackColor = app.gameport.core.designsystem.KindBlue,
                         inactiveTrackColor = Color.White.copy(alpha = 0.25f),
                     ),
                 )
@@ -290,7 +301,7 @@ private fun RefreshOutcomeNotice(outcome: app.gameport.core.model.RefreshOutcome
         else -> return
     }
     Row(
-        Modifier.fillMaxWidth().widthIn(max = 720.dp).glass(RoundedCornerShape(16.dp)).padding(horizontal = 16.dp, vertical = 14.dp),
+        Modifier.fillMaxWidth().glass(RoundedCornerShape(16.dp)).padding(horizontal = 16.dp, vertical = 14.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.Top,
     ) {
@@ -302,7 +313,7 @@ private fun RefreshOutcomeNotice(outcome: app.gameport.core.model.RefreshOutcome
 @Composable
 private fun OptimizerNotice(state: OptimizerState) {
     Row(
-        Modifier.fillMaxWidth().widthIn(max = 720.dp).glass(RoundedCornerShape(16.dp)).padding(horizontal = 16.dp, vertical = 14.dp),
+        Modifier.fillMaxWidth().glass(RoundedCornerShape(16.dp)).padding(horizontal = 16.dp, vertical = 14.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.Top,
     ) {
@@ -319,7 +330,7 @@ private fun OptimizerNotice(state: OptimizerState) {
 @Composable
 private fun PatchAgainRow(onPatchAgain: () -> Unit) {
     Column(
-        Modifier.fillMaxWidth().widthIn(max = 720.dp).glass(RoundedCornerShape(16.dp)).padding(horizontal = 16.dp, vertical = 14.dp),
+        Modifier.fillMaxWidth().glass(RoundedCornerShape(16.dp)).padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
@@ -338,7 +349,7 @@ private fun PatchAgainRow(onPatchAgain: () -> Unit) {
 @Composable
 private fun ResolutionChangedNotice(carried: ResolutionCarried?, onSeen: () -> Unit) {
     Column(
-        Modifier.fillMaxWidth().widthIn(max = 720.dp).glass(RoundedCornerShape(16.dp)).padding(horizontal = 16.dp, vertical = 14.dp),
+        Modifier.fillMaxWidth().glass(RoundedCornerShape(16.dp)).padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
