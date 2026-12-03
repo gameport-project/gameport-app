@@ -64,6 +64,10 @@ sealed interface GameUiState {
         val vrDevice: Boolean = true,
         /** True on a device whose runtime takes the image size, the frame rate and the levels from GamePort (a Pico): the page of them is offered. */
         val performanceDevice: Boolean = false,
+        /** The image size chosen for this game in percent of the screen, 0 when it was not changed (with the frame rate: a button on the page says so and leads to the Performance page). */
+        val performanceResolution: Int = 0,
+        /** The frame rate chosen for this game in Hz, 0 when it was not changed. */
+        val performanceRefresh: Int = 0,
         /** What the player chose for the device's graphics in this game, when anything: the page offers to turn it off after a problem. */
         val performanceChoices: app.gameport.core.model.GameSettings? = null,
         /** The game has saves and the ones on this device and on Steam do not agree. */
@@ -202,7 +206,7 @@ class GameViewModel @Inject constructor(
             else -> Repatch.None
         }
         val shown = if (repatch != Repatch.None && installedPackage != null) InstallState.Installed(installedPackage) else install
-        game.copy(install = shown, issues = issues + listOfNotNull(GameIssue.SavesApart.takeIf { !saveMode.usesPc && game.game.androidBuild?.saveRules?.any { it.pcCloudPrefix != null } == true }), repatch = repatch, controllerProfile = device.isHeadset, controllerFrame = device.isHeadset && controllers.forced, controllerAutomatic = device.isHeadset && controllers.automatic, compatNotice = device.isHeadset && compatNotice, favorite = appId in favorites, hidden = appId in hidden, vrDevice = device.isHeadset, performanceDevice = device.isHeadset, performanceChoices = own.takeIf { device.isHeadset && (reports.suspectedAt(installer.installedPackage(appId).orEmpty()) ?: 0L) > it.performanceChangedAt && (it.refreshRate != 0 || it.resolutionPercent != 0 || it.cpuLevel != -1 || it.gpuLevel != -1) })
+        game.copy(install = shown, issues = issues + listOfNotNull(GameIssue.SavesApart.takeIf { !saveMode.usesPc && game.game.androidBuild?.saveRules?.any { it.pcCloudPrefix != null } == true }), repatch = repatch, controllerProfile = device.isHeadset, controllerFrame = device.isHeadset && controllers.forced, controllerAutomatic = device.isHeadset && controllers.automatic, compatNotice = device.isHeadset && compatNotice, favorite = appId in favorites, hidden = appId in hidden, vrDevice = device.isHeadset, performanceDevice = device.isHeadset, performanceResolution = if (device.isHeadset) own.resolutionPercent else 0, performanceRefresh = if (device.isHeadset) own.refreshRate else 0, performanceChoices = own.takeIf { device.isHeadset && (reports.suspectedAt(installer.installedPackage(appId).orEmpty()) ?: 0L) > it.performanceChangedAt && (it.refreshRate != 0 || it.resolutionPercent != 0 || it.cpuLevel != -1 || it.gpuLevel != -1) })
     }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), GameUiState.Loading)
 

@@ -472,6 +472,8 @@ internal fun GameContent(
                     compatDetail = CompatDetailInfo(uiState.compatCounts, uiState.deviceKind, uiState.deviceModel, uiState.appVersion, compatReports, onCompatDetailsOpened),
                     vrDevice = uiState.vrDevice,
                     performanceDevice = uiState.performanceDevice,
+                    performanceResolution = uiState.performanceResolution,
+                    performanceRefresh = uiState.performanceRefresh,
                     onOpenControllers = onOpenControllers,
                     onOpenCompat = onOpenCompat,
                     onOpenComfort = onOpenComfort,
@@ -563,6 +565,8 @@ private fun GameDetails(
     playtime: Playtime,
     vrDevice: Boolean,
     performanceDevice: Boolean = false,
+    performanceResolution: Int = 0,
+    performanceRefresh: Int = 0,
     performanceChoices: app.gameport.core.model.GameSettings? = null,
     onOpenControllers: () -> Unit,
     onOpenCompat: () -> Unit,
@@ -844,6 +848,10 @@ private fun GameDetails(
                         modifier = Modifier.tourTarget(TourIds.GAME_NOTES).onGloballyPositioned { bellCenterPx = it.positionInParent().x + it.size.width / 2f },
                         buttonModifier = Modifier.background(buttonFill, CircleShape),
                     )
+                }
+                // The image size or the frame rate was changed for this game: the Performance page is one tap away, its icon in the page's colour for it.
+                if ((performanceResolution != 0 || performanceRefresh != 0) && performanceDevice && vrDevice && install is InstallState.Installed) {
+                    PerformanceShortcut(performanceResolution, performanceRefresh, onOpenPerformance, repatch !is Repatch.Running, buttonFill)
                 }
                 // Opens the actions of the game. The steps of the tour that point at the buttons inside it point here.
                 Box(Modifier.tourTarget(TourIds.GAME_MENU)) {
