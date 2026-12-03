@@ -135,17 +135,17 @@ class RunStatsTest {
     }
 
     @Test
-    fun `the image of the beat the beats report is about 1,8 times the usual pixels, 134 percent of its size`() {
+    fun `the image of the beat the beats report is about 2,8 times the usual pixels, 167 percent of its size`() {
         val ratio = RunRules.pixelRatio(beatTheBeats, "Quest 3")!!
-        assertEquals(1.80, ratio, 0.01)
-        assertEquals(134, RunRules.scalePercent(beatTheBeats, "Quest 3"))
+        assertEquals(2.78, ratio, 0.01)
+        assertEquals(167, RunRules.scalePercent(beatTheBeats, "Quest 3"))
         assertTrue(RunRules.highResolution(beatTheBeats, "Quest 3"))
     }
 
     @Test
     fun `the usual image is not a high resolution, and nor is a little more`() {
         assertFalse(RunRules.highResolution(stats(image = 1680 to 1760), "Quest 3"))
-        assertFalse(RunRules.highResolution(stats(image = 2200 to 2350), "Quest 3"))
+        assertFalse(RunRules.highResolution(stats(image = 1900 to 2000), "Quest 3"))
         assertTrue(RunRules.highResolution(stats(image = 2600 to 2700), "Quest 3"))
         // A recommendation alone is not an image drawn.
         assertFalse(RunRules.highResolution(stats(recommended = 2600 to 2700), "Quest 3"))
@@ -158,7 +158,7 @@ class RunStatsTest {
         assertTrue(RunRules.highResolution(s, "A9210"))
         // 196.9 %: rounded, not cut.
         assertEquals(197, RunRules.scalePercent(s, "A9210"))
-        assertFalse(RunRules.highResolution(stats(recommended = 2600 to 2700, image = 2064 to 2208), "Quest 3"))
+        assertFalse(RunRules.highResolution(stats(recommended = 2600 to 2700, image = 1680 to 1760), "Quest 3"))
     }
 
     @Test
@@ -225,7 +225,7 @@ class RunStatsTest {
 
     @Test
     fun `no advice when the resolution is not high, whatever the game did`() {
-        val normal = beatTheBeats.copy(imageWidth = 2064, imageHeight = 2208)
+        val normal = beatTheBeats.copy(imageWidth = 1680, imageHeight = 1760)
         assertFalse(RunRules.adviseLowerResolution(normal, 41, "Quest 3", 0, false))
         // Without a frame measured, nothing says the image was high: no advice.
         assertFalse(RunRules.adviseLowerResolution(beatTheBeats.copy(imageWidth = 0, imageHeight = 0), 41, "Quest 3", 0, false))
