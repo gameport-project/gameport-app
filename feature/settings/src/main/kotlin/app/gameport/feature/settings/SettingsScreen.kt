@@ -344,6 +344,7 @@ private fun AccountSection(
             }
         }
     }
+    AlertsSettingRow()
     // Reads the library again in the background: nothing is emptied, the games shown stay while it goes on.
     var refreshAsked by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().widthIn(max = 720.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {

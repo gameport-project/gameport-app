@@ -154,6 +154,12 @@ class AndroidCatalogRepository internal constructor(
     /** Every app the catalogue lists, adult ones included (what the scan of the account reads first is not what the screens show), or null when there is no catalogue. */
     fun knownAppIds(): Set<Int>? = catalog.value?.apps?.mapTo(HashSet()) { it.appid }?.takeIf { it.isNotEmpty() }
 
+    /** The apps with an Android build that can be installed now, as the screens may show them (the age rules apply), with their names; null when there is no catalogue. */
+    fun installableApps(): Map<Int, String>? = current?.apps?.filter { it.installable }?.associate { it.appid to it.name }?.takeIf { it.isNotEmpty() }
+
+    /** Every app with an Android build that can be installed now, adult ones included: what the alerts compare with, so a change of the age rules makes no app look new. Null when there is no catalogue. */
+    fun installableIds(): Set<Int>? = catalog.value?.apps?.filter { it.installable }?.mapTo(HashSet()) { it.appid }?.takeIf { it.isNotEmpty() }
+
     /** Asks for a newer file when the one kept is old. Safe to call whenever a screen that needs the catalog opens. */
     suspend fun refreshIfStale() {
         lock.withLock {

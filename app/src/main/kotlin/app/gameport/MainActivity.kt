@@ -6,6 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import app.gameport.core.designsystem.GamePortTheme
 import app.gameport.core.settings.AppLocale
@@ -28,6 +29,8 @@ class MainActivity : ComponentActivity() {
 
     @Inject lateinit var achievements: app.gameport.core.sync.AchievementNotifier
 
+    @Inject lateinit var alertStore: app.gameport.core.settings.AndroidAlertStore
+
     @Inject lateinit var installer: app.gameport.core.install.GameInstallRepository
 
     /** The game whose Workshop page was asked for from outside (a game's "browse" button), until the screen has opened it. */
@@ -38,6 +41,22 @@ class MainActivity : ComponentActivity() {
 
     private fun wantsMockup(intent: android.content.Intent?) =
         intent?.getBooleanExtra("mockup", false) == true && applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0
+
+    private val notificationPermission = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { }
+
+    /**
+     * Android 13 and later show no notification until it is allowed, and GamePort's (a new Android version of a game, an achievement) would stay silent. The system's own window is shown
+     * once per start, only when alerts are on and the device has not answered yet; the system stops showing it after two refusals.
+     */
+    private fun askForNotifications() {
+        if (android.os.Build.VERSION.SDK_INT < 33) return
+        lifecycleScope.launch {
+            alertStore.display.first { it != app.gameport.core.model.AlertDisplay.OFF }
+            if (checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                runCatching { notificationPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS) }
+            }
+        }
+    }
 
     override fun attachBaseContext(newBase: Context) = super.attachBaseContext(AppLocale.wrap(newBase))
 
@@ -55,6 +74,7 @@ class MainActivity : ComponentActivity() {
         // The manifest starts every device in landscape, which is what a headset's panel needs (it cuts a portrait one off);
         // a phone or a tablet is then let turn as it is held.
         if (!device.isHeadset) requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_USER
+        askForNotifications()
         enableEdgeToEdge()
         setContent {
             val display by settings.display.collectAsState()

@@ -39,7 +39,10 @@ interface WishlistRepository {
     suspend fun remove(appId: Int): WishlistOutcome
 
     /** Whether the app is already on the wishlist, or null when Steam could not say (the page then offers to add it, which is harmless). */
-    suspend fun contains(appId: Int): Boolean?
+    suspend fun contains(appId: Int): Boolean? = all()?.contains(appId)
+
+    /** Every app of the wishlist, or null when Steam could not say (not signed in, no connection). */
+    suspend fun all(): Set<Int>?
 }
 
 /** What the store answered to the request to add or remove an app: only a plain "success" counts and gives [done], a page that asks to sign in is a failure. */
@@ -80,7 +83,7 @@ class WebWishlistRepository @Inject constructor(
         }
     }
 
-    override suspend fun contains(appId: Int): Boolean? {
+    override suspend fun all(): Set<Int>? {
         val cookies = web.cookies() ?: return null
         // The token goes in the address Steam's own web calls take it in, and is never written to a log.
         val url = "https://api.steampowered.com/IWishlistService/GetWishlist/v1/".toHttpUrl().newBuilder()
@@ -90,7 +93,7 @@ class WebWishlistRepository @Inject constructor(
         return withContext(Dispatchers.IO) {
             runCatching {
                 client.newCall(Request.Builder().url(url).build()).execute().use { if (it.code == 200) wishlistApps(it.body.string()) else null }
-            }.getOrNull()?.contains(appId)
+            }.getOrNull()
         }
     }
 

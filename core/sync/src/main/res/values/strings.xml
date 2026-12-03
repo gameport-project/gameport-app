@@ -11,4 +11,9 @@
         <item quantity="one">%d achievement unlocked</item>
         <item quantity="other">%d achievements unlocked</item>
     </plurals>
+    <string name="alert_channel">New Android games</string>
+    <string name="alert_channel_description">Tells when a game of the library or of the wishlist gets an Android version.</string>
+    <string name="alert_title">New Android game</string>
+    <string name="alert_text_one">%1$s now has an Android version.</string>
+    <string name="alert_text_many">%1$d games now have an Android version.</string>
 </resources>

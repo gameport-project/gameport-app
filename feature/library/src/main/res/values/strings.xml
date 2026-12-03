@@ -66,4 +66,19 @@
     <string name="card_fails">Problems reported on this device</string>
     <string name="library_row_new_android">New with an Android version</string>
     <string name="library_store">Android games</string>
+    <string name="alerts_bell">Alerts</string>
+    <string name="alerts_title">Notifications</string>
+    <string name="alerts_line">%1$s has an Android version · %2$s</string>
+    <string name="alerts_empty">No alerts for now.</string>
+    <string name="alerts_reason_wishlist">On the wishlist</string>
+    <string name="alerts_reason_library">In the library</string>
+    <string name="alerts_view">View</string>
+    <string name="alerts_read_all">Mark all as read</string>
+    <string name="alerts_close">Close</string>
+    <string name="alerts_fold">Fold to the bell</string>
+    <string name="alerts_card_one">An Android version is now available for %1$s.</string>
+    <plurals name="alerts_card_many">
+        <item quantity="one">An Android version is now available for %d followed game.</item>
+        <item quantity="other">Android versions are now available for %d followed games.</item>
+    </plurals>
 </resources>

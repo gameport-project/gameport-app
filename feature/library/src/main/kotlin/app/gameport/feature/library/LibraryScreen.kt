@@ -245,7 +245,7 @@ private fun Shelf(
         if (display.backdrop) Backdrop(highlightedNew?.art(app.gameport.core.model.ArtSlot.BANNER, app.gameport.core.model.ArtSlot.HEADER, app.gameport.core.model.ArtSlot.COVER) ?: highlighted?.heroArt, display.backdropStrength)
 
         Column(Modifier.fillMaxSize()) {
-            Header(state, onQueryChanged, onTabSelected, { filtersOpen = true }, onOpenDownloads, onOpenSettings, onOpenSteamSettings, onOpenUpdates, onOpenCompat, onOpenStore) {
+            Header(state, onQueryChanged, onTabSelected, { filtersOpen = true }, onOpenDownloads, onOpenSettings, onOpenSteamSettings, onOpenUpdates, onOpenCompat, onOpenStore, onOpenStoreGame) {
                 if (!state.patchAll.running) onPatchAll()
                 patchWindow = true
             }
@@ -255,6 +255,8 @@ private fun Shelf(
                 modifier = Modifier.weight(1f).fillMaxWidth(),
                 contentPadding = PaddingValues(bottom = 24.dp),
             ) {
+                // The card that tells it in words, when the player chose it and has not folded it.
+                item(key = "alert-card") { AlertCard(onOpenGame = onOpenStoreGame) }
                 if (state.newAndroid.isNotEmpty()) {
                     item(key = "android-new") {
                         Box(Modifier.tourTarget(TourIds.HOME_NEW)) { NewAndroidRail(
@@ -526,6 +528,7 @@ private fun Header(
     onOpenUpdates: () -> Unit,
     onOpenCompat: () -> Unit,
     onOpenStore: () -> Unit,
+    onOpenAlertGame: (Int) -> Unit,
     onPatchAll: () -> Unit,
 ) {
     Column(
@@ -538,6 +541,8 @@ private fun Header(
             GamePortLogo(Modifier.size(40.dp))
             // The invitation to the project's Discord, small and round, next to the logo.
             app.gameport.core.designsystem.DiscordRoundButton()
+            // The bell of the games that got an Android version, right after it.
+            AlertBell(onOpenGame = onOpenAlertGame)
             GlassSearchField(
                 value = state.query,
                 onValueChange = onQueryChanged,
