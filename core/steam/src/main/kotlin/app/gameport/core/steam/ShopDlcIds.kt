@@ -29,14 +29,15 @@ class ShopDlcIds @Inject constructor() {
     private val client by lazy { OkHttpClient.Builder().callTimeout(10, TimeUnit.SECONDS).build() }
     private val kept = ConcurrentHashMap<Int, Pair<Long, List<Int>>>()
 
-    suspend fun of(appId: Int): List<Int> {
+    /** The shop's list, or null when it could not be reached: "nothing listed" and "no answer" are not the same thing (see `OwnedDlcList`). */
+    suspend fun of(appId: Int): List<Int>? {
         kept[appId]?.takeIf { System.currentTimeMillis() - it.first < KEPT_MS }?.let { return it.second }
         val ids = withContext(Dispatchers.IO) {
             runCatching {
                 val request = Request.Builder().url("https://store.steampowered.com/api/appdetails?appids=$appId&filters=basic").build()
                 client.newCall(request).execute().use { if (it.code == 200) shopDlcIds(it.body.string(), appId) else null }
             }.getOrNull()
-        } ?: return emptyList()
+        } ?: return null
         kept[appId] = System.currentTimeMillis() to ids
         return ids
     }

@@ -6,6 +6,9 @@ import app.gameport.core.steam.session.changesSince
 import app.gameport.core.steam.session.offlineLibrary
 import app.gameport.core.steam.session.planLibraryChanges
 import kotlinx.coroutines.delay
+import `in`.dragonbra.javasteam.steam.steamclient.AsyncJobFailedException
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flow
@@ -61,6 +64,10 @@ class JavaSteamLibraryRepository @Inject constructor(
         .flatMapLatest { (session, offline, state) ->
             when {
                 session != null -> session.androidGames(cacheStore, known.ids())
+                    // Steam's connection can drop in the middle of a scan: every request then fails at once. Nothing may reach the thread's own handler (that closes the app): the
+                    // scan is started again a few times, and what it had read is kept in the cache block after block.
+                    .retryWhen { cause, attempt -> (cause is AsyncJobFailedException && attempt < SCAN_RETRIES).also { if (it) delay(SCAN_RETRY_MS * (attempt + 1)) } }
+                    .catch { cause -> Log.w("GPLibrary", "the library scan stopped: ${cause.javaClass.simpleName}") }
                 // Without a connection the library is what the last scan saved.
                 offline && state is AuthState.SignedIn -> offlineLibrary(cacheStore, state.account.steamId and 0xFFFFFFFFL)
                 else -> emptyFlow()
@@ -165,6 +172,8 @@ class JavaSteamLibraryRepository @Inject constructor(
     private companion object {
         const val TAG = "GPLibrary"
         const val STOP_TIMEOUT_MS = 30_000L
+        const val SCAN_RETRIES = 4L
+        const val SCAN_RETRY_MS = 3_000L
         const val FIRST_CHECK_DELAY_MS = 30_000L
         const val CHECK_EVERY_MS = 10L * 60 * 1000
         const val MIN_BETWEEN_CHECKS_MS = 60_000L

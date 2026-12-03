@@ -1292,6 +1292,9 @@ class GameInstallRepository @Inject constructor(
     // Tied to the install the game has now: a new patch or a new version starts the count again.
     private fun storageVisitsKey(appId: Int, packageName: String) = "$appId:${packages.lastUpdateTimeOf(packageName)}"
 
+    /** The unlocks the shim was last told about by a complete answer, per game (see [OwnedDlcList]). */
+    private val dlcLists by lazy { context.getSharedPreferences("gameport_dlc_lists", Context.MODE_PRIVATE) }
+
     private val storageVisits by lazy { context.getSharedPreferences("gameport_storage_visits", Context.MODE_PRIVATE) }
 
     /** True when Play waits: the game asks for the access to files, lacks it, and the system lets it be given. */
@@ -1422,8 +1425,13 @@ class GameInstallRepository @Inject constructor(
     private suspend fun ownedDlcOf(game: Game): List<Int>? {
         val withFiles = game.androidBuild?.dlc?.filter { it.owned }?.map { it.appId } ?: return null
         val account = runCatching { library.observeLibrary().first().ownedAppIds }.getOrDefault(emptySet())
-        val unlocks = runCatching { shopDlc.of(game.appId) }.getOrDefault(emptyList()).filter { it in account }
-        return (withFiles + unlocks).distinct()
+        val shop = runCatching { shopDlc.of(game.appId) }.getOrNull()
+        val key = "unlocks_${game.appId}"
+        val last = dlcLists.getString(key, null)?.split(',')?.mapNotNull { it.toIntOrNull() }
+        val result = OwnedDlcList.of(withFiles, shop, account.takeIf { it.isNotEmpty() }.orEmpty(), last)
+        // Only a complete answer becomes the reference: a patch made while the shop did not answer neither shrinks the list nor replaces what a full one said.
+        if (result.complete) dlcLists.edit().putString(key, (result.ids - withFiles.toSet()).joinToString(",")).apply()
+        return result.ids
     }
 
     /**
