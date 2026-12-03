@@ -40,8 +40,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import app.gameport.feature.settings.FeaturePage
-import app.gameport.feature.settings.NewFeaturesDialog
+import app.gameport.core.settings.FeaturePage
+import app.gameport.feature.game.NewFeaturesDialog
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip

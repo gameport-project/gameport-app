@@ -212,7 +212,7 @@ fun SettingsScreen(onBack: () -> Unit, onOpenGame: (Int) -> Unit = {}, startOnUp
                             Category.GAMES -> GamesSection(playerDefaults.heightCm, viewModel::onDefaultHeightChanged)
                             Category.PERFORMANCE -> PerformanceSection(freeMemory, viewModel::onFreeMemoryBeforeLaunchChanged)
                             Category.HIDDEN -> HiddenSection(viewModel.hiddenGames.collectAsStateWithLifecycle().value, viewModel::onShowAgain)
-                            Category.HELP -> HelpSection(viewModel::onStartCompleteTour, viewModel::onStartTour)
+                            Category.HELP -> HelpSection(viewModel::onStartCompleteTour, viewModel::onStartTour, viewModel::onShowFeatures)
                             Category.INCOMPATIBLE -> IncompatibleSection(
                                 viewModel.incompatibleGames.collectAsStateWithLifecycle().value,
                                 viewModel.showIncompatible.collectAsStateWithLifecycle().value,

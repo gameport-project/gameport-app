@@ -62,6 +62,7 @@ import app.gameport.core.model.CompatLevel
 import app.gameport.core.model.HelpIssueCase
 import app.gameport.core.model.IssueTone
 import app.gameport.core.model.TourKind
+import app.gameport.core.settings.FeaturePage
 import app.gameport.core.designsystem.R as DesignR
 
 /** Where the project is found: the invitation is the one in the README. */
@@ -71,7 +72,7 @@ private val CompatRed = Color(0xFFE57373)
 /** The guided tours, then every label, notice and button of a game's page explained, then where to ask. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-internal fun HelpSection(onStartComplete: () -> Unit, onStartTour: (TourKind) -> Unit) {
+internal fun HelpSection(onStartComplete: () -> Unit, onStartTour: (TourKind) -> Unit, onShowFeatures: (FeaturePage) -> Unit) {
     Text(stringResource(R.string.settings_category_help), style = MaterialTheme.typography.headlineSmall)
     Text(stringResource(R.string.help_description), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.readable())
 
@@ -94,16 +95,14 @@ internal fun HelpSection(onStartComplete: () -> Unit, onStartTour: (TourKind) ->
     }
 
     // The pictured window of the new pages, found again here after it was shown with the news.
-    var features by remember { mutableStateOf<FeaturePage?>(null) }
-    features?.let { page -> NewFeaturesDialog(start = page, onClose = { features = null }) }
     HelpBlock(R.string.help_features_title) {
         Text(stringResource(R.string.help_features_text), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.readable())
         FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { features = FeaturePage.PERFORMANCE }) {
+            OutlinedButton(onClick = { onShowFeatures(FeaturePage.PERFORMANCE) }) {
                 Icon(Icons.Filled.Speed, contentDescription = null)
                 Text(stringResource(R.string.help_features_perf), modifier = Modifier.padding(start = 8.dp))
             }
-            OutlinedButton(onClick = { features = FeaturePage.CONTROLLERS }) {
+            OutlinedButton(onClick = { onShowFeatures(FeaturePage.CONTROLLERS) }) {
                 Icon(Icons.Filled.SportsEsports, contentDescription = null)
                 Text(stringResource(R.string.help_features_pad), modifier = Modifier.padding(start = 8.dp))
             }

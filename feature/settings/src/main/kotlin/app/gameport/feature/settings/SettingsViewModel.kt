@@ -53,6 +53,7 @@ class SettingsViewModel @Inject constructor(
     private val incompatible: app.gameport.core.settings.IncompatibleGames,
     private val verdicts: app.gameport.core.settings.GameVerdicts,
     private val tours: app.gameport.core.settings.TourController,
+    private val features: app.gameport.core.settings.NewFeaturesRequest,
     private val footprints: app.gameport.core.install.GameFootprints,
     private val updatesRepository: app.gameport.core.install.GameUpdatesRepository,
     private val downloadRegion: app.gameport.core.steam.DownloadRegion,
@@ -65,6 +66,9 @@ class SettingsViewModel @Inject constructor(
 
     /** Starts a guided tour; the page it belongs to opens by itself. */
     fun onStartTour(kind: app.gameport.core.model.TourKind) = tours.start(kind)
+
+    /** Asks for the pictured window of the new pages, which the app shows. */
+    fun onShowFeatures(page: app.gameport.core.settings.FeaturePage) = features.show(page)
 
     /** Starts the complete tour, which goes through every page. */
     fun onStartCompleteTour() = tours.startComplete()

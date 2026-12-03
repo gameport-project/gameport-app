@@ -28,15 +28,6 @@ class WhatsNewPreview @Inject constructor() {
     fun hide() {
         _mode.value = null
     }
-
-    private val _features = MutableStateFlow<app.gameport.feature.settings.FeaturePage?>(null)
-
-    /** The page of the new-pages window a debug build asked to see on its own, or null. */
-    val features: StateFlow<app.gameport.feature.settings.FeaturePage?> = _features.asStateFlow()
-
-    fun showFeatures(page: app.gameport.feature.settings.FeaturePage?) {
-        _features.value = page
-    }
 }
 
 /** The window postponed with "see later": it comes back the next time GamePort is opened, not before. Lives as long as the process. */

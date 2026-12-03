@@ -62,6 +62,7 @@ class WhatsNewViewModel @Inject constructor(
     private val playtime: PlaytimeTracker,
     private val preview: WhatsNewPreview,
     private val postponed: WhatsNewPostponed,
+    private val featuresRequest: app.gameport.core.settings.NewFeaturesRequest,
     catalog: WhatsNewCatalog,
 ) : ViewModel() {
     private val news = catalog.news
@@ -118,9 +119,9 @@ class WhatsNewViewModel @Inject constructor(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     /** The page of the new-pages window asked for by a debug build, or null. */
-    val featuresRequested: StateFlow<app.gameport.feature.settings.FeaturePage?> = preview.features
+    val featuresRequested: StateFlow<app.gameport.core.settings.FeaturePage?> = featuresRequest.page
 
-    fun onFeaturesClosed() = preview.showFeatures(null)
+    fun onFeaturesClosed() = featuresRequest.show(null)
 
     fun onPatchAll() {
         if (preview.mode.value != null) return simulate()
