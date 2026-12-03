@@ -18,6 +18,7 @@
 #include <android/log.h>
 #include <dirent.h>
 #include <dlfcn.h>
+#include <errno.h>
 #ifdef __ANDROID__
 #include <elf.h>
 #endif
@@ -63,6 +64,7 @@
 #include "haptic_scale.h"
 #include "image_size.h"
 #include "obb_redirect.h"
+#include "cross_hand.h"
 
 #define TAG "GPXR"
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, TAG, __VA_ARGS__)
@@ -1448,8 +1450,48 @@ void NoteActionState(XrAction action, char kind, bool active, float value, float
     }
 }
 
+// The actions the layer bound on the other hand than the game's control (see cross_hand.h): for each, the hand the game's control is on and the hand it went to.
+struct CrossMove {
+    XrPath from;
+    XrPath to;
+};
+std::mutex g_crossMutex;
+std::map<uint64_t, std::vector<CrossMove>> g_crossHand;
+std::atomic<bool> g_anyCross{false};
+std::atomic<int> g_crossTold{0};
+
+// A bool action asked for the hand its control was on, when the layer moved that control to the other hand: what the action answers for that other hand counts too (see
+// cross_hand.h). Nothing is kept between calls: the answer is the runtime's own for both hands, put together.
+void MergeCrossHand(XrSession session, const XrActionStateGetInfo* info, XrActionStateBoolean* state) {
+    std::vector<CrossMove> moves;
+    {
+        std::lock_guard<std::mutex> lock(g_crossMutex);
+        auto found = g_crossHand.find((uint64_t)info->action);
+        if (found == g_crossHand.end()) return;
+        moves = found->second;
+    }
+    for (const CrossMove& move : moves) {
+        if (move.from != info->subactionPath) continue;
+        XrActionStateGetInfo moved = *info;
+        moved.subactionPath = move.to;
+        XrActionStateBoolean other{XR_TYPE_ACTION_STATE_BOOLEAN};
+        if (XR_FAILED(g_getActionBoolean(session, &moved, &other)) || other.isActive != XR_TRUE) continue;
+        const bool wasPressed = state->isActive == XR_TRUE && state->currentState == XR_TRUE;
+        if (!gp::WholeAnswerCounts(wasPressed, true, other.currentState == XR_TRUE) && !(other.changedSinceLastSync == XR_TRUE && other.currentState == XR_FALSE)) continue;
+        // The moved control's answer is put with the asked one: pressed if either is, changed if either changed, the latest change time.
+        const bool pressed = wasPressed || other.currentState == XR_TRUE;
+        const bool changed = state->changedSinceLastSync == XR_TRUE || other.changedSinceLastSync == XR_TRUE;
+        state->isActive = XR_TRUE;
+        state->currentState = pressed ? XR_TRUE : XR_FALSE;
+        state->changedSinceLastSync = changed ? XR_TRUE : XR_FALSE;
+        if (other.lastChangeTime > state->lastChangeTime) state->lastChangeTime = other.lastChangeTime;
+        if (g_crossTold.fetch_add(1) < 5) LOGI("an action asked for one hand answered for the other hand its control was moved to (action %llu)", (unsigned long long)info->action);
+    }
+}
+
 XrResult XRAPI_CALL Layer_xrGetActionStateBoolean(XrSession session, const XrActionStateGetInfo* info, XrActionStateBoolean* state) {
     XrResult result = g_getActionBoolean(session, info, state);
+    if (XR_SUCCEEDED(result) && info && state && info->subactionPath != XR_NULL_PATH && g_anyCross.load()) MergeCrossHand(session, info, state);
     if (XR_SUCCEEDED(result) && state) {
         NoteActionAnswer(state->isActive == XR_TRUE);
         if (info) {
@@ -1669,6 +1711,26 @@ bool EmulateFrom(XrInstance instance, const std::string& sourceProfile, const ch
         result = SuggestTolerant(instance, &remapped, g_family == Family::Pico ? kPicoProfiles[0] : "/interaction_profiles/oculus/touch_controller");
         // What was bound on the device for each action, for the report of what each answered (the last table given is the one that counts).
         if (XR_SUCCEEDED(result)) {
+            {
+                std::lock_guard<std::mutex> lock(g_crossMutex);
+                g_crossHand.clear();
+                for (const auto& item : built) {
+                    if (attempt == 1 || !item.crossHand) continue;
+                    // The hand the game's control is on ("right:x" -> right) and the one the layer gave it to (the device path's own hand).
+                    const std::string fromHand = item.from.substr(0, item.from.find(':'));
+                    const std::string toText = PathText(instance, item.binding.binding);
+                    const size_t input = toText.find("/input/");
+                    if (input == std::string::npos || (fromHand != "left" && fromHand != "right")) continue;
+                    CrossMove move{XR_NULL_PATH, XR_NULL_PATH};
+                    if (XR_FAILED(g_stringToPath(instance, ("/user/hand/" + fromHand).c_str(), &move.from)) || XR_FAILED(g_stringToPath(instance, toText.substr(0, input).c_str(), &move.to))) continue;
+                    if (move.from == move.to) continue;
+                    auto& list = g_crossHand[(uint64_t)item.binding.action];
+                    bool known = false;
+                    for (const CrossMove& have : list) known = known || (have.from == move.from && have.to == move.to);
+                    if (!known) list.push_back(move);
+                }
+                g_anyCross.store(!g_crossHand.empty());
+            }
             for (const auto& item : built) if (attempt != 1 || !item.crossHand) g_actionTrace.ClearDevice((uint64_t)item.binding.action);
             for (const auto& item : built) if (attempt != 1 || !item.crossHand) g_actionTrace.Bind((uint64_t)item.binding.action, PathText(instance, item.binding.binding), true);
             // And in the report's tables: where each control of the game went on the device, on which of the device's profiles.
@@ -3070,7 +3132,11 @@ const char* ObbPath(const char* path, char* buffer, size_t size) {
     if (!path || !strstr(path, "Android/obb/")) return path;
     const std::string mapped = gp::MapObbPath(path, g_obbOriginal, g_obbInstalled);
     if (mapped.empty() || mapped.size() >= size) return path;
-    if (access(path, F_OK) == 0 || access(mapped.c_str(), F_OK) != 0) return path;
+    // The checks below must leave errno as the game's own call will set it.
+    const int savedErrno = errno;
+    const bool useMapped = access(path, F_OK) != 0 && access(mapped.c_str(), F_OK) == 0;
+    errno = savedErrno;
+    if (!useMapped) return path;
     memcpy(buffer, mapped.c_str(), mapped.size() + 1);
     if (g_obbTold.fetch_add(1) < 20) LOGI("expansion file of the original package read from the installed one: %s", buffer);
     return buffer;
@@ -3083,7 +3149,7 @@ bool ModeWrites(const char* mode) { return !mode || strpbrk(mode, "wa+") != null
 int Obb_open(const char* path, int flags, ...) {
     va_list args;
     va_start(args, flags);
-    const mode_t mode = (flags & (O_CREAT | O_TMPFILE)) ? (mode_t)va_arg(args, int) : 0;
+    const mode_t mode = ((flags & O_CREAT) || (flags & O_TMPFILE) == O_TMPFILE) ? (mode_t)va_arg(args, int) : 0;
     va_end(args);
     char buffer[PATH_MAX];
     return open(OpensToWrite(flags) ? path : ObbPath(path, buffer, sizeof(buffer)), flags, mode);
@@ -3097,7 +3163,7 @@ int Obb_open_2(const char* path, int flags) {
 int Obb_openat(int dir, const char* path, int flags, ...) {
     va_list args;
     va_start(args, flags);
-    const mode_t mode = (flags & (O_CREAT | O_TMPFILE)) ? (mode_t)va_arg(args, int) : 0;
+    const mode_t mode = ((flags & O_CREAT) || (flags & O_TMPFILE) == O_TMPFILE) ? (mode_t)va_arg(args, int) : 0;
     va_end(args);
     char buffer[PATH_MAX];
     return openat(dir, OpensToWrite(flags) ? path : ObbPath(path, buffer, sizeof(buffer)), flags, mode);
@@ -3166,29 +3232,42 @@ void* ObbReplacement(const char* name) {
     return nullptr;
 }
 
-// The protection a page of the process has now, from /proc/self/maps (PROT_READ when it cannot be told: a relocated table is read-only once loaded).
-int PageProtection(uintptr_t address) {
-    int protection = PROT_READ;
+// One line of /proc/self/maps: a range of addresses and its protection.
+struct MapRange {
+    uintptr_t from, to;
+    int protection;
+};
+
+// The ranges of the process, read once (the protections this code changes are put back at once, so the list stays right for what it is used for).
+std::vector<MapRange> ReadMaps() {
+    std::vector<MapRange> ranges;
     FILE* maps = fopen("/proc/self/maps", "r");
-    if (!maps) return protection;
+    if (!maps) return ranges;
     char line[512];
     while (fgets(line, sizeof(line), maps)) {
         uintptr_t from = 0, to = 0;
         char perms[8] = {0};
         if (sscanf(line, "%" SCNxPTR "-%" SCNxPTR " %7s", &from, &to, perms) != 3) continue;
-        if (address < from || address >= to) continue;
-        protection = (perms[0] == 'r' ? PROT_READ : 0) | (perms[1] == 'w' ? PROT_WRITE : 0) | (perms[2] == 'x' ? PROT_EXEC : 0);
-        break;
+        ranges.push_back({from, to, (perms[0] == 'r' ? PROT_READ : 0) | (perms[1] == 'w' ? PROT_WRITE : 0) | (perms[2] == 'x' ? PROT_EXEC : 0)});
     }
     fclose(maps);
-    return protection;
+    return ranges;
 }
 
-// Points one relocated slot at [replacement]; false when the page cannot be written.
-bool WriteSlot(uintptr_t slot, void* replacement) {
+// The protection of the page holding [address], or -1 when it is not known: the slot is then left alone, never guessed.
+int PageProtection(const std::vector<MapRange>& ranges, uintptr_t address) {
+    for (const MapRange& range : ranges) {
+        if (address >= range.from && address < range.to) return range.protection;
+    }
+    return -1;
+}
+
+// Points one relocated slot at [replacement]; false when the page is not known or cannot be written.
+bool WriteSlot(const std::vector<MapRange>& ranges, uintptr_t slot, void* replacement) {
     const uintptr_t pageSize = (uintptr_t)sysconf(_SC_PAGESIZE);
     const uintptr_t page = slot & ~(pageSize - 1);
-    const int before = PageProtection(slot);
+    const int before = PageProtection(ranges, slot);
+    if (before < 0) return false;
     if (!(before & PROT_WRITE) && mprotect((void*)page, pageSize, before | PROT_READ | PROT_WRITE) != 0) return false;
     *(void**)slot = replacement;
     if (!(before & PROT_WRITE)) mprotect((void*)page, pageSize, before);
@@ -3199,6 +3278,7 @@ struct ObbScan {
     std::string libraryFolder;
     int libraries = 0;
     int slots = 0;
+    std::vector<MapRange> maps;
 };
 
 // The relocations of a table ([table], [size] bytes) of one library that name one of the file functions above.
@@ -3209,8 +3289,11 @@ void PatchRelocations(uintptr_t base, const ElfW(Rela)* table, size_t size, cons
         if (type != R_AARCH64_JUMP_SLOT && type != R_AARCH64_GLOB_DAT && type != R_AARCH64_ABS64) continue;
         const uint32_t index = ELF64_R_SYM(table[i].r_info);
         if (index == 0) continue;
+        // Only what the library imports: a function it defines itself is its own, and a data slot with an offset is not a call.
+        if (symbols[index].st_shndx != SHN_UNDEF) continue;
+        if (type == R_AARCH64_ABS64 && table[i].r_addend != 0) continue;
         void* replacement = ObbReplacement(names + symbols[index].st_name);
-        if (replacement && WriteSlot(base + table[i].r_offset, replacement)) scan->slots++;
+        if (replacement && WriteSlot(scan->maps, base + table[i].r_offset, replacement)) scan->slots++;
     }
 }
 
@@ -3294,6 +3377,11 @@ void InstallObbRedirect() {
         // Only the game's own libraries, never the system's: without their folder nothing is changed.
         if (scan.libraryFolder.empty() || scan.libraryFolder.find(g_obbInstalled) == std::string::npos) {
             LOGI("expansion folder of the original package: the game's library folder is not known, left alone");
+            return;
+        }
+        scan.maps = ReadMaps();
+        if (scan.maps.empty()) {
+            LOGI("expansion folder of the original package: the process map cannot be read, left alone");
             return;
         }
         dl_iterate_phdr(PatchLibrary, &scan);

@@ -19,6 +19,10 @@ trap 'rm -rf "$out"' EXIT
 "${CXX:-c++}" -std=c++17 -Wall -Wextra -o "$out/obb_redirect_test" "$root/xrlayer/test/obb_redirect_test.cpp"
 "$out/obb_redirect_test"
 
+# Actions moved to the other hand: when the whole action's answer counts (xrlayer/cross_hand.h).
+"${CXX:-c++}" -std=c++17 -Wall -Wextra -o "$out/cross_hand_test" "$root/xrlayer/test/cross_hand_test.cpp"
+"$out/cross_hand_test"
+
 # What each action of the game answered, as the layer keeps it for the report (xrlayer/action_trace.h).
 "${CXX:-c++}" -std=c++17 -Wall -Wextra -o "$out/action_trace_test" "$root/xrlayer/test/action_trace_test.cpp"
 "$out/action_trace_test"
