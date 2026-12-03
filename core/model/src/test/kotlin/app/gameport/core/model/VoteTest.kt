@@ -68,6 +68,28 @@ class VoteTest {
     }
 
     @Test
+    fun `the figures of a run go with the answer, only what is known, and only with a usable steadiness`() {
+        fun sent(steady: Steadiness?) = Json.parseToJsonElement(VoteMessage(1, Verdict.WORKS, "0.9.6", "pico", "0123456789abcdef0123456789abcdef", steadiness = steady).toJson()).jsonObject
+        val stats = RunStats(1920, 1920, 2688, 2688, 72, 66, 300, 72, 0, 3100, 900, 12, 400, givenWidth = 2688, givenHeight = 2688)
+        val figures = RunFigures.of(stats, chosenPercent = 140, soc = "SM8550", ramMb = 11800, osBuild = "TQ3A.230901.001", runSeconds = 400)
+        val run = sent(Steadiness(400, 380, 72, figures)).getValue("run").jsonObject
+        assertEquals("custom", run.getValue("sizeMode").jsonPrimitive.content)
+        assertEquals(140, run.getValue("sizePercent").jsonPrimitive.content.toInt())
+        assertEquals(2688, run.getValue("drawnW").jsonPrimitive.content.toInt())
+        assertEquals(1920, run.getValue("recommendedH").jsonPrimitive.content.toInt())
+        assertEquals("SM8550", run.getValue("soc").jsonPrimitive.content)
+        assertEquals(12, run.getValue("startupS").jsonPrimitive.content.toInt())
+        // The default sends no size and no given image; an unknown chip or a run without frame rate leaves them out.
+        val own = RunFigures.of(stats.copy(givenWidth = 0, givenHeight = 0, fpsSamples = 0), chosenPercent = 0, soc = "", ramMb = 0, osBuild = "", runSeconds = 400)
+        val plain = sent(Steadiness(400, 380, 72, own)).getValue("run").jsonObject
+        assertEquals("default", plain.getValue("sizeMode").jsonPrimitive.content)
+        for (key in listOf("sizePercent", "givenW", "givenH", "soc", "osBuild", "ramMb", "slowestStretch")) assertFalse(key, plain.containsKey(key))
+        // No figures, or a steadiness too short to be sent: no block.
+        assertFalse(sent(Steadiness(400, 380, 72)).containsKey("run"))
+        assertFalse(sent(Steadiness(100, 90, 72, figures)).containsKey("run"))
+    }
+
+    @Test
     fun `an answer keeps the steadiness the player agreed to send, and only a usable one`() {
         val book = VerdictBook().answered(7, Verdict.WORKS, "0.9.4", "2026-11-07", send = true, steadiness = Steadiness(300, 250, 72))
         assertEquals(Steadiness(300, 250, 72), book.unsent().single().steadiness)
@@ -415,6 +437,54 @@ class VoteTest {
         assertEquals(failed, failed.reportedProblem(7, "0.9.0", day2, send = true))
         val offline = VerdictBook().answered(7, Verdict.OFFLINE_ONLY, "0.8.0", day1, send = true).sent(7, Verdict.OFFLINE_ONLY)
         assertEquals(offline, offline.reportedProblem(7, "0.9.0", day2, send = true))
+    }
+
+    @Test
+    fun `a report sent for a game that works keeps the answer it worked, with its steadiness and the version it was asked for`() {
+        val steady = Steadiness(seconds = 240, held = 200, target = 72)
+        val worked = VerdictBook().answered(7, Verdict.WORKS, "0.8.0", day1, send = true, steadiness = steady).sent(7, Verdict.WORKS)
+        val after = worked.reportedWorking(7, "0.9.0", day2, send = true)
+        assertEquals(worked, after)
+        assertEquals(steady, after.games[7]?.steadiness)
+        assertEquals("0.8.0", after.games[7]?.askedFor)
+        assertEquals(day1, after.games[7]?.askedDay)
+        assertEquals(emptyList<Answer>(), after.unsent())
+    }
+
+    @Test
+    fun `a report sent for a game that works keeps the controls code it had, and adds it when ticked`() {
+        val noControls = VerdictBook().answered(7, Verdict.WORKS, "0.8.0", day1, send = true, noControls = true).sent(7, Verdict.WORKS)
+        // The player sends a report again without ticking it: the code stays.
+        val again = noControls.reportedWorking(7, "0.9.0", day2, send = true, noControls = false)
+        assertEquals(listOf(Symptom.NO_CONTROLS.code), again.games[7]?.issues)
+        assertEquals(noControls, again)
+        // A game that worked without a code gets it when the report ticks it, and the answer goes again.
+        val plain = VerdictBook().answered(7, Verdict.WORKS, "0.8.0", day1, send = true).sent(7, Verdict.WORKS)
+        val ticked = plain.reportedWorking(7, "0.9.0", day2, send = true, noControls = true)
+        assertEquals(Verdict.WORKS.wire, ticked.games[7]?.verdict)
+        assertEquals(listOf(Symptom.NO_CONTROLS.code), ticked.games[7]?.issues)
+        assertEquals(false, ticked.games[7]?.sent)
+        assertEquals("0.8.0", ticked.games[7]?.askedFor)
+    }
+
+    @Test
+    fun `a report sent for a game that works only offline keeps that answer`() {
+        val offline = VerdictBook().answered(7, Verdict.OFFLINE_ONLY, "0.8.0", day1, send = true).sent(7, Verdict.OFFLINE_ONLY)
+        assertEquals(offline, offline.reportedWorking(7, "0.9.0", day2, send = true, noControls = true))
+    }
+
+    @Test
+    fun `a report sent for a game that works makes the answer it worked when there is none or it did not work`() {
+        val none = VerdictBook().reportedWorking(7, "0.9.0", day1, send = true)
+        assertEquals(Verdict.WORKS.wire, none.games[7]?.verdict)
+        assertEquals(listOf(Answer(7, Verdict.WORKS, false)), none.unsent())
+        val failed = VerdictBook().answered(7, Verdict.FAILS, "0.8.0", day1, send = true).sent(7, Verdict.FAILS)
+        val worked = failed.reportedWorking(7, "0.9.0", day2, send = true, noControls = true)
+        assertEquals(Verdict.WORKS.wire, worked.games[7]?.verdict)
+        assertEquals(listOf(Symptom.NO_CONTROLS.code), worked.games[7]?.issues)
+        assertEquals(false, worked.games[7]?.sent)
+        // Not shared: the answer stays on the device.
+        assertEquals(emptyList<Answer>(), VerdictBook().reportedWorking(7, "0.9.0", day1, send = false).unsent())
     }
 
     @Test

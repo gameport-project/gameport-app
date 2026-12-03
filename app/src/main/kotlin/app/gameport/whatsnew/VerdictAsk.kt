@@ -133,13 +133,6 @@ class VerdictAskViewModel @Inject constructor(
         else loaded.games.filter { it.appId in book.pending }.minByOrNull { it.name.lowercase() }?.let { VerdictQuestion(it.appId, it.name, share, it.capsuleArt) }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    /**
-     * How steadily the run of the game asked about went, when there was enough play to say: sent with the answer, with nothing to choose or show. Counted by the hook
-     * of GamePort in the game (see `Steadiness`); nothing in it says who played.
-     */
-    val steadiness: StateFlow<app.gameport.core.model.Steadiness?> = question.map { asked -> asked?.let { reporter.lastRunSteadiness(it.appId) } }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
-
     private val _followUp = MutableStateFlow<ReportFollowUp?>(null)
     val followUp: StateFlow<ReportFollowUp?> = _followUp.asStateFlow()
 
@@ -163,7 +156,8 @@ class VerdictAskViewModel @Inject constructor(
         val noControlsAnswer = noControls && verdict == Verdict.WORKS
         // A game that did not work, whose online part does not, or whose controls do not, leaves something to look at in the report: the report goes first, and the answer waits to say what became of it.
         val withReport = verdict == Verdict.FAILS || verdict == Verdict.OFFLINE_ONLY || noControlsAnswer
-        val steady = steadiness.value.takeIf { asked.shared }
+        // How steadily the run went and what it measured, read when the player answers (counted by the hook of GamePort in the game, see `Steadiness`): sent only when they share, and nothing in it says who played.
+        val steady = if (asked.shared) reporter.lastRunSteadiness(asked.appId) else null
         verdicts.answer(asked.appId, verdict, version, today, holdForReport = withReport, steadiness = steady, noControls = noControlsAnswer)
         if (noControlsAnswer) sendControlsReport(asked.appId)
         else if (withReport) prepareReport(asked.appId, offlineOnly = verdict == Verdict.OFFLINE_ONLY)

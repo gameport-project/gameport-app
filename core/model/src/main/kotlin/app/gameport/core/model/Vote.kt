@@ -73,6 +73,7 @@ data class VoteMessage(
         // The relay refuses a build it cannot keep (and would refuse the whole answer for it): one that does not fit its shape is left out.
         gameBuild?.trim()?.takeIf { GAME_BUILD.matches(it) }?.let { put("game", JsonPrimitive(it)) }
         steadiness?.takeIf { it.usable }?.let { put("perf", buildJsonObject { put("seconds", it.seconds); put("held", it.held); put("target", it.target) }) }
+        steadiness?.takeIf { it.usable }?.figures?.let { figures -> put("run", figures.toJson()) }
         if (offline) put("offline", true)
         if (issues.isNotEmpty()) put("issues", JsonArray(issues.map { JsonPrimitive(it) }))
         if (model.isNotBlank()) put("model", model.trim())
@@ -204,6 +205,23 @@ data class VerdictBook(
     }
 
     /**
+     * The player sent a report by hand and said the game works, so the report is only a help. An answer "it worked" is kept as it is (its steadiness, the version and the day it was
+     * asked for, the offline mark, the state of its report): only [noControls] can be added to it, never taken away. An answer "works only offline" is kept too, not replaced by
+     * "it worked". With no answer, or "it did not work", the answer becomes "it worked" (with the controls code when [noControls]).
+     */
+    fun reportedWorking(appId: Int, appVersion: String, today: String, send: Boolean, noControls: Boolean = false): VerdictBook {
+        val game = games[appId]
+        return when (game?.verdict) {
+            Verdict.WORKS.wire -> {
+                val code = Symptom.NO_CONTROLS.code
+                if (!noControls || code in game.issues) this else copy(games = games + (appId to game.copy(issues = game.issues + code, sent = !send)))
+            }
+            Verdict.OFFLINE_ONLY.wire -> this
+            else -> answered(appId, Verdict.WORKS, appVersion, today, send, noControls = noControls)
+        }
+    }
+
+    /**
      * What became of the report that goes with the answer for [appId]: the answer is let go (when it was held) and goes again to the relay when the state changed, which replaces the
      * first one there. Nothing is kept for "it worked", or when nothing changed. [state] is one of [ReportStates], or null when it is not known.
      */
@@ -269,4 +287,21 @@ class RecentEvents(private val windowMs: Long) {
         seen[key] = now
         return true
     }
+}
+
+/** The figures as the relay takes them (its `cleanRun`): only what is known, as whole numbers, the chip and the system build as short plain names. */
+internal fun RunFigures.toJson() = buildJsonObject {
+    fun number(key: String, value: Int, known: Boolean = value > 0) { if (known) put(key, value) }
+    soc.trim().takeIf { it.isNotEmpty() }?.let { put("soc", it) }
+    osBuild.trim().takeIf { it.isNotEmpty() }?.let { put("osBuild", it) }
+    put("sizeMode", sizeMode)
+    number("ramMb", ramMb); number("sizePercent", sizePercent)
+    number("drawnW", drawnWidth); number("drawnH", drawnHeight)
+    number("givenW", givenWidth); number("givenH", givenHeight)
+    number("recommendedW", recommendedWidth); number("recommendedH", recommendedHeight)
+    number("fpsMedian", fpsMedian); number("fpsLow", fpsLow); number("fpsTarget", fpsTarget); number("fpsSamples", fpsSamples)
+    number("slowestStretch", slowestStretch, known = fpsSamples > 0)
+    number("peakMb", peakMb); number("minFreeMb", minFreeMb)
+    number("startupS", startupSeconds, known = startupSeconds >= 0)
+    number("runSeconds", runSeconds)
 }

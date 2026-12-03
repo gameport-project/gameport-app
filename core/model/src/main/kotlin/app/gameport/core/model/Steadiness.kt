@@ -7,14 +7,14 @@ import kotlinx.serialization.Serializable
  * asked for, and that frame rate. It goes to the project with the answer only when the player agrees, after seeing it; nothing in it says who played, or what.
  */
 @Serializable
-data class Steadiness(val seconds: Int, val held: Int, val target: Int) {
+data class Steadiness(val seconds: Int, val held: Int, val target: Int, val figures: RunFigures? = null) {
     /** The share of the counted seconds that held the frame rate, from 0 to 100. */
     val percent: Int get() = if (seconds > 0) held * 100 / seconds else 0
 
     /** What the relay takes: enough play to say, and numbers that fit together. */
     val usable: Boolean get() = seconds >= MIN_SECONDS && held in 0..seconds && target in MIN_TARGET..MAX_TARGET
 
-    /** Written as three numbers separated by spaces, to be kept between two runs of GamePort. */
+    /** Written as three numbers separated by spaces, to be kept between two runs of GamePort (the [figures] are taken when the player answers, not kept here). */
     fun write(): String = "$seconds $held $target"
 
     companion object {
@@ -28,5 +28,49 @@ data class Steadiness(val seconds: Int, val held: Int, val target: Int) {
             val parts = text?.trim()?.split(' ')?.mapNotNull { it.toIntOrNull() } ?: return null
             return if (parts.size == 3) Steadiness(parts[0], parts[1], parts[2]) else null
         }
+    }
+}
+
+/**
+ * What the run measured, sent next to [Steadiness] under the same agreement of the player: the image the game drew and the one GamePort asked for, the frame rate, the memory, how long the
+ * start took, and the kind of device it ran on (chip, memory, system build). It tells the project what a resolution or a device does to a game; nothing in it says who played, or what.
+ * A number that is not known is 0 or negative and is left out of the message.
+ */
+@Serializable
+data class RunFigures(
+    val soc: String = "",
+    val ramMb: Int = 0,
+    val osBuild: String = "",
+    /** "default" (GamePort asked for no size) or "custom" (the player chose one). */
+    val sizeMode: String = "default",
+    val sizePercent: Int = 0,
+    val drawnWidth: Int = 0,
+    val drawnHeight: Int = 0,
+    val givenWidth: Int = 0,
+    val givenHeight: Int = 0,
+    val recommendedWidth: Int = 0,
+    val recommendedHeight: Int = 0,
+    val fpsMedian: Int = 0,
+    val fpsLow: Int = 0,
+    val fpsTarget: Int = 0,
+    val fpsSamples: Int = 0,
+    val slowestStretch: Int = 0,
+    val peakMb: Int = 0,
+    val minFreeMb: Int = 0,
+    val startupSeconds: Int = -1,
+    val runSeconds: Int = 0,
+) {
+    companion object {
+        /** The figures of a run, with what the device and the player's choice add to it. [chosenPercent] is 0 for the default. */
+        fun of(stats: RunStats, chosenPercent: Int, soc: String, ramMb: Long, osBuild: String, runSeconds: Int) = RunFigures(
+            soc = soc, ramMb = ramMb.coerceIn(0, Int.MAX_VALUE.toLong()).toInt(), osBuild = osBuild,
+            sizeMode = if (chosenPercent > 0) "custom" else "default", sizePercent = chosenPercent,
+            drawnWidth = stats.imageWidth, drawnHeight = stats.imageHeight,
+            givenWidth = stats.givenWidth.coerceAtLeast(0), givenHeight = stats.givenHeight.coerceAtLeast(0),
+            recommendedWidth = stats.recommendedWidth, recommendedHeight = stats.recommendedHeight,
+            fpsMedian = stats.fpsMedian, fpsLow = stats.fpsLowTenth, fpsTarget = stats.fpsTarget, fpsSamples = stats.fpsSamples,
+            slowestStretch = stats.slowestStretch, peakMb = stats.peakMemoryMb, minFreeMb = stats.minFreeMb,
+            startupSeconds = stats.startupSeconds, runSeconds = runSeconds,
+        )
     }
 }

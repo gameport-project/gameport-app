@@ -70,6 +70,9 @@ class GameVerdicts @Inject constructor(@ApplicationContext context: Context) {
     /** A problem reported by hand counts as "it did not work" (see [VerdictBook.reportedProblem]). */
     fun reportedProblem(appId: Int, appVersion: String, today: String) = update { it.reportedProblem(appId, appVersion, today, send = _share.value) }
 
+    /** A report sent by hand for a game that works: the answer "it worked" is kept, not turned into a failure (see [VerdictBook.reportedWorking]). */
+    fun reportedWorking(appId: Int, appVersion: String, today: String, noControls: Boolean = false) = update { it.reportedWorking(appId, appVersion, today, send = _share.value, noControls = noControls) }
+
     /** What the player ticked as going wrong with the answer they gave for [appId]: it goes to the relay with that answer (see [VerdictBook.withIssues]). */
     fun setIssues(appId: Int, symptoms: Set<app.gameport.core.model.Symptom>) = update { it.withIssues(appId, symptoms, send = _share.value) }
 

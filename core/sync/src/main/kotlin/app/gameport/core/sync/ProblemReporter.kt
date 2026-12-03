@@ -151,6 +151,8 @@ class ProblemReporter @Inject constructor(
                 store.text(packageName, "previous-log-digest.txt").takeIf { it.isNotBlank() }?.let { entry("previous-run-log-digest.txt", clean(it)) }
                 store.text(packageName, "previous-performance.txt").takeIf { it.isNotBlank() }?.let { entry("previous-run-performance.txt", clean(it)) }
                 entry("files.txt", clean(files(packageName)))
+                // The naming rule of the expansion files: what GamePort and the hook in the game each saw and did, and what the game said about its files.
+                entry("expansion-files.txt", clean(app.gameport.core.install.ObbJournal.report(context, packageName) ?: "(the naming rule of the expansion files has not run for this game)"))
                 if (!lean) entry("apk-contents.txt", clean(apkContents(packageName)))
                 entry("steam-interfaces.txt", clean(steamInterfaces(packageName)))
                 entry("patch.txt", clean(patchFacts(packageName)))
@@ -161,6 +163,14 @@ class ProblemReporter @Inject constructor(
                 entry("loaded-libraries.txt", clean(store.text(packageName, "libraries.txt").ifBlank { "(the game has not handed it over yet)" }))
                 store.text(packageName, "log-digest.txt").takeIf { it.isNotBlank() }?.let { entry("log-digest.txt", clean(it)) }
                 store.text(packageName, "steam-calls.txt").takeIf { it.isNotBlank() }?.let { entry("steam-calls.txt", clean(it)) }
+                // What each action of the game answered, as the OpenXR layer counted it: which control does what, in one file.
+                store.text(packageName, "actions.txt").takeIf { it.isNotBlank() }?.let { entry("actions.txt", clean(it)) }
+                // Every controller table of the game, whole, and what its controls did (the layer's files), and the same for the run before when it left them.
+                for (name in listOf("controller-tables.txt", "controller-usage.txt", "previous-run-controller-tables.txt", "previous-run-controller-usage.txt")) {
+                    store.text(packageName, name).takeIf { it.isNotBlank() }?.let { entry(name, clean(it)) }
+                }
+                // Which controllers the game's engine knows, from its own files (the engine's library is too large to be sent).
+                entry("xr-strings.txt", clean(xrStrings(packageName)))
                 entry("missing-native.txt", clean(store.text(packageName, "native-gaps.txt").ifBlank { "(the game's log shows no function, library or symbol it asked for and did not find)" }))
                 entry("game-log-start.txt", clean(store.text(packageName, "log-start.txt").ifBlank { "(the game has not handed over its log yet)" }))
                 entry("game-log.txt", clean(store.hookLog(packageName).ifBlank { "(empty: a short run fits in game-log-start.txt, or the game has not handed over its log)" }))
@@ -170,7 +180,7 @@ class ProblemReporter @Inject constructor(
                 // Left out when the game's engine wrote no log file of its own: a line saying so in every report was noise.
                 if (!lean) store.text(packageName, "engine.log").takeIf { it.isNotBlank() }?.let { entry("engine-logs.txt", clean(it)) }
                 entry("last-exits.txt", clean(ExitReasons.withTimes(store.previousExit(packageName)).ifBlank { "(not available)" }))
-                entry("diagnosis.txt", ReportDiagnosis.of(store.text(packageName, "libraries.txt"), store.text(packageName, "log-start.txt"), store.previousExit(packageName), store.lastDataMillis(packageName)?.let { (System.currentTimeMillis() - it) / 1000 }, expansionFacts(packageName), ReportDiagnosis.Launch(events.lastTimeOf(game.appId, app.gameport.core.install.LAUNCH_NOTE), store.lastDataMillis(packageName), System.currentTimeMillis(), onPico = device.vrPlatform?.id == "pico"), vendorChecks(packageName), store.text(packageName, "log-digest.txt"), store.text(packageName, "steam-calls.txt"), sessionMillis = store.lastSessionMillis(packageName), calls = store.calls(packageName), events = events.read(game.appId), blackBox = store.previousBlackBox(packageName), controllerChoice = controllers.get(game.appId).let { ReportDiagnosis.ControllerChoice(it.presented.key, it.presentedResult) }))
+                entry("diagnosis.txt", ReportDiagnosis.of(store.text(packageName, "libraries.txt"), store.text(packageName, "log-start.txt"), store.previousExit(packageName), store.lastDataMillis(packageName)?.let { (System.currentTimeMillis() - it) / 1000 }, expansionFacts(packageName), ReportDiagnosis.Launch(events.lastTimeOf(game.appId, app.gameport.core.install.LAUNCH_NOTE), store.lastDataMillis(packageName), System.currentTimeMillis(), onPico = device.vrPlatform?.id == "pico"), vendorChecks(packageName), store.text(packageName, "log-digest.txt"), store.text(packageName, "steam-calls.txt"), sessionMillis = store.lastSessionMillis(packageName), calls = store.calls(packageName), events = events.read(game.appId), blackBox = store.previousBlackBox(packageName), controllerChoice = controllers.get(game.appId).let { ReportDiagnosis.ControllerChoice(it.presented.key, it.presentedResult) }, actions = store.text(packageName, "actions.txt"), controllerTables = store.text(packageName, "controller-tables.txt"), controllerUsage = store.text(packageName, "controller-usage.txt"), thermalStatus = (context.getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager)?.currentThermalStatus))
                 // The crash in words, in every report (it is a few lines). The raw trace is not attached: it holds a copy of the memory of the stack, which no filter can clean.
                 store.bytes(packageName, "tombstone.pb")?.let { trace ->
                     CrashSummary.of(trace)?.let { summary -> entry("crash-summary.txt", clean(staleNote(store.text(packageName, "tombstone-info.txt"), events.lastTimeOf(game.appId, app.gameport.core.install.LAUNCH_NOTE)) + summary)) }
@@ -235,8 +245,20 @@ class ProblemReporter @Inject constructor(
         installed.all()[appId]?.let { store.lastSessionMillis(it) }?.let { it / 1000 }
 
     /** How steadily the game's last run went, when there was enough play to say (see [app.gameport.core.model.Steadiness.usable]); null otherwise. */
-    fun lastRunSteadiness(appId: Int): app.gameport.core.model.Steadiness? =
-        installed.all()[appId]?.let { store.steadiness(it) }?.takeIf { it.usable }
+    fun lastRunSteadiness(appId: Int): app.gameport.core.model.Steadiness? {
+        val packageName = installed.all()[appId] ?: return null
+        val steadiness = store.steadiness(packageName)?.takeIf { it.usable } ?: return null
+        return steadiness.copy(figures = runFiguresOf(appId, packageName, steadiness.seconds))
+    }
+
+    /** What the last run measured, with the chip, the memory and the system build of the device and the size the player chose (0 for the default): sent with the steadiness, under the same agreement. */
+    private fun runFiguresOf(appId: Int, packageName: String, runSeconds: Int): app.gameport.core.model.RunFigures? {
+        val stats = store.runs.value[packageName] ?: return null
+        val memory = android.app.ActivityManager.MemoryInfo()
+        (context.getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager)?.getMemoryInfo(memory)
+        val soc = if (Build.VERSION.SDK_INT >= 31) Build.SOC_MODEL.orEmpty() else ""
+        return app.gameport.core.model.RunFigures.of(stats, gameSettings.get(appId).resolutionPercent, soc, memory.totalMem / MIB, Build.VERSION.INCREMENTAL.orEmpty(), runSeconds)
+    }
 
     /** A crash from before the last launch of the game is not the run of this report: the summary says so, with how long before it was. */
     private fun staleNote(info: String, launchedAtMillis: Long?): String {
@@ -327,6 +349,13 @@ class ProblemReporter @Inject constructor(
     private fun settingsFacts(appId: Int): String = buildString {
         val settings = gameSettings.get(appId)
         appendLine("seated=${settings.seated} heightCm=${settings.heightCm ?: "default"} defaultHeightCm=${gameSettings.defaults.value.heightCm}")
+        // Whether GamePort's own image size is in use: with the default the game decides and none of it runs, with a choice the layer gives that size and keeps an engine's own scale at 1.
+        val performance = gameSettings.get(appId)
+        appendLine(
+            "image size: " + (if (performance.resolutionPercent == app.gameport.core.model.PerformanceTuning.DEFAULT_RESOLUTION) "default (the game decides, GamePort's size choice is not used)"
+            else "chosen ${performance.resolutionPercent}% (GamePort's size choice is in use)") +
+                " refreshRate=${if (performance.refreshRate == 0) "default" else performance.refreshRate} cpuLevel=${if (performance.cpuLevel < 0) "default" else performance.cpuLevel} gpuLevel=${if (performance.gpuLevel < 0) "default" else performance.gpuLevel}"
+        )
         val mapping = controllers.get(appId)
         appendLine("controller mapping: $mapping")
         appendLine("layer config: ${controllers.layerConfig(appId).ifBlank { "(none)" }}")
@@ -446,6 +475,23 @@ class ProblemReporter @Inject constructor(
         if (found.isEmpty()) appendLine("(no Steam library found in the APK)")
     }
 
+    /** The OpenXR profiles, input paths and controller key names written in the game's engine (see [XrStrings]), read from its APK. */
+    private fun xrStrings(packageName: String): String {
+        val found = linkedSetOf<String>()
+        val sources = mutableListOf<String>()
+        packages.apkFilesOf(packageName).forEach { apk ->
+            runCatching {
+                java.util.zip.ZipFile(apk).use { zip ->
+                    zip.entries().asSequence().filter { XrStrings.isScanned(it.name) && it.size in 1..MAX_SCANNED_LIBRARY }.forEach { entry ->
+                        sources += entry.name
+                        runCatching { zip.getInputStream(entry).use { XrStrings.scan(it, found) } }
+                    }
+                }
+            }
+        }
+        return XrStrings.text(sources, found)
+    }
+
     /** The engine of the game and its settings (see [EngineSettings]), read from its APK. */
     private fun engineSettings(packageName: String): String {
         var engine: String? = null
@@ -545,6 +591,16 @@ class ProblemReporter @Inject constructor(
             missing-native.txt    the functions, libraries and symbols the game asked for and did not find, each once with how many times: what a stand-in library would have to answer
             log-digest.txt        what the whole log of the run says, counted on every line: the steps and when they came, the OpenXR session states, the frame rate, the sign-in problems,
                                   the exceptions with how many times, the lines that repeat the most, the memory of the game over time
+            actions.txt           what each action of the game answered while it ran (how many reads, how many active, how often the value changed, the controls bound), to tell which button does what
+            controller-tables.txt every controller table the game gave (all its interaction profiles, whatever controllers they are for), whole: each path bound with its hand,
+                                  control and part, the type of each action and how the control is read (a value read as on or off, a float, a stick), the thresholds the game gave,
+                                  its action set, what the runtime answered, how a profile the runtime does not name was told (and how surely), and why each table was used or not;
+                                  where the layer put each control on this device. A cut, if any, is said in a line "truncated" with what is missing
+            controller-usage.txt  what the game's controls did while it ran: for each action read, how often, whether a control answered it, how often it moved away from rest and
+                                  was pressed; the poses and whether the runtime gave them a place; the vibrations; the controls the runtime really binds to each action; the
+                                  controllers in use over time
+            previous-run-controller-*.txt  the same two files for the run before the last one, when it left them
+            xr-strings.txt        the OpenXR profiles, input paths and controller key names written in the game's engine (its library, or Unity's metadata): which controllers it knows
             steam-calls.txt       the calls the game made to Steam through GamePort's stand-in, in the order each was first made, with how many times and when (counted over the whole run, no value kept):
                                   tells at once whether the game asked for a ticket, for which service, and what it never asked
             game-log-start.txt    the first lines of the game's system log (its start); a line repeated many times is kept 40 times, the others are only counted in log-digest.txt
@@ -556,6 +612,9 @@ class ProblemReporter @Inject constructor(
             previous-run-log-digest.txt, previous-run-performance.txt  the same files for the run before the last one
             hook-calls.txt        every call of the game to GamePort, one line each (the time, the moment in the run, the process, the kind of call, how it ended and how big): tells
                                   until when the game reached GamePort, and which process each file of the report comes from
+            expansion-files.txt   the naming rule of the expansion files, as GamePort and the hook in the game each ran it last: the engine sheet read from the APK, the version
+                                  codes, the plan of the build, the files seen with their sizes, the pairing of the APK and the files, each operation with its reason and how sure
+                                  the rule is, what is missing; then what the game wrote about its files (mounted, not found, or its downloader started)
             engine-logs.txt       log files the game's engine wrote in the game's folders, when there are some
             last-exits.txt        how the last runs ended, as Android recorded it
             crash-summary.txt     the last native crash in words: the signal, the address that faulted, the thread that crashed and the top of its call stack
