@@ -78,6 +78,14 @@
         }
       },
       {
+        "id": "trailers",
+        "icon": "play",
+        "text": {
+          "en": "Trailers with sound. The videos of a store page or a game page play with their sound, which can be cut and turned on again, and going to the next one starts it.",
+          "fr": "Des bandes-annonces avec le son. Les vidéos d'une fiche du magasin ou d'un jeu se jouent avec leur son, qu'on peut couper et remettre, et passer à la suivante la lance."
+        }
+      },
+      {
         "id": "smaller",
         "icon": "celebration",
         "text": {
@@ -221,6 +229,13 @@
           "text": {
             "en": "The compatibility page speaks of this device.",
             "fr": "La page de compatibilité parle de cet appareil."
+          }
+        },
+        {
+          "id": "item-1-6",
+          "text": {
+            "en": "The trailers of a store page or a game page play with their sound, which can be cut and turned on again, and the next trailer starts when the arrow is used.",
+            "fr": "Les bandes-annonces d'une fiche du magasin ou d'un jeu se jouent avec leur son, qu'on peut couper et remettre, et la suivante démarre quand on utilise la flèche."
           }
         }
       ]

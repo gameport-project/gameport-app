@@ -84,4 +84,6 @@
     <string name="libraries_tick_privacy">The files are the game\'s own, kept privately only to look for the cause of the problem, then removed.</string>
     <string name="libraries_tick_size_kb">%1$d KB</string>
     <string name="libraries_tick_size_mb">%1$.1f MB</string>
+    <string name="storemedia_mute">Turn the sound off</string>
+    <string name="storemedia_unmute">Turn the sound on</string>
 </resources>

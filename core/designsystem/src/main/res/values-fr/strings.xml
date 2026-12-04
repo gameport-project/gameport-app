@@ -84,4 +84,6 @@
     <string name="libraries_tick_privacy">Les fichiers sont ceux du jeu, gardés en privé uniquement pour chercher la cause du problème, puis supprimés.</string>
     <string name="libraries_tick_size_kb">%1$d Ko</string>
     <string name="libraries_tick_size_mb">%1$.1f Mo</string>
+    <string name="storemedia_mute">Couper le son</string>
+    <string name="storemedia_unmute">Activer le son</string>
 </resources>
