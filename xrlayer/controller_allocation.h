@@ -133,6 +133,37 @@ inline std::map<std::string, Targets> Allocate(const std::set<std::string>& used
     return result;
 }
 
+// Cases (a control of the game that took a fallback, no control of its own on the device):
+//   the game also binds the d-pad, and all the actions of the control are also reached by controls that keep their own -> a copy: it takes nothing;
+//   the game also binds the d-pad, and one of its actions is reached by no such control -> kept, it shares the device's button with the d-pad (documented behaviour);
+//   the game does not bind the d-pad -> kept as it always was: its fallback takes a free button of the device, nothing competes, and a copy there only gives a second way to press;
+//   the player chose its target (an override, when used) -> kept; a control with no action known, or with no target -> left alone.
+// A control of the game that has no control of its own on the device, and whose actions are ALL bound to controls that do keep their own, is a copy for the device: it takes no control, so
+// that the device's face buttons do not also fire the actions of the buttons they stand in for (Red Matter 2 binds the Steam Frame's X to the action of B and Y to the one of A: left X would press B
+// too, next to the d-pad's own action). [actionsOf]: for each control of the game, the actions it is bound to. What a player chose for a control ([overrides], when [useOverrides]) is kept.
+inline void DropCopies(std::map<std::string, Targets>& allocation, const std::map<std::string, std::set<unsigned long long>>& actionsOf, const std::map<std::string, Targets>& overrides, bool useOverrides) {
+    bool dpad = false;
+    for (const auto& [source, targets] : allocation) if (source.rfind("left:dpad_", 0) == 0) dpad = true;
+    if (!dpad) return;
+    std::set<std::string> own;
+    for (const auto& [source, targets] : allocation) if (targets.size() == 1 && targets.front() == source) own.insert(source);
+    for (auto& [source, targets] : allocation) {
+        if (targets.empty() || own.count(source) || (useOverrides && overrides.count(source))) continue;
+        auto found = actionsOf.find(source);
+        if (found == actionsOf.end() || found->second.empty()) continue;
+        bool copy = true;
+        for (unsigned long long action : found->second) {
+            bool reached = false;
+            for (const std::string& other : own) {
+                auto theirs = actionsOf.find(other);
+                if (theirs != actionsOf.end() && theirs->second.count(action)) { reached = true; break; }
+            }
+            if (!reached) { copy = false; break; }
+        }
+        if (copy) targets.clear();
+    }
+}
+
 // The controls of the device that receive more than one control of the game: pressing one fires every action bound to the others too.
 inline std::map<std::string, std::vector<std::string>> SharedTargets(const std::map<std::string, Targets>& allocation) {
     std::map<std::string, std::vector<std::string>> by;

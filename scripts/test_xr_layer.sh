@@ -23,6 +23,10 @@ trap 'rm -rf "$out"' EXIT
 "${CXX:-c++}" -std=c++17 -Wall -Wextra -o "$out/cross_hand_test" "$root/xrlayer/test/cross_hand_test.cpp"
 "$out/cross_hand_test"
 
+# The Steam Frame's controls a game's Quest table leaves out (X and Y of the right hand, the d-pad), added when the Quest's table is read (xrlayer/frame_extras.h).
+"${CXX:-c++}" -std=c++17 -Wall -Wextra -o "$out/frame_extras_test" "$root/xrlayer/test/frame_extras_test.cpp"
+"$out/frame_extras_test"
+
 # What each action of the game answered, as the layer keeps it for the report (xrlayer/action_trace.h).
 "${CXX:-c++}" -std=c++17 -Wall -Wextra -o "$out/action_trace_test" "$root/xrlayer/test/action_trace_test.cpp"
 "$out/action_trace_test"

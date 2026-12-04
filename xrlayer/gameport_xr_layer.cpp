@@ -65,6 +65,7 @@
 #include "image_size.h"
 #include "obb_redirect.h"
 #include "cross_hand.h"
+#include "frame_extras.h"
 
 #define TAG "GPXR"
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, TAG, __VA_ARGS__)
@@ -237,6 +238,13 @@ std::string GamePortFolder();
 bool RecorderOn();
 // Whether a game that asks for a stage gets the play space the headset's recentering moves: 0 where the headset has no play area, 1 always, 2 never (GAMEPORT_XR_LOCAL_FLOOR).
 std::atomic<int> g_recenterMode{0};
+// The type of every reference space the game made (a swapped stage is told by its type, the local floor's), and the recentering poses to write after the runtime announced one.
+std::unordered_map<XrSpace, int> g_spaceTypes;
+std::atomic<int> g_poseLogsLeft{0};
+std::atomic<long long> g_nextPoseLogMs{0};
+// What was decided for a stage the game asks for: -1 not yet, 0 given as it is, 1 swapped for the local floor. Decided once, for the whole session: a game that made a space of each kind
+// could not tell where its content stands after a recentering.
+std::atomic<int> g_stageDecision{-1};
 
 XrResult XRAPI_CALL Layer_xrCreateReferenceSpace(XrSession session, const XrReferenceSpaceCreateInfo* info, XrSpace* space) {
     // A stage is fixed to the play area, which the headset's recentering does not move: a game that places its content there stays where it was. The local floor
@@ -246,21 +254,28 @@ XrResult XRAPI_CALL Layer_xrCreateReferenceSpace(XrSession session, const XrRefe
         const int mode = g_recenterMode.load();
         const bool asked = mode == 1;
         bool fallback = false;
-        if (mode == 0 && g_getBounds) {
+        // The decision of the first stage of the session stands for the others (see g_stageDecision).
+        const int decided = g_stageDecision.load();
+        if (mode == 0 && decided >= 0) fallback = decided == 1;
+        else if (mode == 0 && g_getBounds) {
             XrExtent2Df bounds{};
             const XrResult read = g_getBounds(session, XR_REFERENCE_SPACE_TYPE_STAGE, &bounds);
             fallback = XR_SUCCEEDED(read) && gp::StageLooksLikeFallback(read == XR_SUCCESS, bounds.width, bounds.height);
             static std::atomic<int> measured{0};
             if (measured.fetch_add(1) < 2) LOGI("the stage of this headset: bounds %s, %.2f x %.2f m%s", read == XR_SUCCESS ? "given" : "unavailable", bounds.width, bounds.height, fallback ? ": no play area" : "");
+            g_stageDecision.store(fallback ? 1 : 0);
+            LOGI("every stage space of this session will be %s", fallback ? "a local floor, which follows the recentering" : "the stage the game asks for");
         }
         if (asked || fallback) {
             XrReferenceSpaceCreateInfo floor = *info;
             floor.referenceSpaceType = XR_REFERENCE_SPACE_TYPE_LOCAL_FLOOR;
             const XrResult swapped = g_createReferenceSpace(session, &floor, space);
+            if (XR_FAILED(swapped)) LOGI("a local floor could not be given in place of the stage (%d): the game gets the stage it asked for", (int)swapped);
             if (XR_SUCCEEDED(swapped)) {
                 {
                     std::lock_guard<std::mutex> lock(g_mutex);
                     g_floorBased[*space] = true;
+                    g_spaceTypes[*space] = 3000;
                 }
                 static std::atomic<int> logged{0};
                 if (logged.fetch_add(1) < 4) LOGI("the game asked for a stage space: given a local floor, which follows the recentering (%s)", asked ? "as the player asked" : "the headset has no play area");
@@ -280,6 +295,7 @@ XrResult XRAPI_CALL Layer_xrCreateReferenceSpace(XrSession session, const XrRefe
     if (XR_SUCCEEDED(result) && info && space) {
         std::lock_guard<std::mutex> lock(g_mutex);
         g_floorBased[*space] = IsFloorBased(info->referenceSpaceType);
+        g_spaceTypes[*space] = (int)info->referenceSpaceType;
         LOGI("reference space type %d created (floor based: %d), pose in it %.2f %.2f %.2f, turned %.2f %.2f %.2f %.2f", (int)info->referenceSpaceType, (int)IsFloorBased(info->referenceSpaceType),
              info->poseInReferenceSpace.position.x, info->poseInReferenceSpace.position.y, info->poseInReferenceSpace.position.z, info->poseInReferenceSpace.orientation.x,
              info->poseInReferenceSpace.orientation.y, info->poseInReferenceSpace.orientation.z, info->poseInReferenceSpace.orientation.w);
@@ -291,6 +307,7 @@ XrResult XRAPI_CALL Layer_xrDestroySpace(XrSpace space) {
     {
         std::lock_guard<std::mutex> lock(g_mutex);
         g_floorBased.erase(space);
+        g_spaceTypes.erase(space);
     }
     g_usage.ForgetSpace((uint64_t)space);
     return g_destroySpace(space);
@@ -525,6 +542,16 @@ int ChosenResolutionHeight() {
 double ChosenResolutionScale() {
     const std::string text = TestFileText("xr_resolution_scale.txt");
     return text.empty() ? 1.0 : atof(text.c_str());
+}
+
+// The player turned off the use of Valve's plugin for the Steam Frame: the game was offered the d-pad extension all the same (it is declared in the layer's manifest, which cannot change
+// without patching the game again), so the d-pad bindings are taken out of what the game suggests. This is close to what a game that was not offered it would have done, not the same: the
+// engine still believes the extension is enabled. The hook sets the
+// environment from GamePort's settings; for a test, the file xr_frame_dpad.txt of the game's folder holds "off".
+bool FrameDpadOff() {
+    const char* chosen = getenv("GAMEPORT_XR_FRAME_DPAD");
+    if (chosen) return strcmp(chosen, "0") == 0;
+    return TestFileText("xr_frame_dpad.txt") == "off";
 }
 
 std::string ChosenRefreshRate() {
@@ -793,8 +820,35 @@ XrResult XRAPI_CALL Layer_xrRequestDisplayRefreshRateFB(XrSession session, float
     return result;
 }
 
+// After the runtime announced a recentering: where the head is, and which way it looks, in each space the game made (the view space against each of the others), now and twice more a second
+// apart. It tells whether a space follows the recentering and turns with it. The forward direction is on the floor plane, x to the right and z behind, as in the game's own spaces.
+void LogRecenterPoses(XrTime time) {
+    if (g_poseLogsLeft.load() <= 0 || !g_locateSpace) return;
+    const long long now = NowMs();
+    if (now < g_nextPoseLogMs.load()) return;
+    g_nextPoseLogMs.store(now + 1000);
+    g_poseLogsLeft.fetch_sub(1);
+    // Held for the whole look: xrDestroySpace takes the lock before it destroys, so no handle seen here is freed meanwhile. Three looks per recentering, and a locate is quick.
+    std::lock_guard<std::mutex> lock(g_mutex);
+    std::vector<std::pair<XrSpace, int>> spaces;
+    for (const auto& [space, type] : g_spaceTypes) spaces.push_back({space, type});
+    XrSpace view = XR_NULL_HANDLE;
+    for (const auto& [space, type] : spaces) if (type == (int)XR_REFERENCE_SPACE_TYPE_VIEW) view = space;
+    if (view == XR_NULL_HANDLE) return;
+    for (const auto& [space, type] : spaces) {
+        if (type == (int)XR_REFERENCE_SPACE_TYPE_VIEW) continue;
+        XrSpaceLocation location{XR_TYPE_SPACE_LOCATION};
+        if (XR_FAILED(g_locateSpace(view, space, time, &location)) || !(location.locationFlags & XR_SPACE_LOCATION_ORIENTATION_VALID_BIT)) continue;
+        const XrQuaternionf q = location.pose.orientation;
+        const float fx = -2.0f * (q.x * q.z + q.w * q.y), fz = -(1.0f - 2.0f * (q.x * q.x + q.y * q.y));
+        LOGI("after the recentering: the head in a space of type %d (3000 is a stage swapped for a local floor) is at %.2f %.2f %.2f and looks towards %.2f %.2f (x right, z behind)", type,
+             location.pose.position.x, location.pose.position.y, location.pose.position.z, fx, fz);
+    }
+}
+
 XrResult XRAPI_CALL Layer_xrWaitFrame(XrSession session, const XrFrameWaitInfo* info, XrFrameState* state) {
     XrResult result = g_waitFrame(session, info, state);
+    if (XR_SUCCEEDED(result) && state) LogRecenterPoses(state->predictedDisplayTime);
     // The rate the frames come at is read some seconds after the session began, then once more: it says whether what was asked for held.
     if (g_refreshAsked.load() > 0) {
         const long long since = NowMs() - g_sessionStartMs.load();
@@ -1648,7 +1702,13 @@ bool EmulateFrom(XrInstance instance, const std::string& sourceProfile, const ch
             Control control;
             if (ParseInput(PathText(instance, binding.binding), control) && control.group != "grip" && control.group != "aim") used.insert(control.hand + ":" + control.group);
         }
-        const auto allocation = gp::Allocate(used, overrides, useOverrides);
+        auto allocation = gp::Allocate(used, overrides, useOverrides);
+        std::map<std::string, std::set<unsigned long long>> actionsOf;
+        for (const XrActionSuggestedBinding& binding : given) {
+            Control control;
+            if (ParseInput(PathText(instance, binding.binding), control) && control.group != "grip" && control.group != "aim") actionsOf[control.hand + ":" + control.group].insert((unsigned long long)binding.action);
+        }
+        gp::DropCopies(allocation, actionsOf, overrides, useOverrides);
         sharedMap = gp::SharedTargets(allocation);
         tableText.clear();
         for (const auto& [source, targets] : allocation) {
@@ -1881,6 +1941,35 @@ std::string RichestOf(const std::unordered_map<std::string, std::vector<XrAction
     return best;
 }
 
+// The Quest's table of a game, and with it the Steam Frame's controls that the Quest's table leaves out (see frame_extras.h): the Steam Frame's bindings of those controls are added
+// to the ones given, so the game hears its X and Y (and its d-pad) as on the Steam Frame. Nothing is added when the game has no table for the Steam Frame.
+std::vector<XrActionSuggestedBinding> TouchWithFrameOnly(XrInstance instance, const std::unordered_map<std::string, std::vector<XrActionSuggestedBinding>>& stash, const std::string& touch) {
+    std::vector<XrActionSuggestedBinding> given = stash.at(touch);
+    std::string valve;
+    for (const auto& [profile, bindings] : stash) {
+        if (IsValveProfile(profile) && (valve.empty() || bindings.size() > stash.at(valve).size())) valve = profile;
+    }
+    if (valve.empty()) return given;
+    std::set<std::string> touchKeys;
+    for (const XrActionSuggestedBinding& binding : given) {
+        Control control;
+        if (ParseInput(PathText(instance, binding.binding), control)) touchKeys.insert(control.hand + ":" + control.group);
+    }
+    std::string added;
+    for (const XrActionSuggestedBinding& binding : stash.at(valve)) {
+        Control control;
+        if (!ParseInput(PathText(instance, binding.binding), control)) continue;
+        if (!gp::FrameOnlyControlWanted(touchKeys, control.hand + ":" + control.group)) continue;
+        bool known = false;
+        for (const XrActionSuggestedBinding& have : given) known = known || (have.action == binding.action && have.binding == binding.binding);
+        if (known) continue;
+        given.push_back(binding);
+        added += " " + PathText(instance, binding.binding);
+    }
+    if (!added.empty()) LOGI("the Quest's table leaves out controls the Steam Frame's has; they are added to it:%s", added.c_str());
+    return given;
+}
+
 // The player chose the Touch controls (GAMEPORT_XR_PRESENT=touch). Only a Pico gives them a meaning: its runtime has no table of its own for a game made for the Meta's
 // (nor for the Steam Frame's), so the Touch's is translated before the Steam Frame's gets its turn. True when that was done; false leaves the automatic path to go on,
 // with whatever was kept back given to the runtime again if the translation failed.
@@ -1901,7 +1990,7 @@ bool PresentedFirst(XrInstance instance, const std::unordered_map<std::string, s
         if (!byDefault) LogOnce("the player chose the Touch controls, but the game has no table for them: the automatic choice is used");
         return false;
     }
-    if (EmulateFrom(instance, touch, "touch", stash.at(touch))) {
+    if (EmulateFrom(instance, touch, "touch", TouchWithFrameOnly(instance, stash, touch))) {
         LogOnce(byDefault ? "the game has the Quest's controls and this device has none of its own for them: they are used, as on a Quest" : "the game uses the Touch controls, as the player asked");
         return true;
     }
@@ -2017,7 +2106,8 @@ bool ReportableProfile(const std::string& name) {
 
 // The lines of xr_profiles.txt: every profile the game gave bindings for, what the player chose, what became of it and which table is in use.
 std::string ProfilesFileText(const std::vector<std::pair<std::string, size_t>>& profiles, Present present, const char* presented, const char* used,
-                             const std::string& table = "", const std::vector<std::string>& tableControls = {}) {
+                             const std::string& table = "", const std::vector<std::string>& tableControls = {}, const std::vector<std::string>& frameControls = {},
+                             const std::vector<std::string>& touchControls = {}, const std::vector<std::string>& nativeControls = {}) {
     std::string text;
     int shown = 0;
     for (const auto& [name, count] : profiles) {
@@ -2035,6 +2125,24 @@ std::string ProfilesFileText(const std::vector<std::pair<std::string, size_t>>& 
             if (controls++ >= 40) break;
             text += "control=" + control + "\n";
         }
+    }
+    // The controls of the Steam Frame's table of the game, whichever table is in use: the page shows them as soon as the player chooses the Steam Frame's controls, from what the game
+    // proposed at an earlier start, without another start being needed.
+    int frame = 0;
+    for (const std::string& control : frameControls) {
+        if (frame++ >= 60) break;
+        text += "frame=" + control + "\n";
+    }
+    // The same for the Quest's table and for the device's own, which the page needs to tell what each choice does without a start made with it.
+    int touch = 0;
+    for (const std::string& control : touchControls) {
+        if (touch++ >= 60) break;
+        text += "touch=" + control + "\n";
+    }
+    int own = 0;
+    for (const std::string& control : nativeControls) {
+        if (own++ >= 60) break;
+        text += "native=" + control + "\n";
     }
     return text;
 }
@@ -2111,7 +2219,33 @@ void ReportProfiles(XrInstance instance) {
             std::sort(tableControls.begin(), tableControls.end());
         }
     }
-    const std::string text = ProfilesFileText(profiles, present, outcome, used.c_str(), table, tableControls);
+    std::vector<std::string> frameControls;
+    {
+        std::string richest;
+        for (const auto& [profile, bindings] : stash) {
+            if (IsValveProfile(profile) && ReportableProfile(profile) && (richest.empty() || bindings.size() > stash[richest].size() || (bindings.size() == stash[richest].size() && profile < richest))) richest = profile;
+        }
+        if (!richest.empty()) {
+            frameControls = ControlsOf(instance, stash[richest]);
+            std::sort(frameControls.begin(), frameControls.end());
+        }
+    }
+    // The controls each of the game's tables binds (the richest profile of the kind), whatever the table in use: what each choice would read is told from them, with no start made with it.
+    auto controlsOfKind = [&](bool (*wanted)(const std::string&)) {
+        std::string richest;
+        for (const auto& [profile, bindings] : stash) {
+            if (wanted(profile) && ReportableProfile(profile) && (richest.empty() || bindings.size() > stash[richest].size() || (bindings.size() == stash[richest].size() && profile < richest))) richest = profile;
+        }
+        std::vector<std::string> keys;
+        if (!richest.empty()) {
+            keys = ControlsOf(instance, stash[richest]);
+            std::sort(keys.begin(), keys.end());
+        }
+        return keys;
+    };
+    const std::vector<std::string> touchControls = controlsOfKind([](const std::string& p) { return p.find("touch_controller") != std::string::npos; });
+    const std::vector<std::string> nativeControls = controlsOfKind([](const std::string& p) { return IsNativeProfile(p); });
+    const std::string text = ProfilesFileText(profiles, present, outcome, used.c_str(), table, tableControls, frameControls, touchControls, nativeControls);
     LogOnce(std::string("controller profile: present=") + PresentName(present) + " presented=" + outcome + " used=" + used);
     static std::string written;
     if (text == written) return;
@@ -2196,6 +2330,13 @@ XrResult XRAPI_CALL Layer_xrDestroySession(XrSession session) {
     g_passthrough = XR_NULL_HANDLE;
     g_passthroughLayer = XR_NULL_HANDLE;
     g_passthroughState.store(0);
+    // The spaces of the session go with it without an xrDestroySpace each: what was kept of them, and the decision made for its stage, are not the next session's.
+    {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        g_spaceTypes.clear();
+    }
+    g_stageDecision.store(-1);
+    g_poseLogsLeft.store(0);
     return g_destroySession(session);
 }
 
@@ -2359,9 +2500,26 @@ std::string NameUnnamedTable(XrInstance instance, const XrInteractionProfileSugg
     return key;
 }
 
-XrResult XRAPI_CALL Layer_xrSuggestInteractionProfileBindings(XrInstance instance, const XrInteractionProfileSuggestedBinding* suggested) {
+XrResult XRAPI_CALL Layer_xrSuggestInteractionProfileBindings(XrInstance instance, const XrInteractionProfileSuggestedBinding* given) {
     // The button recorder is a test run: the game's own bindings are left out, so its profile does not replace the recorder's.
     if (RecorderOn()) return XR_SUCCESS;
+    // Plugin turned off: the Steam Frame's d-pad bindings are left out (see FrameDpadOff). The rest of the chain sees the table the game would have made without the extension.
+    const XrInteractionProfileSuggestedBinding* suggested = given;
+    XrInteractionProfileSuggestedBinding withoutDpad;
+    std::vector<XrActionSuggestedBinding> keptBindings;
+    if (given && g_pathToString && FrameDpadOff()) {
+        for (uint32_t i = 0; given->suggestedBindings && i < given->countSuggestedBindings; i++) {
+            if (PathText(instance, given->suggestedBindings[i].binding).find("/dpad_") == std::string::npos) keptBindings.push_back(given->suggestedBindings[i]);
+        }
+        // A table that would be left with nothing is given as it is: an empty one is refused by the runtime.
+        if (!keptBindings.empty() && keptBindings.size() != given->countSuggestedBindings) {
+            LOGI("xrSuggestInteractionProfileBindings: %u d-pad bindings left out (plugin off)", given->countSuggestedBindings - (uint32_t)keptBindings.size());
+            withoutDpad = *given;
+            withoutDpad.suggestedBindings = keptBindings.data();
+            withoutDpad.countSuggestedBindings = (uint32_t)keptBindings.size();
+            suggested = &withoutDpad;
+        }
+    }
     std::string profile;
     size_t actions = 0;
     if (suggested && g_pathToString) {
@@ -2474,6 +2632,8 @@ XrResult XRAPI_CALL Layer_xrPollEvent(XrInstance instance, XrEventDataBuffer* da
             LOGI("the runtime announces a change of the reference space (type %d, new pose %s): the game is to recenter on it", (int)change->referenceSpaceType,
                  change->poseValid ? "given" : "not given");
         }
+        g_poseLogsLeft.store(3);
+        g_nextPoseLogMs.store(0);
     }
     return result;
 }
@@ -2685,17 +2845,23 @@ std::string SpokenRuntimeName() {
     return cached;
 }
 
-// Test file xr_system_name.txt, "name|vendor id": the game is shown another headset name and vendor (OVRPort's loader shows "Oculus Quest2", 10291).
+// The headset name and vendor the game is shown, "name|vendor id": the test file xr_system_name.txt first, else what GamePort chose for the game (GAMEPORT_XR_SYSTEM_NAME, set by the hook:
+// on a Pico, a game that reads the Quest's controls is called "Oculus Quest2", 10291, the name OVRPort's loader shows, because such a game picks the pictures of its controllers from it).
 XrResult XRAPI_CALL Layer_xrGetSystemProperties(XrInstance instance, XrSystemId systemId, XrSystemProperties* properties) {
     const XrResult result = g_getSystemProperties(instance, systemId, properties);
     if (XR_SUCCEEDED(result) && properties) {
-        const std::string text = TestFileText("xr_system_name.txt");
+        std::string text = TestFileText("xr_system_name.txt");
+        const bool fromTestFile = !text.empty();
+        if (!fromTestFile) {
+            const char* chosen = getenv("GAMEPORT_XR_SYSTEM_NAME");
+            if (chosen && chosen[0]) text = chosen;
+        }
         if (!text.empty()) {
             const size_t bar = text.find('|');
             const std::string name = text.substr(0, bar);
             const unsigned vendor = bar == std::string::npos ? properties->vendorId : (unsigned)strtoul(text.c_str() + bar + 1, nullptr, 10);
             static std::atomic<bool> told{false};
-            if (!told.exchange(true)) LOGI("the headset is called '%s', vendor %u, to the game (it is '%s', vendor %u; test file)", name.c_str(), vendor, properties->systemName, properties->vendorId);
+            if (!told.exchange(true)) LOGI("the headset is called '%s', vendor %u, to the game (it is '%s', vendor %u; %s)", name.c_str(), vendor, properties->systemName, properties->vendorId, fromTestFile ? "test file" : "chosen by GamePort");
             snprintf(properties->systemName, sizeof(properties->systemName), "%s", name.c_str());
             properties->vendorId = vendor;
         }
@@ -2953,8 +3119,23 @@ XrResult XRAPI_CALL Layer_xrCreateApiLayerInstance(const XrInstanceCreateInfo* i
             for (const char* known : kMetaControllerExtensions) if (strcmp(name, known) == 0) return !RuntimeOffers(next, name);
             return false;
         };
-        bool dropMeta = false;
-        for (uint32_t i = 0; i < info->enabledExtensionCount; i++) if (isMetaController(info->enabledExtensionNames[i])) dropMeta = true;
+        // The Steam Frame's extensions are offered to a game with Valve's Unreal plugin on any device whose runtime lacks them (see the patcher): its engine enables them when it sees them, and then
+        // stops skipping the keys of the Frame's d-pad. They hold no function either, so they are not passed on to a runtime that has none.
+        static const char* const kSteamFrameExtensions[] = {"XR_VALVE_frame_controller_interaction", "XR_EXT_dpad_binding"};
+        // Cases for an extension the game enabled (game asked) that the layer may have offered: the runtime offers it -> passed on as it is; the runtime lacks it and it is one of the layer's offers
+        // (Meta's controllers on a Pico, the Steam Frame's on any device) -> dropped, the layer offered it; any other extension -> passed on. The runtime's list is asked once for each name.
+        std::map<std::string, bool> runtimeOffers;
+        auto offeredByRuntime = [&](const char* name) {
+            auto found = runtimeOffers.find(name);
+            if (found == runtimeOffers.end()) found = runtimeOffers.emplace(name, RuntimeOffers(next, name)).first;
+            return found->second;
+        };
+        auto isOfferedByTheLayer = [&](const char* name) {
+            for (const char* known : kSteamFrameExtensions) if (strcmp(name, known) == 0) return !offeredByRuntime(name);
+            return isMetaController(name);
+        };
+        bool dropOffered = false;
+        for (uint32_t i = 0; i < info->enabledExtensionCount; i++) if (isOfferedByTheLayer(info->enabledExtensionNames[i])) dropOffered = true;
         // Test files that need an extension the game did not ask for: it is added when the runtime offers it.
         auto gameAsked = [&](const char* name) {
             for (uint32_t i = 0; i < info->enabledExtensionCount; i++) if (strcmp(info->enabledExtensionNames[i], name) == 0) return true;
@@ -2962,9 +3143,14 @@ XrResult XRAPI_CALL Layer_xrCreateApiLayerInstance(const XrInstanceCreateInfo* i
         };
         const bool addPerf = !ChosenLevels().empty() && !gameAsked("XR_EXT_performance_settings") && RuntimeOffers(next, "XR_EXT_performance_settings");
         const bool addRefresh = !ChosenRefreshRate().empty() && !gameAsked("XR_FB_display_refresh_rate") && RuntimeOffers(next, "XR_FB_display_refresh_rate");
-        if (dropEye || hideAny || addPicoControllers || addPassthrough || dropMeta || addPerf || addRefresh) {
+        // The local floor (what the headset's recentering moves) is an extension of its own on a runtime that is not at version 1.1: a game that asks for a stage and never asked for it could not be
+        // given one (the swap failed without a word on a Pico, where the detection of a missing play area had fired): it is added, when the runtime offers it, unless the player turned the recentering off.
+        // The extension holds no function: it only allows a type of space, which nothing asks for unless the game asked for a stage and the swap is done.
+        const char* recenterChoice = getenv("GAMEPORT_XR_LOCAL_FLOOR");
+        const bool addLocalFloor = recenterChoice && strcmp(recenterChoice, "off") != 0 && !gameAsked("XR_EXT_local_floor") && RuntimeOffers(next, "XR_EXT_local_floor");
+        if (dropEye || hideAny || addPicoControllers || addPassthrough || dropOffered || addPerf || addRefresh || addLocalFloor) {
             for (uint32_t i = 0; i < info->enabledExtensionCount; i++) {
-                if (isMetaController(info->enabledExtensionNames[i])) {
+                if (isOfferedByTheLayer(info->enabledExtensionNames[i])) {
                     LOGI("extension %s not passed on: the runtime has none, the layer offered it", info->enabledExtensionNames[i]);
                     continue;
                 }
@@ -2989,6 +3175,10 @@ XrResult XRAPI_CALL Layer_xrCreateApiLayerInstance(const XrInstanceCreateInfo* i
             if (addRefresh) {
                 kept.push_back("XR_FB_display_refresh_rate");
                 LOGI("extension XR_FB_display_refresh_rate added (test file)");
+            }
+            if (addLocalFloor) {
+                kept.push_back("XR_EXT_local_floor");
+                LOGI("extension XR_EXT_local_floor added: a game that asks for a stage can then be given a space that follows the recentering");
             }
             if (addPicoControllers) {
                 kept.push_back(kPicoControllers);
