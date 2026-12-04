@@ -62,6 +62,11 @@ data class VoteMessage(
     val discord: String? = null,
     /** How steadily the run went, when the player agreed to send it (see [Steadiness]). Left out when there is not enough play to say. */
     val steadiness: Steadiness? = null,
+    /**
+     * For a game that carries Valve's Unreal plugin for the Steam Frame (see [SteamFramePluginState]): true when GamePort offered the plugin's extensions to it (the game exposes the Frame's
+     * d-pad), false when it carries the plugin and they were not offered. Null for any other game: nothing is said.
+     */
+    val framePlugin: Boolean? = null,
 ) {
     fun toJson(): String = buildJsonObject {
         put("v", 1)
@@ -80,6 +85,7 @@ data class VoteMessage(
         if (codename.isNotBlank()) put("codename", codename.trim())
         report?.takeIf { it in ReportStates.ALL }?.let { put("report", it) }
         discord?.let { put("discord", DiscordName.clean(it)) }
+        framePlugin?.let { put("framePlugin", it) }
     }.toString()
 }
 

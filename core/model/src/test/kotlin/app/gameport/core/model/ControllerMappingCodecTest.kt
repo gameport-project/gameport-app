@@ -104,7 +104,7 @@ class ControllerMappingCodecTest {
         assertEquals(ControllerProfile.MAX_PROFILES, ControllerProfile.cleanAll(many).size)
         val record = ControllerMappingCodec.encode(ControllerMapping(profiles = many + ControllerProfile("/bad|one", 1)))
         assertEquals(ControllerProfile.MAX_PROFILES, ControllerMappingCodec.decode(record).profiles.size)
-        assertEquals(16, record.split('|').size)
+        assertEquals(21, record.split('|').size)
     }
 
     @Test
@@ -171,5 +171,20 @@ class ControllerMappingCodecTest {
         val m = ControllerMappingCodec.decode("left:dpad_up,right:a|1|right:a=right:b|0|valve")
         assertEquals("left:y", m.overrides["left:dpad_up"])
         assertEquals("right:b", m.overrides["right:a"])
+    }
+
+    @Test
+    fun `the controls of the game's Steam Frame table survive being written and read, and an older record has none`() {
+        val m = ControllerMapping(frameControls = listOf(ControlRef(Hand.LEFT, "dpad_up"), ControlRef(Hand.RIGHT, "a")))
+        assertEquals(m.frameControls, ControllerMappingCodec.decode(ControllerMappingCodec.encode(m)).frameControls)
+        assertEquals(emptyList<ControlRef>(), ControllerMappingCodec.decode("left:x|0||0|touch|v2|0|0|0|auto").frameControls)
+    }
+
+    @Test
+    fun `the last start of each other choice survives being written and read`() {
+        val run = RunSnapshot(listOf(ControlRef(Hand.RIGHT, "a")), "valve", both = true, used = "frame", presentedResult = "applied")
+        val m = ControllerMapping(runs = mapOf("frame" to run, "touch" to RunSnapshot(used = "touch", table = "/interaction_profiles/oculus/touch_controller")))
+        assertEquals(m.runs, ControllerMappingCodec.decode(ControllerMappingCodec.encode(m)).runs)
+        assertEquals(emptyMap<String, RunSnapshot>(), ControllerMappingCodec.decode("left:x|0||0|touch|v2|0|0|0|auto").runs)
     }
 }

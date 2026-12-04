@@ -32,7 +32,36 @@ object ControllerMappingCodec {
         // 14 the profile of the table the game is read through when it is not the Steam Frame's, 15 the controls that table binds.
         ControllerProfile.cleanTable(mapping.table),
         ControllerProfile.cleanTableControls(mapping.tableControls).joinToString(",") { it.key },
+        // 16 the controls of the game's own Steam Frame table, as it proposed it.
+        ControllerProfile.cleanTableControls(mapping.frameControls).joinToString(",") { it.key },
+        // 17 the last start of each other choice: `key~controls~source~both~silent~used~result~table~tableControls`, separated by `#`.
+        mapping.runs.entries.joinToString("#") { (key, run) -> encodeRun(key, run) },
+        // 18 the controls of the game's Quest table, 19 of the table of the device's own controllers, 20 the family of the device that reported.
+        ControllerProfile.cleanTableControls(mapping.touchControls).joinToString(",") { it.key },
+        ControllerProfile.cleanTableControls(mapping.nativeControls).joinToString(",") { it.key },
+        mapping.family.takeIf { it in setOf("pico", "meta", "openxr") }.orEmpty(),
     ).joinToString("|")
+
+    private fun encodeRun(key: String, run: RunSnapshot) = listOf(
+        key, run.detected.joinToString(",") { it.key }, run.source, if (run.both) "1" else "0", if (run.silent) "1" else "0", run.used.takeIf { it in USED }.orEmpty(),
+        run.presentedResult.takeIf { it in RESULTS }.orEmpty(), ControllerProfile.cleanTable(run.table), ControllerProfile.cleanTableControls(run.tableControls).joinToString(",") { it.key },
+    ).joinToString("~")
+
+    private fun decodeRuns(text: String): Map<String, RunSnapshot> = text.split('#').mapNotNull { entry ->
+        val f = entry.split('~')
+        val key = f.getOrNull(0).orEmpty()
+        if (key !in setOf("auto", "frame", "touch")) return@mapNotNull null
+        key to RunSnapshot(
+            detected = f.getOrNull(1).orEmpty().split(',').mapNotNull(ControlRef::parse),
+            source = f.getOrNull(2).orEmpty(),
+            both = f.getOrNull(3) == "1",
+            silent = f.getOrNull(4) == "1",
+            used = f.getOrNull(5).orEmpty().takeIf { it in USED }.orEmpty(),
+            presentedResult = f.getOrNull(6).orEmpty().takeIf { it in RESULTS }.orEmpty(),
+            table = ControllerProfile.cleanTable(f.getOrNull(7).orEmpty()),
+            tableControls = ControllerProfile.cleanTableControls(f.getOrNull(8).orEmpty().split(',').mapNotNull(ControlRef::parse)),
+        )
+    }.toMap()
 
     /** True when the record carries the current version mark: otherwise reading it freezes a customised mapping as it worked before. */
     fun isCurrent(text: String): Boolean = text.split('|').getOrNull(5) == VERSION
@@ -65,5 +94,10 @@ object ControllerMappingCodec {
         preset = parts.getOrNull(13).orEmpty().takeIf { it in PRESETS }.orEmpty(),
         table = ControllerProfile.cleanTable(parts.getOrNull(14).orEmpty()),
         tableControls = ControllerProfile.cleanTableControls(parts.getOrNull(15).orEmpty().split(',').mapNotNull(ControlRef::parse)),
+        frameControls = ControllerProfile.cleanTableControls(parts.getOrNull(16).orEmpty().split(',').mapNotNull(ControlRef::parse)),
+        runs = decodeRuns(parts.getOrNull(17).orEmpty()),
+        touchControls = ControllerProfile.cleanTableControls(parts.getOrNull(18).orEmpty().split(',').mapNotNull(ControlRef::parse)),
+        nativeControls = ControllerProfile.cleanTableControls(parts.getOrNull(19).orEmpty().split(',').mapNotNull(ControlRef::parse)),
+        family = parts.getOrNull(20).orEmpty().takeIf { it in setOf("pico", "meta", "openxr") }.orEmpty(),
     )
 }

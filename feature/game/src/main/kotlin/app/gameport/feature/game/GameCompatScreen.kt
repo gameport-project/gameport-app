@@ -55,7 +55,7 @@ fun GameCompatScreen(onBack: () -> Unit, viewModel: GameCompatViewModel = hiltVi
     val showOpenInVr by viewModel.showOpenInVr.collectAsStateWithLifecycle()
     val showOvrPluginStandIn by viewModel.showOvrPluginStandIn.collectAsStateWithLifecycle()
     val renameNeeded by viewModel.renameNeeded.collectAsStateWithLifecycle()
-    GameCompatContent(mapping, settings, stageFallback, gameName, onBack, viewModel::onUseFrameChanged, viewModel::onRecenterChosen, showOpenInVr, viewModel::onOpenInVrChosen, showOvrPluginStandIn, viewModel::onOvrPluginStandInChosen, viewModel::onPassthroughChosen, viewModel.passthroughListed, viewModel.showEyeFoveation, viewModel::onEyeFoveationChosen, viewModel.showHaptics, viewModel::onHapticsChosen, viewModel::onPackageNameChosen, viewModel.refusesReSignedGames, renameNeeded, viewModel.controllerDeviceFamily, viewModel::onPresentedChosen, showPicoDisguise = viewModel.showPicoDisguise, onPicoDisguiseChosen = viewModel::onPicoDisguiseChosen, onAllFilesAccessChosen = viewModel::onAllFilesAccessChosen)
+    GameCompatContent(mapping, settings, stageFallback, gameName, onBack, viewModel::onUseFrameChanged, viewModel::onRecenterChosen, showOpenInVr, viewModel::onOpenInVrChosen, showOvrPluginStandIn, viewModel::onOvrPluginStandInChosen, viewModel::onPassthroughChosen, viewModel.passthroughListed, viewModel.showEyeFoveation, viewModel::onEyeFoveationChosen, viewModel.showHaptics, viewModel::onHapticsChosen, viewModel::onPackageNameChosen, viewModel.refusesReSignedGames, renameNeeded, viewModel.controllerDeviceFamily, showPicoDisguise = viewModel.showPicoDisguise, onPicoDisguiseChosen = viewModel::onPicoDisguiseChosen, onAllFilesAccessChosen = viewModel::onAllFilesAccessChosen)
 }
 
 /** The page of the options, from what it shows: the screen feeds it from the game, the tour of the page feeds it made-up values. */
@@ -82,7 +82,6 @@ internal fun GameCompatContent(
     refusesReSignedGames: Boolean = false,
     renameNeeded: Boolean = false,
     deviceFamily: String? = null,
-    onPresentedChosen: (app.gameport.core.model.PresentedControllers) -> Unit = {},
     showPicoDisguise: Boolean = false,
     onPicoDisguiseChosen: (Boolean) -> Unit = {},
     onAllFilesAccessChosen: (Boolean) -> Unit = {},
@@ -94,20 +93,6 @@ internal fun GameCompatContent(
                 Icon(Icons.Filled.Build, contentDescription = null, tint = app.gameport.core.designsystem.KindBlue, modifier = Modifier.size(52.dp))
             }
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                if (choice.choosable) {
-                    PresentedControllersBox(Modifier.tourTarget(TourIds.GAMECOMPAT_FRAME), choice, mapping.presented, onPresentedChosen)
-                } else {
-                    OptionBox(
-                        modifier = Modifier.tourTarget(TourIds.GAMECOMPAT_FRAME),
-                        title = stringResource(R.string.controllers_use_frame),
-                        legend = stringResource(R.string.controllers_use_frame_legend),
-                        checked = mapping.useFrame,
-                        onChecked = onUseFrameChanged,
-                        // Only when the game ran and the layer saw no control for the Steam Frame's controllers.
-                        warning = stringResource(R.string.controllers_use_frame_warning).takeIf { mapping.useFrame && mapping.noFrameControls },
-                        hint = stringResource(R.string.controllers_offered_waiting).takeIf { choice.waitingForLaunch },
-                    )
-                }
                 ChoiceBox(
                     modifier = Modifier.tourTarget(TourIds.GAMECOMPAT_RECENTER),
                     title = stringResource(R.string.gamecompat_recenter),
@@ -181,6 +166,19 @@ internal fun GameCompatContent(
                     selected = if (settings.allFilesAccess) 1 else 0,
                     onSelect = { onAllFilesAccessChosen(it == 1) },
                 )
+                // The choice of the controls is on the page of the controllers, where it shows what each button does: it is not repeated here. Only a game whose tables are not known yet
+                // (nothing to choose between) keeps the switch that forces the Steam Frame's controls.
+                if (!choice.choosable) {
+                    OptionBox(
+                        title = stringResource(R.string.controllers_use_frame),
+                        legend = stringResource(R.string.controllers_use_frame_legend),
+                        checked = mapping.useFrame,
+                        onChecked = onUseFrameChanged,
+                        // Only when the game ran and the layer saw no control for the Steam Frame's controllers.
+                        warning = stringResource(R.string.controllers_use_frame_warning).takeIf { mapping.useFrame && mapping.noFrameControls },
+                        hint = stringResource(R.string.controllers_offered_waiting).takeIf { choice.waitingForLaunch },
+                    )
+                }
             }
         }
     }
@@ -246,58 +244,6 @@ private fun OptionBox(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
                 Icon(Icons.Filled.Warning, contentDescription = null, tint = CompatOrange, modifier = Modifier.size(20.dp))
                 Text(warning, color = CompatOrange, style = MaterialTheme.typography.bodySmall)
-            }
-        }
-    }
-}
-
-/**
- * What the game says it handles, for information, and which of the Steam Frame's and the Touch's controllers to put forward, from its next start. Automatic
- * is the first choice and leaves it to GamePort. A choice that could not be applied is told in orange under the option.
- */
-@Composable
-private fun PresentedControllersBox(
-    modifier: Modifier,
-    choice: ControllerChoiceState,
-    selected: app.gameport.core.model.PresentedControllers,
-    onChosen: (app.gameport.core.model.PresentedControllers) -> Unit,
-) {
-    Column(
-        modifier.fillMaxWidth().glass(RoundedCornerShape(16.dp)).padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Text(stringResource(R.string.controllers_offered_title), style = MaterialTheme.typography.titleMedium)
-        Text(stringResource(R.string.controllers_offered_legend), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-        Text(
-            stringResource(R.string.controllers_offered_listed, choice.listed.map { stringResource(kindName(it)) }.joinToString(", ")),
-            color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
-        )
-        if (choice.nothingToChoose) {
-            Text(stringResource(R.string.controllers_offered_nothing), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-        } else {
-            PillTabs(
-                choice.offered.map { stringResource(presentedName(it)) },
-                choice.offered.indexOf(selected).coerceAtLeast(0),
-                { onChosen(choice.offered[it]) },
-                Modifier.fillMaxWidth(),
-            )
-        }
-        if (choice.ignored) {
-            Text(stringResource(R.string.controllers_offered_ignored), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-        }
-        if (choice.noFrameControlsWarning) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
-                Icon(Icons.Filled.Warning, contentDescription = null, tint = CompatOrange, modifier = Modifier.size(20.dp))
-                Text(stringResource(R.string.controllers_use_frame_warning), color = CompatOrange, style = MaterialTheme.typography.bodySmall)
-            }
-        }
-        choice.used?.let { used ->
-            Text(stringResource(R.string.controllers_offered_used, stringResource(usedName(used))), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-        }
-        if (choice.fallback) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
-                Icon(Icons.Filled.Warning, contentDescription = null, tint = CompatOrange, modifier = Modifier.size(20.dp))
-                Text(stringResource(R.string.controllers_offered_fallback), color = CompatOrange, style = MaterialTheme.typography.bodySmall)
             }
         }
     }

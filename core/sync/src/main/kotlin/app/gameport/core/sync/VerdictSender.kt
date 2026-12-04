@@ -81,6 +81,7 @@ class VerdictSender @Inject constructor(
     private val verdicts: GameVerdicts,
     private val device: DeviceProfile,
     private val installer: GameInstallRepository,
+    private val gameSettings: app.gameport.core.settings.GameSettingsStore,
 ) {
     private val lock = Mutex()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -109,7 +110,7 @@ class VerdictSender @Inject constructor(
             val codename = device.codename
             sendAnswers(
                 verdicts.book.value.unsent(),
-                { answer -> VoteMessage(answer.appId, answer.verdict, appVersion, kind, verdicts.voterId, offline = answer.offline, issues = answer.issues, model = model, codename = codename, report = answer.report, discord = verdicts.discordName.value, gameBuild = gameBuildOf(answer.appId), steadiness = answer.steadiness) },
+                { answer -> VoteMessage(answer.appId, answer.verdict, appVersion, kind, verdicts.voterId, offline = answer.offline, issues = answer.issues, model = model, codename = codename, report = answer.report, discord = verdicts.discordName.value, gameBuild = gameBuildOf(answer.appId), steadiness = answer.steadiness, framePlugin = installer.steamFramePluginOf(answer.appId).vote?.let { it && gameSettings.get(answer.appId).steamFramePlugin }) },
                 transport,
             ) { answer -> verdicts.update { it.sent(answer.appId, answer.verdict) } }
         }

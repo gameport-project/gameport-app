@@ -19,6 +19,11 @@ data class ControllerProfileExtras(
     val table: String? = null,
     /** The controls that table binds; null when the hook did not send any. */
     val tableControls: List<app.gameport.core.model.ControlRef>? = null,
+    /** The controls of the game's Steam Frame table, whichever table is in use; null when the hook did not send any. */
+    val frameControls: List<app.gameport.core.model.ControlRef>? = null,
+    /** The controls of the game's Quest table and of the table of the device's own controllers; null when the hook did not send any. */
+    val touchControls: List<app.gameport.core.model.ControlRef>? = null,
+    val nativeControls: List<app.gameport.core.model.ControlRef>? = null,
 ) {
     companion object {
         private val PRESENT = setOf("auto", "frame", "touch")
@@ -26,18 +31,21 @@ data class ControllerProfileExtras(
         private val USED = setOf("frame", "touch", "native", "none")
 
         /** From the raw values of the call: entries that are malformed are dropped, an unknown word is null, the list is capped. */
-        fun of(profiles: Array<String>?, present: String?, presented: String?, used: String?, table: String? = null, tableControls: Array<String>? = null) = ControllerProfileExtras(
+        fun of(profiles: Array<String>?, present: String?, presented: String?, used: String?, table: String? = null, tableControls: Array<String>? = null, frameControls: Array<String>? = null, touchControls: Array<String>? = null, nativeControls: Array<String>? = null) = ControllerProfileExtras(
             profiles = profiles?.mapNotNull(ControllerProfile::parseEntry)?.let(ControllerProfile::cleanAll)?.takeIf { it.isNotEmpty() },
             present = present?.trim()?.takeIf { it in PRESENT },
             presented = presented?.trim()?.takeIf { it in PRESENTED },
             used = used?.trim()?.takeIf { it in USED },
             table = table?.let(ControllerProfile::cleanTable)?.takeIf { it.isNotEmpty() },
             tableControls = tableControls?.mapNotNull { app.gameport.core.model.ControlRef.parse(it.trim()) }?.let(ControllerProfile::cleanTableControls),
+            frameControls = frameControls?.mapNotNull { app.gameport.core.model.ControlRef.parse(it.trim()) }?.let(ControllerProfile::cleanTableControls),
+            touchControls = touchControls?.mapNotNull { app.gameport.core.model.ControlRef.parse(it.trim()) }?.let(ControllerProfile::cleanTableControls),
+            nativeControls = nativeControls?.mapNotNull { app.gameport.core.model.ControlRef.parse(it.trim()) }?.let(ControllerProfile::cleanTableControls),
         )
 
         fun read(extras: android.os.Bundle) = of(
             extras.getStringArray("profiles"), extras.getString("present"), extras.getString("presented"), extras.getString("used"),
-            extras.getString("table"), extras.getStringArray("tableControls"),
+            extras.getString("table"), extras.getStringArray("tableControls"), extras.getStringArray("frameControls"), extras.getStringArray("touchControls"), extras.getStringArray("nativeControls"),
         )
     }
 }

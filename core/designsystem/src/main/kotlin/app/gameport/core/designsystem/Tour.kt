@@ -357,7 +357,6 @@ object TourIds {
     const val DOWNLOADS_UPDATES = "downloads_updates"
     const val DOWNLOADS_ENTRY = "downloads_entry"
 
-    const val GAMECOMPAT_FRAME = "gamecompat_frame"
     const val GAMECOMPAT_RECENTER = "gamecompat_recenter"
 
     const val CONTROLLERS_CARDS = "controllers_cards"

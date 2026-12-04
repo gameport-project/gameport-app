@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -31,6 +32,8 @@ class ControllersViewModel @Inject constructor(
     device: app.gameport.core.device.DeviceProfile,
     private val feedback: app.gameport.core.settings.ControllerFeedbackStore,
     private val feedbackSender: app.gameport.core.sync.ControllerFeedbackSender,
+    private val gameSettings: app.gameport.core.settings.GameSettingsStore,
+    private val installer: app.gameport.core.install.GameInstallRepository,
 ) : ViewModel() {
     private val appId = savedStateHandle.toRoute<GameControllersRoute>().appId
 
@@ -40,6 +43,45 @@ class ControllersViewModel @Inject constructor(
 
     /** The VR family of this device (`meta`, `pico`, `openxr`), null without VR: it decides how the device's controllers are drawn. */
     val deviceFamily: String? = device.vrPlatform?.id
+
+    /** What the installed game says of Valve's Unreal plugin for the Steam Frame: whether it carries it, and whether the extensions that expose the Frame's d-pad are offered to it. */
+    val framePlugin: StateFlow<app.gameport.core.model.SteamFramePluginState> = installer.observeSteamFramePlugin(appId)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), installer.steamFramePluginOf(appId))
+
+    /** The player's choice to use the plugin: what the switch shows, at once, before the game is patched again. */
+    val framePluginOn: StateFlow<Boolean> = gameSettings.observe(appId).map { it.steamFramePlugin }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, gameSettings.get(appId).steamFramePlugin)
+
+    /** True while the game is being patched, downloaded or installed: the switch waits for it to end. */
+    val framePluginBusy: StateFlow<Boolean> = installer.observe(appId).map { it.isWorking() }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    /** What the patch started by the switch is doing, to tell the player (null when nothing runs): a progress bar and a line of words, never a switch that is locked without a reason. */
+    val framePluginWork: StateFlow<app.gameport.core.model.InstallState?> = installer.observe(appId).map { if (it.isWorking()) it else null }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    private fun app.gameport.core.model.InstallState.isWorking() = this is app.gameport.core.model.InstallState.Queued ||
+        this is app.gameport.core.model.InstallState.Downloading || this is app.gameport.core.model.InstallState.Patching ||
+        this is app.gameport.core.model.InstallState.Installing || this is app.gameport.core.model.InstallState.Finishing ||
+        this is app.gameport.core.model.InstallState.ExtraContent
+
+    /**
+     * Turns the use of the plugin on or off for this game. The game holds the offer of the plugin's extensions in its manifest, and the layer reads the choice at every start, so for a game
+     * that was patched with the offer nothing is patched again: the choice counts from the next start. Cases: the game holds the offer -> the choice is saved, nothing else; the game carries
+     * the plugin but was patched before it could be offered and the choice is on -> it is patched again once, with a bar and a line on the page (see [framePluginWork]); that patch does not
+     * start (another one runs, the player is signed out) -> the choice is taken back; it ends -> the choice stays what it was.
+     */
+    fun onFramePluginChosen(on: Boolean) {
+        val before = gameSettings.get(appId)
+        if (before.steamFramePlugin == on || framePluginBusy.value) return
+        gameSettings.set(appId, before.copy(steamFramePlugin = on))
+        if (!on || installer.steamFramePluginOf(appId) != app.gameport.core.model.SteamFramePluginState.AVAILABLE) return
+        installer.repatch(appId)
+        viewModelScope.launch {
+            val started = kotlinx.coroutines.withTimeoutOrNull(START_TIMEOUT_MS) { installer.observe(appId).first { it.isWorking() } } != null
+            if (!started) gameSettings.set(appId, gameSettings.get(appId).copy(steamFramePlugin = before.steamFramePlugin))
+        }
+    }
 
     val mapping: StateFlow<ControllerMapping> = store.observe(appId)
         .stateIn(viewModelScope, SharingStarted.Eagerly, store.get(appId))
@@ -142,6 +184,7 @@ class ControllersViewModel @Inject constructor(
 
     private companion object {
         const val STOP_TIMEOUT_MS = 5_000L
+        const val START_TIMEOUT_MS = 5_000L
         const val MAX_HISTORY = 50
     }
 }

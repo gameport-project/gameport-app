@@ -1,6 +1,7 @@
 package app.gameport.core.model
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -380,5 +381,118 @@ class ControllerMappingTest {
         // Back to the Frame's table: the links were kept, not erased.
         val back = kept.copy(detected = frame, source = "valve", presented = PresentedControllers.FRAME, presentedResult = "applied", used = "frame")
         assertTrue(back.layerConfig().contains("right:a=left:x"))
+    }
+
+    private fun refs(vararg keys: String) = keys.mapNotNull(ControlRef::parse)
+
+    @Test
+    fun `controls of the Steam Frame added to a Quest table are told, a Quest game with its own X and Y is not`() {
+        // Red Matter 2 read through its Quest table: X and Y of the right hand and the d-pad came from the Steam Frame's table.
+        val added = ControllerMapping(used = "touch", detected = refs("left:thumbstick", "right:a", "right:b", "right:x", "right:y", "left:dpad_up"))
+        assertTrue(added.addedFrameControls)
+        // Moss II: its Quest table has X and Y on the left hand, nothing was added.
+        val own = ControllerMapping(used = "touch", detected = refs("left:x", "left:y", "left:menu", "left:thumbstick", "right:a", "right:b"))
+        assertFalse(own.addedFrameControls)
+        // The game read through the Steam Frame's table, or through the device's own, never says it.
+        assertFalse(ControllerMapping(used = "frame", detected = refs("right:x", "left:dpad_up")).addedFrameControls)
+        assertFalse(ControllerMapping(used = "native", detected = refs("right:x")).addedFrameControls)
+        assertFalse(ControllerMapping(used = "", detected = refs("right:x")).addedFrameControls)
+    }
+
+    @Test
+    fun `only the controls of the Steam Frame that a Quest controller lacks are told`() {
+        assertTrue(ControlRef.parse("right:x")!!.isFrameOnly())
+        assertTrue(ControlRef.parse("right:y")!!.isFrameOnly())
+        assertTrue(ControlRef.parse("left:dpad_up")!!.isFrameOnly())
+        assertTrue(ControlRef.parse("left:dpad_right")!!.isFrameOnly())
+        assertFalse(ControlRef.parse("left:x")!!.isFrameOnly())
+        assertFalse(ControlRef.parse("left:y")!!.isFrameOnly())
+        assertFalse(ControlRef.parse("right:a")!!.isFrameOnly())
+        assertFalse(ControlRef.parse("right:menu")!!.isFrameOnly())
+        assertFalse(ControlRef.parse("left:thumbstick")!!.isFrameOnly())
+    }
+
+    private val quest = "/interaction_profiles/oculus/touch_controller"
+    private val frame = "/interaction_profiles/valve/frame_controller_valve"
+    private val pico = "/interaction_profiles/bytedance/pico4_controller"
+    private fun controls(vararg keys: String) = keys.map { ControlRef.parse(it)!! }
+
+    /** A game seen once, whichever choice it was started with: its tables are all that is known. */
+    private fun known(profiles: List<ControllerProfile>, family: String = "pico", touch: List<ControlRef> = controls("left:menu", "left:trigger", "right:a", "right:b")) = ControllerMapping().withDetected(
+        emptyList(), "", false, false, profiles = profiles, family = family,
+        frameControls = controls("left:menu", "left:trigger", "right:a", "right:b", "right:x", "right:y", "left:dpad_up", "left:dpad_down"),
+        touchControls = touch, nativeControls = controls("left:x", "right:a"),
+    )
+
+    @Test
+    fun `a game with the Quest's and the Steam Frame's tables, on a Pico, reads the Quest's by Automatic, completed, whichever choice was started`() {
+        val m = known(listOf(ControllerProfile(quest, 30), ControllerProfile(frame, 41))).withPresented(PresentedControllers.FRAME).withPresented(PresentedControllers.AUTO)
+        assertEquals("touch", m.used)
+        assertEquals(quest, m.table)
+        assertTrue(m.both)
+        assertTrue(m.addedFrameControls)
+        assertFalse(m.autoAwaitsLaunch)
+        assertTrue(ControlRef(Hand.LEFT, "dpad_up") in m.detected)
+    }
+
+    @Test
+    fun `a Quest table that binds the left X and Y is read as it is, nothing is added to it`() {
+        val m = known(listOf(ControllerProfile(quest, 34), ControllerProfile(frame, 41)), touch = controls("left:x", "left:y", "right:a"))
+            .withPresented(PresentedControllers.FRAME).withPresented(PresentedControllers.AUTO)
+        assertEquals("touch", m.used)
+        assertFalse(m.addedFrameControls)
+    }
+
+    @Test
+    fun `the Steam Frame's choice reads its table at once, and Automatic is back where it was`() {
+        val m = known(listOf(ControllerProfile(quest, 30), ControllerProfile(frame, 41)))
+        val frameChoice = m.withPresented(PresentedControllers.FRAME)
+        assertEquals("frame", frameChoice.used)
+        assertEquals(m.frameControls, frameChoice.detected)
+        assertTrue(frameChoice.translated)
+        assertEquals(m.detected, frameChoice.withPresented(PresentedControllers.AUTO).detected)
+    }
+
+    @Test
+    fun `a game with a table of the device's own is read as it is by Automatic`() {
+        val m = known(listOf(ControllerProfile(pico, 40), ControllerProfile(quest, 30), ControllerProfile(frame, 41))).withPresented(PresentedControllers.FRAME).withPresented(PresentedControllers.AUTO)
+        assertEquals("native", m.used)
+        assertEquals(pico, m.table)
+        assertEquals(m.nativeControls, m.tableControls)
+    }
+
+    @Test
+    fun `a game with only the Steam Frame's table reads it by Automatic, and the Touch's choice has no meaning there`() {
+        val m = known(listOf(ControllerProfile(frame, 41)))
+        assertEquals("frame", m.withPresented(PresentedControllers.FRAME).withPresented(PresentedControllers.AUTO).used)
+        assertEquals("ignored", m.withPresented(PresentedControllers.TOUCH).presentedResult)
+        assertEquals("frame", m.withPresented(PresentedControllers.TOUCH).used)
+    }
+
+    @Test
+    fun `a start with a choice is what that choice shows, over the rules`() {
+        val m = known(listOf(ControllerProfile(quest, 30), ControllerProfile(frame, 41))).withPresented(PresentedControllers.FRAME)
+            .withDetected(controls("right:a"), "touch", true, false, used = "touch", result = "fallback", present = "frame")
+        assertEquals("fallback", m.presentedResult)
+        assertEquals("touch", m.used)
+        // The start made with the Steam Frame's choice is kept for it and shown again after a trip to Automatic.
+        val back = m.withPresented(PresentedControllers.AUTO).withPresented(PresentedControllers.FRAME)
+        assertEquals("fallback", back.presentedResult)
+        assertEquals("touch", back.used)
+    }
+
+    @Test
+    fun `nothing is told while the game's tables are not known`() {
+        val m = ControllerMapping().withPresented(PresentedControllers.FRAME)
+        assertTrue(m.detected.isEmpty())
+        assertEquals("", m.used)
+    }
+
+    @Test
+    fun `a report of another choice is kept for it and changes nothing of what the page shows`() {
+        val m = known(listOf(ControllerProfile(quest, 30), ControllerProfile(frame, 41))).withPresented(PresentedControllers.AUTO)
+        val after = m.withDetected(controls("right:a"), "valve", true, false, used = "frame", present = "frame")
+        assertEquals(m.detected, after.detected)
+        assertEquals(controls("right:a"), after.runs["frame"]?.detected)
     }
 }

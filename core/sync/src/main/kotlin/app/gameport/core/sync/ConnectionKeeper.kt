@@ -74,7 +74,9 @@ class ConnectionKeeper @Inject constructor(
             while (true) {
                 delay(CHECK_MS)
                 val now = SystemClock.elapsedRealtime()
-                val inUse = screens > 0 || playtime.hasActiveGame()
+                val gameThere = playtime.hasActiveGame()
+                installer.holdForRunningGame(gameThere)
+                val inUse = screens > 0 || gameThere
                 if (inUse) inUseAt = now
                 val why = if (inUse) "screens=$screens, game=${playtime.hasActiveGame()}" else "nothing"
                 if (why != lastWhy) {

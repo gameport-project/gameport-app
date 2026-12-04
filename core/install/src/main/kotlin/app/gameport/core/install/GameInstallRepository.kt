@@ -25,6 +25,7 @@ import app.gameport.core.model.vr.VrPlatforms
 import app.gameport.core.settings.GameDefaults
 import app.gameport.core.patch.GamePatcher
 import app.gameport.core.patch.ApkPatch
+import app.gameport.core.model.SteamFramePluginState
 import app.gameport.core.patch.PatchCatalog
 import app.gameport.core.patch.PatchContext
 import app.gameport.core.patch.PatchVersioning
@@ -605,6 +606,29 @@ class GameInstallRepository @Inject constructor(
         install(game, builds.get(game.appId)?.dlc.orEmpty())
     }
 
+    private val gameRunHeld = java.util.concurrent.atomic.AtomicBoolean(false)
+    @Volatile private var lastLaunchAt = -LAUNCH_HOLD_MS
+    private val LAUNCH_HOLD_MS get() = 90_000L
+
+    /**
+     * Keeps GamePort awake (a foreground service, with its notification) while a game runs: a game asks it for its Steam tickets, and a headset puts an app that is not in front to sleep, so
+     * a ticket can wait long enough for the game to give up. Only a change of state starts or stops the service.
+     */
+    fun holdForRunningGame(on: Boolean) {
+        // Started while GamePort is in front (the player pressed Play): a foreground service cannot be started from the background, and the game's first word to GamePort comes a few
+        // seconds later. It is not stopped for a minute and a half after the start for the same reason.
+        if (!on && android.os.SystemClock.elapsedRealtime() - lastLaunchAt < LAUNCH_HOLD_MS) return
+        if (gameRunHeld.getAndSet(on) == on) return
+        val intent = Intent(context, GameRunForegroundService::class.java)
+        if (on) {
+            // A start that Android refuses (GamePort in the background) leaves nothing running: the flag is taken back so that the next look tries again.
+            runCatching { ContextCompat.startForegroundService(context, intent) }.onFailure { gameRunHeld.set(false) }
+        } else {
+            intent.action = GameRunForegroundService.ACTION_STOP
+            runCatching { ContextCompat.startForegroundService(context, intent) }.onFailure { context.stopService(intent) }
+        }
+    }
+
     private fun keepAlive(start: Boolean) {
         val intent = Intent(context, InstallForegroundService::class.java)
         if (start) {
@@ -949,6 +973,24 @@ class GameInstallRepository @Inject constructor(
         packageName != null && packages.hasMetaData(packageName, app.gameport.core.patch.patches.OvrPluginStandInPatch.META_KEY)
     }
 
+    /**
+     * What the installed game says of Valve's Unreal plugin for the Steam Frame (see [SteamFramePluginState]): read from the marks the patch wrote in the game. A game patched before GamePort
+     * looked for the plugin has none, and says [SteamFramePluginState.NONE] until it is patched again.
+     */
+    fun observeSteamFramePlugin(appId: Int): Flow<SteamFramePluginState> = packages.packageChanges().map { steamFramePluginOf(appId) }
+
+    /** The same, once. The vote asks for it when the player answers. */
+    fun steamFramePluginOf(appId: Int): SteamFramePluginState {
+        val packageName = installed.all()[appId]?.takeIf(packages::isInstalled) ?: return SteamFramePluginState.NONE
+        // A game the player took GamePort's patch off has nothing to choose: whatever marks an earlier patch left, it says nothing.
+        if (packages.metaDataInt(packageName, PatchVersionPatch.META_KEY) == PatchVersionPatch.REMOVED) return SteamFramePluginState.NONE
+        return when {
+            !packages.hasMetaData(packageName, app.gameport.core.patch.patches.SteamFrameExtensionsPatch.META_PLUGIN) -> SteamFramePluginState.NONE
+            packages.hasMetaData(packageName, app.gameport.core.patch.patches.SteamFrameExtensionsPatch.META_OFFERED) -> SteamFramePluginState.OFFERED
+            else -> SteamFramePluginState.AVAILABLE
+        }
+    }
+
     /** True when the player took GamePort's patch off this installed game. */
     fun observePatchRemoved(appId: Int): Flow<Boolean> = packages.packageChanges().map {
         val packageName = installed.all()[appId]?.takeIf(packages::isInstalled)
@@ -980,6 +1022,9 @@ class GameInstallRepository @Inject constructor(
             PatchVersionPatch,
         disguise = disguise,
     )
+
+    /** Development: patches the game again with everything GamePort gives a game, except the named patches, to tell what the game owes to them. */
+    fun repatchWithout(appId: Int, patchIds: Set<String>, disguise: Boolean = false) = reinstall(appId, PatchCatalog.recommended.filter { it.id !in patchIds }, disguise = disguise)
 
     /**
      * [confirmTimeoutMs], when given, bounds the wait for the player to confirm the update: a game left unconfirmed is given up (and counts as
@@ -1029,10 +1074,17 @@ class GameInstallRepository @Inject constructor(
                 val renamed = installName != packageName
                 if (renamed) events.note(appId, "the game is installed as $installName, to start on this device")
                 // The copy under the old name is removed once the new one is in: what it kept goes with it, so its saves are sent to Steam first.
+                var savesSent = false
                 if (renamed) {
                     events.note(appId, "the saves of $packageName are sent before the copy is removed")
-                    savesBeforeRemoval.sendBeforeRemoval(packageName)
+                    savesSent = savesBeforeRemoval.sendBeforeRemoval(packageName)
+                    if (!savesSent) events.note(appId, "the saves of $packageName could not be sent now (offline, or not in time)")
                 }
+                // Under a new name the old copy is the one the device refuses (or the one the player asked to leave): it is removed first, with its big files kept aside and its saves
+                // already sent. Two copies would take the room of two APKs, which an almost full device does not have, and removing the old one afterwards deletes what it holds (Android
+                // deletes a package's expansion folder with it). A removal that is declined leaves the old copy, and the new one is installed beside it as before.
+                // Only when the saves went: without them sent (offline), the old copy is the only one that holds them and stays until the new one is in, as before.
+                if (renamed && savesSent) removeOldCopyFirst(appId, packageName)
                 // Installing over the game can leave its expansion folder empty: the files wait aside, and come back whatever the outcome. Put aside when the turn of the install
                 // comes, not while it waits behind another one: the game keeps its files meanwhile.
                 var placedUnder: String? = null
@@ -1103,6 +1155,7 @@ class GameInstallRepository @Inject constructor(
         if (!packages.isInstalled(oldName)) return
         if (!leftoverRemovals.add(appId)) return
         try {
+            carryExpansionFilesToCurrentCopy(appId, oldName)
             events.note(appId, "the copy installed as $oldName is removed")
             val removal = packages.uninstallInTurn(oldName)
             if (removal != PackageGateway.Outcome.Success) {
@@ -1113,6 +1166,48 @@ class GameInstallRepository @Inject constructor(
             }
         } finally {
             leftoverRemovals.remove(appId)
+        }
+    }
+
+    /**
+     * Removes the copy under the old name before the one under the new name is installed: its big files go aside first (they come back under the new name once it is installed) and the
+     * removal waits for the turn of the installs. Said in the game's events. A removal nobody confirms leaves the copy, which is then removed later as before ([removeLeftoverCopy]).
+     */
+    private suspend fun removeOldCopyFirst(appId: Int, oldName: String) {
+        if (!packages.isInstalled(oldName)) return
+        stashExpansionFiles(appId, oldName)
+        events.note(appId, "the copy installed as $oldName is removed before the new one is installed")
+        val removal = packages.uninstallInTurn(oldName)
+        if (removal == PackageGateway.Outcome.Success) {
+            events.note(appId, "$oldName removed")
+        } else {
+            events.note(appId, "$oldName could not be removed first ($removal): the new copy is installed beside it")
+            // The files kept aside go back where they were: the old copy stays the one that holds them until it is removed later.
+            restoreExpansionFiles(appId, oldName, into = oldName)
+        }
+    }
+
+    /**
+     * Android deletes the expansion folder of a package with the package: the copy about to be removed may hold the only copy of the game's big files (they were put back under the name the
+     * game has just been installed under, or under the old one). They go to the folder of the copy that stays, and nothing is overwritten there; what cannot be moved stays where it is and
+     * is said. Only when the copy that stays is known and is another package.
+     */
+    private suspend fun carryExpansionFilesToCurrentCopy(appId: Int, oldName: String) = withContext(Dispatchers.IO) {
+        val current = installed.all()[appId]?.takeIf { it != oldName && packages.isInstalled(it) } ?: return@withContext
+        // Guarded like any other stash: the look for what a patch left aside must not put it back into the folder about to be deleted.
+        steppingAside += oldName
+        try {
+        val moved = runCatching { ObbStash.stash(obbFolder(oldName), obbStash(oldName)) }
+            .onFailure { events.failure(appId, "keeping the expansion files of the copy to remove", it) }.getOrNull() ?: return@withContext
+        if (moved.moved == 0 && moved.failures.isEmpty()) return@withContext
+        moved.failures.forEach { events.note(appId, "expansion file of the copy to remove not kept: $it") }
+        val back = runCatching { ObbStash.restore(obbStash(oldName), obbFolder(current)) }
+            .onFailure { events.failure(appId, "putting the expansion files under the copy that stays", it) }.getOrNull() ?: return@withContext
+        events.note(appId, "${back.moved} expansion entr${if (back.moved == 1) "y" else "ies"} of $oldName put under $current before $oldName is removed")
+        back.failures.forEach { events.note(appId, "expansion file not put under $current, the copy kept aside stays: $it") }
+        runCatching { alignObbVersion(current) }
+        } finally {
+            steppingAside -= oldName
         }
     }
 
@@ -1300,16 +1395,26 @@ class GameInstallRepository @Inject constructor(
     /** True when Play waits: the game asks for the access to files, lacks it, and the system lets it be given. */
     fun storagePermissionBlocksPlay(appId: Int): Boolean = storageAccessOf(appId) == StorageAccess.GRANTABLE
 
-    /** The system page of the installed game's own settings, where its permissions can be granted. */
+    /**
+     * The system page where the game's access to files is given. Which one depends on what the game asks for: a game that asks for the special access to all files gets the page of that
+     * access for this game (its switch is greyed for a game that never asked for it, as on a Quest); a game that asks for the usual storage permission gets the general page of its settings,
+     * where that permission is given (a Quest sends it through its own page).
+     */
     fun appSettingsIntent(appId: Int): Intent? = installed.all()[appId]?.takeIf(packages::isInstalled)?.let { packageName ->
-        Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:$packageName"))
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val uri = android.net.Uri.parse("package:$packageName")
+        val filesAccess = Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, uri)
+        val intent = if (packages.requestsAllFilesAccess(packageName) && filesAccess.resolveActivity(context.packageManager) != null) filesAccess
+        else Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, uri)
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
 
     /** The intent that starts the installed game, or null when it is not installed. */
     /** [isVr] false starts a flat game as a normal window, without the immersive categories of a headset. */
     fun launchIntent(appId: Int, isVr: Boolean? = null): Intent? {
         val packageName = installed.all()[appId]?.takeIf { !belongsToOtherGamePort(it) } ?: return null
+        // The player pressed Play, GamePort is in front: it is kept awake from now on (see holdForRunningGame).
+        lastLaunchAt = android.os.SystemClock.elapsedRealtime()
+        holdForRunningGame(true)
         alignObbVersion(packageName)
         // When the user turned it on, the apps left running in the background are asked to close, so the game starts with more memory.
         if (userSettings.freeMemoryBeforeLaunch.value) {

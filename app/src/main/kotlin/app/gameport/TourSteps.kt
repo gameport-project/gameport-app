@@ -74,7 +74,6 @@ internal fun tourSteps(kind: TourKind): List<TourStep> = when (kind) {
         TourStep(TourIds.GAME_INFO, R.string.tour_game_info_title, R.string.tour_game_info_text),
     )
     TourKind.GAME_COMPAT -> listOf(
-        TourStep(TourIds.GAMECOMPAT_FRAME, R.string.tour_gamecompat_frame_title, R.string.tour_gamecompat_frame_text),
         TourStep(TourIds.GAMECOMPAT_RECENTER, R.string.tour_gamecompat_recenter_title, R.string.tour_gamecompat_recenter_text),
     )
     TourKind.GAME_CONTROLLERS -> listOf(

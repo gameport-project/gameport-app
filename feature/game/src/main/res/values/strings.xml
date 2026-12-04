@@ -235,8 +235,8 @@
     <string name="controllers_use_frame">Force the detection of the Steam Frame\'s controllers</string>
     <string name="controllers_use_frame_legend">Useful when the game starts but does not react to the controllers. Changes nothing if the game has no controls for the Steam Frame\'s controllers.</string>
     <string name="controllers_use_frame_warning">No control for the Steam Frame\'s controllers was seen the last time the game ran. Trying anyway is possible, and if nothing changes, switching it off is safer.</string>
-    <string name="controllers_offered_title">Controllers offered to the game</string>
-    <string name="controllers_offered_legend">The controllers the game says it handles. The choice is taken into account at the next start of the game.</string>
+    <string name="controllers_offered_title">Controls the game receives</string>
+    <string name="controllers_offered_legend">The controls GamePort gives the game: the Steam Frame\'s or the Quest\'s, depending on what the game provides. Automatic picks the best one and is the right setting in almost every case. The same choice is on the controllers page, which shows what each button does. It applies at the next start of the game.</string>
     <string name="controllers_offered_listed">Handled by the game: %1$s</string>
     <string name="controllers_offered_nothing">Nothing to choose here, the game only offers one kind of controllers.</string>
     <string name="controllers_offered_waiting">Available after a first start of the game with the patch up to date.</string>
@@ -296,6 +296,7 @@
     <string name="controllers_table_label">Controls: %1$s</string>
     <string name="controllers_touch_next">At the next start, the game is given its own Quest controls, put on this device\'s controllers. What it reads shows here once it has run with them.</string>
     <string name="controllers_real_hint_touch">The game\'s own Quest controls, put on this device\'s controllers as on a Quest.</string>
+    <string name="controllers_xy_hint">This game uses controls of the Steam Frame that its Quest controls do not have (X, Y or the directional pad). GamePort adds them by itself. If a button still does nothing, the Steam Frame\'s controls can be chosen above.</string>
     <string name="controllers_choice_failed">This choice could not be followed at the last start: the game was read through its own controls.</string>
     <string name="controllers_real_hint_fallback">The Steam Frame\'s controls could not be put on this device\'s controllers for this game, so it reads its own.</string>
     <string name="controllers_real_hint_alone">The game uses its own controls for this device, so nothing is translated.</string>
@@ -303,7 +304,10 @@
     <string name="control_system">System button</string>
     <string name="controllers_real_hand">%1$s: %2$s</string>
     <string name="controllers_real_hint">The game uses its own controls for this device, so nothing is translated. Choosing the Steam Frame\'s controls above puts them on this device\'s controllers and allows changing them.</string>
+    <string name="controllers_plugin_title">Use the Steam Frame plugin</string>
+    <string name="controllers_plugin_legend">The game carries Valve\'s plugin for the Steam Frame. With it, the game exposes the Frame\'s directional pad, which the Steam Frame\'s controls and the Automatic ones both use, and which can be given to this device\'s buttons below. It shows here after the game has run once. The change applies at the next start of the game.</string>
     <string name="controllers_auto_detail">Automatic (%1$s)</string>
+    <string name="controllers_auto_detail_completed">Automatic (%1$s, completed by the Steam Frame)</string>
     <string name="controllers_table_auto_hint">The controls the game really uses on this device, as it chose them.</string>
     <string name="controllers_table_frame_hint">The game\'s Steam Frame controls, put on this device\'s controllers. Taken at the next start of the game.</string>
     <string name="controllers_table_touch_hint">The game\'s own Quest controls, as on a Quest. Taken at the next start of the game.</string>
@@ -660,4 +664,12 @@
     <string name="controllers_origin_note">Games were made for the Steam Frame at first. Some only name the Steam Frame\'s controllers, others go beyond them. GamePort matches what each game asks for to the controllers of this device, and each link can be changed.</string>
     <string name="features_pad_origin_title">Made for the Steam Frame</string>
     <string name="features_pad_origin_text">Some games only name the Steam Frame\'s controllers, others more. The keys a game uses can differ a lot from one game to the next.</string>
+    <string name="controllers_plugin_busy_patching">The game is being prepared again, this takes a moment.</string>
+    <string name="controllers_plugin_busy_confirm">Android is asking for a confirmation on screen. It has to be accepted for the change to finish.</string>
+    <string name="controllers_plugin_busy_installing">Android is installing the updated game.</string>
+    <string name="controllers_plugin_busy_other">The game is being updated. The switch waits until this ends.</string>
+    <string name="controllers_auto_detail_plugin">Automatic (%1$s, with the Steam Frame plugin)</string>
+    <string name="controllers_auto_waiting">The automatic choice applies at the next start of the game, which then says which controls it reads. Nothing needs to be set before that.</string>
+    <string name="issue_no_longer_on_steam">This game is no longer listed on Steam. It stays installed, but its sign-in with Steam and its online services may stop working.</string>
+    <string name="issue_no_longer_on_steam_refused">Steam refuses to confirm that this account has this game, which it does when a game was taken off the store or never added to the account. It cannot sign in with Steam, so its online services do not work and it may wait on a loading screen.</string>
 </resources>

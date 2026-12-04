@@ -27,6 +27,14 @@ class VoteTest {
     }
 
     @Test
+    fun `the plugin of the Steam Frame is said for a game that carries it, true when offered and false when not, and left out for the others`() {
+        fun fields(plugin: Boolean?) = Json.parseToJsonElement(VoteMessage(2081470, Verdict.WORKS, "0.9.6", "pico", "0123456789abcdef0123456789abcdef", framePlugin = plugin).toJson()).jsonObject
+        assertFalse(fields(null).containsKey("framePlugin"))
+        assertEquals("true", fields(true).getValue("framePlugin").jsonPrimitive.content)
+        assertEquals("false", fields(false).getValue("framePlugin").jsonPrimitive.content)
+    }
+
+    @Test
     fun `the model and the codename are sent when the device has them, trimmed, and left out when empty or blank`() {
         val with = VoteMessage(1, Verdict.FAILS, "0.9.0", "quest", "0123456789abcdef0123456789abcdef", model = " Quest 3 ", codename = "eureka")
         val json = Json.parseToJsonElement(with.toJson()).jsonObject

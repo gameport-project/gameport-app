@@ -18,6 +18,9 @@ object GamePortRemovalPatch : ApkPatch {
     override fun apply(session: PatchSession, context: PatchContext, assets: PatchAssets) {
         listOf(SteamShimPatch.SHIM_PATH, SteamShimPatch.CONFIG_PATH, XrLayerPatch.LIBRARY_PATH, XrLayerPatch.MANIFEST_PATH)
             .forEach(session::removeFile)
+        // The marks of the Steam Frame plugin say what the layer's manifest offers: with the layer gone they say nothing.
+        SteamFrameExtensionsPatch.mark(session.manifest, SteamFrameExtensionsPatch.META_PLUGIN, false)
+        SteamFrameExtensionsPatch.mark(session.manifest, SteamFrameExtensionsPatch.META_OFFERED, false)
         session.existingHookDex?.let(session::removeFile)
         CloudHookPatch.removeFrom(session)
         // The game is still this GamePort's: without the mark, any other GamePort on the device (a test build beside the released one) would take it for the released one's.

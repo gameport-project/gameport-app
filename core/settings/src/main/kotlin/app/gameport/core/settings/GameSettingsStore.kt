@@ -51,6 +51,7 @@ class GameSettingsStore @Inject constructor(
         performanceChangedAt = prefs.getLong("perf_changed_$appId", 0),
         openInVr = prefs.getBoolean("open_in_vr_$appId", true),
         ovrPluginStandIn = prefs.getBoolean("ovrplugin_stand_in_$appId", true),
+        steamFramePlugin = prefs.getBoolean("steam_frame_plugin_$appId", true),
         passthrough = passthroughOf(appId),
         packageName = packageNameOf(appId),
         picoDisguise = prefs.getBoolean("pico_disguise_$appId", false),
@@ -228,6 +229,7 @@ class GameSettingsStore @Inject constructor(
         // Automatic is the absence of a choice: only a no is written.
         if (settings.openInVr) editor.remove("open_in_vr_$appId") else editor.putBoolean("open_in_vr_$appId", false)
         if (settings.ovrPluginStandIn) editor.remove("ovrplugin_stand_in_$appId") else editor.putBoolean("ovrplugin_stand_in_$appId", false)
+        if (settings.steamFramePlugin) editor.remove("steam_frame_plugin_$appId") else editor.putBoolean("steam_frame_plugin_$appId", false)
         // Automatic is the absence of a choice.
         when (settings.passthrough) {
             PassthroughMode.AUTO -> editor.remove("passthrough_$appId")

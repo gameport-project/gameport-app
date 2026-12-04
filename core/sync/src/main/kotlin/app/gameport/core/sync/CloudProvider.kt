@@ -192,6 +192,8 @@ class CloudProvider : ContentProvider() {
                 putInt("xrGpuLevel", if (optimized) -1 else settings?.gpuLevel ?: -1)
                 // The player's controller mapping for the game, empty unless they customise it.
                 putString("xrMap", appId?.let { entryPoint.controllerMappings().layerConfig(it) }.orEmpty())
+                // Valve's Unreal plugin for the Steam Frame, for a game that carries it and is offered its extensions: off makes the layer leave the Frame's d-pad out, at once, with no new patch.
+                putBoolean("xrFramePlugin", settings?.steamFramePlugin != false)
                 // Which controllers the player asked the game to be given: auto (the default, and what a hook that does not know the key assumes), frame or touch.
                 val presentation = ControllerPresentation.of(appId?.let { entryPoint.controllerMappings().get(it).presented })
                 putString("xrPresent", presentation.present)
@@ -199,6 +201,8 @@ class CloudProvider : ContentProvider() {
                 putBoolean("xrPreferFrame", presentation.preferFrame)
                 // The kind of headset (meta, pico, openxr), so the layer knows which controllers to translate onto.
                 putString("xrFamily", entryPoint.deviceProfile().vrPlatform?.id.orEmpty())
+                // The headset name the game is shown, from the controls it reads here (see HeadsetName).
+                putString("xrSystemName", HeadsetName.shownTo(entryPoint.deviceProfile().vrPlatform?.id, appId?.let { entryPoint.controllerMappings().get(it).used }))
                 // For which games to open GamePort again when the game closes. Hooks from before the choice only know the first answer.
                 val mode = entryPoint.userSettings().returnMode.value
                 putString("returnMode", mode.id)
@@ -214,7 +218,7 @@ class CloudProvider : ContentProvider() {
             if (appId != null) {
                 // What a newer hook adds (the profiles the game proposed, which table was used, what became of the player's choice) is optional and read apart: a malformed extra is ignored.
                 val extra = runCatching { ControllerProfileExtras.read(extras) }.getOrDefault(ControllerProfileExtras())
-                entryPoint.controllerMappings().setDetected(appId, controls, extras.getString("source").orEmpty(), extras.getBoolean("both"), extras.getBoolean("silent"), extra.profiles, extra.used, extra.presented, extra.present, extra.table, extra.tableControls)
+                entryPoint.controllerMappings().setDetected(appId, controls, extras.getString("source").orEmpty(), extras.getBoolean("both"), extras.getBoolean("silent"), extra.profiles, extra.used, extra.presented, extra.present, extra.table, extra.tableControls, extra.frameControls, extra.touchControls, extra.nativeControls, entryPoint.deviceProfile().vrPlatform?.id)
             }
             Bundle().apply { putString(STATUS, OK) }
         }

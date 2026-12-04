@@ -5,4 +5,6 @@
     <string name="memory_channel_name">Mémoire libérée</string>
     <string name="memory_freed">Mémoire libérée : %1$s</string>
     <string name="memory_nothing_to_free">Rien à libérer : aucune application ne tournait en arrière-plan.</string>
+    <string name="game_run_channel_name">Jeu en cours</string>
+    <string name="game_run_notification_text">Un jeu est en cours : GamePort reste actif pour sa connexion Steam.</string>
 </resources>

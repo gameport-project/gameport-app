@@ -5,6 +5,6 @@ package app.gameport.core.install
  * goes with it. Provided by the part of GamePort that talks to Steam Cloud.
  */
 interface SavesBeforeRemoval {
-    /** Asks the game's copy installed as [packageName] to send its saves now, and waits a short while for it. Never fails: a game that cannot answer is left as it is. */
-    suspend fun sendBeforeRemoval(packageName: String)
+    /** Asks the game's copy installed as [packageName] to send its saves now, and waits a short while for it. Never fails: a game that cannot answer is left as it is. True when the saves were sent in time; false when GamePort is offline or they did not go in time, so the copy must not be removed before another one is installed. */
+    suspend fun sendBeforeRemoval(packageName: String): Boolean
 }

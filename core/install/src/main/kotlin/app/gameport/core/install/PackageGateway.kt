@@ -130,6 +130,11 @@ class PackageGateway @Inject constructor(
         !granted(READ_EXTERNAL_STORAGE)
     }.getOrDefault(false)
 
+    /** True when the package's manifest asks for the special access to all files; false for a game that only asks for the usual storage permission (which no all-files page can give it). */
+    fun requestsAllFilesAccess(packageName: String): Boolean = runCatching {
+        packageManager.getPackageInfo(packageName, PackageManager.GET_PERMISSIONS).requestedPermissions.orEmpty().contains("android.permission.MANAGE_EXTERNAL_STORAGE")
+    }.getOrDefault(false)
+
     /** True when the player gave the package the access to all files (the system's own switch, which is not a permission flag). */
     private fun allFilesAccessAllowed(packageName: String): Boolean = runCatching {
         val uid = packageManager.getApplicationInfo(packageName, 0).uid

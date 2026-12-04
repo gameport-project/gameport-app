@@ -61,6 +61,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -105,6 +106,10 @@ fun ControllersScreen(onBack: () -> Unit, viewModel: ControllersViewModel = hilt
     val answer by viewModel.myAnswer.collectAsStateWithLifecycle()
     val community by viewModel.community.collectAsStateWithLifecycle()
     val profiles by viewModel.profiles.collectAsStateWithLifecycle()
+    val framePlugin by viewModel.framePlugin.collectAsStateWithLifecycle()
+    val framePluginOn by viewModel.framePluginOn.collectAsStateWithLifecycle()
+    val framePluginBusy by viewModel.framePluginBusy.collectAsStateWithLifecycle()
+    val framePluginWork by viewModel.framePluginWork.collectAsStateWithLifecycle()
     ControllersContent(
         mapping, gameName, onBack, viewModel::onChoose, viewModel::onReset, viewModel.deviceFamily,
         canUndo = history.canUndo, canRedo = history.canRedo, onUndo = viewModel::onUndo, onRedo = viewModel::onRedo,
@@ -115,6 +120,11 @@ fun ControllersScreen(onBack: () -> Unit, viewModel: ControllersViewModel = hilt
         onApplyProfile = viewModel::onApplyProfile,
         onDeleteProfile = viewModel::onDeleteProfile,
         feedback = ControllerFeedbackPage(answer, viewModel::onAnswer, community),
+        framePlugin = framePlugin,
+        framePluginOn = framePluginOn,
+        framePluginBusy = framePluginBusy,
+        framePluginWork = framePluginWork,
+        onFramePlugin = viewModel::onFramePluginChosen,
     )
 }
 
@@ -142,6 +152,13 @@ internal fun ControllersContent(
     onDeleteProfile: (String) -> Unit = {},
     /** The player's answer about the controls and the mappings players say work; null where there is nothing to say (the tour of the page). */
     feedback: ControllerFeedbackPage? = null,
+    /** Whether the game carries Valve's Unreal plugin for the Steam Frame, and whether its extensions are offered; and what the page does when the player changes that. */
+    framePlugin: app.gameport.core.model.SteamFramePluginState = app.gameport.core.model.SteamFramePluginState.NONE,
+    /** What the switch shows: the player's choice, at once (the marks in the game only change when it has been patched again). Disabled while [framePluginBusy]. */
+    framePluginOn: Boolean = true,
+    framePluginBusy: Boolean = false,
+    framePluginWork: app.gameport.core.model.InstallState? = null,
+    onFramePlugin: (Boolean) -> Unit = {},
 ) {
     var confirmingReset by remember { mutableStateOf(false) }
     // The window that asks for the name of a profile, while a mapping is being saved.
@@ -290,7 +307,17 @@ internal fun ControllersContent(
                 // When the game has more than one table of controls (its Steam Frame's, its Quest's), which one is read can be chosen here, next to the presets. It is shown whatever the
                 // table in use, so a choice can always be taken back.
                 val tables = ControllerChoiceState.of(mapping, deviceFamily)
-                if (tables.choosable && tables.offered.size > 1) TableChoice(tables.offered, mapping.presented, tables.usedTable, onPresented)
+                if (tables.choosable && tables.offered.size > 1) TableChoice(tables.offered, mapping.presented, tables.usedTable, mapping.addedFrameControls, framePlugin == app.gameport.core.model.SteamFramePluginState.OFFERED && framePluginOn, onPresented)
+                // A game that carries Valve's plugin for the Steam Frame, on any headset: the choice to use the plugin, which is what makes the game expose the
+                // Frame's d-pad. Shown whichever controls are chosen, because the Automatic ones borrow the d-pad from the same table. Nothing for any other game or device.
+                if (framePlugin.carriesPlugin) {
+                    FramePluginChoice(framePluginOn, !framePluginBusy, framePluginWork, onFramePlugin)
+                }
+                // A game made for the Steam Frame may use controls (X and Y of the right hand, the d-pad) that its Quest controls do not bind: GamePort then adds them, and says it, and what can be done if
+                // they still do nothing. Said only when it really added some: a game read through its own Quest controls (Moss II, with its own X and Y) gets no such message.
+                if (tables.choosable && tables.offered.size > 1 && mapping.presented != app.gameport.core.model.PresentedControllers.FRAME && mapping.addedFrameControls) {
+                    PatchNotice(stringResource(R.string.controllers_xy_hint), Icons.Filled.Info)
+                }
                 // What the game reads, under the choice. With the Quest's controls chosen nothing of the Steam Frame's appears on the page: the game's own table is shown once it has run with them,
                 // and until then a line says what will happen at the next start.
                 val touchChosen = mapping.presented == app.gameport.core.model.PresentedControllers.TOUCH
@@ -299,6 +326,9 @@ internal fun ControllersContent(
                 } else if (mapping.presented != app.gameport.core.model.PresentedControllers.AUTO && (tables.fallback || tables.ignored)) {
                     // The choice was tried and could not be followed: said, instead of what would happen at the next start.
                     Text(stringResource(R.string.controllers_choice_failed), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.widthIn(max = 720.dp))
+                } else if (mapping.autoAwaitsLaunch) {
+                    // Automatic was just chosen: what the last start reported belongs to the choice it was made with.
+                    PatchNotice(stringResource(R.string.controllers_auto_waiting), Icons.Filled.Info)
                 } else if (touchChosen) {
                     Text(stringResource(R.string.controllers_touch_next), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.widthIn(max = 720.dp))
                 } else if (tables.waitingForLaunch || (!mapping.translated && (mapping.used == "native" || mapping.used == "touch") && mapping.tableControls.isEmpty())) {
@@ -705,9 +735,56 @@ internal fun controlLabel(group: String): String = when (group) {
 internal fun targetLabel(target: ControlRef): String =
     stringResource(R.string.controllers_target, stringResource(if (target.hand == Hand.LEFT) R.string.controllers_left_short else R.string.controllers_right_short), controlLabel(target.group))
 
+/**
+ * The switch that makes the game use Valve's plugin for the Steam Frame: its title, what it unlocks, and that a change patches the game again. The whole row is the switch (one target and
+ * one name for a screen reader); it waits while the game is being patched.
+ */
+@Composable
+private fun FramePluginChoice(on: Boolean, enabled: Boolean, work: app.gameport.core.model.InstallState?, onChange: (Boolean) -> Unit) {
+    Column(Modifier.fillMaxWidth().widthIn(max = 720.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Row(
+        Modifier.fillMaxWidth().widthIn(max = 720.dp).glass(RoundedCornerShape(16.dp))
+            .toggleable(value = on, enabled = enabled, role = androidx.compose.ui.semantics.Role.Switch, onValueChange = onChange)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(stringResource(R.string.controllers_plugin_title), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.controllers_plugin_legend), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        androidx.compose.material3.Switch(checked = on, onCheckedChange = null, enabled = enabled)
+    }
+    if (work != null) FramePluginProgress(work)
+    }
+}
+
+/** What happens while the game is patched again, in words and with a bar: why the switch waits, and what is expected of the player when Android asks for something. */
+@Composable
+private fun FramePluginProgress(work: app.gameport.core.model.InstallState) {
+    val installing = work as? app.gameport.core.model.InstallState.Installing
+    val confirm = installing?.step == app.gameport.core.model.InstallStep.AWAITING_CONFIRMATION
+    val fraction: Float? = when (work) {
+        is app.gameport.core.model.InstallState.Downloading -> work.progress
+        is app.gameport.core.model.InstallState.Installing -> if (work.step == app.gameport.core.model.InstallStep.COPYING) work.progress else null
+        else -> null
+    }
+    val text = when {
+        confirm -> R.string.controllers_plugin_busy_confirm
+        work is app.gameport.core.model.InstallState.Patching -> R.string.controllers_plugin_busy_patching
+        installing != null -> R.string.controllers_plugin_busy_installing
+        else -> R.string.controllers_plugin_busy_other
+    }
+    Column(Modifier.fillMaxWidth().infoGlass(RoundedCornerShape(14.dp)).padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(text), style = MaterialTheme.typography.bodyMedium)
+        if (confirm) Unit else if (fraction != null) androidx.compose.material3.LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth())
+        else androidx.compose.material3.LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+    }
+}
+
 /** A notice in orange for what is missing on the game's side (here, a patch that does not tell which tables the game has): a small wrench, the one of the patch button, and a short text. */
 @Composable
-private fun PatchNotice(text: String) {
+private fun PatchNotice(text: String, icon: androidx.compose.ui.graphics.vector.ImageVector = Icons.Filled.Build) {
     val shape = RoundedCornerShape(14.dp)
     Row(
         Modifier
@@ -720,7 +797,7 @@ private fun PatchNotice(text: String) {
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Filled.Build, contentDescription = null, tint = NoteColors.Orange, modifier = Modifier.size(18.dp))
+        Icon(icon, contentDescription = null, tint = NoteColors.Orange, modifier = Modifier.size(18.dp))
         Text(text, color = NoteColors.OrangeText, style = MaterialTheme.typography.bodyMedium)
     }
 }
@@ -747,10 +824,15 @@ private fun TableChoice(
     offered: List<app.gameport.core.model.PresentedControllers>,
     selected: app.gameport.core.model.PresentedControllers,
     used: ControllerChoiceState.UsedTable?,
+    completedByFrame: Boolean,
+    withPlugin: Boolean,
     onChoose: (app.gameport.core.model.PresentedControllers) -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
-    val autoName = used?.let { stringResource(R.string.controllers_auto_detail, stringResource(kindName(it.kind))) } ?: stringResource(R.string.controllers_preset_auto)
+    // The table the game is read through, and, when GamePort added to it controls that only the Steam Frame's table of the game has (the d-pad, X and Y of the right hand), that it did.
+    val autoName = used?.let {
+        stringResource(if (completedByFrame) R.string.controllers_auto_detail_completed else if (withPlugin) R.string.controllers_auto_detail_plugin else R.string.controllers_auto_detail, stringResource(kindName(it.kind)))
+    } ?: stringResource(R.string.controllers_preset_auto)
     Box {
         GlassButton(onClick = { open = true }) {
             Text(stringResource(R.string.controllers_table_label, if (selected == app.gameport.core.model.PresentedControllers.AUTO) autoName else stringResource(tableName(selected))))

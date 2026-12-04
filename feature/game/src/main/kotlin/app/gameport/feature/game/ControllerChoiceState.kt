@@ -87,7 +87,7 @@ internal data class ControllerChoiceState(
                 fallback = mapping.presented != PresentedControllers.AUTO && mapping.presentedResult == "fallback",
                 ignored = mapping.presented != PresentedControllers.AUTO && mapping.presentedResult == "ignored",
                 noFrameControlsWarning = mapping.presented == PresentedControllers.FRAME && mapping.noFrameControls,
-                usedTable = usedTableOf(mapping, deviceFamily),
+                usedTable = if (mapping.autoAwaitsLaunch) null else usedTableOf(mapping, deviceFamily),
             )
         }
     }

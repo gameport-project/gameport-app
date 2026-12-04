@@ -52,10 +52,10 @@ class SaveCatchUp @Inject constructor(
     private val lock = Mutex()
 
     /** The game is about to be installed again under another name, which removes the copy that holds its saves: they are sent first, with a wait that is bounded. */
-    override suspend fun sendBeforeRemoval(packageName: String) {
-        if (auth.connection.value != SteamConnection.ONLINE) return
+    override suspend fun sendBeforeRemoval(packageName: String): Boolean {
+        if (auth.connection.value != SteamConnection.ONLINE) return false
         val sending = scope.async { lock.withLock { sendSaves(packageName) } }
-        withTimeoutOrNull(BEFORE_REMOVAL_WAIT_MS) { sending.await() }
+        return withTimeoutOrNull(BEFORE_REMOVAL_WAIT_MS) { sending.await() } ?: false
     }
 
     /** Looks each time the connection to Steam comes (back). */
@@ -86,14 +86,18 @@ class SaveCatchUp @Inject constructor(
         }
     }
 
-    private fun sendSaves(packageName: String) {
+    /** True only when the game's hook answered that the saves were sent; false for a refusal, no answer or an error. */
+    private fun sendSaves(packageName: String): Boolean {
         coordinator.requestCatchUp(packageName)
         try {
             // The provider of the game's hook; it starts the game's process. A game patched before this existed refuses, and is left to its next start.
             val answer = context.contentResolver.call(Uri.parse("content://$packageName.gameporthook"), "catchup", null, null)
-            Log.i(TAG, "$packageName: saves sent after the connection came back -> ${answer?.getString("status")}")
+            val status = answer?.getString("status")
+            Log.i(TAG, "$packageName: saves sent after the connection came back -> $status")
+            return status == "OK"
         } catch (e: Exception) {
             Log.i(TAG, "$packageName: could not send the saves now, they wait for its next start: $e")
+            return false
         } finally {
             coordinator.finishCatchUp(packageName)
         }

@@ -25,8 +25,7 @@ class InstallForegroundService : Service() {
         manager.createNotificationChannel(
             NotificationChannel(CHANNEL_ID, getString(R.string.install_channel_name), NotificationManager.IMPORTANCE_LOW),
         )
-        val notification = Notification.Builder(this, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.stat_sys_download)
+        val notification = GamePortNotifications(applicationContext, app.gameport.core.device.DeviceProfile(applicationContext)).builder(CHANNEL_ID, R.drawable.ic_notification_gameport)
             .setContentTitle(getString(R.string.install_notification_title))
             .setContentText(getString(R.string.install_notification_text))
             .setOngoing(true)

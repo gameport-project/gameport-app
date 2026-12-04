@@ -30,10 +30,21 @@ object XrLayerPatch : ApkPatch {
      */
     val META_CONTROLLER_EXTENSIONS: List<String> = listOf("XR_FB_touch_controller_pro", "XR_FB_touch_controller_proximity", "XR_META_touch_controller_plus")
 
-    /** The manifest of the layer: it also offers [META_CONTROLLER_EXTENSIONS] when the game is patched on a Pico and carries Meta's OVRPlugin. Nowhere else is it changed. */
-    internal fun manifest(offersMetaControllers: Boolean): String {
-        if (!offersMetaControllers) return MANIFEST
-        val offered = META_CONTROLLER_EXTENSIONS.joinToString(",") { """{"name":"$it","extension_version":"1"}""" }
+    /**
+     * The extensions of the Steam Frame that a game built with Valve's Unreal plugin asks for as optional ones, and that the runtime of a Quest or a Pico does not have. The engine's input plugin
+     * skips every key of the Frame's d-pad (FrameController_Left_DPad*) unless XR_EXT_dpad_binding is among the extensions it enabled, and the actions only those keys feed then have no binding and are
+     * never read (Red Matter 2's two arrow buttons). The layer offers them, and does not pass them on to a runtime that lacks them (they hold no function; see the layer).
+     */
+    val STEAM_FRAME_EXTENSIONS: List<String> = listOf("XR_VALVE_frame_controller_interaction", "XR_EXT_dpad_binding")
+
+    /**
+     * The manifest of the layer: it also offers [META_CONTROLLER_EXTENSIONS] when the game is patched on a Pico and carries Meta's OVRPlugin, and [STEAM_FRAME_EXTENSIONS] when
+     * [SteamFrameExtensionsPatch] asks for them. Nowhere else is it changed.
+     */
+    internal fun manifest(offersMetaControllers: Boolean, offersSteamFrame: Boolean = false): String {
+        val names = (if (offersMetaControllers) META_CONTROLLER_EXTENSIONS else emptyList()) + (if (offersSteamFrame) STEAM_FRAME_EXTENSIONS else emptyList())
+        if (names.isEmpty()) return MANIFEST
+        val offered = names.joinToString(",") { """{"name":"$it","extension_version":"1"}""" }
         return MANIFEST.replace("\"disable_environment\"", "\"instance_extensions\":[$offered],\"disable_environment\"")
     }
 

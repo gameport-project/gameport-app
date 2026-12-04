@@ -228,6 +228,11 @@ data class GameSettings(
      * gives it a stand-in that answers "not initialized"; off keeps it from doing so. A change needs the game to be patched again.
      */
     val ovrPluginStandIn: Boolean = true,
+    /**
+     * A game built with Valve's Unreal plugin for the Steam Frame hides the Frame's d-pad unless the runtime offers the plugin's extensions: on (automatic), a Pico is made to offer them,
+     * so that the table the game exposes has the d-pad; off leaves the game as it was. A change needs the game to be patched again. Only means something for a game that carries the plugin.
+     */
+    val steamFramePlugin: Boolean = true,
     /** The game declares that it uses the headset's passthrough, so the headset lets it show the real world behind it. A change needs the game to be patched again. */
     val passthrough: PassthroughMode = PassthroughMode.AUTO,
     /**
