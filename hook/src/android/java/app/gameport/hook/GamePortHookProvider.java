@@ -124,6 +124,23 @@ public final class GamePortHookProvider extends ContentProvider {
         return true;
     }
 
+    /** What looks like a save, and where (see [Diagnostics.savesWhere]), in a file of GamePort's folder: written at the start, a little after it, and at the end of a run. */
+    private synchronized void writeSavesWhere(Context context) {
+        java.io.FileWriter out = null;
+        try {
+            File files = context.getExternalFilesDir(null);
+            File dir = new File(files != null ? files : context.getFilesDir(), "gameport");
+            dir.mkdirs();
+            String text = Diagnostics.savesWhere(context);
+            out = new java.io.FileWriter(new File(dir, "saves_where.txt"));
+            out.write(text);
+        } catch (Throwable t) {
+            Log.w(TAG, "could not write where the saves are", t);
+        } finally {
+            if (out != null) try { out.close(); } catch (java.io.IOException ignored) { }
+        }
+    }
+
     /** Everything that is done when a game starts: sync the saves before it reads them, then the Steam ticket, the achievements and the watchers. */
     private void startUp(Context context) {
         synchronized (startLock) {
@@ -134,6 +151,16 @@ public final class GamePortHookProvider extends ContentProvider {
         try {
             // Before the engine opens its expansion files: their names, by the rule GamePort runs too (on devices where only the game can write its folder).
             ObbAtLaunch.run(context);
+            final Context listing = context.getApplicationContext();
+            Thread listingThread = new Thread(new Runnable() {
+                @Override public void run() {
+                    writeSavesWhere(listing);
+                    try { Thread.sleep(45_000L); } catch (InterruptedException ignored) { return; }
+                    writeSavesWhere(listing);
+                }
+            }, "gameport-saves-where");
+            listingThread.setDaemon(true);
+            listingThread.start();
             applyXrSettings(context);
             // Before the game reads its saves.
             sync.syncAtLaunch();
@@ -168,6 +195,13 @@ public final class GamePortHookProvider extends ContentProvider {
                         sessionLog.flushNow();
                     }
                     flushSavesBeforeExit();
+                    // After the saves are sent, and never for long: a walk of a big folder must not hold the end of the game.
+                    Thread listing = new Thread(new Runnable() {
+                        @Override public void run() { writeSavesWhere(closing); }
+                    }, "gameport-saves-where-exit");
+                    listing.setDaemon(true);
+                    listing.start();
+                    try { listing.join(400L); } catch (InterruptedException ignored) { }
                     tellGamePort(closing, "closed");
                 }
             }, "gameport-closed"));
@@ -571,6 +605,9 @@ public final class GamePortHookProvider extends ContentProvider {
             if (report.used != null) extras.putString("used", report.used);
             if (report.table != null) extras.putString("table", report.table);
             if (!report.controls.isEmpty()) extras.putStringArray("tableControls", report.controls.toArray(new String[0]));
+            if (!report.frameControls.isEmpty()) extras.putStringArray("frameControls", report.frameControls.toArray(new String[0]));
+            if (!report.touchControls.isEmpty()) extras.putStringArray("touchControls", report.touchControls.toArray(new String[0]));
+            if (!report.nativeControls.isEmpty()) extras.putStringArray("nativeControls", report.nativeControls.toArray(new String[0]));
         } catch (Throwable t) {
             Log.w(TAG, "could not read the controller profiles", t);
         }
@@ -1174,6 +1211,8 @@ public final class GamePortHookProvider extends ContentProvider {
         String preferFrame = "0";
         // The controllers the player chose to present to the game: auto, frame or touch (the 14th line of the cache, last; an older cache has none).
         String present = "auto";
+        String framePlugin = "1";
+        String systemName = "";
         String localFloor = "auto";
         String eyeFov = "auto";
         String haptics = "100";
@@ -1205,6 +1244,10 @@ public final class GamePortHookProvider extends ContentProvider {
             family = platform == null ? "" : platform;
             preferFrame = config.getBoolean("xrPreferFrame") ? "1" : "0";
             present = ControllerProfiles.normalizePresent(config.getString("xrPresent"));
+            // A GamePort from before the choice does not say it: the plugin stays used.
+            framePlugin = config.containsKey("xrFramePlugin") && !config.getBoolean("xrFramePlugin") ? "0" : "1";
+            String chosenName = config.getString("xrSystemName");
+            systemName = chosenName == null ? "" : chosenName;
             String recenter = config.getString("xrRecenter");
             localFloor = recenter == null || recenter.isEmpty() ? "auto" : recenter;
             String eyeFoveation = config.getString("xrEyeFoveation");
@@ -1219,7 +1262,7 @@ public final class GamePortHookProvider extends ContentProvider {
             // A GamePort from before the choice only says whether to come back for a game it started.
             returnMode = mode != null ? mode : (config.getBoolean("returnToGamePort") ? "app" : "never");
             java.io.FileWriter out = new java.io.FileWriter(cache);
-            out.write(seated + "\n" + eyeCm + "\n" + controls + "\n" + family + "\n" + preferFrame + "\n" + localFloor + "\n" + eyeFov + "\n" + haptics + "\n" + resolution + "\n" + refresh + "\n" + cpuLevel + "\n" + gpuLevel + "\n" + resolutionHeight + "\n" + present + "\n");
+            out.write(seated + "\n" + eyeCm + "\n" + controls + "\n" + family + "\n" + preferFrame + "\n" + localFloor + "\n" + eyeFov + "\n" + haptics + "\n" + resolution + "\n" + refresh + "\n" + cpuLevel + "\n" + gpuLevel + "\n" + resolutionHeight + "\n" + present + "\n" + framePlugin + "\n" + systemName + "\n");
             out.close();
         } catch (Throwable t) {
             try {
@@ -1249,6 +1292,10 @@ public final class GamePortHookProvider extends ContentProvider {
                 String resHeight = in.readLine();
                 resolutionHeight = resHeight == null || resHeight.isEmpty() ? "0" : resHeight;
                 present = ControllerProfiles.normalizePresent(in.readLine());
+                String plugin = in.readLine();
+                framePlugin = "0".equals(plugin) ? "0" : "1";
+                String name = in.readLine();
+                systemName = name == null ? "" : name;
                 in.close();
             } catch (Throwable ignored) {
                 // No earlier answer either: seated mode stays off.
@@ -1265,6 +1312,10 @@ public final class GamePortHookProvider extends ContentProvider {
             android.system.Os.setenv("GAMEPORT_XR_PREFER_FRAME", preferFrame, true);
             // The controllers presented to the game: auto, frame or touch.
             android.system.Os.setenv("GAMEPORT_XR_PRESENT", present, true);
+            // Valve's plugin for the Steam Frame: 0 makes the layer leave the Frame's d-pad out of what the game binds.
+            android.system.Os.setenv("GAMEPORT_XR_FRAME_DPAD", framePlugin, true);
+            // The headset name the game is shown (empty: the real one).
+            android.system.Os.setenv("GAMEPORT_XR_SYSTEM_NAME", systemName, true);
             // The play space that the headset's recentering moves, in place of the fixed one a game asks for (auto, on or off).
             android.system.Os.setenv("GAMEPORT_XR_LOCAL_FLOOR", localFloor, true);
             // The foveation that follows the eyes: kept where the device can do it (auto), always (on) or never (off).

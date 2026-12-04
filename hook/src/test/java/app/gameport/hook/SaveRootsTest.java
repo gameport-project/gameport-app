@@ -90,7 +90,10 @@ public class SaveRootsTest {
         SaveRoots roots = roots(shared, internal);
 
         assertEquals(new File(internal, "com.Studio.Game/files/saves/a"), roots.alternate("@internal/com.studio.game/files/saves/a"));
-        assertEquals(null, roots.alternate("Android/data/com.Studio.Game/files/x"));
+        // A path that names the shared storage is in doubt too: the game may write it in its private data (Red Matter 2 does), so the files go in both.
+        assertEquals(new File(internal, "com.Studio.Game/files/x"), roots.alternate("Android/data/com.Studio.Game/files/x"));
+        // A path outside the game's own folder is not.
+        assertEquals(null, roots.alternate("Documents/Studio/x"));
     }
 
     @Test
@@ -150,5 +153,40 @@ public class SaveRootsTest {
         touch(a, 1_000L);
         touch(b, 1_000L);
         assertEquals(null, roots.observe(rules, 5_000L));
+    }
+
+    @Test
+    public void aRuleThatNamesTheSharedStorageFollowsTheGameToItsPrivateDataWhenThatIsWhereItWrites() throws Exception {
+        File shared = temp.newFolder("shared");
+        File internal = temp.newFolder("internal");
+        // Red Matter 2: the rule names Android/data/<package>/files/..., the game writes <package>/files/... in its private data.
+        write(new File(internal, "com.Studio.Game/files/UE4Game/Saved/SaveGames/slot.sav"));
+        SaveRoots roots = new SaveRoots(shared, internal, "com.Studio.Game");
+        roots.prepare(Arrays.asList(new SaveRule("Android/data/com.Studio.Game/files/UE4Game/Saved/SaveGames", "*.sav", false)));
+
+        assertEquals(new File(internal, "com.Studio.Game/files/UE4Game/Saved/SaveGames/slot.sav"),
+                roots.resolve("Android/data/com.Studio.Game/files/UE4Game/Saved/SaveGames/slot.sav"));
+    }
+
+    @Test
+    public void aRuleThatNamesTheSharedStorageStaysThereWhenTheGameWritesThere() throws Exception {
+        File shared = temp.newFolder("shared");
+        File internal = temp.newFolder("internal");
+        write(new File(shared, "Android/data/com.Studio.Game/files/Saves/slot.sav"));
+        write(new File(internal, "com.Studio.Game/files/Saves/other.sav"));
+        SaveRoots roots = new SaveRoots(shared, internal, "com.Studio.Game");
+        roots.prepare(Arrays.asList(new SaveRule("Android/data/com.Studio.Game/files/Saves", "*.sav", false)));
+
+        assertEquals(new File(shared, "Android/data/com.Studio.Game/files/Saves/slot.sav"), roots.resolve("Android/data/com.Studio.Game/files/Saves/slot.sav"));
+    }
+
+    @Test
+    public void aRuleThatNamesTheSharedStorageStaysThereWhenNeitherPlaceHoldsFilesYet() throws Exception {
+        File shared = temp.newFolder("shared");
+        File internal = temp.newFolder("internal");
+        SaveRoots roots = new SaveRoots(shared, internal, "com.Studio.Game");
+        roots.prepare(Arrays.asList(new SaveRule("Android/data/com.Studio.Game/files/Saves", "*.sav", false)));
+
+        assertEquals(new File(shared, "Android/data/com.Studio.Game/files/Saves/new.sav"), roots.resolve("Android/data/com.Studio.Game/files/Saves/new.sav"));
     }
 }

@@ -250,6 +250,8 @@ final class SaveSync {
             File other = roots.alternate(download.rel);
             if (other != null) {
                 if (other.getParentFile() != null) other.getParentFile().mkdirs();
+                // What is in the second place is a save of the game too (it may be the one it really writes): it is put aside before the cloud's replaces it.
+                if (other.exists()) moveToBackup(other, download.rel + ".other-place");
                 try (InputStream in = new java.io.FileInputStream(target); OutputStream out = new FileOutputStream(other)) {
                     copy(in, out);
                 }
@@ -260,7 +262,7 @@ final class SaveSync {
             File file = roots.resolve(rel);
             if (file.exists()) moveToBackup(file, rel);
             File other = roots.alternate(rel);
-            if (other != null && other.exists() && !other.delete()) log.info("could not remove the second copy of " + rel);
+            if (other != null && other.exists()) moveToBackup(other, rel + ".other-place");
         }
         link.acknowledge(scanner.scan(rules));
         log.info("downloaded " + plan.downloads.size() + " file(s), removed " + plan.deleteLocal.size());

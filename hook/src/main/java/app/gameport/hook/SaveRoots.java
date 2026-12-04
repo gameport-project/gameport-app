@@ -55,16 +55,35 @@ final class SaveRoots {
     /** Decides, for each rule folder, where it is. Called before the folders are read, and again each pass so a change is seen. */
     synchronized void prepare(List<SaveRule> rules) {
         chosen.clear();
-        for (SaveRule rule : rules) if (rule.localDir.startsWith(INTERNAL)) chosen.put(rule.localDir, choose(rule.localDir));
+        for (SaveRule rule : rules) {
+            String place = inPrivateForm(rule.localDir);
+            if (place != null) chosen.put(rule.localDir, choose(place, rule.localDir.startsWith(INTERNAL) ? null : rule.pattern));
+        }
+    }
+
+    /**
+     * The path in the form of the private data (`@internal/<package>/...`) for a rule path that is about this package's own folder, whether Steam wrote it as the private data or as the
+     * shared one (`Android/data/<package>/...`): the folder is `<package>/files/...` in the two places, and a game may keep its saves in either whatever Steam says (Red Matter 2 writes
+     * them in its private data under a rule that names the shared storage). Null for a path that is neither.
+     */
+    private String inPrivateForm(String rel) {
+        if (rel.startsWith(INTERNAL)) return rel;
+        if (packageName == null) return null;
+        String prefix = "Android/data/" + packageName;
+        if (rel.equalsIgnoreCase(prefix) || (rel.length() > prefix.length() && rel.regionMatches(true, 0, prefix + "/", 0, prefix.length() + 1))) {
+            return INTERNAL + packageName + rel.substring(prefix.length());
+        }
+        return null;
     }
 
     synchronized File resolve(String rel) {
-        if (!rel.startsWith(INTERNAL)) return new File(shared, rel);
+        String place = inPrivateForm(rel);
+        if (place == null) return new File(shared, rel);
         String best = null;
         for (String dir : chosen.keySet()) {
             if ((rel.equals(dir) || rel.startsWith(dir + "/")) && (best == null || dir.length() > best.length())) best = dir;
         }
-        if (best == null) return choose(rel);
+        if (best == null) return choose(place);
         File base = chosen.get(best);
         return rel.equals(best) ? base : new File(base, rel.substring(best.length() + 1));
     }
@@ -74,19 +93,21 @@ final class SaveRoots {
      * Null for a path that is not in doubt (not marked, or the place is known).
      */
     synchronized File alternate(String rel) {
-        if (!rel.startsWith(INTERNAL) || packageName == null || knownPlace() != null) return null;
+        String place = inPrivateForm(rel);
+        if (place == null || packageName == null || knownPlace() != null) return null;
         File chosenFile = resolve(rel);
-        File inPrivate = locate(rel, true);
-        File inShared = locate(rel, false);
+        File inPrivate = locate(place, true);
+        File inShared = locate(place, false);
         if (inPrivate == null || inShared == null) return null;
         return chosenFile.equals(inShared) ? inPrivate : inShared;
     }
 
     /** The other place a file of [rel] could be, whether or not it is known where the game keeps its saves; null for a path that is not in doubt. */
     synchronized File counterpart(String rel) {
-        if (!rel.startsWith(INTERNAL) || packageName == null) return null;
-        File inPrivate = locate(rel, true);
-        File inShared = locate(rel, false);
+        String place = inPrivateForm(rel);
+        if (place == null || packageName == null) return null;
+        File inPrivate = locate(place, true);
+        File inShared = locate(place, false);
         if (inPrivate == null || inShared == null) return null;
         return resolve(rel).equals(inShared) ? inPrivate : inShared;
     }
@@ -98,9 +119,10 @@ final class SaveRoots {
     synchronized String observe(List<SaveRule> rules, long since) {
         if (packageName == null || placeFile == null) return null;
         for (SaveRule rule : rules) {
-            if (!rule.localDir.startsWith(INTERNAL)) continue;
-            File inPrivate = locate(rule.localDir, true);
-            File inShared = locate(rule.localDir, false);
+            String form = inPrivateForm(rule.localDir);
+            if (form == null) continue;
+            File inPrivate = locate(form, true);
+            File inShared = locate(form, false);
             if (inPrivate == null || inShared == null) continue;
             boolean privateChanged = changedSince(inPrivate, since);
             boolean sharedChanged = changedSince(inShared, since);
@@ -134,13 +156,21 @@ final class SaveRoots {
     }
 
     private File choose(String rel) {
+        return choose(rel, null);
+    }
+
+    /**
+     * [pattern], when given, is what the rule looks for: a folder only counts as holding saves if a file of that pattern is in it. A rule that names the game's shared folder uses it, so
+     * that unrelated files in the private data (caches, preferences) do not take the rule there. Rules that name the private data keep counting any file, as before.
+     */
+    private File choose(String rel, String pattern) {
         File inPrivate = locate(rel, true);
         File inShared = locate(rel, false);
         if (inPrivate == null || inShared == null) return new File(internal, rel.substring(INTERNAL.length()));
         String place = knownPlace();
         if (PRIVATE.equals(place)) return inPrivate;
         if (SHARED.equals(place)) return inShared;
-        return holdsFiles(inPrivate) && !holdsFiles(inShared) ? inPrivate : inShared;
+        return holdsFiles(inPrivate, pattern) && !holdsFiles(inShared, pattern) ? inPrivate : inShared;
     }
 
     /** The folder or file of [rel] in the private data ([inPrivate]) or in the shared storage; null when [rel] is not about this package. */
@@ -155,10 +185,12 @@ final class SaveRoots {
         return below.isEmpty() ? base : new File(base, below);
     }
 
-    private static boolean holdsFiles(File dir) {
+    private static boolean holdsFiles(File dir, String pattern) {
         File[] children = dir.listFiles();
         if (children == null) return false;
-        for (File child : children) if (child.isFile() || holdsFiles(child)) return true;
+        for (File child : children) {
+            if (child.isFile() ? (pattern == null || Glob.matches(pattern, child.getName())) : holdsFiles(child, pattern)) return true;
+        }
         return false;
     }
 

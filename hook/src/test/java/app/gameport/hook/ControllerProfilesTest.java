@@ -87,4 +87,11 @@ public class ControllerProfilesTest {
         assertEquals("frame", ControllerProfiles.normalizePresent("frame"));
         assertEquals("touch", ControllerProfiles.normalizePresent(" touch "));
     }
+
+    @Test public void theControlsOfTheSteamFrameTableAreReadWhateverTheTableInUse() {
+        ControllerProfiles.Report r = ControllerProfiles.parse(Arrays.asList(
+                "used=touch", "table=/interaction_profiles/oculus/touch_controller", "control=left:x", "frame=left:dpad_up", "frame=right:a", "frame=left:dpad_up", "frame=up:x", "frame=left:A"));
+        assertEquals(Arrays.asList("left:x"), r.controls);
+        assertEquals(Arrays.asList("left:dpad_up", "right:a"), r.frameControls);
+    }
 }

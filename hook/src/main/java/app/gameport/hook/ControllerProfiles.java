@@ -22,7 +22,14 @@ final class ControllerProfiles {
         String table;
         /** The controls ({@code left:x}) that table binds, distinct, at most {@link #MAX_CONTROLS}. */
         final List<String> controls = new ArrayList<>();
+        /** The controls ({@code left:x}) of the game's Steam Frame table, whichever table is in use, at most {@link #MAX_FRAME_CONTROLS}. */
+        final List<String> frameControls = new ArrayList<>();
+        /** The controls of the game's Quest table, and of the table of the device's own controllers, whichever table is in use. */
+        final List<String> touchControls = new ArrayList<>();
+        final List<String> nativeControls = new ArrayList<>();
     }
+
+    static final int MAX_FRAME_CONTROLS = 60;
 
     static final int MAX_CONTROLS = 40;
 
@@ -58,7 +65,18 @@ final class ControllerProfiles {
             report.table = tablePath(line.substring("table=".length()));
         } else if (line.startsWith("control=")) {
             addControl(report, line.substring("control=".length()));
+        } else if (line.startsWith("frame=")) {
+            String control = controlKey(line.substring("frame=".length()));
+            if (control != null && report.frameControls.size() < MAX_FRAME_CONTROLS && !report.frameControls.contains(control)) report.frameControls.add(control);
+        } else if (line.startsWith("touch=")) {
+            addTo(report.touchControls, controlKey(line.substring("touch=".length())));
+        } else if (line.startsWith("native=")) {
+            addTo(report.nativeControls, controlKey(line.substring("native=".length())));
         }
+    }
+
+    private static void addTo(List<String> list, String control) {
+        if (control != null && list.size() < MAX_FRAME_CONTROLS && !list.contains(control)) list.add(control);
     }
 
     private static void addControl(Report report, String value) {

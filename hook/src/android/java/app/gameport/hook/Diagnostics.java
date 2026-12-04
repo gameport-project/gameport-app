@@ -133,6 +133,48 @@ final class Diagnostics {
         return t.toString();
     }
 
+    /**
+     * Where the game keeps files that look like saves, in its private data and in the shared storage, whatever the rules of Steam say: every file under both folders of the game whose
+     * path says "save" or ends in ".sav", with its size and date, at most 200 lines. Written beside the other files of GamePort (`saves_where.txt`) so that a game whose rule names a place
+     * it does not write to can be told apart from one that writes nothing.
+     */
+    static String savesWhere(android.content.Context context) {
+        StringBuilder t = new StringBuilder();
+        File dataDir = context.getDataDir();
+        File external = context.getExternalFilesDir(null);
+        t.append("written ").append(new java.util.Date()).append('\n');
+        t.append("private: ").append(dataDir).append('\n');
+        int[] counter = {0, 0};
+        collectSaves(t, dataDir, "", counter);
+        if (external != null) {
+            t.append("shared: ").append(external).append('\n');
+            collectSaves(t, external, "", counter);
+        }
+        if (counter[0] == 0) t.append("(no file that looks like a save)\n");
+        return t.toString();
+    }
+
+    private static void collectSaves(StringBuilder t, File folder, String path, int[] counter) {
+        File[] files = folder.listFiles();
+        // counter[0] counts the lines written, counter[1] the files looked at: a big folder is not walked whole.
+        if (files == null || counter[0] >= 200 || counter[1] >= 20_000) return;
+        Arrays.sort(files);
+        for (File file : files) {
+            if (counter[1]++ >= 20_000) return;
+            String rel = path.isEmpty() ? file.getName() : path + "/" + file.getName();
+            if (path.isEmpty() && (file.getName().equals("cache") || file.getName().equals("code_cache"))) continue;
+            if (file.isDirectory()) {
+                collectSaves(t, file, rel, counter);
+            } else {
+                String lower = rel.toLowerCase(java.util.Locale.ROOT);
+                if (lower.contains("save") || lower.endsWith(".sav")) {
+                    if (counter[0]++ >= 200) return;
+                    t.append("  ").append(rel).append("  ").append(file.length()).append(" bytes  ").append(new java.util.Date(file.lastModified())).append('\n');
+                }
+            }
+        }
+    }
+
     /** Each file under [folder] with its size and whether the game can read it, and each subfolder with its own entries (two levels). */
     private static void appendFiles(StringBuilder t, File folder, String indent, int depth) {
         File[] files = folder.listFiles();
