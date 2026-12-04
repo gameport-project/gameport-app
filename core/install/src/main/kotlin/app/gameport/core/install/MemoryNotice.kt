@@ -19,6 +19,7 @@ import javax.inject.Singleton
 @Singleton
 class MemoryNotice @Inject constructor(
     @ApplicationContext private val context: Context,
+    private val notifications: GamePortNotifications,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val waiting = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, Long>>()
@@ -65,7 +66,8 @@ class MemoryNotice @Inject constructor(
         else context.getString(R.string.memory_nothing_to_free)
         manager.notify(NOTIFICATION_ID, build(CHANNEL_ID, text))
         scope.launch {
-            repeat(REPEATS) {
+            // Posted again only where the system draws an alert for a second or two (see VrPlatform.repostsAlerts): elsewhere it would remove the notification and put it back.
+            repeat(if (notifications.repostsAlerts) REPEATS else 0) {
                 delay(REPEAT_EVERY_MS)
                 manager.notify(NOTIFICATION_ID, build(QUIET_CHANNEL_ID, text))
             }
@@ -79,8 +81,7 @@ class MemoryNotice @Inject constructor(
         // Like the achievements, which are drawn over a game: a headset reads the category and the priority of the notification itself to decide
         // whether it is an alert. A status line is put in the list without a word. Touching it opens GamePort.
         val launch = context.packageManager.getLaunchIntentForPackage(context.packageName)
-        val builder = Notification.Builder(context, channel)
-            .setSmallIcon(android.R.drawable.ic_dialog_info)
+        val builder = notifications.builder(channel, R.drawable.ic_notification_gameport, headsUp = channel == CHANNEL_ID)
             .setCategory(Notification.CATEGORY_MESSAGE)
             .setPriority(Notification.PRIORITY_MAX)
             .setContentTitle(context.getString(R.string.install_notification_title))

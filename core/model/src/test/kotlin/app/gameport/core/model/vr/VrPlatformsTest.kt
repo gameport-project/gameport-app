@@ -62,4 +62,21 @@ class VrPlatformsTest {
         listOf("2.9.0", "2.1", "1.99", "", "abc", null).forEach { assertFalse(it.toString(), MetaQuestPlatform.storeDisguise(it)) }
         assertFalse(OpenXrPlatform.storeDisguise("9.9"))
     }
+
+    @Test
+    fun `only a pico draws the small notification icon as it is`() {
+        assertTrue(PicoPlatform.drawsSmallNotificationIconAsGiven)
+        assertFalse(MetaQuestPlatform.drawsSmallNotificationIconAsGiven)
+        assertFalse(OpenXrPlatform.drawsSmallNotificationIconAsGiven)
+    }
+
+    @Test
+    fun `a pico neither groups notifications nor posts an alert again`() {
+        assertFalse(PicoPlatform.groupsNotifications)
+        assertFalse(PicoPlatform.repostsAlerts)
+        assertTrue(MetaQuestPlatform.groupsNotifications)
+        assertTrue(MetaQuestPlatform.repostsAlerts)
+        assertTrue(OpenXrPlatform.groupsNotifications)
+        assertTrue(OpenXrPlatform.repostsAlerts)
+    }
 }

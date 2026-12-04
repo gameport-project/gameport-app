@@ -29,6 +29,7 @@ class AndroidAlertChecker @Inject constructor(
     private val library: SteamLibraryRepository,
     private val wishlist: WishlistRepository,
     private val store: AndroidAlertStore,
+    private val notifications: app.gameport.core.install.GamePortNotifications,
 ) {
     private val lock = Mutex()
     internal var now: () -> Long = System::currentTimeMillis
@@ -61,8 +62,7 @@ class AndroidAlertChecker @Inject constructor(
         )
         val text = if (count == 1 && names.size == 1) context.getString(R.string.alert_text_one, names[0]) else context.getString(R.string.alert_text_many, count)
         val open = context.packageManager.getLaunchIntentForPackage(context.packageName)
-        val notification = android.app.Notification.Builder(context, CHANNEL)
-            .setSmallIcon(R.drawable.ic_alert_bell)
+        val notification = notifications.builder(CHANNEL, R.drawable.ic_alert_bell, headsUp = true)
             .setContentTitle(context.getString(R.string.alert_title))
             .setContentText(text)
             .setAutoCancel(true)

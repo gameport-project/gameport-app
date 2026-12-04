@@ -59,6 +59,21 @@ interface VrPlatform {
 
     /** The system properties those apps (or a tool such as adb) set to change the graphics of a game: one that holds a value says something is setting them. */
     val optimizerProperties: List<String> get() = emptyList()
+
+    /**
+     * True when this system draws the small icon of a notification as it is, in colour, and never the large picture. Android keeps only the shape of a small icon, so a picture given as one
+     * would be a grey shape elsewhere: only a system that says so gets the picture of an achievement there.
+     */
+    val drawsSmallNotificationIconAsGiven: Boolean get() = false
+
+    /** True when this system gathers the notifications of a group under one line (Android's own notification shade does). False when its notification centre lists each one and shows the group's summary as one more line. */
+    val groupsNotifications: Boolean get() = true
+
+    /**
+     * True when an alert has to be posted again, silently, a few times for the headset to draw it again (the Quest draws it for a second or two). False when the system keeps its pop-up as long as it
+     * decides, and posting again would only remove the notification and put it back.
+     */
+    val repostsAlerts: Boolean get() = true
 }
 
 /** Vendor-neutral baseline: any device that reports head tracking or the OpenXR system API. */
@@ -125,6 +140,13 @@ object PicoPlatform : VrPlatform {
      * offers the store). A game sold on the Pico Store and re-signed by GamePort is one of them.
      */
     override val refusesReSignedGames = true
+
+    /** Read in the system's own code (the pop-up and the notification centre of a Pico 4 Ultra): they show the title, the text and the small icon, and no large picture. */
+    override val drawsSmallNotificationIconAsGiven = true
+
+    /** Seen in the notification centre of a Pico 4 Ultra: the group is not folded, its summary is a line of its own, and a notification posted again is removed and put back. */
+    override val groupsNotifications = false
+    override val repostsAlerts = false
 }
 
 object VrPlatforms {
