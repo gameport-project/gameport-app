@@ -21,6 +21,7 @@ enum class HelpIssueCase(val tone: IssueTone) {
     EXPANSION_UNCHECKED(IssueTone.INFO),
     EXPANSION_MISSING(IssueTone.ATTENTION),
     SAVES_APART(IssueTone.INFO),
+    NO_LONGER_ON_STEAM(IssueTone.ATTENTION),
     ;
 
     companion object {
@@ -38,6 +39,7 @@ enum class HelpIssueCase(val tone: IssueTone) {
             is GameIssue.ExpansionMissing -> EXPANSION_MISSING
             is GameIssue.SaveSyncFailed -> SAVE_SYNC_FAILED
             GameIssue.SavesApart -> SAVES_APART
+            is GameIssue.NoLongerOnSteam -> NO_LONGER_ON_STEAM
         }
     }
 }

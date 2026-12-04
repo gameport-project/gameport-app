@@ -55,6 +55,10 @@ internal fun issueNotes(
         GameIssue.UpdateAvailable, GameIssue.PatchOutdated, is GameIssue.ProblemSuspected -> null
         // A game this device refused to start has a card of its own on the page, with the way out: the bell does not repeat it.
         GameIssue.RefusedByDevice -> null
+        is GameIssue.NoLongerOnSteam -> NoteItem(
+            stringResource(if (issue.ticketRefused) R.string.issue_no_longer_on_steam_refused else R.string.issue_no_longer_on_steam),
+            if (issue.ticketRefused) NoteColors.Orange else NoteColors.Info, if (issue.ticketRefused) NoteColors.OrangeText else NoteColors.InfoText,
+        )
         GameIssue.ReinstallMayHelp -> NoteItem(
             stringResource(R.string.issue_reinstall_may_help), NoteColors.Question, NoteColors.InfoText,
             action = stringResource(R.string.issue_reinstall_not_working), onClick = onAskReinstall, actionEnabled = !busy,

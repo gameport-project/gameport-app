@@ -33,6 +33,8 @@ class GameIssuesRepository @Inject constructor(
     private val reports: ReportStore,
     private val reinstallNotice: app.gameport.core.settings.ReinstallNoticeStore,
     private val events: app.gameport.core.install.GameEventLog,
+    private val catalog: AndroidCatalogRepository,
+    private val ticketDenials: TicketDenials,
 ) {
     private val debuggable = context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0
 
@@ -59,8 +61,8 @@ class GameIssuesRepository @Inject constructor(
                 if (device.isHeadset && mapping.both && mapping.silent) mapping.useFrame else null,
             )
         },
-        combine(reports.suspected, installer.expansionMayBeMissing, installer.expansionMissing, reinstallNotice.answered) { suspected, unchecked, missing, answered ->
-            Others(suspected, unchecked, missing, answered)
+        combine(reports.suspected, installer.expansionMayBeMissing, installer.expansionMissing, reinstallNotice.answered, ticketDenials.denied) { suspected, unchecked, missing, answered, denied ->
+            Others(suspected, unchecked, missing, answered, denied)
         },
     ) { patchOutdated, conflicts, statuses, (updateAvailable, mappingNoticeSource, silent), others ->
         // The controller notice is informative: it is listed on the game's page but never lights the cover badge.
@@ -70,7 +72,15 @@ class GameIssuesRepository @Inject constructor(
                 silent?.let { GameIssue.ControllerSilent(activated = it) },
                 GameIssue.ExpansionMayBeMissing.takeIf { appId in others.unchecked },
                 others.missing[appId]?.let { GameIssue.ExpansionMissing(it) } ?: GameIssue.ExpansionMissing(1).takeIf { appId in simulatedMissing() },
+                noLongerOnSteam(appId, appId in others.denied),
             )
+    }
+
+    /** Said when the catalog saw the game leave the store, or Steam refused its ownership ticket; nothing when neither is known. */
+    private fun noLongerOnSteam(appId: Int, ticketRefused: Boolean): GameIssue? {
+        if (installed.all()[appId] == null) return null
+        val listingGone = catalog.isDelisted(appId)
+        return GameIssue.NoLongerOnSteam(listingGone, ticketRefused).takeIf { listingGone || ticketRefused }
     }
 
     /** Ids of the installed games with at least one issue that needs attention. A newer version is good news and is not one. */
@@ -79,10 +89,11 @@ class GameIssuesRepository @Inject constructor(
         coordinator.conflicts,
         syncStatus.statuses,
         combine(recheck, updates.updates) { _, list -> list.map { it.appId }.toSet() },
-        reports.suspected,
-    ) { outdated, conflicts, statuses, updatable, suspected ->
+        combine(reports.suspected, ticketDenials.denied) { suspected, denied -> suspected to denied },
+    ) { outdated, conflicts, statuses, updatable, (suspected, denied) ->
         installed.all().keys.filter { appId ->
-            issuesFor(appId, appId in outdated, conflicts.keys, statuses, updateAvailable = false, suspected = suspected).any { it.needsAttention }
+            issuesFor(appId, appId in outdated, conflicts.keys, statuses, updateAvailable = false, suspected = suspected).any { it.needsAttention } ||
+                noLongerOnSteam(appId, appId in denied)?.needsAttention == true
         }.toSet()
     }
 
@@ -163,6 +174,7 @@ private class Others(
     val unchecked: Set<Int>,
     val missing: Map<Int, Int>,
     val answered: Set<Int>,
+    val denied: Set<Int>,
 )
 
 /** How long after a launch from GamePort a game that does start is given to answer through its hook (it runs as its process starts, so a couple of seconds), before a run that said nothing is taken for a refusal. */

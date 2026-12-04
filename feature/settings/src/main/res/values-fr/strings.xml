@@ -294,4 +294,5 @@
     <string name="help_features_text">Les pages Performance et manettes, montrées à nouveau avec une image et quelques lignes.</string>
     <string name="help_features_perf">Performance</string>
     <string name="help_features_pad">Manettes</string>
+    <string name="help_notice_no_longer_on_steam">Steam ne propose plus ce jeu au compte : il a été retiré de la boutique, ou le compte n\'en a jamais eu la licence. Il reste installé, mais il ne peut pas se connecter avec Steam, donc ses services en ligne peuvent ne pas fonctionner.</string>
 </resources>

@@ -21,6 +21,8 @@ data class AndroidApp(
     /** `ready`: a build is published; `unreleased`: an Android depot exists but nothing can be installed yet. */
     val android: String = "unreleased",
     val installable: Boolean = false,
+    /** The day the catalog first saw Steam no longer list the app (it is then not installable), or null while it is listed. */
+    val delisted: String? = null,
     /** The day the catalog first saw the build installable, or null when that was before it kept track. */
     val androidSince: String? = null,
     val runtime: String? = null,

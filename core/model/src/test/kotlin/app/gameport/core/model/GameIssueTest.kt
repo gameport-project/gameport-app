@@ -30,4 +30,11 @@ class GameIssueTest {
     fun `reinstall is a question in the help legend`() {
         assertTrue(HelpIssueCase.of(GameIssue.ReinstallMayHelp).tone == IssueTone.QUESTION)
     }
+
+    @Test
+    fun `a game taken off the store only informs, and lights the mark once Steam refused its ticket`() {
+        assertFalse(GameIssue.NoLongerOnSteam(listingGone = true, ticketRefused = false).needsAttention)
+        assertTrue(GameIssue.NoLongerOnSteam(listingGone = true, ticketRefused = true).needsAttention)
+        assertTrue(GameIssue.NoLongerOnSteam(listingGone = false, ticketRefused = true).needsAttention)
+    }
 }

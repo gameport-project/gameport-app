@@ -254,6 +254,7 @@ private fun noticeText(case: HelpIssueCase): Int = when (case) {
     HelpIssueCase.EXPANSION_UNCHECKED -> R.string.help_notice_expansion
     HelpIssueCase.EXPANSION_MISSING -> R.string.help_notice_expansion_missing
     HelpIssueCase.SAVES_APART -> R.string.help_notice_saves_apart
+    HelpIssueCase.NO_LONGER_ON_STEAM -> R.string.help_notice_no_longer_on_steam
 }
 
 /**

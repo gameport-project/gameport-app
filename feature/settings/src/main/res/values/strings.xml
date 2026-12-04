@@ -294,4 +294,5 @@
     <string name="help_features_text">The Performance and the controller pages, shown again with a picture and a few lines.</string>
     <string name="help_features_perf">Performance</string>
     <string name="help_features_pad">Controllers</string>
+    <string name="help_notice_no_longer_on_steam">Steam no longer serves this game to the account: it was taken off the store, or the account never held a license of it. It stays installed, but it cannot sign in with Steam, so its online services may not work.</string>
 </resources>

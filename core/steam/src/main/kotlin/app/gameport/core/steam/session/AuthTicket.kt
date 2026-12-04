@@ -151,6 +151,18 @@ internal class ActiveTickets(private val limit: Int = LIMIT) {
 }
 
 /**
+ * Steam would not give the ownership ticket of [appId]: [result] says why (`AccessDenied` when the account holds no license of the app: a demo or a game taken off the store, for one). It is
+ * still an [IllegalStateException] for whoever only wants to know that no ticket was made.
+ */
+class OwnershipTicketDeniedException(val appId: Int, result: EResult?) : IllegalStateException("Steam gave no ownership ticket for $appId ($result)") {
+    /** What Steam answered, in words. */
+    val resultName: String = result?.toString() ?: "no answer"
+
+    /** True when Steam answered that the account has no right to the app. */
+    val accessDenied: Boolean = result == EResult.AccessDenied
+}
+
+/**
  * Builds the ticket a game hands to its own servers to prove who is playing, the same one the
  * Steam client returns from `GetAuthSessionTicket`: the game connect token, a fixed-size session
  * header, and the app ownership ticket Steam signs. Every part is prefixed with its length, in
@@ -170,7 +182,7 @@ internal object AuthTicket {
      */
     suspend fun build(session: SteamSession, appId: Int, identity: String? = null): ByteArray = withContext(Dispatchers.IO) {
         val ownership = session.apps.getAppOwnershipTicket(appId).await()
-        check(ownership.result == EResult.OK && ownership.ticket.isNotEmpty()) { "Steam gave no ownership ticket for $appId (${ownership.result})" }
+        if (!(ownership.result == EResult.OK && ownership.ticket.isNotEmpty())) throw OwnershipTicketDeniedException(appId, ownership.result)
         val token = checkNotNull(session.connectTokens.take(TOKEN_WAIT_MS)) { "Steam sent no game connect token" }
         val ticket = assemble(
             token = token,

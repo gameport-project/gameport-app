@@ -24,6 +24,12 @@ sealed interface GameIssue {
     /** The game asks for access to shared storage and does not have it; on a headset it may keep closing. */
     data object StoragePermissionMissing : GameIssue
 
+    /**
+     * Steam no longer serves this game to the account: the catalog saw it taken off the store ([listingGone]), or Steam refused the ownership ticket for lack of a license. The game stays
+     * installed, but it cannot sign in with Steam, so its online services may not work and it may wait on a loading screen. A notice when only the store says so, a problem once a ticket was refused.
+     */
+    data class NoLongerOnSteam(val listingGone: Boolean, val ticketRefused: Boolean) : GameIssue
+
     /** The saves on the headset and in Steam Cloud differ and the player has not chosen yet. */
     data object SaveConflict : GameIssue
 
@@ -62,4 +68,4 @@ sealed interface GameIssue {
  */
 val GameIssue.needsAttention: Boolean
     get() = this !is GameIssue.ControllerMappingAvailable && this !is GameIssue.ControllerSilent && this !is GameIssue.UpdateAvailable &&
-        this !is GameIssue.ReinstallMayHelp && this !is GameIssue.ExpansionMayBeMissing && this !is GameIssue.SavesApart
+        this !is GameIssue.ReinstallMayHelp && !(this is GameIssue.NoLongerOnSteam && !ticketRefused) && this !is GameIssue.ExpansionMayBeMissing && this !is GameIssue.SavesApart

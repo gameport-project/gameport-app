@@ -55,6 +55,15 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.TimeUnit
 
+/**
+ * How long the account stays declared in a game after its last ticket when the player turned off the counting of the time on Steam: just what a service needs to check a ticket made a
+ * moment ago. Steam adds to the account's time all the while the account is declared in the game, so a ticket is not allowed to keep it there for the usual 3 minutes.
+ */
+const val PLAYING_TICKET_ONLY_MS = 30_000L
+
+/** How long the account stays declared in the game after a ticket: the usual time when the player lets the time count on Steam, [PLAYING_TICKET_ONLY_MS] when they turned that off. */
+fun ticketTailMs(countsPlaytimeOnSteam: Boolean): Long = if (countsPlaytimeOnSteam) SteamSession.DEFAULT_TICKET_TAIL_MS else PLAYING_TICKET_ONLY_MS
+
 /** Identity of a signed-in Steam session. */
 data class SessionIdentity(val steamId: Long, val displayName: String)
 
@@ -191,9 +200,10 @@ class SteamSession(private val cellId: Int = 0, private val onAccountRegion: (cu
     /**
      * Steam only honours a session ticket while the account is in the game it is for, so the account
      * is marked as playing [appId] before a ticket is made. When nothing holds the game (see
-     * [holdPlaying]), it is released [PLAYING_TIMEOUT_MS] after the last ticket.
+     * [holdPlaying]), it is released [tailMs] after the last ticket: [PLAYING_TIMEOUT_MS] (3 minutes, which covers a service that checks the ticket a little later) when the player lets
+     * the time count on Steam, and only [PLAYING_TICKET_ONLY_MS] when they turned that off, since Steam adds to the account's time all the while it is declared in the game.
      */
-    private suspend fun markPlaying(appId: Int) {
+    private suspend fun markPlaying(appId: Int, tailMs: Long = DEFAULT_TICKET_TAIL_MS) {
         if (playingApp != appId) {
             sendPlaying(appId)
             // Let Steam register the state before a ticket depends on it.
@@ -202,14 +212,14 @@ class SteamSession(private val cellId: Int = 0, private val onAccountRegion: (cu
         if (sessionApp == appId) return
         playingJob?.cancel()
         playingJob = scope.launch {
-            kotlinx.coroutines.delay(PLAYING_TIMEOUT_MS)
+            kotlinx.coroutines.delay(tailMs)
             if (sessionApp == 0) sendPlaying(0)
         }
     }
 
     /** A session ticket for [appId] that its servers can verify against Steam; see [AuthTicket]. Each one is good for a single use. With an [identity], the ticket is the one for a web service of that name. */
-    suspend fun authSessionTicket(appId: Int, identity: String? = null): ByteArray {
-        markPlaying(appId)
+    suspend fun authSessionTicket(appId: Int, identity: String? = null, tailMs: Long = DEFAULT_TICKET_TAIL_MS): ByteArray {
+        markPlaying(appId, tailMs)
         // Steam refuses a second playing session: the ticket would not be honoured, and it is for the player to say what to do.
         playingElsewhere.value?.takeIf { !it.kicked }?.let { throw PlayingBlockedException(it) }
         return AuthTicket.build(this, appId, identity)
@@ -223,8 +233,8 @@ class SteamSession(private val cellId: Int = 0, private val onAccountRegion: (cu
      * Returns the ticket as the game's Steam library hands it out (`GetEncryptedAppTicket`): the serialized message Steam answered with. Throws [EncryptedTicketRefusedException] when Steam
      * answers something else than success (an app whose publisher set up no key, an account that does not own it), and [PlayingBlockedException] when another session plays, as for a session ticket.
      */
-    suspend fun encryptedAppTicket(appId: Int, userdata: ByteArray?): ByteArray {
-        markPlaying(appId)
+    suspend fun encryptedAppTicket(appId: Int, userdata: ByteArray?, tailMs: Long = DEFAULT_TICKET_TAIL_MS): ByteArray {
+        markPlaying(appId, tailMs)
         playingElsewhere.value?.takeIf { !it.kicked }?.let { throw PlayingBlockedException(it) }
         val answer = kotlinx.coroutines.withTimeout(ENCRYPTED_TICKET_WAIT_MS) {
             apps.requestEncryptedAppTicket(appId, userdata?.takeIf { it.isNotEmpty() }).await()
@@ -238,10 +248,19 @@ class SteamSession(private val cellId: Int = 0, private val onAccountRegion: (cu
      * Asks Steam whether the account may play [appId] here, for at most [waitMs]: declares it, and says what Steam answers. Null when Steam
      * says nothing against it. The playing state is released again.
      */
-    suspend fun probePlaying(appId: Int, waitMs: Long): PlayingElsewhere? {
+    suspend fun probePlaying(appId: Int, waitMs: Long, tailMs: Long = DEFAULT_TICKET_TAIL_MS): PlayingElsewhere? {
         sendPlaying(appId)
         val answer = kotlinx.coroutines.withTimeoutOrNull(waitMs) { playingElsewhere.first { it != null && !it.kicked } }
-        if (answer != null) sendPlaying(0)
+        if (answer != null) {
+            sendPlaying(0)
+        } else if (sessionApp != appId) {
+            // Nothing says against it: the game goes on, and the ticket it asked for follows. Nothing holds the game yet, so it is released [tailMs] later, as after a ticket.
+            playingJob?.cancel()
+            playingJob = scope.launch {
+                kotlinx.coroutines.delay(tailMs)
+                if (sessionApp == 0) sendPlaying(0)
+            }
+        }
         return answer
     }
 
@@ -444,20 +463,23 @@ class SteamSession(private val cellId: Int = 0, private val onAccountRegion: (cu
         if (client.isConnected) client.disconnect()
     }
 
-    private companion object {
-        const val PUMP_TIMEOUT_MS = 1_000L
-        const val PLAYING_SETTLE_MS = 700L
+    companion object {
+        /** How long the account stays declared in the game after its last ticket when the time counts on Steam: 3 minutes, which covers a service that checks the ticket a little later. */
+        const val DEFAULT_TICKET_TAIL_MS = 3 * 60 * 1_000L
+
+        private const val PUMP_TIMEOUT_MS = 1_000L
+        private const val PLAYING_SETTLE_MS = 700L
 
         /** How long Steam has to answer a request for an encrypted app ticket: the game waits for it, so it does not wait long. */
-        const val ENCRYPTED_TICKET_WAIT_MS = 8_000L
-        const val KICK_SETTLE_MS = 1_500L
-        const val REFUSAL_WINDOW_MS = 10_000L
-        const val TAKE_WAIT_MS = 3_000L
-        const val PLAYING_TIMEOUT_MS = 3 * 60 * 1_000L
-        const val MAX_PARALLEL_DOWNLOADS = 12
-        const val MAX_PARALLEL_DECOMPRESS = 3
-        const val CONNECT_TIMEOUT_MS = 30_000L
-        const val ACCOUNT_INFO_TIMEOUT_MS = 5_000L
+        private const val ENCRYPTED_TICKET_WAIT_MS = 8_000L
+        private const val KICK_SETTLE_MS = 1_500L
+        private const val REFUSAL_WINDOW_MS = 10_000L
+        private const val TAKE_WAIT_MS = 3_000L
+        private const val PLAYING_TIMEOUT_MS = DEFAULT_TICKET_TAIL_MS
+        private const val MAX_PARALLEL_DOWNLOADS = 12
+        private const val MAX_PARALLEL_DECOMPRESS = 3
+        private const val CONNECT_TIMEOUT_MS = 30_000L
+        private const val ACCOUNT_INFO_TIMEOUT_MS = 5_000L
     }
 }
 

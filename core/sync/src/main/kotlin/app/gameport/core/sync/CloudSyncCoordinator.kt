@@ -74,9 +74,11 @@ class CloudSyncCoordinator @Inject constructor(
     private val gate: app.gameport.core.install.UpdateGate,
     private val decisions: PlayDecisions,
     private val events: app.gameport.core.install.GameEventLog,
+    private val ticketDenials: TicketDenials,
     private val spaces: SaveSpaceStore,
     private val pcBackups: PcSaveBackups,
     private val packages: app.gameport.core.install.PackageGateway,
+    private val userSettings: app.gameport.core.settings.UserSettings,
 ) {
     private class Active(
         val packageName: String,
@@ -122,6 +124,12 @@ class CloudSyncCoordinator @Inject constructor(
     val conflicts: StateFlow<Map<String, PendingConflict>> = _conflicts.asStateFlow()
 
     /** Starts a sync for [packageName]: finds the session, the game's rules and the cloud files. */
+    /**
+     * How long the account stays declared in the game after a ticket, when nothing else holds it. The player turned off the counting of the time on Steam: the declaration a ticket needs
+     * is kept only as long as a service needs to check it, because Steam counts all the time the account is declared in the game, tickets included.
+     */
+    private fun ticketTailMs(): Long = app.gameport.core.steam.session.ticketTailMs(userSettings.countPlaytimeOnSteam.value)
+
     /** What a request for a ticket came to. */
     sealed interface TicketOutcome {
         class Given(val ticket: ByteArray) : TicketOutcome
@@ -149,9 +157,15 @@ class CloudSyncCoordinator @Inject constructor(
         }
         return try {
             val asked = System.currentTimeMillis()
-            TicketOutcome.Given(session.authSessionTicket(appId, identity)).also {
+            TicketOutcome.Given(session.authSessionTicket(appId, identity, tailMs = ticketTailMs())).also {
+                ticketDenials.given(appId)
                 events.note(appId, "Steam ticket given to the game (${identity?.let { "for the web service '$it'" } ?: "a session ticket"}, ${it.ticket.size} bytes, ${System.currentTimeMillis() - asked} ms)")
             }
+        } catch (denied: app.gameport.core.steam.session.OwnershipTicketDeniedException) {
+            android.util.Log.w("GPSync", "no session ticket for $packageName", denied)
+            events.note(appId, "no Steam ticket: Steam refused the ownership ticket (${denied.resultName})")
+            if (denied.accessDenied) ticketDenials.refused(appId)
+            TicketOutcome.None
         } catch (blocked: app.gameport.core.steam.session.PlayingBlockedException) {
             events.note(appId, "no Steam ticket: Steam says another device plays (app ${blocked.other.appId})")
             TicketOutcome.Blocked(blocked.other.appId)
@@ -184,7 +198,7 @@ class CloudSyncCoordinator @Inject constructor(
         val session = withTimeoutOrNull(SESSION_WAIT_MS) { sessions.current.filterNotNull().first() } ?: return null
         return try {
             val asked = System.currentTimeMillis()
-            session.encryptedAppTicket(appId, userdata).also {
+            session.encryptedAppTicket(appId, userdata, tailMs = ticketTailMs()).also {
                 events.note(appId, "Steam encrypted app ticket given to the game (${it.size} bytes, ${System.currentTimeMillis() - asked} ms)")
             }
         } catch (refused: app.gameport.core.steam.session.EncryptedTicketRefusedException) {
@@ -206,7 +220,7 @@ class CloudSyncCoordinator @Inject constructor(
     /** The connection fell as the ticket was asked for: on the next one, Steam is asked whether the account may play, and says if it may not. */
     private suspend fun retryOnNextConnection(appId: Int, lost: SteamSession): TicketOutcome {
         val next = withTimeoutOrNull(RECONNECT_WAIT_MS) { sessions.current.filterNotNull().first { it !== lost && it.isAlive } }
-        val other = next?.probePlaying(appId, PROBE_WAIT_MS)
+        val other = next?.probePlaying(appId, PROBE_WAIT_MS, ticketTailMs())
         if (other != null) {
             events.note(appId, "no Steam ticket: Steam says another device plays (app ${other.appId})")
             return TicketOutcome.Blocked(other.appId)
