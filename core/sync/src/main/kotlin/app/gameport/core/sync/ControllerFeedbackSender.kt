@@ -74,7 +74,7 @@ class HttpControllerFeedbackReader(private val debuggable: Boolean) : Controller
         try {
             connection.connectTimeout = TIMEOUT_MS
             connection.readTimeout = TIMEOUT_MS
-            if (connection.responseCode == HttpURLConnection.HTTP_OK) connection.inputStream.use { it.readNBytes(MAX_BYTES).toString(Charsets.UTF_8) } else null
+            if (connection.responseCode == HttpURLConnection.HTTP_OK) connection.inputStream.use { it.readUpTo(MAX_BYTES).toString(Charsets.UTF_8) } else null
         } catch (e: java.io.IOException) {
             null
         } finally {

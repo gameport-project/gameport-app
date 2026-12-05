@@ -502,7 +502,7 @@ class ProblemReporter @Inject constructor(
                 java.util.zip.ZipFile(apk).use { zip ->
                     zip.getEntry(EngineSettings.DATA_FILE)?.let { entry ->
                         engine = "Unity"
-                        val head = zip.getInputStream(entry).use { it.readNBytes(EngineSettings.HEAD_BYTES) }
+                        val head = zip.getInputStream(entry).use { it.readUpTo(EngineSettings.HEAD_BYTES) }
                         version = version ?: EngineSettings.unityVersion(head)
                     }
                     zip.getEntry(EngineSettings.BOOT_CONFIG)?.takeIf { it.size in 1..EngineSettings.MAX_CONFIG_BYTES }?.let { entry ->
