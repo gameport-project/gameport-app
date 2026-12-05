@@ -87,4 +87,69 @@ class LaunchOptionsTest {
         assertEquals(listOf("vrmode"), LaunchOptions.flags("vrmode"))
         assertEquals(emptyList<String>(), LaunchOptions.flags("  "))
     }
+
+    @Test
+    fun `the player's choice comes first, then the developer's list, then Steam's`() {
+        assertEquals(LaunchChoice("-windowed", LaunchSource.PLAYER), LaunchOptions.resolve(options, setOf("-windowed"), "-xr", isVr = true))
+        assertEquals(LaunchChoice("", LaunchSource.PLAYER), LaunchOptions.resolve(options, emptySet(), "-xr", isVr = true))
+        assertEquals(LaunchChoice("-xr -nolog", LaunchSource.LIST), LaunchOptions.resolve(options, null, "-xr -nolog", isVr = true))
+        assertEquals(LaunchChoice("", LaunchSource.LIST), LaunchOptions.resolve(options, null, "", isVr = true))
+        assertEquals(LaunchChoice("vrmode", LaunchSource.STEAM), LaunchOptions.resolve(options, null, null, isVr = true))
+        assertEquals(LaunchChoice("", LaunchSource.NONE), LaunchOptions.resolve(options, null, null, isVr = false))
+        assertEquals(LaunchChoice("-xr", LaunchSource.LIST), LaunchOptions.resolve(emptyList(), null, "-xr", isVr = true))
+    }
+
+    @Test
+    fun `the developer's list is not for a flat game or a device that is not a headset`() {
+        assertEquals(LaunchChoice("", LaunchSource.NONE), LaunchOptions.resolve(emptyList(), null, "-xr", isVr = false))
+        assertEquals(emptyList<String>(), LaunchOptions.effective(options, null, "-xr", isVr = false))
+        assertEquals(listOf("-windowed"), LaunchOptions.effective(options, setOf("-windowed", "-xr"), "-xr", isVr = false))
+        assertNull(LaunchOptions.applicable("-xr", isVr = false))
+        assertNull(LaunchOptions.applicable("", isVr = false))
+    }
+
+    @Test
+    fun `a flag only the developer's list names can be picked by the player`() {
+        assertEquals(listOf("-windowed", "vrmode", "-nolog"), LaunchOptions.offered(listOf(normal, vr), "vrmode -nolog").map { it.arguments })
+        assertEquals(listOf("vrmode", "-nolog"), LaunchOptions.effective(options, setOf("-nolog", "vrmode"), "-nolog", isVr = true))
+    }
+
+    @Test
+    fun `two values of the same switch are never picked together`() {
+        assertEquals("-vrmode", LaunchOptions.switchOf("-vrmode openvr"))
+        assertEquals(LaunchOptions.switchOf("-ResX=800"), LaunchOptions.switchOf("-resx=1280"))
+        assertEquals(setOf("-nolog", "-vrmode oculus"), LaunchOptions.toggled(setOf("-nolog", "-vrmode openvr"), "-vrmode oculus"))
+        assertEquals(setOf("-nolog"), LaunchOptions.toggled(setOf("-nolog", "-vrmode openvr"), "-vrmode openvr"))
+        assertEquals(setOf("-vr", "-dx11"), LaunchOptions.toggled(setOf("-vr"), "-dx11"))
+    }
+
+    @Test
+    fun `a choice kept with two values of a switch is put right, the Android one winning`() {
+        val openvr = LaunchOption("-vrmode openvr", null, vr = true)
+        val oculus = LaunchOption("-vrmode oculus", null, vr = true)
+        assertEquals(listOf("-vrmode openvr"), LaunchOptions.chosen(listOf(openvr, oculus), setOf("-vrmode oculus", "-vrmode openvr"), isVr = true))
+        assertEquals(listOf("-vrmode oculus"), LaunchOptions.chosen(listOf(openvr, oculus.copy(android = true)), setOf("-vrmode oculus", "-vrmode openvr"), isVr = true))
+        assertEquals(listOf("-vrmode openvr"), LaunchOptions.chosen(listOf(openvr.copy(android = true), oculus.copy(android = true)), null, isVr = true))
+    }
+
+    @Test
+    fun `only a run GamePort started has known arguments`() {
+        val list = LaunchChoice("-xr", LaunchSource.LIST)
+        val own = LaunchChoice("", LaunchSource.PLAYER)
+        assertNull(LaunchRecord().running(10, 1_000).inUse)
+        // Asked, not heard from yet: a game that dies before it can speak was still given them.
+        val asked = LaunchRecord().asked(list, 1_000)
+        assertEquals(list, asked.inUse)
+        val running = asked.running(10, 3_000)
+        assertEquals(list, running.inUse)
+        assertEquals(list, running.running(10, 900_000).inUse)
+        // Brought back to the screen with another choice: the process kept the arguments it started with.
+        assertEquals(list, running.asked(own, 50_000).running(10, 51_000).inUse)
+        assertEquals(own, running.asked(own, 50_000).running(11, 51_000).inUse)
+        // Started some other way, whatever GamePort asked long before.
+        assertNull(running.running(12, 900_000).inUse)
+        assertNull(asked.running(13, 1_000 + LaunchRecord.CLAIM_MS + 1).inUse)
+        assertEquals(running, running.running(0, 900_000))
+        assertEquals(running, LaunchRecord.fromJson(running.toJson()))
+    }
 }

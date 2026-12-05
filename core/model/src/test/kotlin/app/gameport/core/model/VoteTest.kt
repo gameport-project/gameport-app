@@ -35,6 +35,45 @@ class VoteTest {
     }
 
     @Test
+    fun `the arguments of the run are said when known, even empty, and left out when not known or not fit to send`() {
+        fun fields(launch: LaunchChoice?) = Json.parseToJsonElement(VoteMessage(1, Verdict.WORKS, "0.9.6", "quest", "0123456789abcdef0123456789abcdef", launch = launch).toJson()).jsonObject
+        val sent = fields(LaunchChoice("-vrmode oculus", LaunchSource.LIST)).getValue("launch").jsonObject
+        assertEquals("-vrmode oculus", sent.getValue("args").jsonPrimitive.content)
+        assertEquals("list", sent.getValue("source").jsonPrimitive.content)
+        val none = fields(LaunchChoice("", LaunchSource.NONE)).getValue("launch").jsonObject
+        assertEquals("", none.getValue("args").jsonPrimitive.content)
+        assertEquals("none", none.getValue("source").jsonPrimitive.content)
+        assertFalse(fields(null).containsKey("launch"))
+        assertFalse(fields(LaunchChoice("-cp \"x\"", LaunchSource.STEAM)).containsKey("launch"))
+        assertFalse(fields(LaunchChoice("x".repeat(121), LaunchSource.PLAYER)).containsKey("launch"))
+        assertFalse(fields(LaunchChoice("-vr", LaunchSource.NONE)).containsKey("launch"))
+    }
+
+    @Test
+    fun `the arguments are left out of an answer they would make too large for an earlier relay`() {
+        val launch = LaunchChoice("x".repeat(120), LaunchSource.PLAYER)
+        fun message(padding: Int) = VoteMessage(1, Verdict.WORKS, "0.9.6", "quest", "0123456789abcdef0123456789abcdef", model = "m".repeat(padding), launch = launch)
+        val overhead = message(1).toJson().toByteArray().size - 1
+        val fits = message(1024 - overhead).toJson()
+        assertEquals(1024, fits.toByteArray().size)
+        assertTrue("\"launch\"" in fits)
+        val over = message(1025 - overhead).toJson()
+        assertFalse("\"launch\"" in over)
+        assertTrue("\"model\"" in over)
+    }
+
+    @Test
+    fun `the arguments are kept as they were when the player answered, through what is added to the answer later`() {
+        val launch = LaunchChoice("-xr", LaunchSource.PLAYER)
+        val book = VerdictBook().answered(1, Verdict.FAILS, "0.9.6", day1, send = true, holdForReport = true, launch = launch)
+        val after = VerdictBook.fromJson(book.toJson()).reportStated(1, ReportStates.SENT, send = true).withIssues(1, setOf(Symptom.CLOSES), send = true)
+        assertEquals(launch, after.unsent().single().launch)
+        assertEquals(launch, VerdictBook().reportedProblem(2, "0.9.6", day1, send = true, launch = launch).unsent().single().launch)
+        assertEquals(launch, VerdictBook().reportedWorking(3, "0.9.6", day1, send = true, launch = launch).unsent().single().launch)
+        assertNull(VerdictBook().answered(4, Verdict.WORKS, "0.9.6", day1, send = true).unsent().single().launch)
+    }
+
+    @Test
     fun `the model and the codename are sent when the device has them, trimmed, and left out when empty or blank`() {
         val with = VoteMessage(1, Verdict.FAILS, "0.9.0", "quest", "0123456789abcdef0123456789abcdef", model = " Quest 3 ", codename = "eureka")
         val json = Json.parseToJsonElement(with.toJson()).jsonObject

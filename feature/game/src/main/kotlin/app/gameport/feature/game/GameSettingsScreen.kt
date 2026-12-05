@@ -76,6 +76,7 @@ fun GameSettingsScreen(onBack: () -> Unit, viewModel: GameSettingsViewModel = hi
     val installState by viewModel.installState.collectAsStateWithLifecycle()
     val patchRemoved by viewModel.patchRemoved.collectAsStateWithLifecycle()
     val launchOptions by viewModel.launchOptions.collectAsStateWithLifecycle()
+    val listedArguments by viewModel.listedArguments.collectAsStateWithLifecycle()
     val extraContent by viewModel.extraContent.collectAsStateWithLifecycle()
     val channels by viewModel.channels.collectAsStateWithLifecycle()
     val channelInUse by viewModel.channelInUse.collectAsStateWithLifecycle()
@@ -135,7 +136,7 @@ fun GameSettingsScreen(onBack: () -> Unit, viewModel: GameSettingsViewModel = hi
         if (installedNow && !extraContent.isEmpty) add(GameCategory.EXTRA)
         // Only when Steam has a channel other than the normal one with an Android build: otherwise there is nothing to tell.
         if (UpdateChannels.hasOthers(channels)) add(GameCategory.CHANNELS)
-        if (launchOptions.isNotEmpty()) add(GameCategory.LAUNCH)
+        if (LaunchOptions.offered(launchOptions, listedArguments).isNotEmpty()) add(GameCategory.LAUNCH)
         if (viewModel.isHeadset && isVrGame) add(GameCategory.COMFORT)
         // Only for a game that is on the device: its libraries are read from the installed files.
         if (installedNow) add(GameCategory.LIBRARIES)
@@ -222,9 +223,10 @@ fun GameSettingsScreen(onBack: () -> Unit, viewModel: GameSettingsViewModel = hi
                                 GameCategory.EXTRA -> ExtraContentSection(extraContent, viewModel::onInstallDlc, viewModel::onRemoveDlc, viewModel::onDismissDlcError)
                                 GameCategory.CHANNELS -> ChannelsSection(channels, inUse = channelInUse, onUse = { pendingChannel = it })
                                 GameCategory.LAUNCH -> LaunchArgumentsSection(
-                                    options = launchOptions,
+                                    options = LaunchOptions.offered(launchOptions, listedArguments),
+                                    listed = listedArguments != null,
                                     picked = settings.launchArguments,
-                                    effective = LaunchOptions.chosen(launchOptions, settings.launchArguments, isVrGame).toSet(),
+                                    effective = LaunchOptions.effective(launchOptions, settings.launchArguments, listedArguments, isVrGame && viewModel.isHeadset).toSet(),
                                     onPicked = viewModel::onLaunchArgumentsChanged,
                                 )
                                 GameCategory.LIBRARIES -> LibrariesSection(
@@ -329,15 +331,21 @@ private fun GameCategoryItem(entry: GameCategory, selected: Boolean, compact: Bo
     }
 }
 
-/** The arguments Steam lists for starting the game, each one picked or not. What is picked at first is what Steam marks for VR. */
+/** The arguments the game can be started with, each one picked or not. What is picked at first is what GamePort's list gives ([listed]), else what Steam marks for VR. */
 @Composable
-private fun LaunchArgumentsSection(options: List<LaunchOption>, picked: Set<String>?, effective: Set<String>, onPicked: (Set<String>?) -> Unit) {
+private fun LaunchArgumentsSection(options: List<LaunchOption>, listed: Boolean, picked: Set<String>?, effective: Set<String>, onPicked: (Set<String>?) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Text(stringResource(R.string.game_settings_launch), style = MaterialTheme.typography.headlineSmall)
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(R.string.game_settings_launch_description), color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(
-            stringResource(if (picked == null) R.string.game_settings_launch_suggested else R.string.game_settings_launch_own),
+            stringResource(
+                when {
+                    picked != null -> R.string.game_settings_launch_own
+                    listed -> R.string.game_settings_launch_listed
+                    else -> R.string.game_settings_launch_suggested
+                },
+            ),
             style = MaterialTheme.typography.titleMedium,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -351,7 +359,7 @@ private fun LaunchArgumentsSection(options: List<LaunchOption>, picked: Set<Stri
                     options.forEach { option ->
                         val on = option.arguments in effective
                         Row(
-                            Modifier.fillMaxWidth().clickable { onPicked(if (on) effective - option.arguments else effective + option.arguments) }.padding(horizontal = 16.dp, vertical = 12.dp),
+                            Modifier.fillMaxWidth().clickable { onPicked(LaunchOptions.toggled(effective, option.arguments)) }.padding(horizontal = 16.dp, vertical = 12.dp),
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -368,7 +376,7 @@ private fun LaunchArgumentsSection(options: List<LaunchOption>, picked: Set<Stri
                 GlassButton(onClick = { onPicked(null) }) {
                     Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.game_settings_launch_reset))
+                    Text(stringResource(if (listed) R.string.game_settings_launch_reset_listed else R.string.game_settings_launch_reset))
                 }
             }
         }

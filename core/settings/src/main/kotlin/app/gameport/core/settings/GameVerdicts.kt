@@ -16,7 +16,7 @@ import kotlinx.coroutines.flow.asStateFlow
  * the random number that tells two players apart to the relay without telling who they are.
  */
 @Singleton
-class GameVerdicts @Inject constructor(@ApplicationContext context: Context) {
+class GameVerdicts @Inject constructor(@ApplicationContext context: Context, private val launches: LaunchRecords) {
     private val prefs = context.getSharedPreferences("gameport_verdicts", Context.MODE_PRIVATE)
     private val _book = MutableStateFlow(VerdictBook.fromJson(prefs.getString(BOOK, null)))
     private val _share = MutableStateFlow(prefs.getBoolean(SHARE, true))
@@ -59,7 +59,7 @@ class GameVerdicts @Inject constructor(@ApplicationContext context: Context) {
 
     /** [holdForReport]: the answer waits to say what became of its report (see [VerdictBook.reportStated]), so the report goes first. */
     fun answer(appId: Int, verdict: Verdict, appVersion: String, today: String, holdForReport: Boolean = false, steadiness: app.gameport.core.model.Steadiness? = null, noControls: Boolean = false) =
-        update { it.answered(appId, verdict, appVersion, today, send = _share.value, holdForReport = holdForReport, steadiness = steadiness, noControls = noControls) }
+        update { it.answered(appId, verdict, appVersion, today, send = _share.value, holdForReport = holdForReport, steadiness = steadiness, noControls = noControls, launch = launches.inUse(appId)) }
 
     /** What became of the report of [appId], one of [app.gameport.core.model.ReportStates] or null: the answer goes, or goes again, with it. */
     fun reportStated(appId: Int, state: String?) = update { it.reportStated(appId, state, send = _share.value) }
@@ -68,10 +68,10 @@ class GameVerdicts @Inject constructor(@ApplicationContext context: Context) {
     fun releaseHolds() = update { it.releaseHolds() }
 
     /** A problem reported by hand counts as "it did not work" (see [VerdictBook.reportedProblem]). */
-    fun reportedProblem(appId: Int, appVersion: String, today: String) = update { it.reportedProblem(appId, appVersion, today, send = _share.value) }
+    fun reportedProblem(appId: Int, appVersion: String, today: String) = update { it.reportedProblem(appId, appVersion, today, send = _share.value, launch = launches.inUse(appId)) }
 
     /** A report sent by hand for a game that works: the answer "it worked" is kept, not turned into a failure (see [VerdictBook.reportedWorking]). */
-    fun reportedWorking(appId: Int, appVersion: String, today: String, noControls: Boolean = false) = update { it.reportedWorking(appId, appVersion, today, send = _share.value, noControls = noControls) }
+    fun reportedWorking(appId: Int, appVersion: String, today: String, noControls: Boolean = false) = update { it.reportedWorking(appId, appVersion, today, send = _share.value, noControls = noControls, launch = launches.inUse(appId)) }
 
     /** What the player ticked as going wrong with the answer they gave for [appId]: it goes to the relay with that answer (see [VerdictBook.withIssues]). */
     fun setIssues(appId: Int, symptoms: Set<app.gameport.core.model.Symptom>) = update { it.withIssues(appId, symptoms, send = _share.value) }

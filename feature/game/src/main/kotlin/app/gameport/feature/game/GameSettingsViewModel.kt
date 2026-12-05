@@ -7,6 +7,7 @@ import androidx.navigation.toRoute
 import app.gameport.core.device.DeviceProfile
 import app.gameport.core.install.GameInstallRepository
 import app.gameport.core.model.InstallState
+import app.gameport.core.model.LaunchOptions
 import app.gameport.core.model.GameSettings
 import app.gameport.core.model.PlayerDefaults
 import app.gameport.core.settings.GameSettingsStore
@@ -29,6 +30,7 @@ class GameSettingsViewModel @Inject constructor(
     private val installer: GameInstallRepository,
     device: DeviceProfile,
     private val launchOptionsRepository: app.gameport.core.steam.LaunchOptionsRepository,
+    gameDefaults: app.gameport.core.settings.GameDefaults,
     private val librarySender: app.gameport.core.sync.LibrarySender,
     verdicts: app.gameport.core.settings.GameVerdicts,
 ) : ViewModel() {
@@ -45,6 +47,11 @@ class GameSettingsViewModel @Inject constructor(
     /** The arguments Steam lists for starting the game. */
     val launchOptions: StateFlow<List<app.gameport.core.model.LaunchOption>> = launchOptionsRepository.observe(appId)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), launchOptionsRepository.cached(appId))
+
+    /** The arguments the developer's list gives the game, or null when it says nothing, or when the game is not a VR game on a headset. */
+    val listedArguments: StateFlow<String?> = combine(gameDefaults.lists, library.observeGame(appId)) { list, game ->
+        LaunchOptions.applicable(list.launchArgs[appId], device.isHeadset && game?.androidBuild?.isVr == true)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
 
     /** The height and seated options only mean something on a headset. */
     val isHeadset: Boolean = device.isHeadset

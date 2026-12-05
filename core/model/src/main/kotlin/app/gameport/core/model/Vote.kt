@@ -35,6 +35,9 @@ object VoteDevice {
     }
 }
 
+/** The largest answer an earlier relay takes: what is optional is left out rather than losing the answer. */
+private const val SMALLEST_RELAY_BODY = 1024
+
 /** The message sent to the relay: only these fields, never a name, a path or a serial number. See the relay's README. */
 data class VoteMessage(
     val appId: Int,
@@ -67,8 +70,15 @@ data class VoteMessage(
      * d-pad), false when it carries the plugin and they were not offered. Null for any other game: nothing is said.
      */
     val framePlugin: Boolean? = null,
+    /** The arguments the game was started with when the player answered. Null when they are not known (a run GamePort did not start): nothing is said. */
+    val launch: LaunchChoice? = null,
 ) {
-    fun toJson(): String = buildJsonObject {
+    fun toJson(): String {
+        val said = launch?.takeIf { it.sendable } ?: return write(null)
+        return write(said).takeIf { it.toByteArray().size <= SMALLEST_RELAY_BODY } ?: write(null)
+    }
+
+    private fun write(said: LaunchChoice?): String = buildJsonObject {
         put("v", 1)
         put("appId", appId)
         put("verdict", verdict.wire)
@@ -86,6 +96,7 @@ data class VoteMessage(
         report?.takeIf { it in ReportStates.ALL }?.let { put("report", it) }
         discord?.let { put("discord", DiscordName.clean(it)) }
         framePlugin?.let { put("framePlugin", it) }
+        said?.let { put("launch", buildJsonObject { put("args", it.args); put("source", it.source.wire) }) }
     }.toString()
 }
 
@@ -119,10 +130,12 @@ data class GameVerdict(
     val holding: Boolean = false,
     /** How steadily the run went, when the player agreed to send it with the answer (see [Steadiness]). */
     val steadiness: Steadiness? = null,
+    /** The arguments of the run, as they were known when the player answered (see [LaunchRecord]). */
+    val launch: LaunchChoice? = null,
 )
 
 /** An answer that has not reached the relay yet. */
-data class Answer(val appId: Int, val verdict: Verdict, val offline: Boolean, val issues: List<String> = emptyList(), val report: String? = null, val steadiness: Steadiness? = null)
+data class Answer(val appId: Int, val verdict: Verdict, val offline: Boolean, val issues: List<String> = emptyList(), val report: String? = null, val steadiness: Steadiness? = null, val launch: LaunchChoice? = null)
 
 /** The last sign of life of a game that is being played: when, and whether it was "the game left the screen". Kept on disk, so it outlives GamePort. */
 @Serializable
@@ -177,10 +190,11 @@ data class VerdictBook(
      * The player answered. [send] is false when they chose not to share: the answer stays on this device. [holdForReport] keeps the answer from going until the state of its report
      * is known ([reportStated]): the report is sent first, and the answer says what became of it. [steadiness] is what the player agreed to send about the run, if anything.
      * [noControls] is "the game works, but not the controls": the verdict stays "it worked" and the answer carries the one code [Symptom.NO_CONTROLS], which the relay keeps on that verdict.
+     * [launch] is what is known of the arguments of the run at that moment.
      */
-    fun answered(appId: Int, verdict: Verdict, appVersion: String, today: String, send: Boolean, holdForReport: Boolean = false, steadiness: Steadiness? = null, noControls: Boolean = false): VerdictBook =
+    fun answered(appId: Int, verdict: Verdict, appVersion: String, today: String, send: Boolean, holdForReport: Boolean = false, steadiness: Steadiness? = null, noControls: Boolean = false, launch: LaunchChoice? = null): VerdictBook =
         copy(
-            games = games + (appId to GameVerdict(verdict.wire, appVersion, today, sent = !send, offline = verdict == Verdict.WORKS && appId in offlineRuns, issues = if (noControls && verdict == Verdict.WORKS) listOf(Symptom.NO_CONTROLS.code) else emptyList(), holding = send && holdForReport, steadiness = steadiness?.takeIf { it.usable })),
+            games = games + (appId to GameVerdict(verdict.wire, appVersion, today, sent = !send, offline = verdict == Verdict.WORKS && appId in offlineRuns, issues = if (noControls && verdict == Verdict.WORKS) listOf(Symptom.NO_CONTROLS.code) else emptyList(), holding = send && holdForReport, steadiness = steadiness?.takeIf { it.usable }, launch = launch)),
             pending = pending - appId,
             offlineRuns = offlineRuns - appId,
         )
@@ -204,10 +218,10 @@ data class VerdictBook(
      * The player reported a problem with the game by hand: that counts as "it did not work", unless they already said so, or said it only works without the
      * network (the report then adds to that answer, it does not replace it). The answer goes to the relay with the next ones.
      */
-    fun reportedProblem(appId: Int, appVersion: String, today: String, send: Boolean): VerdictBook {
+    fun reportedProblem(appId: Int, appVersion: String, today: String, send: Boolean, launch: LaunchChoice? = null): VerdictBook {
         val known = games[appId]?.verdict
         if (known == Verdict.FAILS.wire || known == Verdict.OFFLINE_ONLY.wire) return this
-        return answered(appId, Verdict.FAILS, appVersion, today, send)
+        return answered(appId, Verdict.FAILS, appVersion, today, send, launch = launch)
     }
 
     /**
@@ -215,7 +229,7 @@ data class VerdictBook(
      * asked for, the offline mark, the state of its report): only [noControls] can be added to it, never taken away. An answer "works only offline" is kept too, not replaced by
      * "it worked". With no answer, or "it did not work", the answer becomes "it worked" (with the controls code when [noControls]).
      */
-    fun reportedWorking(appId: Int, appVersion: String, today: String, send: Boolean, noControls: Boolean = false): VerdictBook {
+    fun reportedWorking(appId: Int, appVersion: String, today: String, send: Boolean, noControls: Boolean = false, launch: LaunchChoice? = null): VerdictBook {
         val game = games[appId]
         return when (game?.verdict) {
             Verdict.WORKS.wire -> {
@@ -223,7 +237,7 @@ data class VerdictBook(
                 if (!noControls || code in game.issues) this else copy(games = games + (appId to game.copy(issues = game.issues + code, sent = !send)))
             }
             Verdict.OFFLINE_ONLY.wire -> this
-            else -> answered(appId, Verdict.WORKS, appVersion, today, send, noControls = noControls)
+            else -> answered(appId, Verdict.WORKS, appVersion, today, send, noControls = noControls, launch = launch)
         }
     }
 
@@ -245,7 +259,7 @@ data class VerdictBook(
     fun releaseHolds(): VerdictBook = if (games.values.none { it.holding }) this else copy(games = games.mapValues { (_, game) -> if (game.holding) game.copy(holding = false) else game })
 
     /** The answers the relay has not received yet, but for the ones that wait for their report. */
-    fun unsent(): List<Answer> = games.mapNotNull { (appId, game) -> if (!game.sent && !game.holding) Verdict.fromWire(game.verdict)?.let { Answer(appId, it, game.offline, game.issues, game.report, game.steadiness) } else null }
+    fun unsent(): List<Answer> = games.mapNotNull { (appId, game) -> if (!game.sent && !game.holding) Verdict.fromWire(game.verdict)?.let { Answer(appId, it, game.offline, game.issues, game.report, game.steadiness, game.launch) } else null }
 
     /** The relay received this answer, unless the player changed it meanwhile. */
     fun sent(appId: Int, verdict: Verdict): VerdictBook {

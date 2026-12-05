@@ -89,6 +89,7 @@ class GameInstallRepository @Inject constructor(
     private val shopDlc: app.gameport.core.steam.ShopDlcIds,
     private val gameSettings: app.gameport.core.settings.GameSettingsStore,
     private val gameDefaults: GameDefaults,
+    private val launchRecords: app.gameport.core.settings.LaunchRecords,
     private val reinstallNotice: app.gameport.core.settings.ReinstallNoticeStore,
     private val userSettings: app.gameport.core.settings.UserSettings,
     private val memoryNotice: MemoryNotice,
@@ -1343,6 +1344,7 @@ class GameInstallRepository @Inject constructor(
         packageName?.let(handoff::clear)
         packageName?.let { _uninstalled.tryEmit(it) }
         playHistory.forget(appId)
+        launchRecords.forget(appId)
         builds.remove(appId)
         reinstallNotice.forget(appId)
         downloadDirectory(appId).deleteRecursively()
@@ -1408,6 +1410,10 @@ class GameInstallRepository @Inject constructor(
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
 
+    /** The arguments the next start of the game gives it: the player's choice, else the developer's list, else the plain switch for VR Steam lists, on a headset. */
+    fun nextLaunch(appId: Int, isVr: Boolean?): app.gameport.core.model.LaunchChoice =
+        LaunchOptions.resolve(launchOptions.cached(appId), gameSettings.get(appId).launchArguments, gameDefaults.list.launchArgs[appId], isVr = isVr == true && packages.isHeadset)
+
     /** The intent that starts the installed game, or null when it is not installed. */
     /** [isVr] false starts a flat game as a normal window, without the immersive categories of a headset. */
     fun launchIntent(appId: Int, isVr: Boolean? = null): Intent? {
@@ -1428,15 +1434,13 @@ class GameInstallRepository @Inject constructor(
                 memoryNotice.report(packageName, freed)
             }
         }
-        // The arguments Steam lists for the game: a plain switch for VR is given on a headset unless the player left it out.
-        val options = launchOptions.cached(appId)
-        val own = gameSettings.get(appId)
         val flat = isVr == false || !packages.isHeadset
-        val arguments = LaunchOptions.chosen(options, own.launchArguments, isVr = isVr == true && packages.isHeadset)
+        val arguments = nextLaunch(appId, isVr)
         // The patched game reads this mark to know GamePort started it, so it can open GamePort again when it closes.
         return packages.launchIntent(packageName, immersive = !flat)
             ?.also { intent ->
-                LaunchOptions.unityExtra(arguments)?.let { intent.putExtra(LaunchOptions.UNITY_EXTRA, it); events.note(appId, "started with the arguments: $it") }
+                LaunchOptions.unityExtra(listOf(arguments.args))?.let { intent.putExtra(LaunchOptions.UNITY_EXTRA, it); events.note(appId, "started with the arguments: $it (${arguments.source.wire})") }
+                launchRecords.asked(appId, arguments)
             }
             ?.also { it.putExtra("app.gameport.launched", true); playHistory.markPlayed(appId); events.note(appId, "$LAUNCH_NOTE: ${it.component?.flattenToShortString() ?: it.`package`}") }
     }

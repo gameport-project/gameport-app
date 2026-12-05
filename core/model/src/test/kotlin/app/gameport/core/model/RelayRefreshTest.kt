@@ -15,7 +15,7 @@ class RelayRefreshTest {
         assertEquals(24 * hour, RelayRefresh.SUMMARY_MS)
         assertEquals(1 * hour, RelayRefresh.INCOMPATIBLE_MS)
         assertEquals(10 * 60 * 1000L, RelayRefresh.DETAILS_MS)
-        assertEquals(24 * hour, RelayRefresh.GAME_DEFAULTS_MS)
+        assertEquals(10 * 60 * 1000L, RelayRefresh.GAME_DEFAULTS_MS)
         assertEquals(20 * 1000L, RelayRefresh.DEBUG_MS)
     }
 

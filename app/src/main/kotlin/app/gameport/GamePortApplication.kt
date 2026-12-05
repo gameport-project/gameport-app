@@ -36,7 +36,7 @@ class GamePortApplication : Application() {
         reportSender.start()
         // What the players say about the games is read when GamePort starts (and when a page opens, if what is kept is old).
         compat.start()
-        // What the developer's console says about the games (the ones that declare the passthrough) is read when GamePort starts, and again at most once a day.
+        // What the developer's console says about the games (passthrough, launch arguments) is read when GamePort starts, and again when it comes back to the screen.
         gameDefaults.start()
         // The end of a game is also seen from the follow-up of the time played, for a game the system kills without it saying so.
         verdictAsker.start()
@@ -50,6 +50,7 @@ class GamePortApplication : Application() {
                 verdictAsker.checkRuns()
                 // Back in front: Steam is asked what changed in the library (new games, a game that got an Android build). At most once a minute.
                 library.refreshLibrary(manual = false)
+                gameDefaults.start()
             }
             override fun onActivityStopped(activity: android.app.Activity) {}
             override fun onActivityCreated(activity: android.app.Activity, savedInstanceState: android.os.Bundle?) = connectionKeeper.screenOpened()

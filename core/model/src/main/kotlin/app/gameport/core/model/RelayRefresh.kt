@@ -14,8 +14,8 @@ object RelayRefresh {
     /** The details of a game (the lines of its reports), asked when its window opens: a player looks at them to see what others just wrote. */
     const val DETAILS_MS = 10 * 60 * 1000L
 
-    /** What the developer set for each game. */
-    const val GAME_DEFAULTS_MS = 24 * 60 * 60 * 1000L
+    /** What the developer set for each game, asked when GamePort or the page of a game opens: it decides how a game is started. */
+    const val GAME_DEFAULTS_MS = 10 * 60 * 1000L
 
     /** A debug build asks again after seconds, so what was just sent can be seen. */
     const val DEBUG_MS = 20 * 1000L

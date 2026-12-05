@@ -144,6 +144,7 @@ class GameViewModel @Inject constructor(
     incompatibleGames: app.gameport.core.settings.IncompatibleGames,
     private val gameNotices: app.gameport.core.settings.GameNotices,
     private val launchOptions: app.gameport.core.steam.LaunchOptionsRepository,
+    gameDefaults: app.gameport.core.settings.GameDefaults,
     private val verdicts: app.gameport.core.settings.GameVerdicts,
     private val mediaRepository: app.gameport.core.sync.MediaRepository,
     @dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context,
@@ -151,6 +152,8 @@ class GameViewModel @Inject constructor(
     init {
         // The arguments Steam lists for starting the game are kept now, so the game starts with them even without a connection.
         viewModelScope.launch { launchOptions.refresh(savedStateHandle.toRoute<GameRoute>().appId) }
+        // So are the arguments the developer's list gives it.
+        gameDefaults.start()
         // The screenshots and trailers are asked again when the list of them is old; what is kept shows meanwhile.
         viewModelScope.launch { runCatching { mediaRepository.refreshIfStale() } }
         // The totals of the players are asked again when they are old; what is kept shows meanwhile.

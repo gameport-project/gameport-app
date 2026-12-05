@@ -20,9 +20,9 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /**
- * What the developer tells the app about the games from the relay's console (for now: the games that declare the headset's passthrough, see [GameDefaultsList]). The last list
- * read is kept on this device and asked again when it is old, at most once a day, and when a game is about to be patched ([FOR_A_PATCH_MS]), which is when it matters. Until
- * one was read (the very first start without a network) the list is empty, and a list that cannot be read never replaces the one in use.
+ * What the developer tells the app about the games from the relay's console (see [GameDefaultsList]). The last list read is kept on this device and asked again when it is old:
+ * when GamePort opens, when the page of a game opens and when a game is about to be patched. Until one was read (the very first start without a network) the list is empty,
+ * and a list that cannot be read never replaces the one in use.
  */
 @Singleton
 class GameDefaults @Inject constructor(@ApplicationContext private val context: Context) {
@@ -41,7 +41,7 @@ class GameDefaults @Inject constructor(@ApplicationContext private val context: 
     /** The list in use now. */
     val list: GameDefaultsList get() = _list.value
 
-    /** Reads the list when GamePort starts, if what is kept is old. */
+    /** Reads the list, without waiting for it, if what is kept is old. */
     fun start() {
         scope.launch { refreshIfStale() }
     }

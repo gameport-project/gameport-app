@@ -50,6 +50,8 @@ class ProblemReporter @Inject constructor(
     private val controllers: app.gameport.core.settings.ControllerMappingStore,
     private val syncStatus: SyncStatusStore,
     private val userSettings: app.gameport.core.settings.UserSettings,
+    private val launchRecords: app.gameport.core.settings.LaunchRecords,
+    private val launchOptions: app.gameport.core.steam.LaunchOptionsRepository,
 ) {
     /** Writes the report to the Downloads folder and returns where it is. */
     suspend fun save(game: Game, installFailure: String? = null, description: String? = null, symptoms: Set<app.gameport.core.model.Symptom> = emptySet()): SavedReport? = withContext(Dispatchers.IO) {
@@ -138,7 +140,7 @@ class ProblemReporter @Inject constructor(
             ReportDescription.of(description)?.let { entry("description.txt", clean(it)) }
             entry("report.json", clean(summary(game, packageName, installFailure, symptoms, trigger)))
             entry("device.txt", clean(deviceFacts()))
-            entry("settings.txt", clean(settingsFacts(game.appId)))
+            entry("settings.txt", clean(settingsFacts(game)))
             if (packageName != null) {
                 entry("performance.txt", clean(store.text(packageName, "performance.txt").ifBlank { "(none received: the runtime printed no such line while the hook was handing over, or the hook handed nothing over: see hook-calls.txt)" }))
                 entry("network.txt", clean(store.text(packageName, "network.txt").ifBlank { "(none received: the hook handed no traffic line over, see hook-calls.txt for when it last reached GamePort)" }))
@@ -200,6 +202,7 @@ class ProblemReporter @Inject constructor(
         val info = packageName?.let { runCatching { context.packageManager.getPackageInfo(it, 0) }.getOrNull() }
         val patchVersion = packageName?.let { packages.metaDataInt(it, "app.gameport.patch_version") }
         val originalCode = packageName?.let { packages.metaDataInt(it, "app.gameport.original_version_code") }
+        val run = launchRecords.inUse(game.appId)
         val facts = linkedMapOf<String, Any?>(
             "created" to SimpleDateFormat("yyyy-MM-dd HH:mm:ss Z", Locale.US).format(Date()),
             "gameport" to gameportVersion(),
@@ -218,6 +221,10 @@ class ProblemReporter @Inject constructor(
             "game.updatedAt" to info?.lastUpdateTime?.let(::dateTime),
             "game.installedBy" to packageName?.let(::installerOf),
             "game.patchVersion" to patchVersion,
+            // The arguments of the last run, when GamePort started it (null when not known; empty for none), where they came from, and what Steam offers.
+            "launch.args" to run?.args,
+            "launch.source" to run?.source?.wire,
+            "launch.steamOptions" to steamOptions(game.appId),
             "device.manufacturer" to Build.MANUFACTURER,
             "device.model" to Build.MODEL,
             "device.os" to Build.DISPLAY,
@@ -346,7 +353,8 @@ class ProblemReporter @Inject constructor(
     }.getOrDefault("(not available)")
 
     /** The player's choices that change how the game runs, and the sync state. Nothing about the account. */
-    private fun settingsFacts(appId: Int): String = buildString {
+    private fun settingsFacts(game: Game): String = buildString {
+        val appId = game.appId
         val settings = gameSettings.get(appId)
         appendLine("seated=${settings.seated} heightCm=${settings.heightCm ?: "default"} defaultHeightCm=${gameSettings.defaults.value.heightCm}")
         // Whether GamePort's own image size is in use: with the default the game decides and none of it runs, with a choice the layer gives that size and keeps an engine's own scale at 1.
@@ -357,12 +365,23 @@ class ProblemReporter @Inject constructor(
                 " refreshRate=${if (performance.refreshRate == 0) "default" else performance.refreshRate} cpuLevel=${if (performance.cpuLevel < 0) "default" else performance.cpuLevel} gpuLevel=${if (performance.gpuLevel < 0) "default" else performance.gpuLevel}"
         )
         val mapping = controllers.get(appId)
+        appendLine("launch arguments of the last run: ${describe(launchRecords.inUse(appId))}")
+        appendLine("launch arguments of the next start: ${describe(installer.nextLaunch(appId, game.androidBuild?.isVr))}")
+        appendLine("launch options Steam offers: ${steamOptions(appId)}")
         appendLine("controller mapping: $mapping")
         appendLine("layer config: ${controllers.layerConfig(appId).ifBlank { "(none)" }}")
         appendLine("save sync status: ${syncStatus.statuses.value[appId] ?: "unknown"}")
         appendLine("returnMode=${userSettings.returnMode.value.id} countPlaytimeOnSteam=${userSettings.countPlaytimeOnSteam.value} sendAchievementsToSteam=${userSettings.sendAchievementsToSteam.value}")
         appendLine("steam connection: ${auth.connection.value}")
     }
+
+    private fun describe(launch: app.gameport.core.model.LaunchChoice?): String =
+        if (launch == null) "not known" else "\"${launch.args}\" source=${launch.source.wire}"
+
+    /** What Steam lists for starting the game, each with what it is marked for; "none" when it lists nothing or was never asked. */
+    private fun steamOptions(appId: Int): String = launchOptions.cached(appId).joinToString(" | ") { option ->
+        option.arguments + listOfNotNull("VR".takeIf { option.vr }, "Android".takeIf { option.android }).joinToString(", ").let { if (it.isEmpty()) "" else " [$it]" }
+    }.ifEmpty { "none" }
 
     private fun deviceFacts(): String = buildString {
         appendLine("manufacturer=${Build.MANUFACTURER} brand=${Build.BRAND} model=${Build.MODEL} device=${Build.DEVICE} product=${Build.PRODUCT}")
@@ -570,9 +589,9 @@ class ProblemReporter @Inject constructor(
 
             description.txt       what the player wrote about the problem, when they did (optional); the symptoms they ticked are in report.json (player.symptoms)
             diagnosis.txt         what the files show at once (the hook ran, the OpenXR loader and layer loaded, the expansion files, the controllers the game asked for, how the last runs ended) and how old the data is
-            report.json           versions of GamePort, the game and the patch; the connection to Steam; why a report is suggested; how it was made (report.trigger: the answer to the window after a game, the game's page, a failed install)
+            report.json           versions of GamePort, the game and the patch; the launch arguments of the last run and where they came from; the connection to Steam; why a report is suggested; how it was made (report.trigger: the answer to the window after a game, the game's page, a failed install)
             device.txt            the device, its system, storage, memory, VR features
-            settings.txt          the player's choices for this game (seated mode, height, controller mapping), the save sync state
+            settings.txt          the player's choices for this game (seated mode, height, launch arguments, controller mapping), the save sync state
             performance.txt       the runtime's frame rate, CPU and GPU lines from the last minutes of play
             network.txt           how much data the game received and sent over time (tells whether a transfer moves)
             threads.txt           what each thread of the game was doing 8, 20 and 45 s after its start (waiting or working)

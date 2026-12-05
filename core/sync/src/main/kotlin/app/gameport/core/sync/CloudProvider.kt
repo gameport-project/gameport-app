@@ -31,6 +31,7 @@ internal interface CloudEntryPoint {
     fun deviceProfile(): app.gameport.core.device.DeviceProfile
 
     fun playHistory(): app.gameport.core.settings.PlayHistoryStore
+    fun launchRecords(): app.gameport.core.settings.LaunchRecords
 
     fun playtime(): PlaytimeTracker
 
@@ -232,6 +233,7 @@ class CloudProvider : ContentProvider() {
         // The game came to the screen, is still there, or left it: the time it is on screen is counted (see PlaytimeTracker).
         "resumed" -> okAfter {
             watchLife(packageName, extras)
+            noteRun(packageName)
             entryPoint.playtime().resumed(packageName, android.os.Binder.getCallingPid())
             // The game is on screen: what closing the apps in the background gave back can be announced over it.
             entryPoint.memoryNotice().gameShown(packageName)
@@ -407,6 +409,13 @@ class CloudProvider : ContentProvider() {
         val appId = entryPoint.installedGames().all().entries.firstOrNull { it.value == packageName }?.key ?: return
         entryPoint.playHistory().markPlayed(appId)
         entryPoint.reports().launched(packageName, android.os.Binder.getCallingPid())
+        noteRun(packageName)
+    }
+
+    /** The game says it runs: what is known of the arguments of its run follows (see [app.gameport.core.model.LaunchRecord]). */
+    private fun noteRun(packageName: String) {
+        val appId = entryPoint.installedGames().all().entries.firstOrNull { it.value == packageName }?.key ?: return
+        entryPoint.launchRecords().running(appId, android.os.Binder.getCallingPid())
     }
 
     private fun gameLabel(packageName: String): String = runCatching {
