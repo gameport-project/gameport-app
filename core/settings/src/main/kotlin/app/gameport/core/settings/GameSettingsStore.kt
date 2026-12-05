@@ -3,6 +3,7 @@ package app.gameport.core.settings
 import android.content.Context
 import app.gameport.core.model.EyeFoveationMode
 import app.gameport.core.model.GameSettings
+import app.gameport.core.model.Sharpness
 import app.gameport.core.model.PlayerDefaults
 import app.gameport.core.model.PassthroughMode
 import app.gameport.core.model.PackageNameMode
@@ -33,16 +34,21 @@ class GameSettingsStore @Inject constructor(
 
     fun setDefaults(value: PlayerDefaults) {
         val height = value.heightCm.coerceIn(PlayerDefaults.HEIGHT_RANGE_CM)
-        prefs.edit().putInt(KEY_DEFAULT_HEIGHT, height).apply()
-        _defaults.value = PlayerDefaults(height)
+        prefs.edit().putInt(KEY_DEFAULT_HEIGHT, height)
+            .putString(KEY_DEFAULT_SHARPENING, value.sharpening.name.lowercase()).apply()
+        _defaults.value = PlayerDefaults(height, value.sharpening)
         changes.value += 1
     }
+
+    private fun sharpnessOf(key: String): Sharpness? = Sharpness.entries.firstOrNull { it.name.lowercase() == prefs.getString(key, null) }
 
     fun get(appId: Int): GameSettings = GameSettings(
         seated = prefs.getBoolean("seated_$appId", false),
         heightCm = if (prefs.contains("height_$appId")) prefs.getInt("height_$appId", 0) else null,
         recenter = recenterOf(appId),
         eyeFoveation = eyeFoveationOf(appId),
+        sharpening = sharpnessOf("sharpening_$appId"),
+        sharpeningForced = prefs.getBoolean("sharpening_forced_$appId", false),
         hapticsPercent = app.gameport.core.model.HapticsStrength.normalize(prefs.getInt("haptics_$appId", app.gameport.core.model.HapticsStrength.NORMAL)),
         resolutionPercent = app.gameport.core.model.PerformanceTuning.resolution(prefs.getInt("perf_res_screen_$appId", app.gameport.core.model.PerformanceTuning.DEFAULT_RESOLUTION)),
         refreshRate = app.gameport.core.model.PerformanceTuning.refreshRate(prefs.getInt("perf_refresh_$appId", 0)),
@@ -61,6 +67,26 @@ class GameSettingsStore @Inject constructor(
     )
 
     fun observe(appId: Int): Flow<GameSettings> = changes.map { get(appId) }
+
+    /** Whether the running game said GamePort cannot sharpen it at all on this device. */
+    fun observeSharpeningUnavailable(appId: Int): Flow<Boolean> = changes.map { prefs.getBoolean("sharpening_unavailable_$appId", false) }
+
+    fun setSharpeningUnavailable(appId: Int, unavailable: Boolean) {
+        if (prefs.getBoolean("sharpening_unavailable_$appId", false) == unavailable) return
+        prefs.edit().putBoolean("sharpening_unavailable_$appId", unavailable).apply()
+        changes.value += 1
+    }
+
+    /** Whether the running game said GamePort's sharpening stopped itself because it slowed this game. */
+    fun observeSharpeningStopped(appId: Int): Flow<Boolean> = changes.map { prefs.getBoolean("sharpening_stopped_$appId", false) }
+
+    /** Keeps what the running game said, and returns whether that changed anything. */
+    fun setSharpeningStopped(appId: Int, stopped: Boolean): Boolean {
+        if (prefs.getBoolean("sharpening_stopped_$appId", false) == stopped) return false
+        prefs.edit().putBoolean("sharpening_stopped_$appId", stopped).apply()
+        changes.value += 1
+        return true
+    }
 
     /**
      * What the device says about the image it shows, read from the system itself (no game has to run): the size of the screen for one eye, and the size the system
@@ -214,6 +240,9 @@ class GameSettingsStore @Inject constructor(
             EyeFoveationMode.ON -> editor.putString("eye_foveation_$appId", "on")
             EyeFoveationMode.OFF -> editor.putString("eye_foveation_$appId", "off")
         }
+        // No choice is the absence of a value: the game then follows the defaults.
+        if (settings.sharpeningForced) editor.putBoolean("sharpening_forced_$appId", true) else editor.remove("sharpening_forced_$appId")
+        settings.sharpening?.let { editor.putString("sharpening_$appId", it.name.lowercase()) } ?: editor.remove("sharpening_$appId")
         // The game's own strength is the absence of a choice.
         if (settings.hapticsPercent == app.gameport.core.model.HapticsStrength.NORMAL) editor.remove("haptics_$appId") else editor.putInt("haptics_$appId", settings.hapticsPercent)
         // What leaves the graphics as they are is the absence of a choice.
@@ -279,11 +308,15 @@ class GameSettingsStore @Inject constructor(
         else -> PackageNameMode.AUTO
     }
 
-    private fun readDefaults() = PlayerDefaults(prefs.getInt(KEY_DEFAULT_HEIGHT, PlayerDefaults.DEFAULT_HEIGHT_CM))
+    private fun readDefaults() = PlayerDefaults(
+        prefs.getInt(KEY_DEFAULT_HEIGHT, PlayerDefaults.DEFAULT_HEIGHT_CM),
+        sharpnessOf(KEY_DEFAULT_SHARPENING) ?: Sharpness.OFF,
+    )
 
     private companion object {
         const val PREFS = "gameport_game_settings"
         const val KEY_DEFAULT_HEIGHT = "default_height"
+        const val KEY_DEFAULT_SHARPENING = "default_sharpening"
     }
 }
 

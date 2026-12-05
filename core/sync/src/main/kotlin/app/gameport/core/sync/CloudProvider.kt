@@ -42,6 +42,8 @@ internal interface CloudEntryPoint {
 
     fun achievementNotifier(): AchievementNotifier
 
+    fun sharpeningNotifier(): SharpeningNotifier
+
     fun memoryNotice(): app.gameport.core.install.MemoryNotice
 
     fun playDecisions(): PlayDecisions
@@ -135,7 +137,8 @@ class CloudProvider : ContentProvider() {
             Log.w(TAG, "$method failed", e)
             Bundle().apply { putString(STATUS, ERROR) }
         }
-        noteCall(packageName, method, callerPid, startedAt, answer, extras)
+        // Asked every second by a running game: kept out of the record of calls, which it would fill in a few minutes.
+        if (method != "image_filter") noteCall(packageName, method, callerPid, startedAt, answer, extras)
         return answer
     }
 
@@ -201,6 +204,10 @@ class CloudProvider : ContentProvider() {
                 putBoolean("xrPreferFrame", presentation.preferFrame)
                 // The kind of headset (meta, pico, openxr), so the layer knows which controllers to translate onto.
                 putString("xrFamily", entryPoint.deviceProfile().vrPlatform?.id.orEmpty())
+                // The sharpening of this game (see Sharpening.flags; 0 asks for nothing): its own choice, else the default.
+                val defaults = entryPoint.gameSettings().defaults.value
+                val family = entryPoint.deviceProfile().vrPlatform?.id
+                putInt("xrImageFilter", settings?.sharpeningFlags(defaults, family) ?: app.gameport.core.model.Sharpening.flags(defaults.sharpening, family))
                 // The headset name the game is shown, from the controls it reads here (see HeadsetName).
                 putString("xrSystemName", HeadsetName.shownTo(entryPoint.deviceProfile().vrPlatform?.id, appId?.let { entryPoint.controllerMappings().get(it).used }))
                 // For which games to open GamePort again when the game closes. Hooks from before the choice only know the first answer.
@@ -263,6 +270,19 @@ class CloudProvider : ContentProvider() {
                 putString(STATUS, OK)
                 if (merged != null) putString("merged", merged)
             }
+        }
+        // The sharpening chosen for the game now, asked every second by the running game so that a change made in GamePort reaches it at once.
+        "image_filter" -> {
+            val appId = entryPoint.installedGames().all().entries.firstOrNull { it.value == packageName }?.key
+            val defaults = entryPoint.gameSettings().defaults.value
+            val family = entryPoint.deviceProfile().vrPlatform?.id
+            if (appId != null && extras.containsKey("sharpenStopped")) {
+                val stopped = extras.getBoolean("sharpenStopped")
+                if (entryPoint.gameSettings().setSharpeningStopped(appId, stopped) && stopped) entryPoint.sharpeningNotifier().stopped(appId, packageName)
+            }
+            if (appId != null && extras.containsKey("sharpenUnavailable")) entryPoint.gameSettings().setSharpeningUnavailable(appId, extras.getBoolean("sharpenUnavailable"))
+            val flags = appId?.let { entryPoint.gameSettings().get(it).sharpeningFlags(defaults, family) } ?: app.gameport.core.model.Sharpening.flags(defaults.sharpening, family)
+            Bundle().apply { putString(STATUS, OK); putInt("flags", flags) }
         }
         // Sent regularly by the running game so GamePort stays connected to Steam (see `ticket`).
         "warm" -> {

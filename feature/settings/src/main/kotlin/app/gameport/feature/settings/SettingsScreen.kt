@@ -210,7 +210,7 @@ fun SettingsScreen(onBack: () -> Unit, onOpenGame: (Int) -> Unit = {}, startOnUp
                                 onDiscard = viewModel::onDiscardUnfinished,
                             )
                             Category.GAMES -> GamesSection(playerDefaults.heightCm, viewModel::onDefaultHeightChanged)
-                            Category.PERFORMANCE -> PerformanceSection(freeMemory, viewModel::onFreeMemoryBeforeLaunchChanged)
+                            Category.PERFORMANCE -> PerformanceSection(freeMemory, viewModel::onFreeMemoryBeforeLaunchChanged, playerDefaults, viewModel.platformId, viewModel::onDefaultSharpeningChosen)
                             Category.HIDDEN -> HiddenSection(viewModel.hiddenGames.collectAsStateWithLifecycle().value, viewModel::onShowAgain)
                             Category.HELP -> HelpSection(viewModel::onStartCompleteTour, viewModel::onStartTour, viewModel::onShowFeatures)
                             Category.INCOMPATIBLE -> IncompatibleSection(
@@ -449,7 +449,13 @@ private fun GamesSection(heightCm: Int, onHeightChanged: (Int) -> Unit) {
 }
 
 @Composable
-private fun PerformanceSection(freeMemory: Boolean, onFreeMemoryChanged: (Boolean) -> Unit) {
+private fun PerformanceSection(
+    freeMemory: Boolean,
+    onFreeMemoryChanged: (Boolean) -> Unit,
+    defaults: PlayerDefaults,
+    platformId: String?,
+    onSharpeningChosen: (app.gameport.core.model.Sharpness) -> Unit,
+) {
     Text(stringResource(R.string.settings_category_performance), style = MaterialTheme.typography.headlineSmall)
     Text(stringResource(R.string.settings_performance_description), color = MaterialTheme.colorScheme.onSurfaceVariant)
     Row(Modifier.fillMaxWidth().widthIn(max = 720.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -459,6 +465,28 @@ private fun PerformanceSection(freeMemory: Boolean, onFreeMemoryChanged: (Boolea
         }
         Switch(checked = freeMemory, onCheckedChange = onFreeMemoryChanged)
     }
+    if (app.gameport.core.model.Sharpening.offeredOn(platformId)) SharpnessDefault(defaults.sharpening, platformId, onSharpeningChosen)
+}
+
+/** The default sharpening, for every game that made no choice of its own, among the levels this device offers. */
+@Composable
+private fun SharpnessDefault(chosen: app.gameport.core.model.Sharpness, platformId: String?, onChosen: (app.gameport.core.model.Sharpness) -> Unit) {
+    val sharpening = app.gameport.core.model.Sharpening
+    val own = sharpening.byGamePort(platformId)
+    val levels = sharpening.offered(platformId)
+    Text(stringResource(R.string.settings_sharpening), style = MaterialTheme.typography.titleMedium)
+    app.gameport.core.designsystem.PillTabs(
+        labels = levels.map { stringResource(when (it) {
+            app.gameport.core.model.Sharpness.OFF -> R.string.settings_filter_off
+            app.gameport.core.model.Sharpness.LOW -> R.string.settings_sharpness_low
+            app.gameport.core.model.Sharpness.MEDIUM -> if (own) R.string.settings_sharpness_medium else R.string.settings_filter_on
+            app.gameport.core.model.Sharpness.HIGH -> R.string.settings_sharpness_high
+        }) },
+        selectedIndex = levels.indexOf(sharpening.shown(chosen, platformId)),
+        onSelect = { onChosen(levels[it]) },
+        modifier = Modifier.fillMaxWidth().widthIn(max = 720.dp),
+    )
+    Text(stringResource(if (own) R.string.settings_sharpening_description_centre else R.string.settings_sharpening_description), color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 /** The games hidden in GamePort, each with a button to show it again. Steam's own hidden games are another matter and stay as they are. */

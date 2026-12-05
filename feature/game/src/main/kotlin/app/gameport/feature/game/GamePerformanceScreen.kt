@@ -80,10 +80,14 @@ fun GamePerformanceScreen(onBack: () -> Unit, viewModel: GamePerformanceViewMode
     val refreshOutcome by viewModel.refreshOutcome.collectAsStateWithLifecycle()
     val lastRun by viewModel.lastRun.collectAsStateWithLifecycle()
     val resolutionNotice by viewModel.resolutionNotice.collectAsStateWithLifecycle()
+    val defaults by viewModel.defaults.collectAsStateWithLifecycle()
+    val sharpeningStopped by viewModel.sharpeningStopped.collectAsStateWithLifecycle()
+    val sharpeningUnavailable by viewModel.sharpeningUnavailable.collectAsStateWithLifecycle()
     GamePerformanceContent(
         settings, gameName, viewModel.eyeSides, viewModel.optimizerState, viewModel.refreshRates, viewModel.displayRates, refreshNeedsPatch, viewModel::onPatchAgain, onBack,
         viewModel::onResolutionChosen, viewModel::onRefreshRateChosen, viewModel::onCpuLevelChosen, viewModel::onGpuLevelChosen, refreshOutcome, lastRun,
                 resolutionNotice = resolutionNotice, resolutionCarried = viewModel.resolutionCarried, onResolutionNoticeSeen = viewModel::onResolutionNoticeSeen,
+        defaults = defaults, platformId = viewModel.platformId, sharpeningStopped = sharpeningStopped, sharpeningUnavailable = sharpeningUnavailable, onSharpeningForced = viewModel::onSharpeningForced, onSharpeningChosen = viewModel::onSharpeningChosen,
     )
 }
 
@@ -107,6 +111,12 @@ internal fun GamePerformanceContent(
     resolutionNotice: Boolean = false,
     resolutionCarried: ResolutionCarried? = null,
     onResolutionNoticeSeen: () -> Unit = {},
+    defaults: app.gameport.core.model.PlayerDefaults = app.gameport.core.model.PlayerDefaults(),
+    platformId: String? = null,
+    sharpeningStopped: Boolean = false,
+    sharpeningUnavailable: Boolean = false,
+    onSharpeningForced: (Boolean) -> Unit = {},
+    onSharpeningChosen: (app.gameport.core.model.Sharpness?) -> Unit = {},
 ) {
     val performance = PerformanceTuning
     var pendingRate by remember { mutableStateOf<Int?>(null) }
@@ -142,6 +152,26 @@ internal fun GamePerformanceContent(
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 // What the last run of the game made of these choices comes first.
                 lastRun?.let { LastRunPerformanceRow(it, Modifier.fillMaxWidth()) }
+                // The sharpening is not something an optimizer sets: it stays whatever sets the rest.
+                if (app.gameport.core.model.Sharpening.offeredOn(platformId)) {
+                    SharpnessChoice(settings.sharpening, defaults.sharpening, platformId, onSharpeningChosen)
+                    val asked = (settings.sharpening ?: defaults.sharpening) != app.gameport.core.model.Sharpness.OFF
+                    if (asked && app.gameport.core.model.Sharpening.byGamePort(platformId)) {
+                        // GamePort stops its sharpening in a game it slows down; the player may keep it all the same.
+                        if (sharpeningUnavailable) {
+                            Text(stringResource(R.string.gameperf_sharpening_unavailable), color = CompatOrange, style = MaterialTheme.typography.bodySmall)
+                        } else {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(stringResource(R.string.gameperf_sharpening_force), style = MaterialTheme.typography.titleMedium)
+                                    Text(stringResource(R.string.gameperf_sharpening_force_legend), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                                    if (sharpeningStopped && !settings.sharpeningForced) Text(stringResource(R.string.gameperf_sharpening_stopped), color = CompatOrange, style = MaterialTheme.typography.bodySmall)
+                                }
+                                androidx.compose.material3.Switch(checked = settings.sharpeningForced, onCheckedChange = onSharpeningForced)
+                            }
+                        }
+                    }
+                }
                 if (optimizerState != OptimizerState.NONE) {
                     // Something else sets the graphics of this game: its choices are the ones that count, and these would only be a second setting.
                     OptimizerNotice(optimizerState)
@@ -368,3 +398,35 @@ private fun ResolutionChangedNotice(carried: ResolutionCarried?, onSeen: () -> U
     }
 }
 
+
+/** The sharpening of a game: the default of GamePort's settings (said in its label), or one of the levels this device offers. */
+@Composable
+internal fun SharpnessChoice(
+    chosen: app.gameport.core.model.Sharpness?,
+    default: app.gameport.core.model.Sharpness,
+    platformId: String?,
+    onChosen: (app.gameport.core.model.Sharpness?) -> Unit,
+) {
+    val sharpening = app.gameport.core.model.Sharpening
+    val own = sharpening.byGamePort(platformId)
+    val levels = sharpening.offered(platformId)
+    val names = levels.associateWith { stringResource(sharpnessName(it, own)) }
+    val choices: List<app.gameport.core.model.Sharpness?> = listOf(null) + levels
+    ChoiceBox(
+        title = stringResource(R.string.gameperf_sharpening),
+        legend = stringResource(if (own) R.string.gameperf_sharpening_legend_centre else R.string.gameperf_sharpening_legend),
+        labels = choices.map { if (it == null) stringResource(R.string.gameperf_filter_default, names.getValue(sharpening.shown(default, platformId))) else names.getValue(it) },
+        selected = choices.indexOf(chosen?.let { sharpening.shown(it, platformId) }),
+        onSelect = { onChosen(choices[it]) },
+        accent = PerformanceTeal,
+        fitLabels = true,
+        icon = Icons.Filled.AspectRatio,
+    )
+}
+
+private fun sharpnessName(level: app.gameport.core.model.Sharpness, own: Boolean): Int = when (level) {
+    app.gameport.core.model.Sharpness.OFF -> R.string.gameperf_filter_off
+    app.gameport.core.model.Sharpness.LOW -> R.string.gameperf_sharpness_low
+    app.gameport.core.model.Sharpness.MEDIUM -> if (own) R.string.gameperf_sharpness_medium else R.string.gameperf_filter_on
+    app.gameport.core.model.Sharpness.HIGH -> R.string.gameperf_sharpness_high
+}

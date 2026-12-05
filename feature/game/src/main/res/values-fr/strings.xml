@@ -671,4 +671,17 @@
     <string name="controllers_auto_waiting">Le choix automatique s\'applique au prochain lancement du jeu, qui dira alors quelles commandes il lit. Rien n\'est à régler avant.</string>
     <string name="issue_no_longer_on_steam">Ce jeu n\'est plus proposé sur Steam. Il reste installé, mais sa connexion avec Steam et ses services en ligne peuvent ne plus fonctionner.</string>
     <string name="issue_no_longer_on_steam_refused">Steam refuse de confirmer que ce compte possède ce jeu, ce qu\'il fait quand un jeu a été retiré de la boutique ou n\'a jamais été ajouté au compte. Il ne peut pas se connecter avec Steam : ses services en ligne ne fonctionnent pas et il peut rester sur un écran de chargement.</string>
+    <string name="gameperf_sharpening">Netteté</string>
+    <string name="gameperf_sharpening_legend">Rend l\'image plus nette. Le compositeur de l\'appareil s\'en charge sur l\'image finale, pour un coût quasi nul pour le jeu. Un changement s\'applique pendant que le jeu tourne.</string>
+    <string name="gameperf_filter_default">Par défaut (%1$s)</string>
+    <string name="gameperf_filter_off">Désactivée</string>
+    <string name="gameperf_filter_on">Activée</string>
+    <string name="gameperf_sharpening_legend_centre">Rend le centre de la vue plus net, pour un coût de quelques images par seconde. Si un jeu y perd trop, la netteté s\'y coupe automatiquement. Un changement s\'applique pendant que le jeu tourne.</string>
+    <string name="gameperf_sharpness_low">Faible</string>
+    <string name="gameperf_sharpness_medium">Moyenne</string>
+    <string name="gameperf_sharpness_high">Forte</string>
+    <string name="gameperf_sharpening_stopped">Coupée automatiquement dans ce jeu, qu\'elle ralentit sur cet appareil.</string>
+    <string name="gameperf_sharpening_unavailable">Pas disponible pour ce jeu sur cet appareil.</string>
+    <string name="gameperf_sharpening_force">Toujours activée</string>
+    <string name="gameperf_sharpening_force_legend">Garde la netteté même dans un jeu qu\'elle ralentit beaucoup.</string>
 </resources>

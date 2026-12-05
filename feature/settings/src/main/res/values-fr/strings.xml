@@ -295,4 +295,12 @@
     <string name="help_features_perf">Performance</string>
     <string name="help_features_pad">Manettes</string>
     <string name="help_notice_no_longer_on_steam">Steam ne propose plus ce jeu au compte : il a été retiré de la boutique, ou le compte n\'en a jamais eu la licence. Il reste installé, mais il ne peut pas se connecter avec Steam, donc ses services en ligne peuvent ne pas fonctionner.</string>
+    <string name="settings_sharpening">Netteté, pour tous les jeux</string>
+    <string name="settings_sharpening_description">Rend l\'image plus nette, par le compositeur de l\'appareil sur l\'image finale, pour un coût quasi nul pour un jeu. Chaque jeu peut choisir la sienne depuis sa page Performances. Un changement s\'applique pendant qu\'un jeu tourne.</string>
+    <string name="settings_filter_off">Désactivée</string>
+    <string name="settings_filter_on">Activée</string>
+    <string name="settings_sharpening_description_centre">Rend le centre de la vue plus net, par GamePort sur ce que dessine un jeu, pour un coût de quelques images par seconde dans un jeu déjà à sa limite. Chaque jeu peut choisir la sienne depuis sa page Performances. Un changement s\'applique pendant qu\'un jeu tourne.</string>
+    <string name="settings_sharpness_low">Faible</string>
+    <string name="settings_sharpness_medium">Moyenne</string>
+    <string name="settings_sharpness_high">Forte</string>
 </resources>

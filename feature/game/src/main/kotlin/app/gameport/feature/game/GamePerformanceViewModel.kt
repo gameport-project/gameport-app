@@ -70,7 +70,7 @@ class GamePerformanceViewModel @Inject constructor(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), false)
 
     /** What the last run of this game measured, shown at the top of the page. */
-    internal val lastRun: StateFlow<LastRun?> = lastRunFlow(appId, reports, settings, installer, device.model)
+    internal val lastRun: StateFlow<LastRun?> = lastRunFlow(appId, reports, settings, installer, device.model, platform)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
 
     fun onPatchAgain() = installer.repatch(appId)
@@ -101,6 +101,24 @@ class GamePerformanceViewModel @Inject constructor(
         settings.resolutionNoticeSeen(appId)
         noticeShown.value = false
     }
+
+    /** The defaults of GamePort's settings: what a game that made no choice of its own gets. */
+    val defaults: StateFlow<app.gameport.core.model.PlayerDefaults> = settings.defaults
+
+    /** GamePort cannot sharpen this game at all on this device. */
+    val sharpeningUnavailable: StateFlow<Boolean> = settings.observeSharpeningUnavailable(appId)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), false)
+
+    /** GamePort's sharpening stopped itself in this game because it slowed it. */
+    val sharpeningStopped: StateFlow<Boolean> = settings.observeSharpeningStopped(appId)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), false)
+
+    /** The family of this device, which says how the sharpening is done and the levels offered. */
+    val platformId: String? get() = platform?.id
+
+    fun onSharpeningForced(forced: Boolean) = settings.set(appId, gameSettings.value.copy(sharpeningForced = forced))
+
+    fun onSharpeningChosen(level: app.gameport.core.model.Sharpness?) = settings.set(appId, gameSettings.value.copy(sharpening = level))
 
     fun onResolutionChosen(percent: Int) = settings.set(appId, gameSettings.value.copy(resolutionPercent = percent))
     /** The rate, and with it the image size when the rate only comes with a smaller picture (one change, so the second does not overwrite the first). */

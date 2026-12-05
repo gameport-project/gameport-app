@@ -3,9 +3,46 @@ package app.gameport.core.model
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
+/**
+ * How strongly the image of a game is sharpened. Where the device's compositor sharpens well (a Quest), there is only off or on, and [MEDIUM] stands for on. On a Pico, whose compositor's
+ * sharpening cannot be seen, GamePort sharpens the centre of the view itself and the three strengths differ ([percent] is what the layer is given).
+ */
+enum class Sharpness(val percent: Int) { OFF(0), LOW(40), MEDIUM(70), HIGH(100) }
+
+/** How the sharpening is asked of a device, and the number the layer reads for it. */
+object Sharpening {
+    /** The "normal sharpening" of `XrCompositionLayerSettingsFB`: on a Quest, a contrast adaptive sharpening done by the compositor. */
+    const val COMPOSITOR = 0x4
+
+    /** Bits 8 to 14 of the number carry the strength of GamePort's own sharpening, as a percentage. */
+    const val OWN_SHIFT = 8
+
+    /** Added to GamePort's own sharpening when the player keeps it even in a game it slows down: the layer then does not stop it. */
+    const val OWN_FORCED = 0x8000
+
+    /** Whether GamePort sharpens the image itself on a device of this family. */
+    fun byGamePort(platformId: String?): Boolean = platformId == app.gameport.core.model.vr.PicoPlatform.id
+
+    /** Nothing is offered where neither way is known to work. */
+    fun offeredOn(platformId: String?): Boolean = byGamePort(platformId) || platformId == app.gameport.core.model.vr.MetaQuestPlatform.id
+
+    fun offered(platformId: String?): List<Sharpness> = if (byGamePort(platformId)) Sharpness.entries else listOf(Sharpness.OFF, Sharpness.MEDIUM)
+
+    /** The level among those [offered] that stands for [level] on this family. */
+    fun shown(level: Sharpness, platformId: String?): Sharpness = if (level == Sharpness.OFF || byGamePort(platformId)) level else Sharpness.MEDIUM
+
+    fun flags(level: Sharpness, platformId: String?, forced: Boolean = false): Int = when {
+        level == Sharpness.OFF || !offeredOn(platformId) -> 0
+        byGamePort(platformId) -> (level.percent shl OWN_SHIFT) or (if (forced) OWN_FORCED else 0)
+        else -> COMPOSITOR
+    }
+}
+
 /** Settings shared by every game unless a game has its own. */
 data class PlayerDefaults(
     val heightCm: Int = DEFAULT_HEIGHT_CM,
+    /** The sharpening every game gets unless it has its own choice. Off: the image is left as the game drew it. */
+    val sharpening: Sharpness = Sharpness.OFF,
 ) {
     companion object {
         const val DEFAULT_HEIGHT_CM = 170
@@ -207,6 +244,10 @@ data class GameSettings(
     val eyeFoveation: EyeFoveationMode = EyeFoveationMode.AUTO,
     /** How strongly the controllers vibrate in this game, as a percentage of what the game asks for ([HapticsStrength]); 100 leaves it as it is. */
     val hapticsPercent: Int = HapticsStrength.NORMAL,
+    /** The sharpening of this game; null follows [PlayerDefaults.sharpening]. */
+    val sharpening: Sharpness? = null,
+    /** GamePort's own sharpening stays on even if it slows this game down. */
+    val sharpeningForced: Boolean = false,
     /** The size of the image the game draws, as a percentage of the screen's resolution ([PerformanceTuning]); 0 leaves it as it is. */
     val resolutionPercent: Int = PerformanceTuning.DEFAULT_RESOLUTION,
     /** The frame rate asked for ([PerformanceTuning]); 0 leaves it to the game. */
@@ -259,6 +300,9 @@ data class GameSettings(
     val followsDefaults: Boolean get() = heightCm == null
 
     fun effectiveHeightCm(defaults: PlayerDefaults): Int = heightCm ?: defaults.heightCm
+
+    /** The number the layer reads for the sharpening of this game ([Sharpening.flags]): its own choice, else the default. */
+    fun sharpeningFlags(defaults: PlayerDefaults, platformId: String?): Int = Sharpening.flags(sharpening ?: defaults.sharpening, platformId, sharpeningForced)
 
     /** Standing eye height: the eyes sit about 12 cm below the top of the head. */
     fun eyeHeightCm(defaults: PlayerDefaults): Int = effectiveHeightCm(defaults) - EYE_BELOW_TOP_OF_HEAD_CM

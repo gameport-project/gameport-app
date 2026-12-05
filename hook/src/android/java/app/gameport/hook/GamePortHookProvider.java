@@ -33,6 +33,7 @@ public final class GamePortHookProvider extends ContentProvider {
     private static final long EXIT_FLUSH_MS = 10_000;
     private static final long ALIVE_INTERVAL_MS = 30_000L;
     private static final long WARM_INTERVAL_MS = 25_000;
+    private static final long FILTER_POLL_MS = 1_000;
 
     private SaveSync sync;
     // Whether GamePort asked to be opened again when the game it started closes, and whether it started this game.
@@ -613,6 +614,53 @@ public final class GamePortHookProvider extends ContentProvider {
         }
     }
 
+    /** The next time the sharpening is asked for when GamePort did not answer, or slowly: it is not woken again every second after the device closed it. */
+    private static final long FILTER_BACK_OFF_MS = 25_000;
+
+    /**
+     * Asks GamePort every second for the sharpening the player chose, so that a change made while the game runs reaches the layer. On a thread of its own: a slow answer never holds up a ticket.
+     * With it goes what the layer decided, in files of the game's folder: that it stopped the sharpening because it slowed the game, or that it cannot sharpen this game.
+     */
+    private void watchSharpening(final Context context, final File dir) {
+        Thread watcher = new Thread(new Runnable() {
+            @Override public void run() {
+                String last = null;
+                while (!Thread.currentThread().isInterrupted()) {
+                    long pause = FILTER_POLL_MS;
+                    try {
+                        Bundle told = new Bundle();
+                        File verdict = new File(dir, "sharpen_verdict.txt");
+                        // Read while the layer may be writing it: an empty file says nothing either way.
+                        String kept = verdict.isFile() ? readLines(verdict, 1)[0] : null;
+                        if (!verdict.isFile() || kept != null) told.putBoolean("sharpenStopped", kept != null && kept.trim().endsWith(" 2"));
+                        told.putBoolean("sharpenUnavailable", new File(dir, "sharpen_unavailable.txt").isFile());
+                        long asked = SystemClock.elapsedRealtime();
+                        Bundle answer = Calls.call(context, Owner.cloud(context), "image_filter", context.getPackageName(), told);
+                        if (answer == null || SystemClock.elapsedRealtime() - asked > 500) pause = FILTER_BACK_OFF_MS;
+                        if (answer != null && answer.containsKey("flags")) {
+                            String flags = String.valueOf(answer.getInt("flags", 0));
+                            if (!flags.equals(last)) {
+                                last = flags;
+                                android.system.Os.setenv("GAMEPORT_XR_FILTER", flags, true);
+                                Log.i(TAG, "image filter flags now " + flags);
+                            }
+                        }
+                    } catch (Throwable e) {
+                        Log.w(TAG, "the sharpening could not be asked for", e);
+                        pause = FILTER_BACK_OFF_MS;
+                    }
+                    try {
+                        Thread.sleep(pause);
+                    } catch (InterruptedException e) {
+                        return;
+                    }
+                }
+            }
+        }, "gp-sharpening");
+        watcher.setDaemon(true);
+        watcher.start();
+    }
+
     /**
      * A session ticket is good for one use and goes stale, so the shim asks for a fresh one each time
      * the game does: it drops a request file with an id, and this thread answers by leaving a new
@@ -624,6 +672,7 @@ public final class GamePortHookProvider extends ContentProvider {
         final File request = new File(dir, "steam_ticket.request");
         final File ticketFile = new File(dir, "steam_ticket.bin");
         final File ready = new File(dir, "steam_ticket.ready");
+        watchSharpening(context, dir);
         // The encrypted app ticket has files of its own: a ticket of one kind must never be taken for the other (see EncryptedTicketRequest).
         final File encryptedRequest = new File(dir, "encrypted_ticket.request");
         final File encryptedFile = new File(dir, "encrypted_ticket.bin");
@@ -1213,6 +1262,7 @@ public final class GamePortHookProvider extends ContentProvider {
         String present = "auto";
         String framePlugin = "1";
         String systemName = "";
+        String imageFilter = "0";
         String localFloor = "auto";
         String eyeFov = "auto";
         String haptics = "100";
@@ -1248,6 +1298,7 @@ public final class GamePortHookProvider extends ContentProvider {
             framePlugin = config.containsKey("xrFramePlugin") && !config.getBoolean("xrFramePlugin") ? "0" : "1";
             String chosenName = config.getString("xrSystemName");
             systemName = chosenName == null ? "" : chosenName;
+            imageFilter = String.valueOf(config.getInt("xrImageFilter", 0));
             String recenter = config.getString("xrRecenter");
             localFloor = recenter == null || recenter.isEmpty() ? "auto" : recenter;
             String eyeFoveation = config.getString("xrEyeFoveation");
@@ -1262,7 +1313,7 @@ public final class GamePortHookProvider extends ContentProvider {
             // A GamePort from before the choice only says whether to come back for a game it started.
             returnMode = mode != null ? mode : (config.getBoolean("returnToGamePort") ? "app" : "never");
             java.io.FileWriter out = new java.io.FileWriter(cache);
-            out.write(seated + "\n" + eyeCm + "\n" + controls + "\n" + family + "\n" + preferFrame + "\n" + localFloor + "\n" + eyeFov + "\n" + haptics + "\n" + resolution + "\n" + refresh + "\n" + cpuLevel + "\n" + gpuLevel + "\n" + resolutionHeight + "\n" + present + "\n" + framePlugin + "\n" + systemName + "\n");
+            out.write(seated + "\n" + eyeCm + "\n" + controls + "\n" + family + "\n" + preferFrame + "\n" + localFloor + "\n" + eyeFov + "\n" + haptics + "\n" + resolution + "\n" + refresh + "\n" + cpuLevel + "\n" + gpuLevel + "\n" + resolutionHeight + "\n" + present + "\n" + framePlugin + "\n" + systemName + "\n" + imageFilter + "\n");
             out.close();
         } catch (Throwable t) {
             try {
@@ -1296,6 +1347,8 @@ public final class GamePortHookProvider extends ContentProvider {
                 framePlugin = "0".equals(plugin) ? "0" : "1";
                 String name = in.readLine();
                 systemName = name == null ? "" : name;
+                String filter = in.readLine();
+                imageFilter = filter == null || filter.isEmpty() ? "0" : filter;
                 in.close();
             } catch (Throwable ignored) {
                 // No earlier answer either: seated mode stays off.
@@ -1316,6 +1369,8 @@ public final class GamePortHookProvider extends ContentProvider {
             android.system.Os.setenv("GAMEPORT_XR_FRAME_DPAD", framePlugin, true);
             // The headset name the game is shown (empty: the real one).
             android.system.Os.setenv("GAMEPORT_XR_SYSTEM_NAME", systemName, true);
+            // The compositor's sharpening and super sampling (flags of XrCompositionLayerSettingsFB, 0 for none).
+            android.system.Os.setenv("GAMEPORT_XR_FILTER", imageFilter, true);
             // The play space that the headset's recentering moves, in place of the fixed one a game asks for (auto, on or off).
             android.system.Os.setenv("GAMEPORT_XR_LOCAL_FLOOR", localFloor, true);
             // The foveation that follows the eyes: kept where the device can do it (auto), always (on) or never (off).

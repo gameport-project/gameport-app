@@ -16,4 +16,7 @@
     <string name="alert_title">New Android game</string>
     <string name="alert_text_one">%1$s now has an Android version.</string>
     <string name="alert_text_many">%1$d games now have an Android version.</string>
+    <string name="sharpening_channel">Sharpening</string>
+    <string name="sharpening_stopped_title">Sharpening turned off</string>
+    <string name="sharpening_stopped_text">%1$s: it cost too many FPS.</string>
 </resources>

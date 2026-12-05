@@ -113,7 +113,12 @@ class SettingsViewModel @Inject constructor(
     /** The configuration every game uses unless it has its own. */
     val playerDefaults: StateFlow<PlayerDefaults> = gameSettings.defaults
 
-    fun onDefaultHeightChanged(heightCm: Int) = gameSettings.setDefaults(PlayerDefaults(heightCm))
+    /** The family of this device, which says how the sharpening is done and the levels offered. */
+    val platformId: String? = device.vrPlatform?.id
+
+    fun onDefaultHeightChanged(heightCm: Int) = gameSettings.setDefaults(gameSettings.defaults.value.copy(heightCm = heightCm))
+
+    fun onDefaultSharpeningChosen(level: app.gameport.core.model.Sharpness) = gameSettings.setDefaults(gameSettings.defaults.value.copy(sharpening = level))
 
     val speedUnit: StateFlow<SpeedUnit> = settings.speedUnit
 

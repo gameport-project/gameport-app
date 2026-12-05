@@ -42,6 +42,7 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <map>
 #include <mutex>
 #include <set>
 #include <string>
@@ -66,6 +67,8 @@
 #include "obb_redirect.h"
 #include "cross_hand.h"
 #include "frame_extras.h"
+#include "fsr_pass.h"
+#include "sharpen_guard.h"
 
 #define TAG "GPXR"
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, TAG, __VA_ARGS__)
@@ -619,7 +622,260 @@ XrResult XRAPI_CALL Layer_xrEnumerateEnvironmentBlendModes(XrInstance instance, 
     return XR_SUCCESS;
 }
 
+// GamePort's own sharpening of the centre of the view (fsr_pass.h), on a Pico: what the player chose rides in bits 8 to 14 of GAMEPORT_XR_FILTER, as a percentage of the strength (0 is off).
+// The test file xr_layer_fsr.txt takes precedence and is read again twice a second: a strength from 0 to 100 (or "off"), and optionally "region=60", the side of the sharpened part as a
+// percentage of the view's (50 without it).
+gp::FsrPass g_fsr;
+// What the last frame's projection layers showed of each swapchain, as the areas to sharpen (under g_mutex).
+std::map<XrSwapchain, std::vector<gp::FsrPass::Area>> g_shownAreas;
+std::atomic<int> g_fsrRegion{50};
+
+std::atomic<bool> g_fsrForced{false};  // the player keeps the sharpening whatever it costs; read with the strength
+
+float FsrStrength() {
+    static std::atomic<int64_t> readAt{-100000};
+    static std::atomic<int> cached{0};
+    const int64_t now = NowMs();
+    if (now - readAt.load() < 500) return cached.load() / 100.0f;
+    readAt.store(now);
+    int percent = 0, region = 50;
+    const std::string text = TestFileText("xr_layer_fsr.txt");
+    // Whether the player keeps the sharpening whatever it costs the game: bit 15 of GAMEPORT_XR_FILTER, or "force" in the test file.
+    const char* choice = getenv("GAMEPORT_XR_FILTER");
+    g_fsrForced.store(!text.empty() ? text.find("force") != std::string::npos : choice && (strtoul(choice, nullptr, 0) & 0x8000) != 0);
+    if (!text.empty()) {
+        percent = atoi(text.c_str());
+        const size_t at = text.find("region=");
+        if (at != std::string::npos) region = atoi(text.c_str() + at + 7);
+        const size_t step = text.find("stage=");
+        g_fsr.stage.store(step != std::string::npos ? atoi(text.c_str() + step + 6) : gp::FsrPass::kAll);
+    } else if (const char* chosen = getenv("GAMEPORT_XR_FILTER")) {
+        g_fsr.stage.store(gp::FsrPass::kAll);
+        percent = (int)((strtoul(chosen, nullptr, 0) >> 8) & 0x7F);
+    }
+    percent = percent < 0 ? 0 : (percent > 100 ? 100 : percent);
+    region = region < 10 ? 10 : (region > 100 ? 100 : region);
+    const bool regionChanged = region != g_fsrRegion.exchange(region);
+    if (percent != cached.exchange(percent) || regionChanged) LOGI("sharpening of the centre: strength %d%%, side %d%% of the view (%s)", percent, region, text.empty() ? "chosen in GamePort" : "test file");
+    return percent / 100.0f;
+}
+
+// Keeps, for each swapchain a projection layer shows, the centre of each view in it: where the view looks straight ahead, from its field of view.
+void NoteShownAreas(const XrFrameEndInfo* endInfo) {
+    std::lock_guard<std::mutex> lock(g_mutex);
+    g_shownAreas.clear();
+    const float side = g_fsrRegion.load() / 100.0f;
+    for (uint32_t i = 0; i < endInfo->layerCount; i++) {
+        const XrCompositionLayerBaseHeader* header = endInfo->layers[i];
+        if (!header || header->type != XR_TYPE_COMPOSITION_LAYER_PROJECTION) continue;
+        const auto* projection = reinterpret_cast<const XrCompositionLayerProjection*>(header);
+        for (uint32_t v = 0; v < projection->viewCount; v++) {
+            const XrCompositionLayerProjectionView& view = projection->views[v];
+            const XrRect2Di& rect = view.subImage.imageRect;
+            const float left = tanf(view.fov.angleLeft), right = tanf(view.fov.angleRight), up = tanf(view.fov.angleUp), down = tanf(view.fov.angleDown);
+            if (rect.extent.width <= 0 || rect.extent.height <= 0 || right - left == 0.0f || up - down == 0.0f) continue;
+            gp::FsrPass::Area area{};
+            area.layer = view.subImage.imageArrayIndex;
+            area.centreX = rect.offset.x + rect.extent.width * (-left) / (right - left);
+            area.centreY = rect.offset.y + rect.extent.height * up / (up - down);
+            area.halfX = rect.extent.width * side / 2.0f;
+            area.halfY = rect.extent.height * side / 2.0f;
+            // The rectangle around the ellipse, held within the view's own part of the image.
+            const int32_t x0 = std::max<int32_t>(rect.offset.x, (int32_t)floorf(area.centreX - area.halfX));
+            const int32_t y0 = std::max<int32_t>(rect.offset.y, (int32_t)floorf(area.centreY - area.halfY));
+            const int32_t x1 = std::min<int32_t>(rect.offset.x + rect.extent.width, (int32_t)ceilf(area.centreX + area.halfX));
+            const int32_t y1 = std::min<int32_t>(rect.offset.y + rect.extent.height, (int32_t)ceilf(area.centreY + area.halfY));
+            if (x1 <= x0 || y1 <= y0) continue;
+            area.x = x0;
+            area.y = y0;
+            area.width = (uint32_t)(x1 - x0);
+            area.height = (uint32_t)(y1 - y0);
+            g_shownAreas[view.subImage.swapchain].push_back(area);
+        }
+    }
+}
+
+// What the pass does to the game's frame rate is watched (sharpen_guard.h): it moves to another moment of the frame, or stops, by itself. The verdict is kept in sharpen_verdict.txt of the
+// game's folder ("2 <mode>"), where the hook reads it to tell GamePort. kGuardVersion changes when the pass does, and old verdicts are then tried again.
+constexpr int kGuardVersion = 4;
+gp::SharpenGuard g_guard;                 // under g_guardMutex
+std::mutex g_guardMutex;
+std::atomic<float> g_passMs{0.0f};        // time spent in the pass since the last frame
+std::vector<XrSwapchain> g_pendingReleases;  // under g_mutex: images whose release waits for the end of the frame
+std::mutex g_releaseMutex;                   // held from taking a held release out of the list until the runtime has it
+
+void KeepVerdict(int mode) {
+    const std::string path = GamePortFolder() + "sharpen_verdict.txt";
+    if (FILE* out = fopen(path.c_str(), "w")) {
+        fprintf(out, "%d %d\n", kGuardVersion, mode);
+        fclose(out);
+    }
+}
+
+void RestoreVerdict() {
+    std::lock_guard<std::mutex> lock(g_guardMutex);
+    g_guard = gp::SharpenGuard();
+    int version = 0, mode = 0;
+    const std::string text = TestFileText("sharpen_verdict.txt");
+    if (sscanf(text.c_str(), "%d %d", &version, &mode) == 2 && version == kGuardVersion) {
+        g_guard.Restore(mode);
+        LOGI("sharpening: what an earlier run found against the pass is taken: from mode %d (0 at release, 1 at the end of the frame, 2 off)", mode);
+    } else if (!text.empty()) {
+        remove((GamePortFolder() + "sharpen_verdict.txt").c_str());  // of an earlier pass: tried again
+    }
+}
+
+PFN_xrReleaseSwapchainImage g_releaseSwapchainImage = nullptr;
+
+// Sharpens one released image; the time it took is counted for the frame.
+void SharpenNow(XrSwapchain swapchain, float strength) {
+    std::vector<gp::FsrPass::Area> areas;
+    {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        const auto shown = g_shownAreas.find(swapchain);
+        if (shown != g_shownAreas.end()) areas = shown->second;
+    }
+    const auto begun = std::chrono::steady_clock::now();
+    // Called whatever the strength: the pass follows which image each release gives back.
+    g_fsr.Sharpen(swapchain, strength, areas);
+    const float ms = std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - begun).count();
+    g_passMs.store(g_passMs.load() + ms);
+}
+
+// The releases held back for the end of the frame, given to the runtime now. [only]: that swapchain alone, or every one. [sharpen]: false where nothing may be submitted on the
+// game's queue (only the begin, end, acquire and release of a frame are the game's own times for it).
+void FlushPendingReleases(XrSwapchain only, bool sharpen) {
+    std::lock_guard<std::mutex> order(g_releaseMutex);
+    std::vector<XrSwapchain> due;
+    {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        for (auto it = g_pendingReleases.begin(); it != g_pendingReleases.end();) {
+            if (only == XR_NULL_HANDLE || *it == only) { due.push_back(*it); it = g_pendingReleases.erase(it); } else ++it;
+        }
+    }
+    for (XrSwapchain swapchain : due) {
+        bool apply;
+        { std::lock_guard<std::mutex> lock(g_guardMutex); apply = sharpen && (g_fsrForced.load() || g_guard.Apply()); }
+        SharpenNow(swapchain, apply ? FsrStrength() : 0.0f);
+        const XrResult result = g_releaseSwapchainImage(swapchain, nullptr);
+        if (XR_FAILED(result)) LOGI("sharpening: the release held back for the end of the frame was refused (%d)", (int)result);
+    }
+}
+
+// What GamePort is told, through a file the hook reads, when the sharpening cannot be done at all in this game on this device.
+void SayUnavailable(bool unavailable) {
+    const std::string path = GamePortFolder() + "sharpen_unavailable.txt";
+    if (!unavailable) { remove(path.c_str()); return; }
+    if (FILE* out = fopen(path.c_str(), "w")) { fputs("1\n", out); fclose(out); }
+}
+
+// One frame of the game, for the guard.
+void WatchFrame(const XrFrameEndInfo* endInfo) {
+    static std::atomic<int64_t> lastAt{0};
+    const int64_t now = std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+    const int64_t before = lastAt.exchange(now);
+    const float passMs = g_passMs.exchange(0.0f);
+    bool shows = false;
+    for (uint32_t i = 0; endInfo && i < endInfo->layerCount; i++) {
+        if (endInfo->layers[i] && endInfo->layers[i]->type == XR_TYPE_COMPOSITION_LAYER_PROJECTION) shows = true;
+    }
+    // Whether the pass can work on anything this frame shows: the guard only judges a pass that runs.
+    bool canSharpen = false;
+    {
+        std::vector<XrSwapchain> shown;
+        {
+            std::lock_guard<std::mutex> lock(g_mutex);
+            for (const auto& entry : g_shownAreas) shown.push_back(entry.first);
+        }
+        for (XrSwapchain swapchain : shown) canSharpen = canSharpen || g_fsr.CanSharpen(swapchain);
+    }
+    const bool asked = FsrStrength() > 0.0f;
+    std::lock_guard<std::mutex> lock(g_guardMutex);
+    if (!asked) {
+        // Turned off by the player: what was found against the pass is forgotten, and turning it on again tries anew.
+        static bool forgotten = false;
+        if (!forgotten || g_guard.mode() != gp::SharpenGuard::kAtRelease) {
+            forgotten = true;
+            g_guard = gp::SharpenGuard();
+            remove((GamePortFolder() + "sharpen_verdict.txt").c_str());
+        } else {
+            g_guard.Rest();
+        }
+        return;
+    }
+    if (g_fsrForced.load()) { g_guard.Rest(); return; }
+    if (!shows || before == 0) return;
+    static int without = 0;
+    static int said = -1;
+    if (canSharpen) {
+        without = 0;
+        if (said != 0) { said = 0; SayUnavailable(false); }
+    } else {
+        // Many frames shown and none the pass can work on (a format, a multisampled image): GamePort says so on the game's page.
+        if (++without == 600 && said != 1) { said = 1; SayUnavailable(true); }
+        return;
+    }
+    const gp::SharpenGuard::Event event = g_guard.Frame((now - before) / 1000.0f, passMs);
+    if (event == gp::SharpenGuard::kNothing) return;
+    LOGI("sharpening guard: %s (frame %.1f ms, without the pass %.1f ms, in the pass %.2f ms), mode now %d",
+         event == gp::SharpenGuard::kPassed ? "the game keeps its rate" : event == gp::SharpenGuard::kSlow ? "slow, looking without the pass" : event == gp::SharpenGuard::kStrike ? "recovered without the pass, tried again" :
+         event == gp::SharpenGuard::kConfirmed ? "the pass slowed the game, moved on" : "slow without the pass too, the scene", g_guard.lastInterval(), g_guard.base(), g_guard.lastPass(), (int)g_guard.mode());
+    // Kept only when something was found against the pass: a run that went well says nothing for the next one.
+    if (event == gp::SharpenGuard::kConfirmed) KeepVerdict((int)g_guard.mode());
+}
+
+// The compositor's own filter (sharpening or super sampling): done by the device's compositor on the final image, at next to no cost to the game. On a Quest, "normal" sharpening (0x4) is the
+// contrast adaptive sharpening that Quest Games Optimizer calls FidelityFX CAS, and "quality" (0x8) is Meta's super resolution. Quest's and Pico's compositors keep one filter only when
+// several are asked for (super sampling first), so GamePort asks for one. The test file xr_layer_filter.txt of the game's folder holds the flags of XR_FB_composition_layer_settings, as a number
+// (0x8 or 8) or words joined by "+": "normal-sharpen" 0x4, "quality-sharpen" 0x8, "normal-supersample" 0x1, "quality-supersample" 0x2, "0" or "off" for none. It is read again twice a second,
+// so it can be changed while the game runs to compare. The extension is added to the instance whenever the runtime offers it and the game did not ask for it, and the flags are chained to each
+// projection layer (settings of the game at the head of the chain give way to them).
+std::atomic<bool> g_layerSettingsEnabled{false};
+
+// What the player chose for this game (GAMEPORT_XR_FILTER, set by the hook from GamePort's settings): the same flags, as a number. The test file, when it exists, takes precedence.
+uint32_t ChosenFilterFlags() {
+    const char* chosen = getenv("GAMEPORT_XR_FILTER");
+    return chosen ? (uint32_t)strtoul(chosen, nullptr, 0) & 0xF : 0;
+}
+
+uint32_t LayerFilterFlags() {
+    static std::atomic<int64_t> readAt{-100000};
+    static std::atomic<uint32_t> cached{0};
+    const int64_t now = NowMs();
+    if (now - readAt.load() < 500) return cached.load();
+    readAt.store(now);
+    const std::string text = TestFileText("xr_layer_filter.txt");
+    uint32_t flags = text.empty() ? ChosenFilterFlags() : 0;
+    if (!text.empty() && text != "off") {
+        std::string word;
+        for (char ch : text + "+") {
+            if (ch == '+' || ch == ' ' || ch == ',') {
+                if (word == "normal-sharpen") flags |= 0x4;
+                else if (word == "quality-sharpen") flags |= 0x8;
+                else if (word == "normal-supersample") flags |= 0x1;
+                else if (word == "quality-supersample") flags |= 0x2;
+                else if (!word.empty() && (isdigit((unsigned char)word[0]))) flags |= (uint32_t)strtoul(word.c_str(), nullptr, 0);
+                word.clear();
+            } else {
+                word += (char)tolower((unsigned char)ch);
+            }
+        }
+    }
+    if (flags != cached.exchange(flags)) LOGI("composition layer filter: flags 0x%x (%s)", (unsigned)flags, text.empty() ? "chosen in GamePort" : "test file");
+    return flags;
+}
+
 XrResult XRAPI_CALL Layer_xrEndFrame(XrSession session, const XrFrameEndInfo* endInfo) {
+    if (g_fsr.Attached() && endInfo) {
+        NoteShownAreas(endInfo);
+    }
+    FlushPendingReleases(XR_NULL_HANDLE, true);
+    if (g_fsr.Attached() && endInfo) WatchFrame(endInfo);
+    // A pass that failed for good cannot sharpen this game: GamePort says so on its page.
+    if (g_fsr.Failed()) {
+        static std::atomic<bool> told{false};
+        if (!told.exchange(true)) SayUnavailable(true);
+    }
     // Said once, and again when it changes: how the game wants the real world to show behind its image.
     {
         static std::atomic<int> lastBlendMode{-1};
@@ -737,6 +993,41 @@ XrResult XRAPI_CALL Layer_xrEndFrame(XrSession session, const XrFrameEndInfo* en
             static std::atomic<bool> told{false};
             if (!told.exchange(true)) LOGI("passthrough: the projection layer of the game now says it blends by its alpha (flags 0x%x -> 0x%x)", (unsigned)projection->layerFlags, (unsigned)alphaProjections.back().layerFlags);
         }
+    }
+    // The compositor's filter, when the player or the test file asks for it and the extension is on: it is chained to each projection layer.
+    std::vector<XrCompositionLayerProjection> filteredProjections;
+    std::vector<XrCompositionLayerSettingsFB> filterSettings;
+    const uint32_t filterFlags = g_layerSettingsEnabled.load() ? LayerFilterFlags() : 0;
+    if (filterFlags != 0) {
+        filteredProjections.reserve(submitted.size());
+        filterSettings.reserve(submitted.size());
+        for (auto& header : submitted) {
+            if (!header || header->type != XR_TYPE_COMPOSITION_LAYER_PROJECTION) continue;
+            // A game's own settings at the head of the chain give way to the player's choice (their other bits stay); settings further down cannot be replaced without copying
+            // structures the layer does not know, so such a layer is left as it is.
+            const auto* head = reinterpret_cast<const XrBaseInStructure*>(header->next);
+            const bool ownAtHead = head && head->type == XR_TYPE_COMPOSITION_LAYER_SETTINGS_FB;
+            bool ownFurther = false;
+            for (const auto* link = head ? head->next : nullptr; link; link = link->next) {
+                if (link->type == XR_TYPE_COMPOSITION_LAYER_SETTINGS_FB) ownFurther = true;
+            }
+            if (ownFurther) continue;
+            filterSettings.push_back(XrCompositionLayerSettingsFB{XR_TYPE_COMPOSITION_LAYER_SETTINGS_FB});
+            if (ownAtHead) {
+                const auto* own = reinterpret_cast<const XrCompositionLayerSettingsFB*>(head);
+                // Taken off: the four filters and the automatic choice among them (0x20).
+                filterSettings.back().layerFlags = (own->layerFlags & ~(XrCompositionLayerSettingsFlagsFB)0x2F) | filterFlags;
+                filterSettings.back().next = own->next;
+            } else {
+                filterSettings.back().layerFlags = filterFlags;
+                filterSettings.back().next = header->next;
+            }
+            filteredProjections.push_back(*reinterpret_cast<const XrCompositionLayerProjection*>(header));
+            filteredProjections.back().next = &filterSettings.back();
+            header = reinterpret_cast<const XrCompositionLayerBaseHeader*>(&filteredProjections.back());
+        }
+        static std::atomic<uint32_t> lastTold{0};
+        if (lastTold.exchange(filterFlags) != filterFlags) LOGI("composition layer filter: flags 0x%x chained to %zu projection layer(s)", (unsigned)filterFlags, filterSettings.size());
     }
     XrFrameEndInfo shifted = *endInfo;
     shifted.layers = submitted.data();
@@ -1101,7 +1392,23 @@ XrResult XRAPI_CALL Layer_xrCreateSwapchain(XrSession session, const XrSwapchain
         LOGI("xrCreateSwapchain asked for %ux%u; using the eye size %ux%u instead", info->width, info->height, fixed.width, fixed.height);
         info = &fixed;
     }
-    XrResult result = g_createSwapchain(session, info, swapchain);
+    // GamePort's own sharpening reads the image back: every color swapchain of a game it runs in gets the transfer source usage, whatever the strength is now (the player may turn it on
+    // while the game runs, and a game makes new swapchains while it is off). Left out if the runtime refuses it.
+    XrSwapchainCreateInfo withCopy;
+    bool copyAdded = false;
+    if (info && g_fsr.Attached() && (info->usageFlags & XR_SWAPCHAIN_USAGE_COLOR_ATTACHMENT_BIT) &&
+        !(info->usageFlags & (XR_SWAPCHAIN_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | XR_SWAPCHAIN_USAGE_TRANSFER_SRC_BIT)) && info->sampleCount == 1) {
+        withCopy = *info;
+        withCopy.usageFlags |= XR_SWAPCHAIN_USAGE_TRANSFER_SRC_BIT;
+        copyAdded = true;
+    }
+    XrResult result = copyAdded ? g_createSwapchain(session, &withCopy, swapchain) : g_createSwapchain(session, info, swapchain);
+    if (copyAdded && XR_FAILED(result)) {
+        LOGI("sharpening: the runtime refused the transfer source usage on a swapchain (%d): made without it, so it is not sharpened", (int)result);
+        copyAdded = false;
+        result = g_createSwapchain(session, info, swapchain);
+    }
+    if (copyAdded && XR_SUCCEEDED(result)) info = &withCopy;
     // A choice above the largest image the runtime announced may be refused by it: the swapchain is then asked for again at that largest size, so the game has an image.
     XrSwapchainCreateInfo clamped;
     const uint32_t runtimeMaxW = g_runtimeMaxWidth.load(), runtimeMaxH = g_runtimeMaxHeight.load();
@@ -1144,6 +1451,7 @@ XrResult XRAPI_CALL Layer_xrCreateSwapchain(XrSession session, const XrSwapchain
         std::lock_guard<std::mutex> lock(g_mutex);
         g_swapchainSize[*swapchain] = {info->width, info->height};
     }
+    if (XR_SUCCEEDED(result) && info && swapchain) g_fsr.NoteSwapchain(*swapchain, *info);
     if (XR_SUCCEEDED(result) && info && info->arraySize == 2 && info->width > 64 && info->height > 64) {
         g_lastEyeWidth = info->width;
         g_lastEyeHeight = info->height;
@@ -1160,10 +1468,82 @@ XrResult XRAPI_CALL Layer_xrDestroySwapchain(XrSwapchain swapchain) {
     {
         std::lock_guard<std::mutex> lock(g_mutex);
         g_swapchainSize.erase(swapchain);
+        g_shownAreas.erase(swapchain);
+        g_pendingReleases.erase(std::remove(g_pendingReleases.begin(), g_pendingReleases.end(), swapchain), g_pendingReleases.end());
     }
+    g_fsr.Forget(swapchain);
     return g_destroySwapchain(swapchain);
 }
 
+PFN_xrEnumerateSwapchainImages g_enumerateSwapchainImages = nullptr;
+PFN_xrAcquireSwapchainImage g_acquireSwapchainImage = nullptr;
+PFN_xrCreateSession g_createSession = nullptr;
+PFN_xrWaitSwapchainImage g_waitSwapchainImage = nullptr;
+// Whether this device is one GamePort sharpens itself on (a Pico), set when the session is made.
+bool SharpensItself();
+
+XrResult XRAPI_CALL Layer_xrCreateSession(XrInstance instance, const XrSessionCreateInfo* createInfo, XrSession* session) {
+    const XrResult result = g_createSession(instance, createInfo, session);
+    if (XR_SUCCEEDED(result) && createInfo && SharpensItself()) {
+        bool vulkan = false;
+        for (const auto* link = reinterpret_cast<const XrBaseInStructure*>(createInfo->next); link; link = link->next) {
+            if (link->type == XR_TYPE_GRAPHICS_BINDING_VULKAN_KHR) {
+                const bool ok = g_fsr.Attach(*reinterpret_cast<const XrGraphicsBindingVulkanKHR*>(link));
+                LOGI("sharpening: the game renders with Vulkan; GamePort's pass is %s", ok ? "ready" : "not available");
+                if (ok) RestoreVerdict();
+                vulkan = ok;
+                break;
+            }
+        }
+        SayUnavailable(!vulkan);
+    }
+    return result;
+}
+
+XrResult XRAPI_CALL Layer_xrEnumerateSwapchainImages(XrSwapchain swapchain, uint32_t capacity, uint32_t* countOut, XrSwapchainImageBaseHeader* images) {
+    const XrResult result = g_enumerateSwapchainImages(swapchain, capacity, countOut, images);
+    if (XR_SUCCEEDED(result) && images && countOut && images->type == XR_TYPE_SWAPCHAIN_IMAGE_VULKAN_KHR) {
+        g_fsr.NoteImages(swapchain, reinterpret_cast<const XrSwapchainImageVulkanKHR*>(images), *countOut < capacity ? *countOut : capacity);
+    }
+    return result;
+}
+
+XrResult XRAPI_CALL Layer_xrAcquireSwapchainImage(XrSwapchain swapchain, const XrSwapchainImageAcquireInfo* info, uint32_t* index) {
+    // An image still held back goes to the runtime before the game takes another: the order the runtime knows.
+    FlushPendingReleases(swapchain, true);
+    const XrResult result = g_acquireSwapchainImage(swapchain, info, index);
+    if (XR_SUCCEEDED(result) && index) g_fsr.NoteAcquire(swapchain, *index);
+    return result;
+}
+
+// A game may wait for its next image before it acquires again: a release still held back goes first, or the runtime would refuse the wait. Nothing is submitted here.
+XrResult XRAPI_CALL Layer_xrWaitSwapchainImage(XrSwapchain swapchain, const XrSwapchainImageWaitInfo* info) {
+    FlushPendingReleases(swapchain, false);
+    return g_waitSwapchainImage(swapchain, info);
+}
+
+// The game is done with the image: it is sharpened here, before the runtime takes it, or its release waits for the end of the frame (the guard decides which).
+XrResult XRAPI_CALL Layer_xrReleaseSwapchainImage(XrSwapchain swapchain, const XrSwapchainImageReleaseInfo* info) {
+    if (g_fsr.Attached()) {
+        const float strength = FsrStrength();
+        bool apply, atEnd;
+        {
+            std::lock_guard<std::mutex> lock(g_guardMutex);
+            apply = g_fsrForced.load() || g_guard.Apply();
+            // Kept always on, the pass is not stopped; the moment found to suit the game stays the one used.
+            atEnd = g_fsrForced.load() ? g_guard.mode() != gp::SharpenGuard::kAtRelease : g_guard.mode() == gp::SharpenGuard::kAtEndFrame;
+        }
+        if (strength > 0.0f && apply && atEnd) {
+            std::lock_guard<std::mutex> lock(g_mutex);
+            if (g_shownAreas.count(swapchain)) {
+                g_pendingReleases.push_back(swapchain);
+                return XR_SUCCESS;
+            }
+        }
+        SharpenNow(swapchain, apply ? strength : 0.0f);
+    }
+    return g_releaseSwapchainImage(swapchain, info);
+}
 // Report what the runtime recommends, and never let a view size be zero.
 XrResult XRAPI_CALL Layer_xrEnumerateViewConfigurationViews(XrInstance instance, XrSystemId systemId, XrViewConfigurationType type,
                                                             uint32_t capacity, uint32_t* countOut, XrViewConfigurationView* views) {
@@ -1277,6 +1657,7 @@ const char* const kMetaProfiles[] = {"/interaction_profiles/meta/touch_controlle
 const char* const kPicoProfiles[] = {"/interaction_profiles/bytedance/pico4_controller", "/interaction_profiles/bytedance/pico_neo3_controller"};
 
 Family g_family = Family::Unknown;
+bool SharpensItself() { return g_family == Family::Pico; }
 std::unordered_map<std::string, std::vector<XrActionSuggestedBinding>> g_stash;  // every suggestion of the game, by profile (g_mutex)
 std::atomic<bool> g_emulating{false};
 std::atomic<bool> g_gameHasBoth{false};  // the game has its own controls for the device's controllers and the Steam Frame's
@@ -2327,6 +2708,12 @@ XrResult XRAPI_CALL Layer_xrRequestExitSession(XrSession session) {
 
 XrResult XRAPI_CALL Layer_xrDestroySession(XrSession session) {
     LOGI("xrDestroySession");
+    g_fsr.Detach();
+    {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        g_shownAreas.clear();
+        g_pendingReleases.clear();
+    }
     g_passthrough = XR_NULL_HANDLE;
     g_passthroughLayer = XR_NULL_HANDLE;
     g_passthroughState.store(0);
@@ -2349,6 +2736,13 @@ int g_unnamedCount = 0;
 
 XrResult XRAPI_CALL Layer_xrDestroyInstance(XrInstance instance) {
     LOGI("xrDestroyInstance");
+    // An instance may be destroyed with its session still there: the sharpening pass and what waits for it go first.
+    g_fsr.Detach();
+    {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        g_shownAreas.clear();
+        g_pendingReleases.clear();
+    }
     WriteActionsText();
     WriteControllerFiles(true);
     // A game can destroy its instance and make another one in the same process (Unity stops and starts its XR subsystem): the next one starts from nothing.
@@ -2930,6 +3324,11 @@ XrResult XRAPI_CALL Layer_xrGetInstanceProcAddr(XrInstance instance, const char*
         {"xrRequestDisplayRefreshRateFB", reinterpret_cast<PFN_xrVoidFunction>(Layer_xrRequestDisplayRefreshRateFB)},
         {"xrCreateSwapchain", reinterpret_cast<PFN_xrVoidFunction>(Layer_xrCreateSwapchain)},
         {"xrDestroySwapchain", reinterpret_cast<PFN_xrVoidFunction>(Layer_xrDestroySwapchain)},
+        {"xrCreateSession", reinterpret_cast<PFN_xrVoidFunction>(Layer_xrCreateSession)},
+        {"xrEnumerateSwapchainImages", reinterpret_cast<PFN_xrVoidFunction>(Layer_xrEnumerateSwapchainImages)},
+        {"xrAcquireSwapchainImage", reinterpret_cast<PFN_xrVoidFunction>(Layer_xrAcquireSwapchainImage)},
+        {"xrWaitSwapchainImage", reinterpret_cast<PFN_xrVoidFunction>(Layer_xrWaitSwapchainImage)},
+        {"xrReleaseSwapchainImage", reinterpret_cast<PFN_xrVoidFunction>(Layer_xrReleaseSwapchainImage)},
         {"xrEnumerateViewConfigurationViews", reinterpret_cast<PFN_xrVoidFunction>(Layer_xrEnumerateViewConfigurationViews)},
         {"xrEnumerateSwapchainFormats", reinterpret_cast<PFN_xrVoidFunction>(Layer_xrEnumerateSwapchainFormats)},
         {"xrGetCurrentInteractionProfile", reinterpret_cast<PFN_xrVoidFunction>(Layer_xrGetCurrentInteractionProfile)},
@@ -3147,8 +3546,12 @@ XrResult XRAPI_CALL Layer_xrCreateApiLayerInstance(const XrInstanceCreateInfo* i
         // given one (the swap failed without a word on a Pico, where the detection of a missing play area had fired): it is added, when the runtime offers it, unless the player turned the recentering off.
         // The extension holds no function: it only allows a type of space, which nothing asks for unless the game asked for a stage and the swap is done.
         const char* recenterChoice = getenv("GAMEPORT_XR_LOCAL_FLOOR");
+        // The compositor's filter (see LayerFilterFlags): the extension is added whenever the runtime offers it and the game did not ask for it (it holds no function of its own), so that the
+        // player can ask for the filter while the game runs, long after the instance was made.
+        const bool addLayerSettings = !gameAsked("XR_FB_composition_layer_settings") && RuntimeOffers(next, "XR_FB_composition_layer_settings");
+        if (gameAsked("XR_FB_composition_layer_settings")) g_layerSettingsEnabled.store(true);
         const bool addLocalFloor = recenterChoice && strcmp(recenterChoice, "off") != 0 && !gameAsked("XR_EXT_local_floor") && RuntimeOffers(next, "XR_EXT_local_floor");
-        if (dropEye || hideAny || addPicoControllers || addPassthrough || dropOffered || addPerf || addRefresh || addLocalFloor) {
+        if (dropEye || hideAny || addPicoControllers || addPassthrough || dropOffered || addPerf || addRefresh || addLocalFloor || addLayerSettings) {
             for (uint32_t i = 0; i < info->enabledExtensionCount; i++) {
                 if (isOfferedByTheLayer(info->enabledExtensionNames[i])) {
                     LOGI("extension %s not passed on: the runtime has none, the layer offered it", info->enabledExtensionNames[i]);
@@ -3175,6 +3578,11 @@ XrResult XRAPI_CALL Layer_xrCreateApiLayerInstance(const XrInstanceCreateInfo* i
             if (addRefresh) {
                 kept.push_back("XR_FB_display_refresh_rate");
                 LOGI("extension XR_FB_display_refresh_rate added (test file)");
+            }
+            if (addLayerSettings) {
+                kept.push_back("XR_FB_composition_layer_settings");
+                g_layerSettingsEnabled.store(true);
+                LOGI("extension XR_FB_composition_layer_settings added: the compositor's filter is asked for");
             }
             if (addLocalFloor) {
                 kept.push_back("XR_EXT_local_floor");
@@ -3207,6 +3615,11 @@ XrResult XRAPI_CALL Layer_xrCreateApiLayerInstance(const XrInstanceCreateInfo* i
     Load("xrSuggestInteractionProfileBindings", g_suggestBindings);
     Load("xrApplyHapticFeedback", g_applyHaptic);
     Load("xrDestroySwapchain", g_destroySwapchain);
+    Load("xrCreateSession", g_createSession);
+    Load("xrEnumerateSwapchainImages", g_enumerateSwapchainImages);
+    Load("xrAcquireSwapchainImage", g_acquireSwapchainImage);
+    Load("xrWaitSwapchainImage", g_waitSwapchainImage);
+    Load("xrReleaseSwapchainImage", g_releaseSwapchainImage);
     Load("xrStringToPath", g_stringToPath);
     Load("xrCreateAction", g_createAction);
     Load("xrEndSession", g_endSession);

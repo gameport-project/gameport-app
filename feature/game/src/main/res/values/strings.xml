@@ -672,4 +672,17 @@
     <string name="controllers_auto_waiting">The automatic choice applies at the next start of the game, which then says which controls it reads. Nothing needs to be set before that.</string>
     <string name="issue_no_longer_on_steam">This game is no longer listed on Steam. It stays installed, but its sign-in with Steam and its online services may stop working.</string>
     <string name="issue_no_longer_on_steam_refused">Steam refuses to confirm that this account has this game, which it does when a game was taken off the store or never added to the account. It cannot sign in with Steam, so its online services do not work and it may wait on a loading screen.</string>
+    <string name="gameperf_sharpening">Sharpening</string>
+    <string name="gameperf_sharpening_legend">Makes the image crisper. The device\'s compositor does it on the final image, at next to no cost to the game. A change reaches a running game.</string>
+    <string name="gameperf_filter_default">Default (%1$s)</string>
+    <string name="gameperf_filter_off">Off</string>
+    <string name="gameperf_filter_on">On</string>
+    <string name="gameperf_sharpening_legend_centre">Makes the centre of the view crisper, at a cost of a few frames per second. If a game loses too much, the sharpening turns itself off in it. A change reaches a running game.</string>
+    <string name="gameperf_sharpness_low">Low</string>
+    <string name="gameperf_sharpness_medium">Medium</string>
+    <string name="gameperf_sharpness_high">High</string>
+    <string name="gameperf_sharpening_stopped">Stopped automatically in this game, which it slows down on this device.</string>
+    <string name="gameperf_sharpening_unavailable">Not available for this game on this device.</string>
+    <string name="gameperf_sharpening_force">Always on</string>
+    <string name="gameperf_sharpening_force_legend">Keeps the sharpening even in a game it slows down a lot.</string>
 </resources>

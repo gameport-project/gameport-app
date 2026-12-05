@@ -295,4 +295,12 @@
     <string name="help_features_perf">Performance</string>
     <string name="help_features_pad">Controllers</string>
     <string name="help_notice_no_longer_on_steam">Steam no longer serves this game to the account: it was taken off the store, or the account never held a license of it. It stays installed, but it cannot sign in with Steam, so its online services may not work.</string>
+    <string name="settings_sharpening">Sharpening, for every game</string>
+    <string name="settings_sharpening_description">Makes the image crisper, done by the device\'s compositor on the final image, at next to no cost to a game. Each game can choose its own from its Performance page. A change reaches a running game.</string>
+    <string name="settings_filter_off">Off</string>
+    <string name="settings_filter_on">On</string>
+    <string name="settings_sharpening_description_centre">Makes the centre of the view crisper, done by GamePort on what a game draws, at a cost of a few frames per second in a game already at its limit. Each game can choose its own from its Performance page. A change reaches a running game.</string>
+    <string name="settings_sharpness_low">Low</string>
+    <string name="settings_sharpness_medium">Medium</string>
+    <string name="settings_sharpness_high">High</string>
 </resources>
