@@ -681,6 +681,8 @@
     <string name="gameperf_sharpness_medium">Moyenne</string>
     <string name="gameperf_sharpness_high">Forte</string>
     <string name="gameperf_sharpening_stopped">Coupée automatiquement dans ce jeu, qu\'elle ralentit sur cet appareil.</string>
+    <string name="issue_steadier_rate">La dernière partie est restée autour de %1$d images par seconde sur %2$d. %3$d Hz ou une résolution plus basse donnerait une image plus régulière.</string>
+    <string name="issue_steadier_resolution">La dernière partie est restée autour de %1$d images par seconde sur %2$d. Une résolution plus basse donnerait une image plus régulière.</string>
     <string name="gameperf_sharpening_unavailable">Pas disponible pour ce jeu sur cet appareil.</string>
     <string name="gameperf_sharpening_force">Toujours activée</string>
     <string name="gameperf_sharpening_force_legend">Garde la netteté même dans un jeu qu\'elle ralentit beaucoup.</string>

@@ -67,6 +67,8 @@ internal data class LastRun(
     val crashed: Boolean,
     /** The page tells the player that a lower resolution would help. */
     val adviseLowerResolution: Boolean,
+    /** The page tells the player what would make the game steadier (see [RunRules.adviseSteadier]); null when there is nothing to tell. */
+    val steadier: RunRules.SteadierAdvice? = null,
     /** The image the game drew and the size chosen for it, when the game drew another size than the one chosen (see [RunRules.drewOtherThanChosen]); null otherwise. */
     val drewOther: Pair<Pair<Int, Int>, Pair<Int, Int>>? = null,
 )
@@ -81,6 +83,7 @@ internal fun lastRunFlow(
     settings: GameSettingsStore,
     installer: GameInstallRepository,
     deviceModel: String?,
+    platform: app.gameport.core.model.vr.VrPlatform?,
 ): Flow<LastRun?> = combine(reports.runs, reports.sessionEnds, reports.adviceClosed, settings.observe(appId), reports.suspected) { runs, _, closed, own, suspected ->
     val packageName = installer.installedPackage(appId) ?: return@combine null
     val stats = runs[packageName] ?: return@combine null
@@ -97,6 +100,13 @@ internal fun lastRunFlow(
         stoppedAnswering = RunRules.couldNotKeepUp(stats, seconds) && RunRules.stoppedAnswering(stats, seconds),
         crashed = crashed,
         adviseLowerResolution = advise && closed[packageName] != stats.write(),
+        // The other card says it already when the run could not keep up at all.
+        steadier = if (advise || closed[packageName] == stats.write()) null else {
+            val exposed = reports.acceptedRates().ifEmpty { settings.displayRates().rates }
+            RunRules.adviseSteadier(stats, app.gameport.core.model.PerformanceTuning.offeredRates(exposed, emptyList()), crashed)
+                // Nothing to advise when something else sets the graphics of this game: the Performance page's choices are not the ones applied.
+                ?.takeIf { settings.optimizerState(platform, packageName) == app.gameport.core.settings.OptimizerState.NONE }
+        },
         drewOther = RunRules.drewOtherThanChosen(stats),
     )
 }

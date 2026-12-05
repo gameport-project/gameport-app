@@ -41,6 +41,7 @@ class VerdictAsker @Inject constructor(
     private val playtime: PlaytimeTracker,
     private val settings: UserSettings,
     private val controllerFeedback: app.gameport.core.settings.ControllerFeedbackStore,
+    private val steadier: SteadierNotifier,
 ) : PlaytimeTracker.SessionListener {
     private val ends = RecentEvents(DEDUP_MS)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -131,6 +132,7 @@ class VerdictAsker @Inject constructor(
         }
         // A run of this game ended: the card about its controllers is only asked once one has ended since the mapping last changed.
         runCatching { controllerFeedback.sessionEnded(appId) }.onFailure { Log.w(TAG, "$packageName: the end of the run could not be noted for the controllers", it) }
+        steadier.runEnded(appId, packageName)
         val version = context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
         val offlineRun = OfflineEvidence.qualifies(auth.connection.value, networkAvailable(), otherDeviceAsked)
         // A test build asks every time (it is the only way to try the question again and again); a release build follows the rules of [VerdictBook].

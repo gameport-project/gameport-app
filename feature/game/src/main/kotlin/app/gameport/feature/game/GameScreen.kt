@@ -1090,7 +1090,7 @@ private fun GameDetails(
                 if (controllerFeedback.visible && vrDevice && install is InstallState.Installed && repatch == Repatch.None) ControllerFeedbackCard(controllerFeedback)
                 // The notifications are in the card of the bell, the progress of a patch in the card of the install; what stays here is the report that can be sent, and a patch that failed.
                 val suspected = issues.filterIsInstance<GameIssue.ProblemSuspected>().firstOrNull()
-                if (install is InstallState.Installed && (suspected != null || repatch is Repatch.Failed || report.rateReset != null || report.lastRun?.adviseLowerResolution == true)) {
+                if (install is InstallState.Installed && (suspected != null || repatch is Repatch.Failed || report.rateReset != null || report.lastRun?.adviseLowerResolution == true || report.lastRun?.steadier != null)) {
                     Box(Modifier.tourTarget(TourIds.GAME_ISSUES)) { IssuesPanel(
                         problem = suspected,
                         repatch = repatch,
@@ -1107,6 +1107,7 @@ private fun GameDetails(
                         onDismissRateReset = report.onDismissRateReset,
                         onChangeRate = onOpenPerformance,
                         lowerResolution = report.lastRun?.takeIf { it.adviseLowerResolution },
+                        steadier = report.lastRun?.steadier,
                         onCloseResolutionAdvice = report.onCloseResolutionAdvice,
                     ) }
                 }
@@ -1751,6 +1752,7 @@ private fun IssuesPanel(
     onDismissRateReset: () -> Unit = {},
     onChangeRate: () -> Unit = {},
     lowerResolution: LastRun? = null,
+    steadier: app.gameport.core.model.RunRules.SteadierAdvice? = null,
     onCloseResolutionAdvice: () -> Unit = {},
     onTroubleshoot: () -> Unit = {},
 ) {
@@ -1788,6 +1790,17 @@ private fun IssuesPanel(
                 action = stringResource(R.string.issue_rate_change),
                 onAction = { onCloseResolutionAdvice(); onChangeRate() },
                 // The way out is the round cross, after the button that does something, as on the other cards.
+                closeAction = onCloseResolutionAdvice,
+                closeLabel = stringResource(R.string.issue_dismiss),
+            )
+        }
+        // The last run stayed under its frame rate most of the time: a rate the game already reaches, or a smaller image, gives a steadier picture.
+        steadier?.let {
+            IssueRow(
+                message = if (it.rate != null) stringResource(R.string.issue_steadier_rate, it.median, it.target, it.rate!!) else stringResource(R.string.issue_steadier_resolution, it.median, it.target),
+                info = true,
+                action = stringResource(R.string.issue_rate_change),
+                onAction = { onCloseResolutionAdvice(); onChangeRate() },
                 closeAction = onCloseResolutionAdvice,
                 closeLabel = stringResource(R.string.issue_dismiss),
             )

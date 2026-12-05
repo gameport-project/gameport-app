@@ -682,6 +682,8 @@
     <string name="gameperf_sharpness_medium">Medium</string>
     <string name="gameperf_sharpness_high">High</string>
     <string name="gameperf_sharpening_stopped">Stopped automatically in this game, which it slows down on this device.</string>
+    <string name="issue_steadier_rate">The last run stayed around %1$d frames per second out of %2$d. %3$d Hz or a lower resolution would give a steadier image.</string>
+    <string name="issue_steadier_resolution">The last run stayed around %1$d frames per second out of %2$d. A lower resolution would give a steadier image.</string>
     <string name="gameperf_sharpening_unavailable">Not available for this game on this device.</string>
     <string name="gameperf_sharpening_force">Always on</string>
     <string name="gameperf_sharpening_force_legend">Keeps the sharpening even in a game it slows down a lot.</string>

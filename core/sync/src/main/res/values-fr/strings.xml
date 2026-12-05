@@ -19,4 +19,8 @@
     <string name="sharpening_channel">Netteté</string>
     <string name="sharpening_stopped_title">Netteté coupée</string>
     <string name="sharpening_stopped_text">%1$s : trop d\'images par seconde perdues.</string>
+    <string name="steadier_channel">Image plus régulière</string>
+    <string name="steadier_title">Image irrégulière</string>
+    <string name="steadier_text_rate">%1$d img/s sur %2$d. %3$d Hz ou résolution plus basse.</string>
+    <string name="steadier_text_resolution">%1$d img/s sur %2$d. Résolution plus basse conseillée.</string>
 </resources>

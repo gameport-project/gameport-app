@@ -238,6 +238,7 @@ class GameViewModel @Inject constructor(
 
     private val deviceKind = device.kind
     private val deviceModel = device.model
+    private val devicePlatform = app.gameport.core.model.vr.VrPlatforms.byId(device.vrPlatform?.id)
     private val appVersion = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty() }.getOrDefault("")
 
     private val _compatReports = MutableStateFlow<app.gameport.core.model.CompatReports?>(null)
@@ -394,7 +395,7 @@ class GameViewModel @Inject constructor(
         .map { installer.installedPackage(appId)?.let(it::get) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
 
-    internal val lastRun: StateFlow<LastRun?> = lastRunFlow(appId, reports, gameSettingsStore, installer, deviceModel)
+    internal val lastRun: StateFlow<LastRun?> = lastRunFlow(appId, reports, gameSettingsStore, installer, deviceModel, devicePlatform)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
 
     /** The player closed the advice on the resolution: it is not shown again for this run. */

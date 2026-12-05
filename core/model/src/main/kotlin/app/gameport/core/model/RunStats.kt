@@ -181,4 +181,28 @@ object RunRules {
      */
     fun adviseLowerResolution(stats: RunStats, runSeconds: Int, model: String?, chosenPercent: Int, crashed: Boolean): Boolean =
         !crashed && couldNotKeepUp(stats, runSeconds) && highResolution(stats, model) && (chosenPercent == 0 || chosenPercent > ALREADY_LOWERED_PERCENT)
+
+    /** A run with fewer seconds of the frame rate line than this says too little of how steady a game is. */
+    const val STEADY_MIN_SAMPLES = 180
+
+    /** A median at or over this share of the frames asked for is a game that keeps its rate: drops now and then do not move it. */
+    const val HELD_SHARE = 0.95
+
+    /** A lower rate is one the game is said to hold when its median reaches this share of it. */
+    const val REACHED_SHARE = 0.97
+
+    /** What would make a game steadier: [rate] is the highest rate of the screen the game already reaches, or null when only a smaller image could help. */
+    data class SteadierAdvice(val median: Int, val target: Int, val rate: Int?)
+
+    /**
+     * Advice for a run that stayed under the frame rate asked for most of the time (its median says so: drops now and then leave the median at the target, and nothing is said).
+     * Whatever the rates, it is worked out from what was measured: among the [rates] the screen offers, the highest one under the target that the median already reaches.
+     * Nothing for a short run or a crash.
+     */
+    fun adviseSteadier(stats: RunStats, rates: Collection<Int>, crashed: Boolean): SteadierAdvice? {
+        if (crashed || !stats.hasFrameRate || stats.fpsSamples < STEADY_MIN_SAMPLES) return null
+        if (stats.fpsMedian >= stats.fpsTarget * HELD_SHARE) return null
+        val rate = rates.filter { it < stats.fpsTarget && stats.fpsMedian >= it * REACHED_SHARE }.maxOrNull()
+        return SteadierAdvice(stats.fpsMedian, stats.fpsTarget, rate)
+    }
 }

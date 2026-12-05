@@ -19,4 +19,8 @@
     <string name="sharpening_channel">Sharpening</string>
     <string name="sharpening_stopped_title">Sharpening turned off</string>
     <string name="sharpening_stopped_text">%1$s: it cost too many FPS.</string>
+    <string name="steadier_channel">Steadier image</string>
+    <string name="steadier_title">Uneven image</string>
+    <string name="steadier_text_rate">%1$d fps out of %2$d. %3$d Hz or a lower resolution would help.</string>
+    <string name="steadier_text_resolution">%1$d fps out of %2$d. A lower resolution would help.</string>
 </resources>
