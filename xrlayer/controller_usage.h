@@ -7,6 +7,8 @@
 //   v=1|session_s=<s>|actions_read=<n>|shown=<n>|truncated=<0|1>
 //   use|<action id>|<name>|kind=<b|f|v>|reads=<n>|active=<n>|nonzero=<n>|presses=<n>|max_x=<v>|max_y=<v or ->|t1=<+s or ->
 //   pose|<action id>|<name>|hand=<hand or ->|state_reads=<n>|state_active=<n>|located=<n>|pos_valid=<n>|ori_valid=<n>|t1=<+s or ->
+//   hold|<action id>|<name>|hand=<hand or ->|presses=<n>|longest_ms=<n>      the longest time a boolean action stayed pressed in one go, for each hand it was asked for
+//   palm|hand=<hand>|bound=<palm_ext|grip_surface|grip>|n=<samples>|pitch=<deg>|yaw=<deg>|roll=<deg>|q=<x,y,z,w>   the rotation measured from the game's grip space to its palm space
 //   hap|<action id>|<name>|calls=<n>
 //   src|<action id>|<name>|n=<n>|<path>,<path>...                the controls the runtime said are bound to the action (xrEnumerateBoundSourcesForAction)
 //   profile|t=<+s>|left=<profile or ->|right=<profile or ->      the controllers the runtime made active, when it changed
@@ -63,6 +65,32 @@ public:
         u->pressed = pressed;
         if (ax > u->maxX) u->maxX = ax;
         if (ay > u->maxY) u->maxY = ay;
+    }
+
+    // An answer about a boolean action for one hand ("-" for none): how long it stays pressed in one go (a game that wants a button held for two seconds, such as RUMBLE's
+    // first measurement, can then be told apart from one that is only tapped).
+    void NoteHold(uint64_t action, const std::string& hand, bool pressed, int64_t nowMs) {
+        std::lock_guard<std::mutex> lock(mutex_);
+        Start(nowMs);
+        const auto key = std::make_pair(action, hand);
+        auto found = holds_.find(key);
+        if (found == holds_.end()) {
+            if (!pressed || holds_.size() >= kMaxPoses * 4) return;
+            found = holds_.emplace(key, Hold{}).first;
+        }
+        Hold& h = found->second;
+        if (pressed) {
+            if (!h.down) { h.down = true; h.since = nowMs; h.presses++; }
+            h.longest = std::max(h.longest, nowMs - h.since);
+        } else {
+            h.down = false;
+        }
+    }
+
+    // The rotation of the palm space relative to the grip space measured for one hand (a whole line after "palm|"): kept once per hand, written by Format.
+    void NotePalm(const std::string& hand, const std::string& line) {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (palms_.size() < 4 || palms_.count(hand)) palms_[hand] = line;
     }
 
     // An answer about a pose action, for the hand it was asked for ("-" for none).
@@ -137,6 +165,8 @@ public:
         overSeen_.clear();
         over_ = 0;
         poses_.clear();
+        holds_.clear();
+        palms_.clear();
         spaces_.clear();
         spaceCount_.store(0);
         haptics_.clear();
@@ -168,6 +198,11 @@ public:
                     "|state_active=" + std::to_string(p.stateActive) + "|located=" + std::to_string(p.located) + "|pos_valid=" + std::to_string(p.posValid) +
                     "|ori_valid=" + std::to_string(p.oriValid) + "|t1=" + Seconds(p.t1) + "\n";
         }
+        for (const auto& [key, hold] : holds_) {
+            body += "hold|" + label(key.first) + "|hand=" + (key.second.empty() ? std::string("-") : key.second) + "|presses=" + std::to_string(hold.presses) +
+                    "|longest_ms=" + std::to_string(hold.longest) + "\n";
+        }
+        for (const auto& [hand, line] : palms_) body += "palm|hand=" + hand + "|" + line + "\n";
         for (const auto& [action, calls] : haptics_) body += "hap|" + label(action) + "|calls=" + std::to_string(calls) + "\n";
         for (const auto& [action, b] : sources_) {
             std::string list;
@@ -191,6 +226,7 @@ private:
         int64_t t1 = -1;
         bool pressed = false;
     };
+    struct Hold { bool down = false; int64_t since = 0, longest = 0; uint32_t presses = 0; };
     struct Pose { uint32_t stateReads = 0, stateActive = 0, located = 0, posValid = 0, oriValid = 0; int64_t t1 = -1; };
     struct Bound { size_t total = 0; std::vector<std::string> paths; };
     struct Change { int64_t atMs; std::string left, right; };
@@ -229,9 +265,11 @@ private:
 
     mutable std::mutex mutex_;
     std::unordered_map<uint64_t, Use> uses_;
+    std::map<std::string, std::string> palms_;
     std::vector<uint64_t> useOrder_;
     std::set<uint64_t> overSeen_;  // the actions read beyond the ones kept, each counted once
     size_t over_ = 0;
+    std::map<std::pair<uint64_t, std::string>, Hold> holds_;
     std::map<std::pair<uint64_t, std::string>, Pose> poses_;
     std::unordered_map<uint64_t, std::pair<uint64_t, std::string>> spaces_;  // space -> (action, hand)
     std::atomic<size_t> spaceCount_{0};

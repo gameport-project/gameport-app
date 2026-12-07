@@ -121,6 +121,242 @@ void RedMatterUnnamedTakenForFrame() {
     CHECK(g_tablesText.find("active|left|runtime=/interaction_profiles/bytedance/pico4_controller|told=/interaction_profiles/valve/frame_controller_valve\n") != std::string::npos);
 }
 
+// A game that follows the palm binds the Steam Frame's surface grip pose to an action of its own (RUMBLE): on the device it is given the palm's pose when the runtime accepts it, the
+// device's own surface grip pose when it accepts only that, and the grip pose when it accepts none: never left without a binding.
+std::string g_controlsText;
+
+std::vector<XrActionSuggestedBinding> PalmGame(Family family) {
+    Setup(family);
+    g_writeControlsText = [](const std::string& text) { g_controlsText = text; };
+    std::vector<std::string> table = RedMatter1();
+    table.push_back("/user/hand/left/input/grip_surface/pose");
+    table.push_back("/user/hand/right/input/grip_surface/pose");
+    return GiveTable((XrPath)9999, table);
+}
+
+size_t Count(const std::string& text, const std::string& what) {
+    size_t found = 0;
+    for (size_t at = text.find(what); at != std::string::npos; at = text.find(what, at + 1)) found++;
+    return found;
+}
+
+void SurfaceGripPoseFollowsThePalm() {
+    PalmGame(Family::Pico);
+    EmulateIfNeeded(XR_NULL_HANDLE);
+    CHECK(Has("valve controls translated with the overrides"));
+    CHECK(!Has("grip_surface->nothing"));
+    CHECK(Has("palm pose: the game's grip_surface/pose is bound to palm_ext on the device (tried with the runtime; palm_ext accepted 1, grip_surface accepted 0)"));
+    WriteControllerFiles(true);
+    CHECK(Count(g_tablesText, "|from=left:grip|") == 2);  // the grip pose and the palm pose
+    CHECK(Count(g_tablesText, "palm_ext/pose") >= 2);
+    CHECK(g_controlsText.find("\npalm=1\n") != std::string::npos);
+    // The other profile of a Pico is given the grip pose for the palm: its palm path is not tried.
+    CHECK(Has("the translated table is also given for /interaction_profiles/bytedance/pico_neo3_controller: 0"));
+}
+
+void PalmRefusedFallsBackToTheGrip() {
+    PalmGame(Family::Pico);
+    g_rt.refusedPaths = {"/user/hand/left/input/palm_ext/pose", "/user/hand/left/input/grip_surface/pose"};
+    EmulateIfNeeded(XR_NULL_HANDLE);
+    CHECK(Has("is bound to grip on the device (tried with the runtime; palm_ext accepted 0, grip_surface accepted 0)"));
+    CHECK(Has("valve controls translated with the overrides"));
+    WriteControllerFiles(true);
+    CHECK(Count(g_tablesText, "palm_ext/pose") == 0);
+    CHECK(g_palmPath.load() == (int)gp::PalmPath::Grip && !g_palmGuard.load());
+    CHECK(g_controlsText.find("\npalm=1\n") != std::string::npos);
+}
+
+void PalmSurfaceWhenOnlyThatIsAccepted() {
+    PalmGame(Family::Meta);
+    g_rt.refusedPaths = {"/user/hand/left/input/palm_ext/pose"};
+    EmulateIfNeeded(XR_NULL_HANDLE);
+    CHECK(Has("is bound to grip_surface on the device (tried with the runtime; palm_ext accepted 0, grip_surface accepted 1)"));
+    CHECK(g_palmGuard.load());
+}
+
+// A game with no palm pose: nothing is tried, nothing is said, nothing is changed.
+void NoPalmGameIsUnchanged() {
+    Setup(Family::Pico);
+    g_writeControlsText = [](const std::string& text) { g_controlsText = text; };
+    GiveTable((XrPath)9999, RedMatter1());
+    EmulateIfNeeded(XR_NULL_HANDLE);
+    CHECK(Has("valve controls translated with the overrides"));
+    CHECK(!Has("palm pose"));
+    CHECK(!g_gameHasPalm.load() && g_palmSpaceCount.load() == 0 && g_palmActions.empty());
+    CHECK(g_controlsText.find("palm=") == std::string::npos);
+    for (const std::string& line : g_transcript) CHECK(line.find("n=1 h=") == std::string::npos || line.find("RT suggest") == std::string::npos);  // no trial binding
+    // A pose the runtime gives goes through the layer bit for bit, with a tilt in the environment or not.
+    setenv("GAMEPORT_XR_HAND_TILT", "10,20,30", 1);
+    g_locateSpace = [](XrSpace, XrSpace, XrTime, XrSpaceLocation* location) -> XrResult {
+        location->locationFlags = XR_SPACE_LOCATION_ORIENTATION_VALID_BIT | XR_SPACE_LOCATION_POSITION_VALID_BIT;
+        location->pose.orientation = {0.1f, 0.2f, 0.3f, 0.927f};
+        location->pose.position = {1, 2, 3};
+        return XR_SUCCESS;
+    };
+    XrSpaceLocation where{XR_TYPE_SPACE_LOCATION};
+    CHECK(XR_SUCCEEDED(Layer_xrLocateSpace(reinterpret_cast<XrSpace>(static_cast<uintptr_t>(5)), reinterpret_cast<XrSpace>(static_cast<uintptr_t>(6)), 0, &where)));
+    const XrQuaternionf same{0.1f, 0.2f, 0.3f, 0.927f};
+    CHECK(memcmp(&where.pose.orientation, &same, sizeof(same)) == 0);
+}
+
+// The test file that turns the palm off puts the old behaviour back: the Frame's pose is not bound at all, and nothing about the palm is said.
+void PalmOffByTestFile() {
+    if (!GamePortFolder().empty()) { puts("skipped: the test files are read from the game's folder here"); return; }
+    FILE* out = fopen("xr_palm_pose_off.txt", "w");
+    CHECK(out != nullptr);
+    if (!out) return;
+    fputs("1\n", out);
+    fclose(out);
+    PalmGame(Family::Pico);
+    EmulateIfNeeded(XR_NULL_HANDLE);
+    remove("xr_palm_pose_off.txt");
+    CHECK(Has("grip_surface->nothing"));
+    CHECK(!Has("palm pose:"));
+    CHECK(!g_gameHasPalm.load());
+    CHECK(g_controlsText.find("palm=") == std::string::npos);
+}
+
+void PalmForcedToGripByTestFile() {
+    if (!GamePortFolder().empty()) { puts("skipped: the test files are read from the game's folder here"); return; }
+    FILE* out = fopen("xr_palm_path.txt", "w");
+    CHECK(out != nullptr);
+    if (!out) return;
+    fputs("grip\n", out);
+    fclose(out);
+    PalmGame(Family::Pico);
+    EmulateIfNeeded(XR_NULL_HANDLE);
+    remove("xr_palm_path.txt");
+    CHECK(Has("is bound to grip on the device (forced by a test file;"));
+    WriteControllerFiles(true);
+    CHECK(Count(g_tablesText, "palm_ext/pose") == 0);
+    for (const std::string& line : g_transcript) CHECK(line.find("RT suggest") == std::string::npos || line.find(" n=1 ") == std::string::npos);  // forced: nothing tried
+}
+
+// The spaces made from the palm action, located: the player's tilt applies to them only.
+XrSpace SpaceOf(uintptr_t n) { return reinterpret_cast<XrSpace>(n); }
+
+XrResult XRAPI_CALL FakeCreateActionSpace(XrSession, const XrActionSpaceCreateInfo*, XrSpace* space) {
+    static uintptr_t next = 1000;
+    *space = SpaceOf(next++);
+    return XR_SUCCESS;
+}
+
+struct PalmFake { static inline bool palmValid = true; };
+XrResult XRAPI_CALL FakeLocate(XrSpace space, XrSpace base, XrTime, XrSpaceLocation* location) {
+    const uintptr_t id = reinterpret_cast<uintptr_t>(space), baseId = reinterpret_cast<uintptr_t>(base);
+    location->locationFlags = XR_SPACE_LOCATION_ORIENTATION_VALID_BIT | XR_SPACE_LOCATION_POSITION_VALID_BIT;
+    location->pose.position = {0.5f, 1.0f, -0.25f};
+    const gp::Quat grip = gp::FromTilt(gp::Tilt{0, 30, 0});
+    if (id == 1000 && baseId == 1002) {  // the palm space of the left hand in the left grip space: a pitch of 20 degrees
+        const gp::Quat q = gp::FromTilt(gp::Tilt{20, 0, 0});
+        location->pose.orientation = {q.x, q.y, q.z, q.w};
+        return XR_SUCCESS;
+    }
+    if (id == 1000 && !PalmFake::palmValid) {
+        location->locationFlags = 0;
+        return XR_SUCCESS;
+    }
+    location->pose.orientation = {grip.x, grip.y, grip.z, grip.w};
+    return XR_SUCCESS;
+}
+
+// A game with a palm action and a grip action, their spaces made: ids 1000 (palm, left), 1001 (palm, right), 1002 (grip, left).
+void PalmSpaces(Family family) {
+    const auto table = PalmGame(family);
+    EmulateIfNeeded(XR_NULL_HANDLE);
+    g_createActionSpace = FakeCreateActionSpace;
+    g_locateSpace = FakeLocate;
+    // The palm actions are the last two of the table, the left grip is the 11th.
+    XrActionSpaceCreateInfo info{XR_TYPE_ACTION_SPACE_CREATE_INFO};
+    XrSpace made = XR_NULL_HANDLE;
+    info.subactionPath = Id("/user/hand/left");
+    info.action = table[table.size() - 2].action;
+    Layer_xrCreateActionSpace(XR_NULL_HANDLE, &info, &made);  // 1000
+    info.subactionPath = Id("/user/hand/right");
+    info.action = table[table.size() - 1].action;
+    Layer_xrCreateActionSpace(XR_NULL_HANDLE, &info, &made);  // 1001
+    info.subactionPath = Id("/user/hand/left");
+    info.action = table[10].action;
+    Layer_xrCreateActionSpace(XR_NULL_HANDLE, &info, &made);  // 1002, the grip pose
+}
+
+gp::Quat Locate(uintptr_t space, uintptr_t base = 7) {
+    XrSpaceLocation where{XR_TYPE_SPACE_LOCATION};
+    Layer_xrLocateSpace(SpaceOf(space), SpaceOf(base), 0, &where);
+    return {where.pose.orientation.x, where.pose.orientation.y, where.pose.orientation.z, where.pose.orientation.w};
+}
+
+bool Same(const gp::Quat& a, const gp::Quat& b) { return memcmp(&a, &b, sizeof(a)) == 0; }
+bool Near(const gp::Quat& a, const gp::Quat& b) { return std::fabs(a.x - b.x) + std::fabs(a.y - b.y) + std::fabs(a.z - b.z) + std::fabs(a.w - b.w) < 1e-3f || std::fabs(a.x + b.x) + std::fabs(a.y + b.y) + std::fabs(a.z + b.z) + std::fabs(a.w + b.w) < 1e-3f; }
+
+void TiltCase(const char* value, bool expectTilt) {
+    if (value) setenv("GAMEPORT_XR_HAND_TILT", value, 1);
+    PalmSpaces(Family::Pico);
+    CHECK(g_palmSpaceCount.load() == 2);
+    const gp::Quat grip = gp::FromTilt(gp::Tilt{0, 30, 0});
+    const gp::Quat palm = Locate(1000), right = Locate(1001), other = Locate(1002);
+    CHECK(Same(other, grip));  // the game's own grip space is never turned
+    if (expectTilt) {
+        CHECK(Near(palm, gp::ApplyLocal(grip, gp::Tilt{0, 90, 0})) && Near(right, palm));
+        CHECK(Has("palm pose: the hand tilt is now 0.0,90.0,0.0"));
+    } else {
+        CHECK(Same(palm, grip) && Same(right, grip));  // not a single bit changed
+        CHECK(!Has("palm pose: the hand tilt is now"));
+    }
+}
+void TiltAbsent() { unsetenv("GAMEPORT_XR_HAND_TILT"); TiltCase(nullptr, false); }
+void TiltZero() { TiltCase("0,0,0", false); }
+void TiltGarbage() { TiltCase("steep;nonsense", false); }
+void TiltOutOfRange() { TiltCase("0,500,0", false); }
+void TiltNotFinite() { TiltCase("nan,0,0", false); }
+void TiltApplied() { TiltCase("0,90,0", true); }
+
+// A palm pose the runtime accepts but does not serve: the game's grip pose is given in its place, and the action is made active.
+void UnservedPalmGivesTheGrip() {
+    PalmFake::palmValid = false;
+    unsetenv("GAMEPORT_XR_HAND_TILT");
+    PalmSpaces(Family::Pico);
+    CHECK(g_palmGuard.load());
+    const gp::Quat grip = gp::FromTilt(gp::Tilt{0, 30, 0});
+    CHECK(Same(Locate(1000), grip));
+    CHECK(Has("palm pose: the runtime gives no place for the pose bound to the palm, the game's grip pose is given instead"));
+    // Its state: inactive for the palm, active for the grip.
+    g_getActionPose = [](XrSession, const XrActionStateGetInfo* info, XrActionStatePose* state) -> XrResult {
+        state->isActive = info->action == reinterpret_cast<XrAction>(static_cast<uintptr_t>(0)) ? XR_FALSE : (g_palmActions.count((uint64_t)info->action) ? XR_FALSE : XR_TRUE);
+        return XR_SUCCESS;
+    };
+    XrActionStateGetInfo get{XR_TYPE_ACTION_STATE_GET_INFO};
+    get.action = reinterpret_cast<XrAction>(static_cast<uintptr_t>(*g_palmActions.begin()));
+    get.subactionPath = Id("/user/hand/left");
+    XrActionStatePose answer{XR_TYPE_ACTION_STATE_POSE};
+    CHECK(XR_SUCCEEDED(Layer_xrGetActionStatePose(XR_NULL_HANDLE, &get, &answer)));
+    CHECK(answer.isActive == XR_TRUE);
+}
+
+// Without a game grip pose the grip is not substituted and the answer stays as the runtime gave it.
+void MeasureGivesTheRotation() {
+    unsetenv("GAMEPORT_XR_HAND_TILT");
+    g_palmMeasureMs = 20;
+    g_palmSampleGapMs = 0;
+    g_palmMinSamples = 5;
+    PalmSpaces(Family::Pico);
+    // The palm space (1000) in the grip space (1002): 20 degrees of pitch, as FakeLocate says.
+    for (int i = 0; i < 60; i++) {
+        Locate(1000);
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    WriteControllerFiles(true);
+    CHECK(g_usageText.find("palm|hand=left|bound=palm_ext|n=") != std::string::npos);
+    CHECK(g_usageText.find("|pitch=20.0|yaw=0.0|roll=0.0|q=") != std::string::npos);
+    // The right hand has no grip space of the game: said once, with the reason.
+    for (int i = 0; i < 60; i++) {
+        Locate(1001);
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    WriteControllerFiles(true);
+    CHECK(g_usageText.find("palm|hand=right|bound=palm_ext|n=0|reason=no_grip_space") != std::string::npos);
+}
+
 // Two tables of a Touch's shape that the runtime does not name: neither is named, each keeps its own name, and nothing is translated from them.
 void TouchShapedUnnamedKeptApart() {
     Setup(Family::Meta);
@@ -169,6 +405,20 @@ void GamepadUnnamedNotFrame() {
 int main(int argc, char** argv) {
     return fixture::RunCases(argc, argv,
                              {{"RedMatterUnnamedTakenForFrame", RedMatterUnnamedTakenForFrame},
+                              {"SurfaceGripPoseFollowsThePalm", SurfaceGripPoseFollowsThePalm},
+                              {"PalmRefusedFallsBackToTheGrip", PalmRefusedFallsBackToTheGrip},
+                              {"PalmSurfaceWhenOnlyThatIsAccepted", PalmSurfaceWhenOnlyThatIsAccepted},
+                              {"NoPalmGameIsUnchanged", NoPalmGameIsUnchanged},
+                              {"PalmOffByTestFile", PalmOffByTestFile},
+                              {"PalmForcedToGripByTestFile", PalmForcedToGripByTestFile},
+                              {"TiltAbsent", TiltAbsent},
+                              {"TiltZero", TiltZero},
+                              {"TiltGarbage", TiltGarbage},
+                              {"TiltOutOfRange", TiltOutOfRange},
+                              {"TiltNotFinite", TiltNotFinite},
+                              {"TiltApplied", TiltApplied},
+                              {"UnservedPalmGivesTheGrip", UnservedPalmGivesTheGrip},
+                              {"MeasureGivesTheRotation", MeasureGivesTheRotation},
                               {"TouchShapedUnnamedKeptApart", TouchShapedUnnamedKeptApart},
                               {"WitnessFromRefusedName", WitnessFromRefusedName},
                               {"GamepadUnnamedNotFrame", GamepadUnnamedNotFrame}});

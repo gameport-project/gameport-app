@@ -447,6 +447,12 @@
     <string name="gamecompat_haptics_normal">Normal</string>
     <string name="gamecompat_haptics_light">Light</string>
     <string name="gamecompat_haptics_strong">Strong</string>
+    <string name="gamecompat_hand_tilt">Hand angle</string>
+    <string name="gamecompat_hand_tilt_legend">Some games follow the pose of the hand and not the one of the controller, and the hands of the game can then look tilted compared with the real ones. This turns the hands of the game by a few degrees, about the axes of the controller. A change applies while the game runs. None is the default.</string>
+    <string name="gamecompat_hand_tilt_pitch">Up and down</string>
+    <string name="gamecompat_hand_tilt_yaw">Left and right</string>
+    <string name="gamecompat_hand_tilt_roll">Roll</string>
+    <string name="gamecompat_hand_tilt_reset">No tilt</string>
     <string name="report_send">Send the report</string>
     <string name="report_works_off">The game works, this report is only a help</string>
     <string name="report_works_on">The game works: the answer stays \"it works\"</string>

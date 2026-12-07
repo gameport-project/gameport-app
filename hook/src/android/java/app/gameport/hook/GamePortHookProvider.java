@@ -557,6 +557,7 @@ public final class GamePortHookProvider extends ContentProvider {
             java.util.List<String> controls = new java.util.ArrayList<>();
             String source = "";
             boolean both = false;
+            boolean palm = false;
             java.io.BufferedReader in = new java.io.BufferedReader(new java.io.FileReader(marker));
             try {
                 String line;
@@ -564,6 +565,7 @@ public final class GamePortHookProvider extends ContentProvider {
                     line = line.trim();
                     if (line.startsWith("source=")) source = line.substring("source=".length());
                     else if (line.equals("both=1")) both = true;
+                    else if (line.equals("palm=1")) palm = true;
                     // Other "name=value" lines are for the log and for people; a control is "hand:group".
                     else if (!line.isEmpty() && line.indexOf('=') < 0) controls.add(line);
                 }
@@ -575,6 +577,8 @@ public final class GamePortHookProvider extends ContentProvider {
             extras.putString("source", source);
             extras.putStringArray("controls", controls.toArray(new String[0]));
             extras.putBoolean("both", both);
+            // The game has a palm pose action: a tilt of the hand can be chosen for it.
+            extras.putBoolean("palm", palm);
             // The layer leaves this mark when, after a minute, not one action of the game answered active.
             extras.putBoolean("silent", new File(marker.getParentFile(), "xr_silent.txt").isFile());
             // The layer leaves this mark when the headset has no play area and it gave the game a space that follows the recentering.
@@ -625,6 +629,10 @@ public final class GamePortHookProvider extends ContentProvider {
         Thread watcher = new Thread(new Runnable() {
             @Override public void run() {
                 String last = null;
+                // What the environment holds at the start (the game's own setting, written at launch), "0,0,0" when nothing: a game without a tilt never has the variable written,
+                // and a tilt put back to zero before the first answer is not mistaken for the one it started with.
+                String lastTilt = android.system.Os.getenv("GAMEPORT_XR_HAND_TILT");
+                if (lastTilt == null) lastTilt = "0,0,0";
                 while (!Thread.currentThread().isInterrupted()) {
                     long pause = FILTER_POLL_MS;
                     try {
@@ -638,6 +646,12 @@ public final class GamePortHookProvider extends ContentProvider {
                         Bundle answer = Calls.call(context, Owner.cloud(context), "image_filter", context.getPackageName(), told);
                         if (answer == null || SystemClock.elapsedRealtime() - asked > 500) pause = FILTER_BACK_OFF_MS;
                         if (answer != null && answer.containsKey("flags")) {
+                            String tilt = answer.getString("handTilt");
+                            if (tilt != null && !tilt.equals(lastTilt)) {
+                                lastTilt = tilt;
+                                android.system.Os.setenv("GAMEPORT_XR_HAND_TILT", tilt, true);
+                                Log.i(TAG, "hand tilt now " + tilt);
+                            }
                             String flags = String.valueOf(answer.getInt("flags", 0));
                             if (!flags.equals(last)) {
                                 last = flags;
@@ -1304,6 +1318,11 @@ public final class GamePortHookProvider extends ContentProvider {
             String eyeFoveation = config.getString("xrEyeFoveation");
             eyeFov = eyeFoveation == null || eyeFoveation.isEmpty() ? "auto" : eyeFoveation;
             haptics = String.valueOf(config.getInt("xrHaptics", 100));
+            // The tilt of the hands (only a GamePort that knows it says it; without it the layer applies none).
+            String chosenTilt = config.getString("xrHandTilt");
+            if (chosenTilt != null && !chosenTilt.isEmpty() && !chosenTilt.equals("0,0,0")) {
+                try { android.system.Os.setenv("GAMEPORT_XR_HAND_TILT", chosenTilt, true); } catch (Throwable ignored) { }
+            }
             resolution = String.valueOf(config.getInt("xrResolution", 0));
             resolutionHeight = String.valueOf(config.getInt("xrResolutionHeight", 0));
             refresh = String.valueOf(config.getInt("xrRefreshRate", 0));

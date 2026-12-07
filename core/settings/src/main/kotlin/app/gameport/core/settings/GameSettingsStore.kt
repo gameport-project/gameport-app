@@ -49,6 +49,7 @@ class GameSettingsStore @Inject constructor(
         eyeFoveation = eyeFoveationOf(appId),
         sharpening = sharpnessOf("sharpening_$appId"),
         sharpeningForced = prefs.getBoolean("sharpening_forced_$appId", false),
+        handTilt = app.gameport.core.model.HandTilt.parse(prefs.getString("hand_tilt_$appId", null)),
         hapticsPercent = app.gameport.core.model.HapticsStrength.normalize(prefs.getInt("haptics_$appId", app.gameport.core.model.HapticsStrength.NORMAL)),
         resolutionPercent = app.gameport.core.model.PerformanceTuning.resolution(prefs.getInt("perf_res_screen_$appId", app.gameport.core.model.PerformanceTuning.DEFAULT_RESOLUTION)),
         refreshRate = app.gameport.core.model.PerformanceTuning.refreshRate(prefs.getInt("perf_refresh_$appId", 0)),
@@ -201,6 +202,15 @@ class GameSettingsStore @Inject constructor(
         prefs.edit().remove("clear_graphics_cache_$appId").apply()
     }
 
+    /** The game has a palm pose action, as the layer saw it the last time the game ran: only then is a tilt of the hand offered. */
+    fun palmAction(appId: Int): Flow<Boolean> = changes.map { prefs.getBoolean("palm_action_$appId", false) }
+
+    fun setPalmAction(appId: Int, palm: Boolean) {
+        if (prefs.getBoolean("palm_action_$appId", false) == palm) return
+        if (palm) prefs.edit().putBoolean("palm_action_$appId", true).apply() else prefs.edit().remove("palm_action_$appId").apply()
+        changes.value += 1
+    }
+
     fun setStageFallback(appId: Int, fallback: Boolean) {
         if (prefs.getBoolean("stagefallback_$appId", false) == fallback) return
         // A new situation (the layer adapted the game again, or no longer does) is news again: what the player had seen is forgotten.
@@ -243,6 +253,8 @@ class GameSettingsStore @Inject constructor(
         // No choice is the absence of a value: the game then follows the defaults.
         if (settings.sharpeningForced) editor.putBoolean("sharpening_forced_$appId", true) else editor.remove("sharpening_forced_$appId")
         settings.sharpening?.let { editor.putString("sharpening_$appId", it.name.lowercase()) } ?: editor.remove("sharpening_$appId")
+        // No tilt is the absence of a choice.
+        if (settings.handTilt.isNone) editor.remove("hand_tilt_$appId") else editor.putString("hand_tilt_$appId", settings.handTilt.layerText)
         // The game's own strength is the absence of a choice.
         if (settings.hapticsPercent == app.gameport.core.model.HapticsStrength.NORMAL) editor.remove("haptics_$appId") else editor.putInt("haptics_$appId", settings.hapticsPercent)
         // What leaves the graphics as they are is the absence of a choice.

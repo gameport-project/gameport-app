@@ -446,6 +446,12 @@
     <string name="gamecompat_haptics_normal">Normale</string>
     <string name="gamecompat_haptics_light">Légère</string>
     <string name="gamecompat_haptics_strong">Forte</string>
+    <string name="gamecompat_hand_tilt">Angle des mains</string>
+    <string name="gamecompat_hand_tilt_legend">Certains jeux suivent la pose de la main et non celle de la manette, et les mains du jeu peuvent alors paraître inclinées par rapport aux vraies. Ce réglage tourne les mains du jeu de quelques degrés, autour des axes de la manette. Un changement s\'applique pendant que le jeu tourne. Aucune inclinaison par défaut.</string>
+    <string name="gamecompat_hand_tilt_pitch">Haut et bas</string>
+    <string name="gamecompat_hand_tilt_yaw">Gauche et droite</string>
+    <string name="gamecompat_hand_tilt_roll">Roulis</string>
+    <string name="gamecompat_hand_tilt_reset">Aucune inclinaison</string>
     <string name="report_send">Envoyer le rapport</string>
     <string name="report_works_off">Le jeu fonctionne, ce rapport n\'est qu\'une aide</string>
     <string name="report_works_on">Le jeu fonctionne : la réponse reste « ça marche »</string>

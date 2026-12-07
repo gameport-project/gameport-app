@@ -173,6 +173,8 @@ class CloudProvider : ContentProvider() {
                 putInt("eyeCm", appId?.let { entryPoint.gameSettings().eyeHeightCm(it) } ?: 0)
                 // How strongly the controllers vibrate in this game, as a percentage of what the game asks for (100 leaves it as it is).
                 putInt("xrHaptics", settings?.hapticsPercent ?: app.gameport.core.model.HapticsStrength.NORMAL)
+                // The tilt of the hands the player chose for a game that follows the palm ("pitch,yaw,roll" in degrees, "0,0,0" for none).
+                putString("xrHandTilt", (settings?.handTilt ?: app.gameport.core.model.HandTilt.NONE).layerText)
                 // What the player asked of the device's graphics for this game (image size, frame rate, processor and graphics levels): what leaves them alone is 0, 0, -1, -1.
                 // The size of the image to ask for, in pixels: the choice is a share of the device's screen for one eye (100 % is the screen's own), and it is the size the game draws
                 // (the layer holds the game's own scale to it). 0 leaves the size to the game. An app that sets the graphics by itself takes over: nothing is asked then.
@@ -223,6 +225,8 @@ class CloudProvider : ContentProvider() {
             val controls = extras.getStringArray("controls").orEmpty().mapNotNull(app.gameport.core.model.ControlRef::parse)
             // The same file also says whether the layer gave the game a space that follows the recentering by itself.
             if (appId != null) entryPoint.gameSettings().setStageFallback(appId, extras.getBoolean("stageFallback"))
+            // The layer says too whether the game has a palm pose action, for which a tilt of the hand can be chosen.
+            if (appId != null) entryPoint.gameSettings().setPalmAction(appId, extras.getBoolean("palm"))
             if (appId != null) {
                 // What a newer hook adds (the profiles the game proposed, which table was used, what became of the player's choice) is optional and read apart: a malformed extra is ignored.
                 val extra = runCatching { ControllerProfileExtras.read(extras) }.getOrDefault(ControllerProfileExtras())
@@ -284,7 +288,9 @@ class CloudProvider : ContentProvider() {
             }
             if (appId != null && extras.containsKey("sharpenUnavailable")) entryPoint.gameSettings().setSharpeningUnavailable(appId, extras.getBoolean("sharpenUnavailable"))
             val flags = appId?.let { entryPoint.gameSettings().get(it).sharpeningFlags(defaults, family) } ?: app.gameport.core.model.Sharpening.flags(defaults.sharpening, family)
-            Bundle().apply { putString(STATUS, OK); putInt("flags", flags) }
+            // The tilt of the hands too, read by the game at the same moment: a change made in GamePort reaches a running game.
+            val tilt = appId?.let { entryPoint.gameSettings().get(it).handTilt } ?: app.gameport.core.model.HandTilt.NONE
+            Bundle().apply { putString(STATUS, OK); putInt("flags", flags); putString("handTilt", tilt.layerText) }
         }
         // Sent regularly by the running game so GamePort stays connected to Steam (see `ticket`).
         "warm" -> {

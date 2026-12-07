@@ -35,6 +35,14 @@ trap 'rm -rf "$out"' EXIT
 "${CXX:-c++}" -std=c++17 -Wall -Wextra -o "$out/action_trace_test" "$root/xrlayer/test/action_trace_test.cpp"
 "$out/action_trace_test"
 
+# How long a boolean action stays pressed in one go, for each hand (xrlayer/controller_usage.h).
+"${CXX:-c++}" -std=c++17 -Wall -Wextra -o "$out/controller_usage_hold_test" "$root/xrlayer/test/controller_usage_hold_test.cpp"
+"$out/controller_usage_hold_test"
+
+# The palm pose and the player's tilt of it: rotation maths, the setting's parsing, the choice of the pose, and that an absent setting changes nothing (xrlayer/palm_tilt.h).
+"${CXX:-c++}" -std=c++17 -Wall -Wextra -o "$out/palm_tilt_test" "$root/xrlayer/test/palm_tilt_test.cpp"
+"$out/palm_tilt_test"
+
 # Which controllers a table is for when the runtime does not name it (xrlayer/profile_signature.h, with the catalog of xrlayer/profile_catalog.inc).
 "${CXX:-c++}" -std=c++17 -Wall -Wextra -o "$out/profile_signature_test" "$root/xrlayer/test/profile_signature_test.cpp"
 "$out/profile_signature_test"

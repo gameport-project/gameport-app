@@ -73,4 +73,16 @@ class GameSettingsTest {
         assertEquals(HapticsStrength.NORMAL, HapticsStrength.normalize(-1))
         assertEquals(HapticsStrength.NORMAL, HapticsStrength.normalize(1000))
     }
+
+    @Test
+    fun `the tilt of the hands is none until the player chooses, and anything unreadable is none`() {
+        assertEquals(HandTilt.NONE, GameSettings().handTilt)
+        assertTrue(GameSettings().handTilt.isNone)
+        assertEquals("0,0,0", HandTilt.NONE.layerText)
+        assertEquals(HandTilt(-20, 15, 3), HandTilt.parse("-20,15,3"))
+        assertEquals("-20,15,3", HandTilt(-20, 15, 3).layerText)
+        for (bad in listOf(null, "", "1,2", "1,2,3,4", "a,b,c", "1.5,2,3", "91,0,0", "0,-91,0")) assertEquals(HandTilt.NONE, HandTilt.parse(bad))
+        // A value past the limits is held to them when written for the layer.
+        assertEquals("90,-90,0", HandTilt(500, -500, 0).layerText)
+    }
 }

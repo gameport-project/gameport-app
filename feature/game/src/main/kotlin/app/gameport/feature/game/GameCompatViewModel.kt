@@ -92,6 +92,13 @@ class GameCompatViewModel @Inject constructor(
 
     fun onHapticsChosen(percent: Int) = settings.set(appId, gameSettings.value.copy(hapticsPercent = percent))
 
+    /** The tilt of the hands is offered only for a game the layer saw bind a palm pose, the last time it ran. */
+    val showHandTilt: StateFlow<Boolean> = settings.palmAction(appId)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), false)
+
+    /** None is the default; a game that is running takes the change within a second, with no new patch. */
+    fun onHandTiltChosen(tilt: app.gameport.core.model.HandTilt) = settings.set(appId, gameSettings.value.copy(handTilt = tilt))
+
     fun onUseFrameChanged(useFrame: Boolean) = controllers.setUseFrame(appId, useFrame)
 
     /** The VR platform of this device (`pico`, `meta`, `openxr`), null where there is no VR: the section about the controllers offered to the game depends on it. */

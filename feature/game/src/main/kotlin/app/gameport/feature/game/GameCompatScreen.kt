@@ -21,14 +21,23 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.Spacer
+import app.gameport.core.designsystem.GlassButton
+import kotlin.math.roundToInt
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -55,7 +64,9 @@ fun GameCompatScreen(onBack: () -> Unit, viewModel: GameCompatViewModel = hiltVi
     val showOpenInVr by viewModel.showOpenInVr.collectAsStateWithLifecycle()
     val showOvrPluginStandIn by viewModel.showOvrPluginStandIn.collectAsStateWithLifecycle()
     val renameNeeded by viewModel.renameNeeded.collectAsStateWithLifecycle()
-    GameCompatContent(mapping, settings, stageFallback, gameName, onBack, viewModel::onUseFrameChanged, viewModel::onRecenterChosen, showOpenInVr, viewModel::onOpenInVrChosen, showOvrPluginStandIn, viewModel::onOvrPluginStandInChosen, viewModel::onPassthroughChosen, viewModel.passthroughListed, viewModel.showEyeFoveation, viewModel::onEyeFoveationChosen, viewModel.showHaptics, viewModel::onHapticsChosen, viewModel::onPackageNameChosen, viewModel.refusesReSignedGames, renameNeeded, viewModel.controllerDeviceFamily, showPicoDisguise = viewModel.showPicoDisguise, onPicoDisguiseChosen = viewModel::onPicoDisguiseChosen, onAllFilesAccessChosen = viewModel::onAllFilesAccessChosen)
+    val showHandTilt by viewModel.showHandTilt.collectAsStateWithLifecycle()
+    GameCompatContent(mapping, settings, stageFallback, gameName, onBack, viewModel::onUseFrameChanged, viewModel::onRecenterChosen, showOpenInVr, viewModel::onOpenInVrChosen, showOvrPluginStandIn, viewModel::onOvrPluginStandInChosen, viewModel::onPassthroughChosen, viewModel.passthroughListed, viewModel.showEyeFoveation, viewModel::onEyeFoveationChosen, viewModel.showHaptics, viewModel::onHapticsChosen, viewModel::onPackageNameChosen, viewModel.refusesReSignedGames, renameNeeded, viewModel.controllerDeviceFamily, showPicoDisguise = viewModel.showPicoDisguise, onPicoDisguiseChosen = viewModel::onPicoDisguiseChosen, onAllFilesAccessChosen = viewModel::onAllFilesAccessChosen,
+        showHandTilt = showHandTilt, onHandTiltChosen = viewModel::onHandTiltChosen)
 }
 
 /** The page of the options, from what it shows: the screen feeds it from the game, the tour of the page feeds it made-up values. */
@@ -85,6 +96,8 @@ internal fun GameCompatContent(
     showPicoDisguise: Boolean = false,
     onPicoDisguiseChosen: (Boolean) -> Unit = {},
     onAllFilesAccessChosen: (Boolean) -> Unit = {},
+    showHandTilt: Boolean = false,
+    onHandTiltChosen: (app.gameport.core.model.HandTilt) -> Unit = {},
 ) {
     val choice = ControllerChoiceState.of(mapping, deviceFamily)
     Scaffold { padding ->
@@ -138,6 +151,7 @@ internal fun GameCompatContent(
                     selected = app.gameport.core.model.HapticsStrength.CHOICES.indexOf(settings.hapticsPercent).coerceAtLeast(0),
                     onSelect = { onHapticsChosen(app.gameport.core.model.HapticsStrength.CHOICES[it]) },
                 )
+                if (showHandTilt) HandTiltBox(settings.handTilt, onHandTiltChosen)
                 if (showOpenInVr) ChoiceBox(
                     title = stringResource(R.string.gamecompat_open_in_vr),
                     legend = stringResource(R.string.gamecompat_open_in_vr_legend),
@@ -214,6 +228,53 @@ internal fun ChoiceBox(modifier: Modifier = Modifier, title: String, legend: Str
                 Text(warning, color = accent, style = MaterialTheme.typography.bodySmall)
             }
         }
+    }
+}
+
+/**
+ * The tilt of the hands of a game that follows the palm: three sliders, in degrees, and a button that takes it back to none. Offered only for a game the layer saw bind a palm pose,
+ * and none by default. A slider is committed when released (a drag does not write the settings at each step); a running game takes the change within a second.
+ */
+@Composable
+private fun HandTiltBox(tilt: app.gameport.core.model.HandTilt, onChosen: (app.gameport.core.model.HandTilt) -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().glass(RoundedCornerShape(16.dp)).padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Icon(Icons.Filled.Build, contentDescription = null, tint = app.gameport.core.designsystem.KindBlue, modifier = Modifier.size(22.dp))
+            Text(stringResource(R.string.gamecompat_hand_tilt), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+        }
+        Text(stringResource(R.string.gamecompat_hand_tilt_legend), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+        TiltRow(stringResource(R.string.gamecompat_hand_tilt_pitch), tilt.pitch) { onChosen(tilt.copy(pitch = it)) }
+        TiltRow(stringResource(R.string.gamecompat_hand_tilt_yaw), tilt.yaw) { onChosen(tilt.copy(yaw = it)) }
+        TiltRow(stringResource(R.string.gamecompat_hand_tilt_roll), tilt.roll) { onChosen(tilt.copy(roll = it)) }
+        GlassButton(onClick = { onChosen(app.gameport.core.model.HandTilt.NONE) }, enabled = !tilt.isNone) {
+            Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.gamecompat_hand_tilt_reset))
+        }
+    }
+}
+
+@Composable
+private fun TiltRow(label: String, value: Int, onChosen: (Int) -> Unit) {
+    var shown by remember(value) { mutableFloatStateOf(value.toFloat()) }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.widthIn(min = 140.dp))
+        Slider(
+            value = shown,
+            onValueChange = { shown = it },
+            onValueChangeFinished = { onChosen(app.gameport.core.model.HandTilt.clamp(shown.roundToInt())) },
+            valueRange = -app.gameport.core.model.HandTilt.LIMIT.toFloat()..app.gameport.core.model.HandTilt.LIMIT.toFloat(),
+            modifier = Modifier.weight(1f),
+            colors = SliderDefaults.colors(
+                thumbColor = app.gameport.core.designsystem.KindBlue,
+                activeTrackColor = app.gameport.core.designsystem.KindBlue,
+                inactiveTrackColor = Color.White.copy(alpha = 0.25f),
+            ),
+        )
+        Text("${shown.roundToInt()}°", style = MaterialTheme.typography.titleMedium, modifier = Modifier.widthIn(min = 56.dp))
     }
 }
 

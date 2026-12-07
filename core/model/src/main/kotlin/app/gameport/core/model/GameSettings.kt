@@ -69,6 +69,32 @@ object HapticsStrength {
 }
 
 /**
+ * A rotation added to the hands of a game that follows the palm (its palm pose), in degrees about the axes of the controller's own frame: [pitch] about the side-to-side axis (the hand
+ * tips up or down), [yaw] about the vertical one (it turns left or right), [roll] about the one through the hand (it rolls). None is the default and changes nothing.
+ */
+data class HandTilt(val pitch: Int = 0, val yaw: Int = 0, val roll: Int = 0) {
+    val isNone: Boolean get() = pitch == 0 && yaw == 0 && roll == 0
+
+    /** What the layer reads (GAMEPORT_XR_HAND_TILT): "pitch,yaw,roll". */
+    val layerText: String get() = "${clamp(pitch)},${clamp(yaw)},${clamp(roll)}"
+
+    companion object {
+        const val LIMIT = 90
+        const val STEP = 1
+        val NONE = HandTilt()
+
+        fun clamp(value: Int): Int = value.coerceIn(-LIMIT, LIMIT)
+
+        /** What was stored ("pitch,yaw,roll"): anything that cannot be read, or lies beyond the limits, is no tilt. */
+        fun parse(text: String?): HandTilt {
+            val parts = text?.split(',')?.map { it.trim().toIntOrNull() } ?: return NONE
+            if (parts.size != 3 || parts.any { it == null || it < -LIMIT || it > LIMIT }) return NONE
+            return HandTilt(parts[0]!!, parts[1]!!, parts[2]!!)
+        }
+    }
+}
+
+/**
  * What the player can choose to ask of a device's graphics for one game, on the devices that let GamePort set it: the size of the image the game draws for one eye as a percentage of the
  * device's screen for one eye (100 is the screen's own, 2160 by 2160 on a Pico 4 Ultra), the frame rate, and how much the processor and the graphics chip are allowed to work. The first
  * choice of each is "leave it as it is": for the image size, the default asks for nothing and the game draws what it draws. A size chosen is the size the game draws (GamePort's layer
@@ -244,6 +270,8 @@ data class GameSettings(
     val eyeFoveation: EyeFoveationMode = EyeFoveationMode.AUTO,
     /** How strongly the controllers vibrate in this game, as a percentage of what the game asks for ([HapticsStrength]); 100 leaves it as it is. */
     val hapticsPercent: Int = HapticsStrength.NORMAL,
+    /** The rotation added to the hands of a game that follows the palm; none by default (see [HandTilt]). */
+    val handTilt: HandTilt = HandTilt.NONE,
     /** The sharpening of this game; null follows [PlayerDefaults.sharpening]. */
     val sharpening: Sharpness? = null,
     /** GamePort's own sharpening stays on even if it slows this game down. */

@@ -45,6 +45,7 @@ struct Runtime {
     std::map<XrPath, std::string> names;
     std::set<uint64_t> refusedActions;     // a table that holds one of these actions is refused...
     std::set<std::string> refusedProfiles; // ...and so is any table for one of these profiles
+    std::set<std::string> refusedPaths;    // ...and any table that binds one of these paths
     XrResult refusal = XR_ERROR_PATH_UNSUPPORTED;
 };
 Runtime g_rt;
@@ -78,6 +79,7 @@ XrResult XRAPI_CALL FakeSuggest(XrInstance, const XrInteractionProfileSuggestedB
         const std::string item = std::to_string((uint64_t)b.action) + ":" + g_rt.names[b.binding] + ";";
         for (unsigned char c : item) { hash ^= c; hash *= 1099511628211ULL; }
         if (g_rt.refusedActions.count((uint64_t)b.action)) refused = true;
+        if (g_rt.refusedPaths.count(g_rt.names[b.binding])) refused = true;
     }
     const XrResult result = refused ? g_rt.refusal : XR_SUCCESS;
     char line[256];
@@ -178,6 +180,13 @@ void Reset(Family family) {
     g_preferFrame = false;
     g_emulating = false;
     g_gameHasBoth = false;
+    g_gameHasPalm = false;
+    g_palmPath = (int)gp::PalmPath::Grip;
+    g_palmGuard = false;
+    g_palmActions.clear();
+    g_gripActions.clear();
+    g_palmSpaces.clear();
+    g_palmSpaceCount = 0;
     g_emulatedSourcePath = XR_NULL_PATH;
     g_stringToPath = FakeStringToPath;
     g_pathToString = FakePathToString;
