@@ -159,4 +159,10 @@ GamePort is built in the open, with the help of other free projects: a Steam emu
 - The part that fakes Steam inside the games lives in its own repository: **gameport-steamworks-shim**.
 - Want to build it yourself or lend a hand? See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
+## Contributors
+
+Thank you to everyone who helps GamePort along.
+
+- [**ThundaSkidsStuff**](https://github.com/ThundaSkidsStuff) found why Gorilla Tag showed streaked textures on a Pico 4 (the graphics driver feeds the texture coordinates wrongly when Unity uses dynamic vertex input) and fixed it for Unity games on a Pico.
+
 Français : [README.fr.md](README.fr.md)

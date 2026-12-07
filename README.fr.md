@@ -159,4 +159,10 @@ GamePort se construit au grand jour, avec l'aide d'autres projets libres : une c
 - La partie qui simule Steam dans les jeux vit dans son propre dépôt : **gameport-steamworks-shim**.
 - Envie de le compiler toi-même ou de donner un coup de main ? Voir [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
+## Contributeurs
+
+Merci à tous ceux qui font avancer GamePort.
+
+- [**ThundaSkidsStuff**](https://github.com/ThundaSkidsStuff) a trouvé pourquoi Gorilla Tag affichait des textures étirées sur un Pico 4 (le pilote graphique lit mal les coordonnées de texture quand Unity utilise l'entrée de sommets dynamique) et l'a corrigé pour les jeux Unity sur un Pico.
+
 English: [README.md](README.md)
