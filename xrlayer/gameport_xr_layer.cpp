@@ -66,6 +66,7 @@
 #include "image_size.h"
 #include "obb_redirect.h"
 #include "presence_replay.h"
+#include "workarounds.h"
 #include "palm_tilt.h"
 #include "cross_hand.h"
 #include "frame_extras.h"
@@ -1342,6 +1343,47 @@ void Install() {
 }
 
 }  // namespace unityscale
+
+// A game that picks how it signs in from the graphics chip's name takes the Steam way only on a Steam Frame. For a game the workaround is on for, Unity's own answer to its
+// scripts (SystemInfo.graphicsDeviceName) is replaced by that name: no code of the game changes, so an update of the game keeps it working, and the engine's rendering, which
+// does not ask through this call, sees the real chip. Only IL2CPP builds with the form of the call used up to Unity 2022; anything else is left alone, with a line saying why.
+namespace framegpu {
+
+constexpr const char* kDeviceName = "UnityEngine.SystemInfo::GetGraphicsDeviceName()";
+constexpr const char* kFrameName = "Turnip Adreno (TM) 750";
+
+using NewString = void* (*)(const char*);
+std::atomic<NewString> g_newString{nullptr};
+std::atomic<bool> g_tried{false};
+
+void* DeviceName() { return g_newString.load()(kFrameName); }
+
+void Install() {
+    if (!gp::HasWorkaround(getenv("GAMEPORT_XR_WORKAROUNDS"), "steam_frame_gpu") || g_tried.exchange(true)) return;
+    void* il2cpp = dlopen("libil2cpp.so", RTLD_NOLOAD | RTLD_LAZY);
+    if (!il2cpp) {
+        LOGI("Steam Frame graphics name: no libil2cpp.so in the game, not done");
+        return;
+    }
+    auto resolve = reinterpret_cast<unityscale::ResolveIcall>(dlsym(il2cpp, "il2cpp_resolve_icall"));
+    auto add = reinterpret_cast<unityscale::AddInternalCall>(dlsym(il2cpp, "il2cpp_add_internal_call"));
+    auto newString = reinterpret_cast<NewString>(dlsym(il2cpp, "il2cpp_string_new"));
+    const unityscale::Il2CppMethodPointer real = resolve ? resolve(kDeviceName) : nullptr;
+    if (!add || !newString || !real) {
+        LOGI("Steam Frame graphics name: not done, this version of Unity does not offer the call that is replaced");
+        return;
+    }
+    g_newString.store(newString);
+    const auto ours = reinterpret_cast<unityscale::Il2CppMethodPointer>(DeviceName);
+    add(unityscale::ShortName(kDeviceName).c_str(), ours);
+    const unityscale::Il2CppMethodPointer before[3] = {real, nullptr, nullptr};
+    const unityscale::Il2CppMethodPointer after[3] = {ours, nullptr, nullptr};
+    int counts[3] = {0, 0, 0};
+    unityscale::RedirectKeptPointers(before, after, counts);
+    LOGI("Steam Frame graphics name: the game's scripts are answered \"%s\" (%d cached call(s) redirected)", kFrameName, counts[0]);
+}
+
+}  // namespace framegpu
 
 XrResult XRAPI_CALL Layer_xrBeginSession(XrSession session, const XrSessionBeginInfo* info) {
     XrResult result = g_beginSession(session, info);
@@ -3037,9 +3079,18 @@ XrResult XRAPI_CALL Layer_xrRequestExitSession(XrSession session) {
     return g_requestExit(session);
 }
 
-// What a game is told of the wearer's presence when it comes back to the front (presence_replay.h).
+// What a game is told of the wearer's presence when it comes back to the front (presence_replay.h), when the option is on for it.
 std::mutex g_presenceMutex;
 gp::PresenceReplay g_presence;
+
+bool PresenceReplayAsked() {
+    static const bool asked = [] {
+        const bool on = gp::HasWorkaround(getenv("GAMEPORT_XR_WORKAROUNDS"), "presence");
+        if (on) LOGI("the headset is told off then on again on each return to the front: asked for this game");
+        return on;
+    }();
+    return asked;
+}
 
 void ForgetPresence() {
     std::lock_guard<std::mutex> lock(g_presenceMutex);
@@ -3342,7 +3393,7 @@ XrResult XRAPI_CALL Layer_xrStringToPath(XrInstance instance, const char* pathSt
 int64_t PresenceNowMs() { return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
 
 // Watches the events: the runtime announces a recentering with one, and what the game does with it is the game's. The first ones are written in the log. The only event the layer
-// makes itself is the wearer's presence, said again after a return to the front.
+// makes itself is the wearer's presence, off then on after a return to the front, for a game the option is on for.
 XrResult XRAPI_CALL Layer_xrPollEvent(XrInstance instance, XrEventDataBuffer* data) {
     XrResult result = g_pollEvent(instance, data);
     if (data) {
@@ -3354,16 +3405,17 @@ XrResult XRAPI_CALL Layer_xrPollEvent(XrInstance instance, XrEventDataBuffer* da
             const auto* change = reinterpret_cast<const XrEventDataUserPresenceChangedEXT*>(data);
             g_presence.Presence((uint64_t)change->session, change->isUserPresent == XR_TRUE);
             LOGI("the runtime says the headset is %s", change->isUserPresent == XR_TRUE ? "worn" : "not worn");
-        } else if (result == XR_EVENT_UNAVAILABLE) {
+        } else if (result == XR_EVENT_UNAVAILABLE && PresenceReplayAsked()) {
             // Only when the runtime has nothing of its own to say, so the order of its events is kept.
             uint64_t session = 0;
-            if (g_presence.Take(PresenceNowMs(), session)) {
+            bool present = false;
+            if (g_presence.Take(PresenceNowMs(), session, present)) {
                 auto* said = reinterpret_cast<XrEventDataUserPresenceChangedEXT*>(data);
                 said->type = XR_TYPE_EVENT_DATA_USER_PRESENCE_CHANGED_EXT;
                 said->next = nullptr;
                 said->session = (XrSession)session;
-                said->isUserPresent = XR_TRUE;
-                LOGI("the game is told again that the headset is worn: it just came back to the front");
+                said->isUserPresent = present ? XR_TRUE : XR_FALSE;
+                LOGI("the game is told that the headset is %s: it just came back to the front", present ? "worn again" : "not worn");
                 return XR_SUCCESS;
             }
         }
@@ -4081,6 +4133,7 @@ XrResult XRAPI_CALL Layer_xrCreateApiLayerInstance(const XrInstanceCreateInfo* i
     g_targetEyeMeters = g_seated ? atoi(eye) / 100.0f : 0.0f;
     // The player chose an image size: a Unity game's own scale is kept at 1, so that size is the one drawn.
     unityscale::Install();
+    framegpu::Install();
     LOGI("GamePort OpenXR layer active; seated mode %s (target eye height %.2f m); extensions the game asked for:", g_seated ? "on" : "off", g_targetEyeMeters);
     for (uint32_t i = 0; info && i < info->enabledExtensionCount; i++) LOGI("  %s", info->enabledExtensionNames[i]);
     return result;

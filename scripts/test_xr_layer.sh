@@ -11,6 +11,10 @@ trap 'rm -rf "$out"' EXIT
 "${CXX:-c++}" -std=c++17 -Wall -Wextra -o "$out/sharpen_guard_test" "$root/xrlayer/test/sharpen_guard_test.cpp"
 "$out/sharpen_guard_test"
 
+# Which workarounds a list of ids asks for (xrlayer/workarounds.h).
+"${CXX:-c++}" -std=c++17 -Wall -Wextra -o "$out/workarounds_test" "$root/xrlayer/test/workarounds_test.cpp"
+"$out/workarounds_test"
+
 # When the layer tells a game again that the headset is worn (xrlayer/presence_replay.h).
 "${CXX:-c++}" -std=c++17 -Wall -Wextra -o "$out/presence_replay_test" "$root/xrlayer/test/presence_replay_test.cpp"
 "$out/presence_replay_test"
