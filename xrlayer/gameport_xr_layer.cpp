@@ -65,6 +65,7 @@
 #include "haptic_scale.h"
 #include "image_size.h"
 #include "obb_redirect.h"
+#include "presence_replay.h"
 #include "palm_tilt.h"
 #include "cross_hand.h"
 #include "frame_extras.h"
@@ -736,7 +737,7 @@ void KeepVerdict(int mode) {
 void RestoreVerdict() {
     std::lock_guard<std::mutex> lock(g_guardMutex);
     g_guard = gp::SharpenGuard();
-    int version = 0, mode = 0;
+    int version = 0, load = 0, mode = 0;
     const std::string text = TestFileText("sharpen_verdict.txt");
     g_verdictLoad = 0;
     if (sscanf(text.c_str(), "%d %d %d", &version, &load, &mode) == 3 && version == kGuardVersion) {
@@ -3036,8 +3037,18 @@ XrResult XRAPI_CALL Layer_xrRequestExitSession(XrSession session) {
     return g_requestExit(session);
 }
 
+// What a game is told of the wearer's presence when it comes back to the front (presence_replay.h).
+std::mutex g_presenceMutex;
+gp::PresenceReplay g_presence;
+
+void ForgetPresence() {
+    std::lock_guard<std::mutex> lock(g_presenceMutex);
+    g_presence.Reset();
+}
+
 XrResult XRAPI_CALL Layer_xrDestroySession(XrSession session) {
     LOGI("xrDestroySession");
+    ForgetPresence();
     g_fsr.Detach();
     {
         std::lock_guard<std::mutex> lock(g_mutex);
@@ -3066,6 +3077,7 @@ int g_unnamedCount = 0;
 
 XrResult XRAPI_CALL Layer_xrDestroyInstance(XrInstance instance) {
     LOGI("xrDestroyInstance");
+    ForgetPresence();
     // An instance may be destroyed with its session still there: the sharpening pass and what waits for it go first.
     g_fsr.Detach();
     {
@@ -3327,9 +3339,35 @@ XrResult XRAPI_CALL Layer_xrStringToPath(XrInstance instance, const char* pathSt
     return result;
 }
 
-// Only watches: the runtime announces a recentering with an event, and what the game does with it is the game's. The first ones are written in the log.
+int64_t PresenceNowMs() { return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
+
+// Watches the events: the runtime announces a recentering with one, and what the game does with it is the game's. The first ones are written in the log. The only event the layer
+// makes itself is the wearer's presence, said again after a return to the front.
 XrResult XRAPI_CALL Layer_xrPollEvent(XrInstance instance, XrEventDataBuffer* data) {
     XrResult result = g_pollEvent(instance, data);
+    if (data) {
+        std::lock_guard<std::mutex> lock(g_presenceMutex);
+        if (result == XR_SUCCESS && data->type == XR_TYPE_EVENT_DATA_SESSION_STATE_CHANGED) {
+            const auto* change = reinterpret_cast<const XrEventDataSessionStateChanged*>(data);
+            g_presence.State((uint64_t)change->session, (int)change->state, PresenceNowMs());
+        } else if (result == XR_SUCCESS && data->type == XR_TYPE_EVENT_DATA_USER_PRESENCE_CHANGED_EXT) {
+            const auto* change = reinterpret_cast<const XrEventDataUserPresenceChangedEXT*>(data);
+            g_presence.Presence((uint64_t)change->session, change->isUserPresent == XR_TRUE);
+            LOGI("the runtime says the headset is %s", change->isUserPresent == XR_TRUE ? "worn" : "not worn");
+        } else if (result == XR_EVENT_UNAVAILABLE) {
+            // Only when the runtime has nothing of its own to say, so the order of its events is kept.
+            uint64_t session = 0;
+            if (g_presence.Take(PresenceNowMs(), session)) {
+                auto* said = reinterpret_cast<XrEventDataUserPresenceChangedEXT*>(data);
+                said->type = XR_TYPE_EVENT_DATA_USER_PRESENCE_CHANGED_EXT;
+                said->next = nullptr;
+                said->session = (XrSession)session;
+                said->isUserPresent = XR_TRUE;
+                LOGI("the game is told again that the headset is worn: it just came back to the front");
+                return XR_SUCCESS;
+            }
+        }
+    }
     // Every kind of event the game is sent, the first three times it comes (the ones below say more about themselves).
     if (result == XR_SUCCESS && data) {
         static std::mutex seenMutex;

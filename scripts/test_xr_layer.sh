@@ -11,6 +11,10 @@ trap 'rm -rf "$out"' EXIT
 "${CXX:-c++}" -std=c++17 -Wall -Wextra -o "$out/sharpen_guard_test" "$root/xrlayer/test/sharpen_guard_test.cpp"
 "$out/sharpen_guard_test"
 
+# When the layer tells a game again that the headset is worn (xrlayer/presence_replay.h).
+"${CXX:-c++}" -std=c++17 -Wall -Wextra -o "$out/presence_replay_test" "$root/xrlayer/test/presence_replay_test.cpp"
+"$out/presence_replay_test"
+
 # How the layer scales a controller's vibration (xrlayer/haptic_scale.h).
 "${CXX:-c++}" -std=c++17 -Wall -Wextra -o "$out/haptic_scale_test" "$root/xrlayer/test/haptic_scale_test.cpp"
 "$out/haptic_scale_test"
