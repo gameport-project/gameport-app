@@ -47,7 +47,17 @@ object SteamLanguage {
         "fi" to "finnish", "fr" to "french", "de" to "german", "el" to "greek", "hu" to "hungarian", "id" to "indonesian",
         "it" to "italian", "ja" to "japanese", "ko" to "koreana", "no" to "norwegian", "nb" to "norwegian", "nn" to "norwegian",
         "pl" to "polish", "ro" to "romanian", "ru" to "russian", "sv" to "swedish", "th" to "thai", "tr" to "turkish",
-        "uk" to "ukrainian", "vi" to "vietnamese",
+        "uk" to "ukrainian", "vi" to "vietnamese", "in" to "indonesian",
+    )
+
+    /** The languages a game can be told to speak, as Steam names each and as its speakers write it. */
+    val choices: List<Pair<String, String>> = listOf(
+        "english" to "English", "french" to "Français", "german" to "Deutsch", "spanish" to "Español (España)", "latam" to "Español (Latinoamérica)",
+        "italian" to "Italiano", "portuguese" to "Português", "brazilian" to "Português (Brasil)", "dutch" to "Nederlands", "polish" to "Polski",
+        "russian" to "Русский", "ukrainian" to "Українська", "czech" to "Čeština", "hungarian" to "Magyar", "romanian" to "Română", "bulgarian" to "Български",
+        "greek" to "Ελληνικά", "turkish" to "Türkçe", "swedish" to "Svenska", "norwegian" to "Norsk", "danish" to "Dansk", "finnish" to "Suomi",
+        "japanese" to "日本語", "koreana" to "한국어", "schinese" to "简体中文", "tchinese" to "繁體中文", "thai" to "ไทย", "vietnamese" to "Tiếng Việt",
+        "indonesian" to "Bahasa Indonesia", "arabic" to "العربية",
     )
 
     /** [language] is an ISO 639 code (`fr`), [country] and [script] are what the locale carries, possibly empty. English when Steam has no such language. */

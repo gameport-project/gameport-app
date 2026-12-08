@@ -99,6 +99,8 @@ class GameCompatViewModel @Inject constructor(
     /** None is the default; a game that is running takes the change within a second, with no new patch. */
     fun onHandTiltChosen(tilt: app.gameport.core.model.HandTilt) = settings.set(appId, gameSettings.value.copy(handTilt = tilt))
 
+    fun onLanguageChosen(key: String) = settings.set(appId, gameSettings.value.copy(language = key))
+
     fun onUseFrameChanged(useFrame: Boolean) = controllers.setUseFrame(appId, useFrame)
 
     /** The VR platform of this device (`pico`, `meta`, `openxr`), null where there is no VR: the section about the controllers offered to the game depends on it. */

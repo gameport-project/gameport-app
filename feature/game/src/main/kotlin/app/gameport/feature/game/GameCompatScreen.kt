@@ -19,6 +19,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Refresh
@@ -66,7 +67,7 @@ fun GameCompatScreen(onBack: () -> Unit, viewModel: GameCompatViewModel = hiltVi
     val renameNeeded by viewModel.renameNeeded.collectAsStateWithLifecycle()
     val showHandTilt by viewModel.showHandTilt.collectAsStateWithLifecycle()
     GameCompatContent(mapping, settings, stageFallback, gameName, onBack, viewModel::onUseFrameChanged, viewModel::onRecenterChosen, showOpenInVr, viewModel::onOpenInVrChosen, showOvrPluginStandIn, viewModel::onOvrPluginStandInChosen, viewModel::onPassthroughChosen, viewModel.passthroughListed, viewModel.showEyeFoveation, viewModel::onEyeFoveationChosen, viewModel.showHaptics, viewModel::onHapticsChosen, viewModel::onPackageNameChosen, viewModel.refusesReSignedGames, renameNeeded, viewModel.controllerDeviceFamily, showPicoDisguise = viewModel.showPicoDisguise, onPicoDisguiseChosen = viewModel::onPicoDisguiseChosen, onAllFilesAccessChosen = viewModel::onAllFilesAccessChosen,
-        showHandTilt = showHandTilt, onHandTiltChosen = viewModel::onHandTiltChosen)
+        showHandTilt = showHandTilt, onHandTiltChosen = viewModel::onHandTiltChosen, onLanguageChosen = viewModel::onLanguageChosen)
 }
 
 /** The page of the options, from what it shows: the screen feeds it from the game, the tour of the page feeds it made-up values. */
@@ -98,6 +99,7 @@ internal fun GameCompatContent(
     onAllFilesAccessChosen: (Boolean) -> Unit = {},
     showHandTilt: Boolean = false,
     onHandTiltChosen: (app.gameport.core.model.HandTilt) -> Unit = {},
+    onLanguageChosen: (String) -> Unit = {},
 ) {
     val choice = ControllerChoiceState.of(mapping, deviceFamily)
     Scaffold { padding ->
@@ -151,6 +153,7 @@ internal fun GameCompatContent(
                     selected = app.gameport.core.model.HapticsStrength.CHOICES.indexOf(settings.hapticsPercent).coerceAtLeast(0),
                     onSelect = { onHapticsChosen(app.gameport.core.model.HapticsStrength.CHOICES[it]) },
                 )
+                LanguageBox(settings.language, onLanguageChosen)
                 if (showHandTilt) HandTiltBox(settings.handTilt, onHandTiltChosen)
                 if (showOpenInVr) ChoiceBox(
                     title = stringResource(R.string.gamecompat_open_in_vr),
@@ -195,6 +198,33 @@ internal fun GameCompatContent(
                 }
             }
         }
+    }
+}
+
+/** The language the game is told: the device's own (automatic) or one of Steam's, from a list. */
+@Composable
+private fun LanguageBox(chosen: String, onChosen: (String) -> Unit) {
+    var open by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    val automatic = stringResource(R.string.gamecompat_mode_auto)
+    Column(
+        Modifier.fillMaxWidth().glass(RoundedCornerShape(16.dp)).padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(stringResource(R.string.gamecompat_language), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            androidx.compose.foundation.layout.Box {
+                app.gameport.core.designsystem.GlassButton(onClick = { open = true }) {
+                    Text(app.gameport.core.model.SteamLanguage.choices.firstOrNull { it.first == chosen }?.second ?: automatic)
+                    androidx.compose.material3.Icon(Icons.Filled.ArrowDropDown, null)
+                }
+                app.gameport.core.designsystem.BackdropMenu(expanded = open, onDismissRequest = { open = false }) {
+                    (listOf("" to automatic) + app.gameport.core.model.SteamLanguage.choices).forEach { (key, label) ->
+                        androidx.compose.material3.DropdownMenuItem(text = { Text(label) }, onClick = { open = false; onChosen(key) })
+                    }
+                }
+            }
+        }
+        Text(stringResource(R.string.gamecompat_language_legend), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

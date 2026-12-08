@@ -163,6 +163,8 @@ class CloudProvider : ContentProvider() {
                 putString("dlcInstalled", appId?.let { id -> runCatching { runBlocking { kotlinx.coroutines.withTimeoutOrNull(3_000) { entryPoint.installs().observeInstalledDlc(id).first().first } } }.getOrNull() }.orEmpty().sorted().joinToString(","))
                 putString("ownedApps", runCatching { runBlocking { entryPoint.inGameDlc().ownedApps() } }.getOrDefault(emptySet()).sorted().joinToString(","))
                 putString("dlcWithContent", runCatching { runBlocking { entryPoint.inGameDlc().withContent(packageName) } }.getOrDefault(emptySet()).sorted().joinToString(","))
+                // The language the game is told: the player's choice, else the device's own (the system's, not the one chosen for GamePort).
+                putString("steamLanguage", settings?.language?.ifEmpty { null } ?: android.content.res.Resources.getSystem().configuration.locales[0].let { app.gameport.core.model.SteamLanguage.of(it.language, it.country, it.script) })
                 putBoolean("seated", settings?.seated == true)
                 // The player asked for the game's shader caches to be put aside: the hook does it before the engine reads them, then says so (graphics_cache_cleared).
                 putBoolean("clearGraphicsCache", appId?.let { entryPoint.gameSettings().graphicsCacheClearRequested(it) } == true)

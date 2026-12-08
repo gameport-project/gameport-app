@@ -50,6 +50,7 @@ class GameSettingsStore @Inject constructor(
         sharpening = sharpnessOf("sharpening_$appId"),
         sharpeningForced = prefs.getBoolean("sharpening_forced_$appId", false),
         handTilt = app.gameport.core.model.HandTilt.parse(prefs.getString("hand_tilt_$appId", null)),
+        language = prefs.getString("language_$appId", null)?.takeIf { key -> app.gameport.core.model.SteamLanguage.choices.any { it.first == key } }.orEmpty(),
         hapticsPercent = app.gameport.core.model.HapticsStrength.normalize(prefs.getInt("haptics_$appId", app.gameport.core.model.HapticsStrength.NORMAL)),
         resolutionPercent = app.gameport.core.model.PerformanceTuning.resolution(prefs.getInt("perf_res_screen_$appId", app.gameport.core.model.PerformanceTuning.DEFAULT_RESOLUTION)),
         refreshRate = app.gameport.core.model.PerformanceTuning.refreshRate(prefs.getInt("perf_refresh_$appId", 0)),
@@ -253,6 +254,9 @@ class GameSettingsStore @Inject constructor(
         // No choice is the absence of a value: the game then follows the defaults.
         if (settings.sharpeningForced) editor.putBoolean("sharpening_forced_$appId", true) else editor.remove("sharpening_forced_$appId")
         settings.sharpening?.let { editor.putString("sharpening_$appId", it.name.lowercase()) } ?: editor.remove("sharpening_$appId")
+        settings.sharpenArea?.let { editor.putInt("sharpen_area_$appId", app.gameport.core.model.Sharpening.area(it)) } ?: editor.remove("sharpen_area_$appId")
+        // The device's language is the absence of a choice.
+        if (settings.language.isEmpty()) editor.remove("language_$appId") else editor.putString("language_$appId", settings.language)
         // No tilt is the absence of a choice.
         if (settings.handTilt.isNone) editor.remove("hand_tilt_$appId") else editor.putString("hand_tilt_$appId", settings.handTilt.layerText)
         // The game's own strength is the absence of a choice.

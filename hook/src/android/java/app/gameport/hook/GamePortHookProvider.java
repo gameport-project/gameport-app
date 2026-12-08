@@ -916,6 +916,19 @@ public final class GamePortHookProvider extends ContentProvider {
         }
     }
 
+    /** The language the Steam interface tells the game: the shim reads it from its own settings when the game starts Steam. A GamePort that says none leaves what was there. */
+    private static void writeLanguage(Context context, String language) {
+        if (language == null || !language.matches("[a-z]{3,20}")) return;
+        try {
+            File files = context.getExternalFilesDir(null);
+            File folder = new File(files != null ? files : context.getFilesDir(), "gameport/Goldberg SteamEmu Saves/settings");
+            if (!folder.isDirectory() && !folder.mkdirs()) return;
+            writeAll(new File(folder, "language.txt"), language.getBytes("UTF-8"));
+        } catch (Throwable t) {
+            Log.w(TAG, "could not write the language of the game", t);
+        }
+    }
+
     private static void writeInstalledDlc(Context context, String ids, String withContent, String ownedApps) {
         if (ids == null) return;
         try {
@@ -1304,6 +1317,7 @@ public final class GamePortHookProvider extends ContentProvider {
             controls = map == null ? "" : map;
             // The extra contents on the device now, for the Steam interface to answer "installed" for them only (its file is read when the game asks).
             writeInstalledDlc(context, config.getString("dlcInstalled"), config.getString("dlcWithContent"), config.getString("ownedApps"));
+            writeLanguage(context, config.getString("steamLanguage"));
             String platform = config.getString("xrFamily");
             family = platform == null ? "" : platform;
             preferFrame = config.getBoolean("xrPreferFrame") ? "1" : "0";
