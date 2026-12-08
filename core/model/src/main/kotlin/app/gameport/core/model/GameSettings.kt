@@ -327,6 +327,8 @@ data class GameSettings(
      * so that the table the game exposes has the d-pad; off leaves the game as it was. A change needs the game to be patched again. Only means something for a game that carries the plugin.
      */
     val steamFramePlugin: Boolean = true,
+    /** The workarounds the player switched on or off by hand ([Workarounds]); one that is not there is automatic. Applies at the next start of the game. */
+    val workarounds: Map<String, WorkaroundMode> = emptyMap(),
     /** The language the game is told to speak, as Steam names it (see [SteamLanguage]); empty (automatic) for the device's own. Applies at the next start. */
     val language: String = "",
     /** The game declares that it uses the headset's passthrough, so the headset lets it show the real world behind it. A change needs the game to be patched again. */

@@ -419,6 +419,7 @@
     <string name="achievements_empty">This game has no achievements.</string>
     <string name="achievements_source">Read from the Steam account. Nothing is changed on Steam from here.</string>
     <string name="gamecompat_title">Compatibility</string>
+    <string name="gamecompat_workaround_auto">Done automatically for this game.</string>
     <string name="gamecompat_language">Language</string>
     <string name="gamecompat_language_legend">The language the game is told to use. Automatic takes the one of this device. A game without text in it usually keeps its own. If texts are missing, English is the safe choice. It applies at the next start of the game.</string>
     <string name="gamecompat_button">Compatibility options</string>

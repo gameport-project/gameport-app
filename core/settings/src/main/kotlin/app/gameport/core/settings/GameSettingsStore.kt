@@ -47,6 +47,9 @@ class GameSettingsStore @Inject constructor(
         seated = prefs.getBoolean("seated_$appId", false),
         heightCm = if (prefs.contains("height_$appId")) prefs.getInt("height_$appId", 0) else null,
         recenter = recenterOf(appId),
+        workarounds = app.gameport.core.model.Workarounds.KNOWN.mapNotNull { id ->
+            app.gameport.core.model.WorkaroundMode.entries.firstOrNull { it.name.lowercase() == prefs.getString("workaround_${id}_$appId", null) }?.let { id to it }
+        }.toMap(),
         eyeFoveation = eyeFoveationOf(appId),
         sharpening = sharpnessOf("sharpening_$appId"),
         sharpeningForced = prefs.getBoolean("sharpening_forced_$appId", false),
@@ -246,6 +249,10 @@ class GameSettingsStore @Inject constructor(
         }
         val height = settings.heightCm
         // Automatic is the absence of a choice.
+        app.gameport.core.model.Workarounds.KNOWN.forEach { id ->
+            val mode = settings.workarounds[id]
+            if (mode == null || mode == app.gameport.core.model.WorkaroundMode.AUTO) editor.remove("workaround_${id}_$appId") else editor.putString("workaround_${id}_$appId", mode.name.lowercase())
+        }
         when (settings.recenter) {
             RecenterMode.AUTO -> editor.remove("recenter_$appId")
             RecenterMode.ON -> editor.putString("recenter_$appId", "on")

@@ -30,6 +30,8 @@ internal interface CloudEntryPoint {
 
     fun deviceProfile(): app.gameport.core.device.DeviceProfile
 
+    fun gameDefaults(): app.gameport.core.settings.GameDefaults
+
     fun playHistory(): app.gameport.core.settings.PlayHistoryStore
     fun launchRecords(): app.gameport.core.settings.LaunchRecords
 
@@ -166,6 +168,8 @@ class CloudProvider : ContentProvider() {
                 // The language the game is told: the player's choice, else the device's own (the system's, not the one chosen for GamePort).
                 putString("steamLanguage", settings?.language?.ifEmpty { null } ?: android.content.res.Resources.getSystem().configuration.locales[0].let { app.gameport.core.model.SteamLanguage.of(it.language, it.country, it.script) })
                 putBoolean("seated", settings?.seated == true)
+                // The workarounds on for this game: what is built in, the player's choices, else what the developer's list names for this family.
+                putString("xrWorkarounds", appId?.let { app.gameport.core.model.Workarounds.active(it, settings?.workarounds.orEmpty(), entryPoint.gameDefaults().list.workaroundsFor(it, entryPoint.deviceProfile().vrPlatform?.id)).joinToString(",") }.orEmpty())
                 // The player asked for the game's shader caches to be put aside: the hook does it before the engine reads them, then says so (graphics_cache_cleared).
                 putBoolean("clearGraphicsCache", appId?.let { entryPoint.gameSettings().graphicsCacheClearRequested(it) } == true)
                 // The player asked for the play space that the headset's recentering moves, for a game that keeps a fixed one: auto (where the headset has no play area), on or off.

@@ -418,6 +418,7 @@
     <string name="achievements_empty">Ce jeu n\'a pas de succès.</string>
     <string name="achievements_source">Lu depuis le compte Steam. Rien n\'est modifié sur Steam depuis ici.</string>
     <string name="gamecompat_title">Compatibilité</string>
+    <string name="gamecompat_workaround_auto">Fait automatiquement pour ce jeu.</string>
     <string name="gamecompat_language">Langue</string>
     <string name="gamecompat_language_legend">La langue que le jeu est invité à utiliser. Automatique prend celle de cet appareil. Un jeu qui n\'a pas de texte dans cette langue garde en général la sienne. Si des textes manquent, English est le choix sûr. S\'applique au prochain lancement du jeu.</string>
     <string name="gamecompat_button">Options de compatibilité</string>

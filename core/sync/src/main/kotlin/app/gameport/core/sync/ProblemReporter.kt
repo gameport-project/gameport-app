@@ -43,6 +43,7 @@ class ProblemReporter @Inject constructor(
     private val installer: app.gameport.core.install.GameInstallRepository,
     private val packages: PackageGateway,
     private val device: DeviceProfile,
+    private val gameDefaults: app.gameport.core.settings.GameDefaults,
     private val auth: SteamAuthRepository,
     private val store: ReportStore,
     private val events: app.gameport.core.install.GameEventLog,
@@ -383,7 +384,8 @@ class ProblemReporter @Inject constructor(
             "image size: " + (if (performance.resolutionPercent == app.gameport.core.model.PerformanceTuning.DEFAULT_RESOLUTION) "default (the game decides, GamePort's size choice is not used)"
             else "chosen ${performance.resolutionPercent}% (GamePort's size choice is in use)") +
                 " refreshRate=${if (performance.refreshRate == 0) "default" else performance.refreshRate} cpuLevel=${if (performance.cpuLevel < 0) "default" else performance.cpuLevel} gpuLevel=${if (performance.gpuLevel < 0) "default" else performance.gpuLevel}" +
-                " sharpening=${sharpeningOf(appId).ifEmpty { "not offered" }}" + (sharpenAreaOf(appId).takeIf { it > 0 }?.let { " sharpenArea=$it%" } ?: "")
+                " sharpening=${sharpeningOf(appId).ifEmpty { "not offered" }}" + (sharpenAreaOf(appId).takeIf { it > 0 }?.let { " sharpenArea=$it%" } ?: "") +
+                " workarounds=${app.gameport.core.model.Workarounds.active(appId, gameSettings.get(appId).workarounds, gameDefaults.list.workaroundsFor(appId, device.vrPlatform?.id)).joinToString(",").ifEmpty { "none" }}"
         )
         val mapping = controllers.get(appId)
         appendLine("launch arguments of the last run: ${describe(launchRecords.inUse(appId))}")
