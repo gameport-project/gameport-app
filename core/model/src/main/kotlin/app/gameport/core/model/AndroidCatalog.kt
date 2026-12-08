@@ -41,6 +41,8 @@ data class AndroidApp(
     val subtitles: List<String> = emptyList(),
     val platforms: List<String> = emptyList(),
     val tags: List<Int> = emptyList(),
+    /** The catalog says Steam files it as sexual content, from all its tags and its content descriptors (a demo that has no tags included). Absent means no. */
+    val adult: Boolean = false,
     val store: String? = null,
     val cover: String? = null,
     val banner: String? = null,
@@ -62,8 +64,8 @@ data class AndroidApp(
     /** The day [androidSince] names, when it is a date. */
     val arrival: LocalDate? get() = androidSince?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
 
-    /** The store says it holds nudity or sexual content: one of the tags that tell it is among the ones the catalog keeps for the app. */
-    val isAdult: Boolean get() = tags.any { it in ADULT_TAGS }
+    /** The catalog marks it adult, or one of the tags that tell it holds nudity or sexual content is among the ones it keeps (an older file has no mark). */
+    val isAdult: Boolean get() = adult || tags.any { it in ADULT_TAGS }
 
     companion object {
         /** The store tags of adult content: Nudity, Sexual Content, NSFW and Hentai. */

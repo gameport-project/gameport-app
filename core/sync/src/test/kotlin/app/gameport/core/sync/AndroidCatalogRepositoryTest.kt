@@ -120,4 +120,11 @@ class AndroidCatalogRepositoryTest {
         canSee.value = true
         assertEquals(listOf("Adult", "Other"), runBlocking { repo.observe().first()?.apps?.map { it.name } })
     }
+
+    @Test
+    fun `an app the catalog marks adult is left out even without an adult tag`() {
+        val text = """{"v":1,"count":2,"apps":[{"appid":1,"name":"Demo","adult":true,"tags":[]},{"appid":2,"name":"Other"}]}"""
+        val repo = AndroidCatalogRepository(File(temp.root, "adult-mark").also { it.mkdirs() }, { text }, Place(CatalogAnswer.Unavailable), kotlinx.coroutines.flow.MutableStateFlow(false)) { clock }
+        assertEquals(listOf("Other"), runBlocking { repo.observe().first()?.apps?.map { it.name } })
+    }
 }
