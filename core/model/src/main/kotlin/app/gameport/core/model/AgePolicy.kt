@@ -13,7 +13,7 @@ object AgePolicy {
 }
 
 /** The library without its adult games, unless the player may see them. */
-fun Library.visibleTo(canSeeAdult: Boolean): Library = if (canSeeAdult) this else copy(games = games.filterNot { it.isAdult })
+fun Library.visibleTo(canSeeAdult: Boolean): Library = if (canSeeAdult) this else copy(games = games.filterNot { it.isAdult }, gone = gone.filterNot { it.isAdult })
 
 /** The catalog without its adult apps, unless the player may see them. */
 fun AndroidCatalog.visibleTo(canSeeAdult: Boolean): AndroidCatalog = if (canSeeAdult) this else copy(apps = apps.filterNot { it.isAdult })

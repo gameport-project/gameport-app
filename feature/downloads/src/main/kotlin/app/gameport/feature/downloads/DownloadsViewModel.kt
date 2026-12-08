@@ -47,7 +47,8 @@ class DownloadsViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptySet())
 
     val entries: StateFlow<List<DownloadEntry>> = combine(library.observeLibrary(), installer.observeAll(), updatable, adult.hidden) { lib, states, withUpdate, leftOut ->
-        val games = lib.games.associateBy { it.appId }
+        // A game with no licence any more is still named and pictured while it is installed.
+        val games = (lib.gone + lib.games).associateBy { it.appId }
         // An adult game the player may not see is not listed, not even by its number while its name is looked for.
         states.filterKeys { it !in leftOut }.map { (appId, state) -> DownloadEntry(appId, games[appId], state, installer.installedAt(appId)) }.sortedWith(downloadsOrder(withUpdate))
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())

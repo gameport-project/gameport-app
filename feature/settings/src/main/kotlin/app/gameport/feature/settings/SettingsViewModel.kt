@@ -104,7 +104,7 @@ class SettingsViewModel @Inject constructor(
     fun onClosePatchAll() = patching.clear()
 
     /** The names of the games, to say which one is being patched. */
-    val gameNames: StateFlow<Map<Int, String>> = library.observeLibrary().map { loaded -> loaded.games.associate { it.appId to it.name } }
+    val gameNames: StateFlow<Map<Int, String>> = library.observeLibrary().map { loaded -> (loaded.gone + loaded.games).associate { it.appId to it.name } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyMap())
 
     /** Height and seated defaults only exist on a VR device. */
@@ -261,14 +261,16 @@ class SettingsViewModel @Inject constructor(
         installer.observeOutdatedPatches(),
     ) { sizes, loaded, played, updates, behind ->
         if (sizes == null) return@combine ManageState()
-        val byId = loaded.games.associateBy { it.appId }
+        // A game with no licence any more is still named and pictured while it takes room on the device. Nothing of it can be patched.
+        val byId = (loaded.gone + loaded.games).associateBy { it.appId }
+        val gone = loaded.gone.map { it.appId }.toSet()
         val names = byId.mapValues { it.value.name }
         val withUpdate = updates.map { it.appId }.toSet()
         ManageState(
             loading = false,
             // An adult game the player may not see is not listed here either.
             games = sizes.sizes.filterKeys { !adultApps.isHidden(it) }.map { (appId, footprint) ->
-                ManagedGame(appId, names[appId] ?: "#$appId", footprint, played[appId], appId in withUpdate, appId in behind, byId[appId]?.capsuleArt ?: app.gameport.core.model.Covers.capsule(appId))
+                ManagedGame(appId, names[appId] ?: "#$appId", footprint, played[appId], appId in withUpdate, appId in behind && appId !in gone, byId[appId]?.capsuleArt ?: app.gameport.core.model.Covers.capsule(appId))
             },
             unfinished = sizes.unfinished.map { (names[it.appId] ?: "#${it.appId}") to it },
             freeBytes = sizes.freeBytes,

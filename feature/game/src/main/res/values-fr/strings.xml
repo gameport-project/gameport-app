@@ -52,6 +52,8 @@
     <string name="game_dlc_title">Ajouter du contenu supplémentaire ?</string>
     <string name="game_dlc_install">Installer (%1$s · %2$s)</string>
     <string name="game_not_found">Ce jeu n\'est pas dans la bibliothèque.</string>
+    <string name="game_gone">Ce jeu n\'est plus dans la bibliothèque Steam. Il ne peut plus être joué, et reste à désinstaller.</string>
+    <string name="game_gone_uninstall">Désinstaller</string>
     <string name="game_settings_title">Réglages du jeu</string>
     <string name="game_settings_comfort">Option de confort</string>
     <string name="game_settings_uninstall">Désinstaller</string>

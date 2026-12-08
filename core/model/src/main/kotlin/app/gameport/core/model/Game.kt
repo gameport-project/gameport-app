@@ -3,6 +3,9 @@ package app.gameport.core.model
 enum class Ownership {
     OWNED,
     FAMILY_SHARED,
+
+    /** No licence grants it any more (refunded, no longer shared): it is only shown while it is still installed, and can only be uninstalled. */
+    GONE,
 }
 
 /** Whose copy of a game is used when several people of the family have it. */
@@ -176,6 +179,8 @@ data class Library(
     val ownedAppIds: Set<Int> = emptySet(),
     /** How far the scan of the apps has come, while there is one to count: null when nothing is being counted. */
     val scan: ScanProgress? = null,
+    /** Games read before that no licence grants any more (see [Ownership.GONE]): not part of the library, kept so that one still installed has its name and pictures. */
+    val gone: List<Game> = emptyList(),
 )
 
 /** [done] apps looked at out of [total] to look at. */

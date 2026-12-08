@@ -47,6 +47,7 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -319,7 +320,13 @@ class GameInstallRepository @Inject constructor(
      * Installs the base game plus the chosen [dlc] (only DLC the account owns is fetched). With
      * null, an interrupted install continues with the choice it started with.
      */
-    fun install(game: Game, dlc: Set<Int>? = null) = synchronized(jobs) { installUnlocked(game, dlc, null) }
+    fun install(game: Game, dlc: Set<Int>? = null) {
+        if (isGone(game)) return
+        synchronized(jobs) { installUnlocked(game, dlc, null) }
+    }
+
+    /** No licence grants the game any more: nothing of it is downloaded, resumed, updated or reinstalled. */
+    private fun isGone(game: Game) = game.ownership == app.gameport.core.model.Ownership.GONE
 
     /**
      * An installed game whose APK is of another build than its expansion files: the APK of the build the files belong to ([manifests] are the ones recorded when the
@@ -327,7 +334,10 @@ class GameInstallRepository @Inject constructor(
      */
     private class ApkRealign(val manifests: Map<Int, Long>, val version: String)
 
-    private fun installApkOnly(game: Game, realign: ApkRealign) = synchronized(jobs) { installUnlocked(game, builds.get(game.appId)?.dlc.orEmpty(), realign) }
+    private fun installApkOnly(game: Game, realign: ApkRealign) {
+        if (isGone(game)) return
+        synchronized(jobs) { installUnlocked(game, builds.get(game.appId)?.dlc.orEmpty(), realign) }
+    }
 
     // Looking whether a job runs and registering the new one must not be separated: two callers at once (the resume at start and the one when a
     // window is shown again) would both find none and download the same game twice into the same folder.
@@ -602,6 +612,7 @@ class GameInstallRepository @Inject constructor(
 
     /** Installs Steam's newer build of an installed game over it, with the DLC it was installed with. Saves stay. */
     fun update(game: Game) {
+        if (isGone(game)) return
         // The marker goes in before the work starts: if GamePort stops meanwhile, the update is told apart from the leftovers of something else.
         runCatching { downloadDirectory(game.appId).apply { mkdirs() }.let { File(it, UPDATE_FILE).createNewFile() } }
         install(game, builds.get(game.appId)?.dlc.orEmpty())
@@ -896,7 +907,11 @@ class GameInstallRepository @Inject constructor(
 
     /** Installed games whose patch is older than this GamePort's: they get an attention badge. */
     fun observeOutdatedPatches(): Flow<Set<Int>> =
-        packages.packageChanges().map { installed.all().keys.filter(::isPatchOutdated).toSet() }
+        kotlinx.coroutines.flow.combine(
+            packages.packageChanges().map { installed.all().keys.filter(::isPatchOutdated).toSet() },
+            // A game with no licence any more is not offered a patch. Until the library says something, nothing is left out.
+            library.observeLibrary().map { loaded -> loaded.gone.map { it.appId }.toSet() }.onStart { emit(emptySet()) }.distinctUntilChanged(),
+        ) { behind, gone -> behind - gone }.distinctUntilChanged()
 
     private val _patchAll = MutableStateFlow<app.gameport.core.model.PatchAllState?>(null)
     private var patchAllJob: Job? = null
@@ -1357,6 +1372,8 @@ class GameInstallRepository @Inject constructor(
      * Nothing is installed when the uninstall did not go through.
      */
     fun reinstallFromScratch(game: Game) {
+        // Before anything is removed: what cannot be downloaded again must stay.
+        if (isGone(game)) return
         scope.launch {
             val dlc = builds.get(game.appId)?.dlc
             if (uninstallNow(game.appId)) install(game, dlc)

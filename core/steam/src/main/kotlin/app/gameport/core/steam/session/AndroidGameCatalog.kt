@@ -77,6 +77,15 @@ internal fun SteamSession.androidGames(
     val ownedPackages = licenses.filter { it.ownerAccountID.toLong() == me }.map { it.packageID }.toSet()
     val packageIds = licenses.map { it.packageID }.toSet()
     val lock = Mutex()
+    // True once what every licence grants is known (or was asked for): only then can a game be said to be granted by none.
+    var grantsRead = false
+
+    // The games read before that no licence grants. Null while what the licences grant is not all known.
+    fun goneGames(): List<CachedGame>? {
+        if (!grantsRead && (packageIds.isEmpty() || !packageIds.all { it in packageApps })) return null
+        val granted = packageIds.flatMapTo(HashSet()) { packageApps[it].orEmpty() }
+        return games.values.filter { it.appId !in granted }
+    }
 
     // Rebuilt from the licenses on every emission, so a lost family share disappears at once.
     fun snapshot(scanning: Boolean, scan: ScanProgress? = null): Library {
@@ -96,18 +105,23 @@ internal fun SteamSession.androidGames(
             val at = license.timeCreated.time / 1000
             grants.forEach { app -> added.merge(app, at) { a, b -> minOf(a, b) } }
         }
-        return libraryOf(games.values.filter { it.appId in visible }, owned, visible, dlcNames, scanning, dlcApps.values, scan, owners, added)
+        val gone = goneGames().orEmpty()
+        return libraryOf(games.values.filter { it.appId in visible }, owned, visible, dlcNames, scanning, dlcApps.values, scan, owners, added, gone)
     }
 
     fun persist() = cacheStore.save(
         me,
-        CachedLibrary(CACHE_VERSION, now(), packageApps.toMap(), checkedApps.toSet(), games.values.toList(), dlcNames.toMap(), dlcApps.values.toList(), rulesChanged.toSet()),
+        CachedLibrary(CACHE_VERSION, now(), packageApps.toMap(), checkedApps.toSet(), games.values.toList(), dlcNames.toMap(), dlcApps.values.toList(), rulesChanged.toSet(),
+            // Kept for the reading without a connection, which has no licence to go by.
+            gone = goneGames()?.mapTo(HashSet()) { it.appId } ?: cached?.gone.orEmpty()),
     )
 
     val unknownPackages = packageIds.filter { it !in packageApps }
     if (cached != null) send(snapshot(scanning = unknownPackages.isNotEmpty() || !cacheIsFresh))
 
     val semaphore = Semaphore(PARALLEL_REQUESTS)
+    // The packages Steam answered about, the unknown ones included: an answer that misses some says nothing about what they grant.
+    val answered = HashSet<Int>()
 
     // 1. Packages we have not seen: which apps do they grant?
     val requests = licenses.distinctBy { it.packageID }.filter { it.packageID in unknownPackages }
@@ -118,7 +132,9 @@ internal fun SteamSession.androidGames(
                 val result = apps.picsGetProductInfo(emptyList(), chunk).await()
                 lock.withLock {
                     for (callback in result.results) {
+                        answered += callback.unknownPackages
                         for (pkg in callback.packages.values) {
+                            answered += pkg.id
                             packageApps[pkg.id] = pkg.keyValues["appids"].children.map { it.asInteger() }
                         }
                     }
@@ -127,6 +143,7 @@ internal fun SteamSession.androidGames(
         }
     }.awaitAll()
 
+    grantsRead = packageIds.isNotEmpty() && requests.all { it.id in answered }
     Log.d(TAG, "packages resolved: ${requests.size} asked, ${packageApps.size} known, at ${now() - startedAt} ms")
 
     // 2. Apps we have not inspected yet: is there an Android depot? The ones the public catalogue lists come first and are all the library shows (a few dozen out of the
@@ -211,13 +228,15 @@ internal fun libraryOf(
     owners: Map<Int, Set<Long>> = emptyMap(),
     /** When each game came into the account, in seconds. */
     addedAt: Map<Int, Long> = emptyMap(),
+    /** The games no licence grants any more. */
+    gone: Collection<CachedGame> = emptyList(),
 ): Library {
-    val list = shown.map { game ->
+    fun read(game: CachedGame, ownership: Ownership): Game {
         val depots = game.depots.map { AndroidDepot(it.id, it.dlcAppId, it.installBytes, it.downloadBytes, it.manifestId) }
-        Game(
+        return Game(
             appId = game.appId,
             name = game.name,
-            ownership = if (game.appId in owned) Ownership.OWNED else Ownership.FAMILY_SHARED,
+            ownership = ownership,
             kind = when (game.kind) {
                 "demo" -> AppKind.DEMO
                 "beta" -> AppKind.BETA
@@ -248,8 +267,9 @@ internal fun libraryOf(
                     ).distinctBy { it.appId }.sortedBy { it.name.lowercase() },
             ),
         )
-    }.sortedBy { it.name.lowercase() }
-    return Library(list, scanning, ownedAppIds = visible, scan = scan)
+    }
+    val list = shown.map { read(it, if (it.appId in owned) Ownership.OWNED else Ownership.FAMILY_SHARED) }.sortedBy { it.name.lowercase() }
+    return Library(list, scanning, ownedAppIds = visible, scan = scan, gone = gone.map { read(it, Ownership.GONE) })
 }
 
 /** The channels of a game as the screens see them: whether each one carries the very Android build of the normal channel is told by the text that names the build. */
@@ -272,9 +292,9 @@ internal fun channelsOf(cached: List<CachedChannel>): List<UpdateChannel> {
 /** The library from the last scan, for when Steam is not reachable: every cached game counts as owned. */
 internal fun offlineLibrary(cacheStore: LibraryCacheStore, accountId: Long): Flow<Library> = flow {
     val cached = cacheStore.load(accountId)
-    val everything = cached?.games.orEmpty()
+    val (gone, everything) = cached?.games.orEmpty().partition { it.appId in cached?.gone.orEmpty() }
     val ids = everything.map { it.appId }.toSet()
-    emit(libraryOf(everything, ids, ids, cached?.dlcNames.orEmpty(), scanning = false, dlcApps = cached?.dlcApps.orEmpty()))
+    emit(libraryOf(everything, ids, ids, cached?.dlcNames.orEmpty(), scanning = false, dlcApps = cached?.dlcApps.orEmpty(), gone = gone))
 }
 
 /**

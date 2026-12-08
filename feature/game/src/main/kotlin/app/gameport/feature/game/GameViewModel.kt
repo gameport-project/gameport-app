@@ -199,6 +199,10 @@ class GameViewModel @Inject constructor(
         // Patching or updating a game that is already installed is not a first install: the game
         // keeps its Play and uninstall buttons, and the panel shows the progress.
         val installedPackage = installer.installedPackage(appId)
+        // No licence any more: nothing but the uninstall, and nothing at all once the game is off the device.
+        if (game.game.ownership == app.gameport.core.model.Ownership.GONE) {
+            return@combine if (installedPackage == null) GameUiState.NotFound else game.copy(install = InstallState.Installed(installedPackage))
+        }
         val repatch = when {
             installedPackage == null -> Repatch.None
             install is InstallState.Queued -> Repatch.Running(RepatchStage.QUEUED)

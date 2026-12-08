@@ -93,6 +93,8 @@ data class CachedLibrary(
      * for each game, to stop trusting what it agreed on with Steam under the old rules.
      */
     val rulesChanged: Set<Int> = emptySet(),
+    /** The games no licence granted the last time it could be told: not offered without a connection either. */
+    val gone: Set<Int> = emptySet(),
 )
 
 /** Whether a game's save rules, as read now, are not the ones known before. Nothing known before (a new game, a first scan) is no change. */

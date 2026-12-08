@@ -6,6 +6,7 @@
     <string name="downloads_unknown_game">App %1$d</string>
     <string name="downloads_interrupted">Download interrupted</string>
     <string name="downloads_failed">Install failed</string>
+    <string name="downloads_gone">No longer in the library</string>
     <string name="downloads_installed">Installed</string>
     <string name="downloads_cancel">Cancel</string>
     <string name="downloads_reopen_confirmation">Open the confirmation</string>

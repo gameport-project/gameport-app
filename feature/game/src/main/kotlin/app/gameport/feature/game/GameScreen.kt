@@ -598,6 +598,8 @@ private fun GameDetails(
     onOpenStore: () -> Unit = {},
     controllerFeedback: ControllerFeedbackAsk = ControllerFeedbackAsk(),
 ) {
+    // No licence any more (refunded, no longer shared): the page stays the page of the game, with nothing to be told and no way to play, and a card that offers the uninstall.
+    val gone = game.ownership == Ownership.GONE
     var actionsOpen by rememberSaveable { mutableStateOf(false) }
     // The card of the notifications: open when the page opens, closed from its cross or from the bell, opened again from the bell. Where the bell is says where its arrow points.
     var notesShown by rememberSaveable { mutableStateOf(true) }
@@ -813,7 +815,7 @@ private fun GameDetails(
             // A newer patch is a notification as well, next to the new version when there is one.
             val patchNote = install is InstallState.Installed && GameIssue.PatchOutdated in issues && repatch == Repatch.None
             // Every notification of the game, in one list: the new version, the newer patch, what the issues of the game say, then the saves and the adaptation. Only an installed game has them.
-            val notes = if (install !is InstallState.Installed) emptyList() else
+            val notes = if (install !is InstallState.Installed || gone) emptyList() else
                 listOfNotNull(
                     if (updateNote) NoteItem(stringResource(R.string.issue_update_available), NoteColors.Green, NoteColors.GreenText, onUpdate, stringResource(R.string.issue_update_action)) else null,
                     if (family?.needsRepatch == true && repatch == Repatch.None) NoteItem(stringResource(R.string.game_family_repatch), NoteColors.Orange, NoteColors.OrangeText, onRepatch, stringResource(R.string.issue_patch_outdated_action)) else null,
@@ -955,7 +957,9 @@ private fun GameDetails(
                         GlassChip(stringResource(if (vr) R.string.game_kind_vr else R.string.game_kind_flat))
                     }
                     val ownedLabel = stringResource(if (game.ownership == Ownership.OWNED) R.string.game_owned else R.string.game_family_shared)
-                    if (family == null) {
+                    // No licence any more: neither owned nor shared, the card says it.
+                    if (gone) Unit
+                    else if (family == null) {
                         GlassChip(ownedLabel)
                     } else {
                         // Several people of the family have the game: the label opens the list of them, and the one picked stays picked.
@@ -1027,8 +1031,9 @@ private fun GameDetails(
                         playEnabled = repatch !is Repatch.Running,
                     )
                 }
-                if (playInRed || playInCaution) Column(Modifier.tourTarget(TourIds.GAME_ACTIONS), verticalArrangement = Arrangement.spacedBy(14.dp)) { compatCards() } else compatCards()
-                if (!actionsEmpty) FlowRow(
+                if (gone) GoneCard(onUninstall)
+                else if (playInRed || playInCaution) Column(Modifier.tourTarget(TourIds.GAME_ACTIONS), verticalArrangement = Arrangement.spacedBy(14.dp)) { compatCards() } else compatCards()
+                if (!actionsEmpty && !gone) FlowRow(
                     // While an install goes on, the card is taller than the buttons: the cover keeps the place it has with the buttons (one row high), it does not follow the card.
                     modifier = Modifier.onGloballyPositioned { alignment.actionsPlaced(it, if (install.stage != null) with(density) { ACTION_HEIGHT.toPx() } else null) },
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -1068,7 +1073,7 @@ private fun GameDetails(
                     )
                 }
                 // A game that says some of its large files are missing cannot load its data: a card on the page says so, and offers the repair. Play stays available.
-                expansionMissing?.let {
+                expansionMissing?.takeIf { !gone }?.let {
                     Box(if (actionsEmpty) Modifier.tourTarget(TourIds.GAME_ACTIONS) else Modifier) {
                         ExpansionMissingCard(
                             it.missing,
@@ -1079,7 +1084,7 @@ private fun GameDetails(
                     }
                 }
                 // A game this device refused to start cannot run as it is: a card says what was seen and installs it again under a name the device accepts, and Play is held back until then.
-                if (refused) {
+                if (refused && !gone) {
                     // Installing it again under a name of GamePort's own is the way past a device that refuses the name the game carries: the button asks for that
                     // name, and not for whatever the game's own choice of name happens to be.
                     Box(if (actionsEmpty && expansionMissing == null) Modifier.tourTarget(TourIds.GAME_ACTIONS) else Modifier) {
@@ -1087,10 +1092,10 @@ private fun GameDetails(
                     }
                 }
                 // After a run with the player's own controller mapping: a card asking whether the controls worked, gone once answered.
-                if (controllerFeedback.visible && vrDevice && install is InstallState.Installed && repatch == Repatch.None) ControllerFeedbackCard(controllerFeedback)
+                if (!gone && controllerFeedback.visible && vrDevice && install is InstallState.Installed && repatch == Repatch.None) ControllerFeedbackCard(controllerFeedback)
                 // The notifications are in the card of the bell, the progress of a patch in the card of the install; what stays here is the report that can be sent, and a patch that failed.
                 val suspected = issues.filterIsInstance<GameIssue.ProblemSuspected>().firstOrNull()
-                if (install is InstallState.Installed && (suspected != null || repatch is Repatch.Failed || report.rateReset != null || report.lastRun?.adviseLowerResolution == true || report.lastRun?.steadier != null)) {
+                if (!gone && install is InstallState.Installed && (suspected != null || repatch is Repatch.Failed || report.rateReset != null || report.lastRun?.adviseLowerResolution == true || report.lastRun?.steadier != null)) {
                     Box(Modifier.tourTarget(TourIds.GAME_ISSUES)) { IssuesPanel(
                         problem = suspected,
                         repatch = repatch,
@@ -1162,10 +1167,11 @@ private fun GameDetails(
     GameActionsOverlay(
         open = actionsOpen,
         onClose = { actionsOpen = false },
-        usable = install is InstallState.Installed && repatch !is Repatch.Running,
-        canReport = install is InstallState.Installed,
+        usable = install is InstallState.Installed && repatch !is Repatch.Running && !gone,
+        canReport = install is InstallState.Installed && !gone,
         // A game that is not there yet has no saves, controls or options to open, and nothing to uninstall: only what concerns the game in the list remains.
-        showGameActions = install is InstallState.Installed || install.stage != null,
+        // A game with no licence any more has none either: nothing of it may start, patch or reinstall it. Its card holds the uninstall.
+        showGameActions = (install is InstallState.Installed || install.stage != null) && !gone,
         favorite = favorite,
         hidden = hidden,
         onToggleFavorite = onToggleFavorite,
@@ -1178,22 +1184,42 @@ private fun GameDetails(
             controllerAutomatic -> KindBlue
             else -> LocalContentColor.current
         },
-        compat = vrDevice && game.androidBuild?.isVr != false,
-        compatNotice = compatNotice,
+        compat = vrDevice && game.androidBuild?.isVr != false && !gone,
+        compatNotice = compatNotice && !gone,
         onOpenSaves = onOpenSaves,
         onOpenWorkshop = onOpenWorkshop,
         onOpenStore = onOpenStore,
         onOpenControllers = onOpenControllers,
         onOpenCompat = { onCompatNoticeSeen(); onOpenCompat() },
-        comfort = vrDevice && game.androidBuild?.isVr != false && install is InstallState.Installed,
-        performance = performanceDevice && game.androidBuild?.isVr != false && install is InstallState.Installed,
+        comfort = vrDevice && game.androidBuild?.isVr != false && install is InstallState.Installed && !gone,
+        performance = performanceDevice && game.androidBuild?.isVr != false && install is InstallState.Installed && !gone,
         onOpenComfort = onOpenComfort,
         onOpenPerformance = onOpenPerformance,
         onReport = { reporting = true },
         // A flat game has no VR patches to check, and a game that is not installed has no files: neither has the button.
-        troubleshoot = game.androidBuild?.isVr != false && install is InstallState.Installed,
+        troubleshoot = game.androidBuild?.isVr != false && install is InstallState.Installed && !gone,
         onTroubleshoot = troubleshoot.onStart,
     )
+    }
+}
+
+/** The card of a game no licence grants any more: why it cannot be played, and the uninstall. */
+@Composable
+private fun GoneCard(onUninstall: () -> Unit) {
+    val shape = RoundedCornerShape(16.dp)
+    Column(
+        Modifier.fillMaxWidth().glass(shape).border(1.dp, CompatOrange.copy(alpha = 0.7f), shape).padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
+            Icon(Icons.Filled.Warning, contentDescription = null, tint = CompatOrange, modifier = Modifier.size(22.dp))
+            Text(stringResource(R.string.game_gone), style = MaterialTheme.typography.bodyMedium)
+        }
+        DangerButton(onClick = onUninstall) {
+            Icon(Icons.Filled.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.game_gone_uninstall))
+        }
     }
 }
 

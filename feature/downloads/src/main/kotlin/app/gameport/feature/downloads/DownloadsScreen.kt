@@ -187,6 +187,7 @@ private fun EntryRow(
     onPlay: () -> Unit,
 ) {
     val entryContext = LocalContext.current
+    val gone = entry.game?.ownership == app.gameport.core.model.Ownership.GONE
     BoxWithConstraints(modifier.fillMaxWidth().glass(RoundedCornerShape(18.dp)).padding(12.dp)) {
         val compact = maxWidth < COMPACT_WIDTH
         val cover: @Composable () -> Unit = {
@@ -217,7 +218,8 @@ private fun EntryRow(
                 InstallState.Interrupted -> Text(stringResource(R.string.downloads_interrupted))
                 is InstallState.Failed -> Text(installErrorText(state.error), color = MaterialTheme.colorScheme.error)
                 is InstallState.Installed ->
-                    if (updateAvailable) GlassChip(stringResource(R.string.downloads_update_available), accent = Color(0xFF66BB6A))
+                    if (gone) Text(stringResource(R.string.downloads_gone), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    else if (updateAvailable) GlassChip(stringResource(R.string.downloads_update_available), accent = Color(0xFF66BB6A))
                     else Text(stringResource(R.string.downloads_installed))
                 InstallState.NotInstalled -> Unit
             }
@@ -243,12 +245,14 @@ private fun EntryRow(
                             Text(stringResource(app.gameport.core.designsystem.R.string.game_error_expansion_storage_open))
                         }
                     }
-                    if (entry.game != null) Button(onClick = onResume) { Text(stringResource(R.string.downloads_resume)) }
+                    if (entry.game != null && !gone) Button(onClick = onResume) { Text(stringResource(R.string.downloads_resume)) }
                     DangerButton(onClick = onDiscard) { Text(stringResource(R.string.downloads_discard)) }
                 }
                 is InstallState.Installed -> {
-                    if (updateAvailable) GlassButton(onClick = onUpdate) { Text(stringResource(R.string.downloads_update)) }
-                    Button(onClick = onPlay) { Text(stringResource(R.string.downloads_play)) }
+                    if (!gone) {
+                        if (updateAvailable) GlassButton(onClick = onUpdate) { Text(stringResource(R.string.downloads_update)) }
+                        Button(onClick = onPlay) { Text(stringResource(R.string.downloads_play)) }
+                    }
                     DangerTrashButton(onClick = onUninstall, contentDescription = stringResource(R.string.downloads_uninstall))
                 }
                 else -> Unit

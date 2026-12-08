@@ -58,6 +58,11 @@ class JavaSteamLibraryRepository @Inject constructor(
 
     fun rescan() = rescans.update { it + 1 }
 
+    @Volatile
+    private var goneIds: Set<Int> = emptySet()
+
+    override fun isGone(appId: Int): Boolean = appId in goneIds
+
     @OptIn(ExperimentalCoroutinesApi::class)
     private val library: Flow<Library> = combine(sessions.current, auth.offline, auth.authState, rescans) { session, offline, state, round -> Scan(session, offline, state, round) }
         .distinctUntilChanged()
@@ -73,7 +78,10 @@ class JavaSteamLibraryRepository @Inject constructor(
                 else -> emptyFlow()
             }
         }
-        .onEach { lib -> adult.learn(lib.games.filter { it.isAdult }.map { it.appId }) }
+        .onEach { lib ->
+            adult.learn((lib.games + lib.gone).filter { it.isAdult }.map { it.appId })
+            goneIds = lib.gone.map { it.appId }.toSet()
+        }
         .shareIn(scope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), replay = 1)
 
     /** What the player may see: adult games are left out unless the date of birth says 18 or more (see AgePolicy). */
@@ -92,7 +100,7 @@ class JavaSteamLibraryRepository @Inject constructor(
         }
     }
 
-    override fun observeGame(appId: Int): Flow<Game?> = visible.map { lib -> lib.games.firstOrNull { it.appId == appId } }
+    override fun observeGame(appId: Int): Flow<Game?> = visible.map { lib -> lib.games.firstOrNull { it.appId == appId } ?: lib.gone.firstOrNull { it.appId == appId } }
 
     /** Held while Steam is asked what changed, so that two checks never run together. */
     private val checking = Mutex()

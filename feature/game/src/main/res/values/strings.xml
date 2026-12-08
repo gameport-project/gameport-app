@@ -53,6 +53,8 @@
     <string name="extra_failed">The last try did not work: %1$s</string>
     <string name="game_dlc_install">Install (%1$s · %2$s)</string>
     <string name="game_not_found">This game is not in the library.</string>
+    <string name="game_gone">This game is no longer in the Steam library. It cannot be played any more, and is to be uninstalled.</string>
+    <string name="game_gone_uninstall">Uninstall</string>
     <string name="game_settings_title">Game settings</string>
     <string name="game_settings_comfort">Comfort option</string>
     <string name="game_settings_uninstall">Uninstall</string>
