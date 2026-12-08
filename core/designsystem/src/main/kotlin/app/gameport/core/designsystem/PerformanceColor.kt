@@ -10,3 +10,5 @@ val PerformanceOrange = Color(0xFFFF9800)
 val PerformanceViolet = Color(0xFFB388FF)
 val PerformanceGreen = Color(0xFF4CC38A)
 val PerformanceYellow = Color(0xFFFFC94D)
+/** The colour of the sharpening, with its icon, wherever it is shown. */
+val SharpnessPink = Color(0xFFF48FB1)

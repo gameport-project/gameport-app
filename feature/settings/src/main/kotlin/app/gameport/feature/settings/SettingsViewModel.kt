@@ -119,6 +119,7 @@ class SettingsViewModel @Inject constructor(
     fun onDefaultHeightChanged(heightCm: Int) = gameSettings.setDefaults(gameSettings.defaults.value.copy(heightCm = heightCm))
 
     fun onDefaultSharpeningChosen(level: app.gameport.core.model.Sharpness) = gameSettings.setDefaults(gameSettings.defaults.value.copy(sharpening = level))
+    fun onDefaultSharpenAreaChosen(percent: Int) = gameSettings.setDefaults(gameSettings.defaults.value.copy(sharpenArea = percent))
 
     val speedUnit: StateFlow<SpeedUnit> = settings.speedUnit
 

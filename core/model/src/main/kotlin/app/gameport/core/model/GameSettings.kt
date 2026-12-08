@@ -20,6 +20,15 @@ object Sharpening {
     /** Added to GamePort's own sharpening when the player keeps it even in a game it slows down: the layer then does not stop it. */
     const val OWN_FORCED = 0x8000
 
+    /** Bits 16 to 22: the width and height of the part GamePort sharpens at the centre of the view, as a percentage of the view; 0 leaves [AREA_DEFAULT]. */
+    const val AREA_SHIFT = 16
+    const val AREA_DEFAULT = 50
+    const val AREA_STEP = 5
+    val AREA_RANGE = 20..100
+
+    /** The nearest step of the area within its range. */
+    fun area(percent: Int): Int = (((percent + AREA_STEP / 2) / AREA_STEP) * AREA_STEP).coerceIn(AREA_RANGE)
+
     /** Whether GamePort sharpens the image itself on a device of this family. */
     fun byGamePort(platformId: String?): Boolean = platformId == app.gameport.core.model.vr.PicoPlatform.id
 
@@ -31,9 +40,21 @@ object Sharpening {
     /** The level among those [offered] that stands for [level] on this family. */
     fun shown(level: Sharpness, platformId: String?): Sharpness = if (level == Sharpness.OFF || byGamePort(platformId)) level else Sharpness.MEDIUM
 
-    fun flags(level: Sharpness, platformId: String?, forced: Boolean = false): Int = when {
+    /**
+     * The word reports and figures give for a game: "off", "on" where there is no strength to choose, else "low", "medium" or "high"; "stopped" when GamePort's own sharpening turned
+     * itself off in this game. Empty where nothing is offered.
+     */
+    fun reported(level: Sharpness, platformId: String?, stopped: Boolean = false): String = when {
+        !offeredOn(platformId) -> ""
+        level == Sharpness.OFF -> "off"
+        !byGamePort(platformId) -> "on"
+        stopped -> "stopped"
+        else -> level.name.lowercase()
+    }
+
+    fun flags(level: Sharpness, platformId: String?, forced: Boolean = false, area: Int = AREA_DEFAULT): Int = when {
         level == Sharpness.OFF || !offeredOn(platformId) -> 0
-        byGamePort(platformId) -> (level.percent shl OWN_SHIFT) or (if (forced) OWN_FORCED else 0)
+        byGamePort(platformId) -> (level.percent shl OWN_SHIFT) or (if (forced) OWN_FORCED else 0) or (area(area).takeIf { it != AREA_DEFAULT }?.shl(AREA_SHIFT) ?: 0)
         else -> COMPOSITOR
     }
 }
@@ -43,6 +64,8 @@ data class PlayerDefaults(
     val heightCm: Int = DEFAULT_HEIGHT_CM,
     /** The sharpening every game gets unless it has its own choice. Off: the image is left as the game drew it. */
     val sharpening: Sharpness = Sharpness.OFF,
+    /** The part of the view GamePort's own sharpening covers, unless a game has its own ([Sharpening.AREA_RANGE]). */
+    val sharpenArea: Int = Sharpening.AREA_DEFAULT,
 ) {
     companion object {
         const val DEFAULT_HEIGHT_CM = 170
@@ -276,6 +299,8 @@ data class GameSettings(
     val sharpening: Sharpness? = null,
     /** GamePort's own sharpening stays on even if it slows this game down. */
     val sharpeningForced: Boolean = false,
+    /** The part of the view GamePort's own sharpening covers in this game; null follows [PlayerDefaults.sharpenArea]. */
+    val sharpenArea: Int? = null,
     /** The size of the image the game draws, as a percentage of the screen's resolution ([PerformanceTuning]); 0 leaves it as it is. */
     val resolutionPercent: Int = PerformanceTuning.DEFAULT_RESOLUTION,
     /** The frame rate asked for ([PerformanceTuning]); 0 leaves it to the game. */
@@ -332,7 +357,7 @@ data class GameSettings(
     fun effectiveHeightCm(defaults: PlayerDefaults): Int = heightCm ?: defaults.heightCm
 
     /** The number the layer reads for the sharpening of this game ([Sharpening.flags]): its own choice, else the default. */
-    fun sharpeningFlags(defaults: PlayerDefaults, platformId: String?): Int = Sharpening.flags(sharpening ?: defaults.sharpening, platformId, sharpeningForced)
+    fun sharpeningFlags(defaults: PlayerDefaults, platformId: String?): Int = Sharpening.flags(sharpening ?: defaults.sharpening, platformId, sharpeningForced, sharpenArea ?: defaults.sharpenArea)
 
     /** Standing eye height: the eyes sit about 12 cm below the top of the head. */
     fun eyeHeightCm(defaults: PlayerDefaults): Int = effectiveHeightCm(defaults) - EYE_BELOW_TOP_OF_HEAD_CM

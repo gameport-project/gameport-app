@@ -299,7 +299,8 @@
     <string name="settings_sharpening_description">Makes the image crisper, done by the device\'s compositor on the final image, at next to no cost to a game. Each game can choose its own from its Performance page. A change reaches a running game.</string>
     <string name="settings_filter_off">Off</string>
     <string name="settings_filter_on">On</string>
-    <string name="settings_sharpening_description_centre">Makes the centre of the view crisper, done by GamePort on what a game draws, at a cost of a few frames per second in a game already at its limit. Each game can choose its own from its Performance page. A change reaches a running game.</string>
+    <string name="settings_sharpening_description_centre">Sharpens the centre of the view, at the cost of frames per second: a smaller area costs less. Each game can choose its own on its Performance page.</string>
+    <string name="settings_sharpening_area">Area</string>
     <string name="settings_sharpness_low">Low</string>
     <string name="settings_sharpness_medium">Medium</string>
     <string name="settings_sharpness_high">High</string>

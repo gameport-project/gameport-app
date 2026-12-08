@@ -213,7 +213,7 @@ class CloudProvider : ContentProvider() {
                 // The sharpening of this game (see Sharpening.flags; 0 asks for nothing): its own choice, else the default.
                 val defaults = entryPoint.gameSettings().defaults.value
                 val family = entryPoint.deviceProfile().vrPlatform?.id
-                putInt("xrImageFilter", settings?.sharpeningFlags(defaults, family) ?: app.gameport.core.model.Sharpening.flags(defaults.sharpening, family))
+                putInt("xrImageFilter", settings?.sharpeningFlags(defaults, family) ?: app.gameport.core.model.Sharpening.flags(defaults.sharpening, family, area = defaults.sharpenArea))
                 // The headset name the game is shown, from the controls it reads here (see HeadsetName).
                 putString("xrSystemName", HeadsetName.shownTo(entryPoint.deviceProfile().vrPlatform?.id, appId?.let { entryPoint.controllerMappings().get(it).used }))
                 // For which games to open GamePort again when the game closes. Hooks from before the choice only know the first answer.
@@ -290,7 +290,7 @@ class CloudProvider : ContentProvider() {
                 if (entryPoint.gameSettings().setSharpeningStopped(appId, stopped) && stopped) entryPoint.sharpeningNotifier().stopped(appId, packageName)
             }
             if (appId != null && extras.containsKey("sharpenUnavailable")) entryPoint.gameSettings().setSharpeningUnavailable(appId, extras.getBoolean("sharpenUnavailable"))
-            val flags = appId?.let { entryPoint.gameSettings().get(it).sharpeningFlags(defaults, family) } ?: app.gameport.core.model.Sharpening.flags(defaults.sharpening, family)
+            val flags = appId?.let { entryPoint.gameSettings().get(it).sharpeningFlags(defaults, family) } ?: app.gameport.core.model.Sharpening.flags(defaults.sharpening, family, area = defaults.sharpenArea)
             // The tilt of the hands too, read by the game at the same moment: a change made in GamePort reaches a running game.
             val tilt = appId?.let { entryPoint.gameSettings().get(it).handTilt } ?: app.gameport.core.model.HandTilt.NONE
             Bundle().apply { putString(STATUS, OK); putInt("flags", flags); putString("handTilt", tilt.layerText) }

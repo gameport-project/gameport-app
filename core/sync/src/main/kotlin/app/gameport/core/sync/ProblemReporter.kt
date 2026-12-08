@@ -182,7 +182,7 @@ class ProblemReporter @Inject constructor(
                 // Left out when the game's engine wrote no log file of its own: a line saying so in every report was noise.
                 if (!lean) store.text(packageName, "engine.log").takeIf { it.isNotBlank() }?.let { entry("engine-logs.txt", clean(it)) }
                 entry("last-exits.txt", clean(ExitReasons.withTimes(store.previousExit(packageName)).ifBlank { "(not available)" }))
-                entry("diagnosis.txt", ReportDiagnosis.of(store.text(packageName, "libraries.txt"), store.text(packageName, "log-start.txt"), store.previousExit(packageName), store.lastDataMillis(packageName)?.let { (System.currentTimeMillis() - it) / 1000 }, expansionFacts(packageName), ReportDiagnosis.Launch(events.lastTimeOf(game.appId, app.gameport.core.install.LAUNCH_NOTE), store.lastDataMillis(packageName), System.currentTimeMillis(), onPico = device.vrPlatform?.id == "pico"), vendorChecks(packageName), store.text(packageName, "log-digest.txt"), store.text(packageName, "steam-calls.txt"), sessionMillis = store.lastSessionMillis(packageName), calls = store.calls(packageName), events = events.read(game.appId), blackBox = store.previousBlackBox(packageName), controllerChoice = controllers.get(game.appId).let { ReportDiagnosis.ControllerChoice(it.presented.key, it.presentedResult, it.used) }, actions = store.text(packageName, "actions.txt"), controllerTables = store.text(packageName, "controller-tables.txt"), controllerUsage = store.text(packageName, "controller-usage.txt"), thermalStatus = (context.getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager)?.currentThermalStatus))
+                entry("diagnosis.txt", ReportDiagnosis.of(store.text(packageName, "libraries.txt"), store.text(packageName, "log-start.txt"), store.previousExit(packageName), store.lastDataMillis(packageName)?.let { (System.currentTimeMillis() - it) / 1000 }, expansionFacts(packageName), ReportDiagnosis.Launch(events.lastTimeOf(game.appId, app.gameport.core.install.LAUNCH_NOTE), store.lastDataMillis(packageName), System.currentTimeMillis(), onPico = device.vrPlatform?.id == "pico"), vendorChecks(packageName), store.text(packageName, "log-digest.txt"), store.text(packageName, "steam-calls.txt"), sessionMillis = store.lastSessionMillis(packageName), calls = store.calls(packageName), events = events.read(game.appId), blackBox = store.previousBlackBox(packageName), controllerChoice = controllers.get(game.appId).let { ReportDiagnosis.ControllerChoice(it.presented.key, it.presentedResult, it.used, it.listed.key) }, actions = store.text(packageName, "actions.txt"), controllerTables = store.text(packageName, "controller-tables.txt"), controllerUsage = store.text(packageName, "controller-usage.txt"), thermalStatus = (context.getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager)?.currentThermalStatus))
                 // The crash in words, in every report (it is a few lines). The raw trace is not attached: it holds a copy of the memory of the stack, which no filter can clean.
                 store.bytes(packageName, "tombstone.pb")?.let { trace ->
                     CrashSummary.of(trace)?.let { summary -> entry("crash-summary.txt", clean(staleNote(store.text(packageName, "tombstone-info.txt"), events.lastTimeOf(game.appId, app.gameport.core.install.LAUNCH_NOTE)) + summary)) }
@@ -258,14 +258,34 @@ class ProblemReporter @Inject constructor(
         return steadiness.copy(figures = runFiguresOf(appId, packageName, steadiness.seconds))
     }
 
+    /** The version of the system as a player knows it; the build where the version cannot be told. */
+    private fun systemLabel(): String {
+        val platform = device.vrPlatform
+        val version = platform?.osVersionProperty?.let { property ->
+            runCatching { ProcessBuilder("getprop", property).redirectErrorStream(true).start().inputStream.bufferedReader().use { it.readText().trim() } }.getOrNull()
+        }
+        return platform?.osVersionName(version, Build.DISPLAY.orEmpty()) ?: Build.VERSION.INCREMENTAL.orEmpty()
+    }
+
     /** What the last run measured, with the chip, the memory and the system build of the device and the size the player chose (0 for the default): sent with the steadiness, under the same agreement. */
     private fun runFiguresOf(appId: Int, packageName: String, runSeconds: Int): app.gameport.core.model.RunFigures? {
         val stats = store.runs.value[packageName] ?: return null
         val memory = android.app.ActivityManager.MemoryInfo()
         (context.getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager)?.getMemoryInfo(memory)
         val soc = if (Build.VERSION.SDK_INT >= 31) Build.SOC_MODEL.orEmpty() else ""
-        return app.gameport.core.model.RunFigures.of(stats, gameSettings.get(appId).resolutionPercent, soc, memory.totalMem / MIB, Build.VERSION.INCREMENTAL.orEmpty(), runSeconds)
+        return app.gameport.core.model.RunFigures.of(stats, gameSettings.get(appId).resolutionPercent, soc, memory.totalMem / MIB, systemLabel(), runSeconds,
+            optimized = gameSettings.optimizerState(device.vrPlatform, packageName) != app.gameport.core.settings.OptimizerState.NONE,
+            sharpening = sharpeningOf(appId), sharpenArea = sharpenAreaOf(appId))
     }
+
+    /** What the player asked of the sharpening for the game, as reports and figures say it. */
+    private fun sharpeningOf(appId: Int): String = app.gameport.core.model.Sharpening.reported(
+        gameSettings.get(appId).sharpening ?: gameSettings.defaults.value.sharpening, device.vrPlatform?.id, gameSettings.sharpeningStopped(appId) && !gameSettings.get(appId).sharpeningForced)
+
+    /** The part of the view GamePort's own sharpening covers in the game; 0 where it does not sharpen. */
+    private fun sharpenAreaOf(appId: Int): Int =
+        if (!app.gameport.core.model.Sharpening.byGamePort(device.vrPlatform?.id) || sharpeningOf(appId) in listOf("off", "stopped")) 0
+        else app.gameport.core.model.Sharpening.area(gameSettings.get(appId).sharpenArea ?: gameSettings.defaults.value.sharpenArea)
 
     /** A crash from before the last launch of the game is not the run of this report: the summary says so, with how long before it was. */
     private fun staleNote(info: String, launchedAtMillis: Long?): String {
@@ -362,7 +382,8 @@ class ProblemReporter @Inject constructor(
         appendLine(
             "image size: " + (if (performance.resolutionPercent == app.gameport.core.model.PerformanceTuning.DEFAULT_RESOLUTION) "default (the game decides, GamePort's size choice is not used)"
             else "chosen ${performance.resolutionPercent}% (GamePort's size choice is in use)") +
-                " refreshRate=${if (performance.refreshRate == 0) "default" else performance.refreshRate} cpuLevel=${if (performance.cpuLevel < 0) "default" else performance.cpuLevel} gpuLevel=${if (performance.gpuLevel < 0) "default" else performance.gpuLevel}"
+                " refreshRate=${if (performance.refreshRate == 0) "default" else performance.refreshRate} cpuLevel=${if (performance.cpuLevel < 0) "default" else performance.cpuLevel} gpuLevel=${if (performance.gpuLevel < 0) "default" else performance.gpuLevel}" +
+                " sharpening=${sharpeningOf(appId).ifEmpty { "not offered" }}" + (sharpenAreaOf(appId).takeIf { it > 0 }?.let { " sharpenArea=$it%" } ?: "")
         )
         val mapping = controllers.get(appId)
         appendLine("launch arguments of the last run: ${describe(launchRecords.inUse(appId))}")
@@ -388,6 +409,7 @@ class ProblemReporter @Inject constructor(
         appendLine("hardware=${Build.HARDWARE} board=${Build.BOARD} abis=${Build.SUPPORTED_ABIS.joinToString()}")
         appendLine("android=${Build.VERSION.RELEASE} sdk=${Build.VERSION.SDK_INT} securityPatch=${Build.VERSION.SECURITY_PATCH} incremental=${Build.VERSION.INCREMENTAL}")
         appendLine("display=${Build.DISPLAY}")
+        appendLine("system=${systemLabel()}")
         appendLine("fingerprint=${Build.FINGERPRINT}")
         appendLine("type=${Build.TYPE} tags=${Build.TAGS}")
         appendLine("vrPlatform=${device.vrPlatform?.id} headset=${device.isHeadset}")

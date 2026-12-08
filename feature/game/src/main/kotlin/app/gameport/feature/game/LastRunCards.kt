@@ -12,13 +12,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AspectRatio
 import androidx.compose.material.icons.filled.HourglassBottom
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Speed
-import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -179,8 +179,8 @@ private fun PerformanceLines(run: LastRun, line: @Composable (@Composable (Modif
     if (image != null) {
         line { m ->
             RunLine(
-                Icons.Filled.Visibility, stringResource(R.string.game_run_tip_image), stringResource(R.string.game_run_image_plain, image.first, image.second),
-                MaterialTheme.colorScheme.primary, detail = run.resolutionPercent?.let { "$it %" }, modifier = m,
+                Icons.Filled.AspectRatio, stringResource(R.string.game_run_tip_image), stringResource(R.string.game_run_image_plain, image.first, image.second),
+                app.gameport.core.designsystem.KindBlue, detail = run.resolutionPercent?.let { "$it %" }, modifier = m,
             )
         }
     }

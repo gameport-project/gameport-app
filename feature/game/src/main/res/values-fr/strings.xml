@@ -550,7 +550,8 @@
     <string name="issue_performance_action">Les désactiver</string>
     <string name="issue_performance_levels">niveaux du processeur et du graphique</string>
     <string name="gameperf_title">Performances</string>
-    <string name="gameperf_hover_title">Modifié pour ce jeu</string>
+    <string name="gameperf_hover_title">Actif pour ce jeu</string>
+    <string name="gameperf_hover_sharpening">%1$s, zone %2$d %%</string>
     <string name="gameperf_hover_close">Fermer</string>
     <string name="gameperf_hover_resolution">Résolution de l\'image</string>
     <string name="gameperf_hover_refresh">Fréquence d\'images</string>
@@ -685,17 +686,17 @@
     <string name="issue_no_longer_on_steam_refused">Steam refuse de confirmer que ce compte possède ce jeu, ce qu\'il fait quand un jeu a été retiré de la boutique ou n\'a jamais été ajouté au compte. Il ne peut pas se connecter avec Steam : ses services en ligne ne fonctionnent pas et il peut rester sur un écran de chargement.</string>
     <string name="gameperf_sharpening">Netteté</string>
     <string name="gameperf_sharpening_legend">Rend l\'image plus nette. Le compositeur de l\'appareil s\'en charge sur l\'image finale, pour un coût quasi nul pour le jeu. Un changement s\'applique pendant que le jeu tourne.</string>
-    <string name="gameperf_filter_default">Par défaut (%1$s)</string>
     <string name="gameperf_filter_off">Désactivée</string>
     <string name="gameperf_filter_on">Activée</string>
-    <string name="gameperf_sharpening_legend_centre">Rend le centre de la vue plus net, pour un coût de quelques images par seconde. Si un jeu y perd trop, la netteté s\'y coupe automatiquement. Un changement s\'applique pendant que le jeu tourne.</string>
+    <string name="gameperf_sharpening_legend_centre">Accentue le centre de la vue, au prix d\'images par seconde : une zone plus petite en coûte moins.</string>
+    <string name="gameperf_sharpening_area">Zone</string>
     <string name="gameperf_sharpness_low">Faible</string>
     <string name="gameperf_sharpness_medium">Moyenne</string>
-    <string name="gameperf_sharpness_high">Forte</string>
+    <string name="gameperf_sharpness_high">Élevée</string>
     <string name="gameperf_sharpening_stopped">Coupée automatiquement dans ce jeu, qu\'elle ralentit sur cet appareil.</string>
     <string name="issue_steadier_rate">La dernière partie est restée autour de %1$d images par seconde sur %2$d. %3$d Hz ou une résolution plus basse donnerait une image plus régulière.</string>
     <string name="issue_steadier_resolution">La dernière partie est restée autour de %1$d images par seconde sur %2$d. Une résolution plus basse donnerait une image plus régulière.</string>
     <string name="gameperf_sharpening_unavailable">Pas disponible pour ce jeu sur cet appareil.</string>
-    <string name="gameperf_sharpening_force">Toujours activée</string>
-    <string name="gameperf_sharpening_force_legend">Garde la netteté même dans un jeu qu\'elle ralentit beaucoup.</string>
+    <string name="gameperf_sharpening_force">Forcer la netteté, même si elle ralentit beaucoup le jeu</string>
+    <string name="gameperf_sharpening_force_legend">Par défaut, la netteté est coupée dans un jeu où la perte d\'images par seconde est trop élevée.</string>
 </resources>

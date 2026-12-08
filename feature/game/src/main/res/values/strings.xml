@@ -551,7 +551,8 @@
     <string name="issue_performance_action">Turn them off</string>
     <string name="issue_performance_levels">processor and graphics levels</string>
     <string name="gameperf_title">Performance</string>
-    <string name="gameperf_hover_title">Changed for this game</string>
+    <string name="gameperf_hover_title">Active for this game</string>
+    <string name="gameperf_hover_sharpening">%1$s, area %2$d %%</string>
     <string name="gameperf_hover_close">Close</string>
     <string name="gameperf_hover_resolution">Image resolution</string>
     <string name="gameperf_hover_refresh">Frame rate</string>
@@ -686,10 +687,10 @@
     <string name="issue_no_longer_on_steam_refused">Steam refuses to confirm that this account has this game, which it does when a game was taken off the store or never added to the account. It cannot sign in with Steam, so its online services do not work and it may wait on a loading screen.</string>
     <string name="gameperf_sharpening">Sharpening</string>
     <string name="gameperf_sharpening_legend">Makes the image crisper. The device\'s compositor does it on the final image, at next to no cost to the game. A change reaches a running game.</string>
-    <string name="gameperf_filter_default">Default (%1$s)</string>
     <string name="gameperf_filter_off">Off</string>
     <string name="gameperf_filter_on">On</string>
-    <string name="gameperf_sharpening_legend_centre">Makes the centre of the view crisper, at a cost of a few frames per second. If a game loses too much, the sharpening turns itself off in it. A change reaches a running game.</string>
+    <string name="gameperf_sharpening_legend_centre">Sharpens the centre of the view, at the cost of frames per second: a smaller area costs less.</string>
+    <string name="gameperf_sharpening_area">Area</string>
     <string name="gameperf_sharpness_low">Low</string>
     <string name="gameperf_sharpness_medium">Medium</string>
     <string name="gameperf_sharpness_high">High</string>
@@ -697,6 +698,6 @@
     <string name="issue_steadier_rate">The last run stayed around %1$d frames per second out of %2$d. %3$d Hz or a lower resolution would give a steadier image.</string>
     <string name="issue_steadier_resolution">The last run stayed around %1$d frames per second out of %2$d. A lower resolution would give a steadier image.</string>
     <string name="gameperf_sharpening_unavailable">Not available for this game on this device.</string>
-    <string name="gameperf_sharpening_force">Always on</string>
-    <string name="gameperf_sharpening_force_legend">Keeps the sharpening even in a game it slows down a lot.</string>
+    <string name="gameperf_sharpening_force">Force sharpening, even if it slows the game a lot</string>
+    <string name="gameperf_sharpening_force_legend">By default, the sharpening is turned off in a game that loses too many frames per second.</string>
 </resources>

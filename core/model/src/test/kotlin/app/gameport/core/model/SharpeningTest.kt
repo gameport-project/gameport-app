@@ -46,4 +46,13 @@ class SharpeningTest {
         assertEquals(100 shl 8, GameSettings(sharpening = Sharpness.HIGH).sharpeningFlags(defaults, "pico"))
         assertEquals(0, GameSettings().sharpeningFlags(PlayerDefaults(), "pico"))
     }
+    @Test
+    fun `the area goes with GamePort's own sharpening only, and half of the view is left unsaid`() {
+        assertEquals((100 shl 8) or (80 shl Sharpening.AREA_SHIFT), GameSettings(sharpening = Sharpness.HIGH, sharpenArea = 80).sharpeningFlags(PlayerDefaults(), "pico"))
+        assertEquals(100 shl 8, GameSettings(sharpening = Sharpness.HIGH).sharpeningFlags(PlayerDefaults(), "pico"))
+        assertEquals(0x4, GameSettings(sharpening = Sharpness.HIGH, sharpenArea = 80).sharpeningFlags(PlayerDefaults(), "meta"))
+        assertEquals(20, Sharpening.area(3))
+        assertEquals(65, Sharpening.area(63))
+    }
+
 }

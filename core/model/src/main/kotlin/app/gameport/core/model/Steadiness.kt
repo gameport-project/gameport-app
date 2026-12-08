@@ -59,18 +59,22 @@ data class RunFigures(
     val minFreeMb: Int = 0,
     val startupSeconds: Int = -1,
     val runSeconds: Int = 0,
+    /** The sharpening chosen for the game ([Sharpening.reported]), empty where none is offered. */
+    val sharpening: String = "",
+    /** The part of the view GamePort's own sharpening covered, as a percentage; 0 where it did not sharpen. */
+    val sharpenArea: Int = 0,
 ) {
     companion object {
-        /** The figures of a run, with what the device and the player's choice add to it. [chosenPercent] is 0 for the default. */
-        fun of(stats: RunStats, chosenPercent: Int, soc: String, ramMb: Long, osBuild: String, runSeconds: Int) = RunFigures(
+        /** The figures of a run, with what the device and the player's choice add to it. [chosenPercent] is 0 for the default. [optimized]: a tool of the device forced the image, so the choice did not apply. */
+        fun of(stats: RunStats, chosenPercent: Int, soc: String, ramMb: Long, osBuild: String, runSeconds: Int, optimized: Boolean = false, sharpening: String = "", sharpenArea: Int = 0) = RunFigures(
             soc = soc, ramMb = ramMb.coerceIn(0, Int.MAX_VALUE.toLong()).toInt(), osBuild = osBuild,
-            sizeMode = if (chosenPercent > 0) "custom" else "default", sizePercent = chosenPercent,
+            sizeMode = if (optimized) "optimizer" else if (chosenPercent > 0) "custom" else "default", sizePercent = if (optimized) 0 else chosenPercent,
             drawnWidth = stats.imageWidth, drawnHeight = stats.imageHeight,
             givenWidth = stats.givenWidth.coerceAtLeast(0), givenHeight = stats.givenHeight.coerceAtLeast(0),
             recommendedWidth = stats.recommendedWidth, recommendedHeight = stats.recommendedHeight,
             fpsMedian = stats.fpsMedian, fpsLow = stats.fpsLowTenth, fpsTarget = stats.fpsTarget, fpsSamples = stats.fpsSamples,
             slowestStretch = stats.slowestStretch, peakMb = stats.peakMemoryMb, minFreeMb = stats.minFreeMb,
-            startupSeconds = stats.startupSeconds, runSeconds = runSeconds,
+            startupSeconds = stats.startupSeconds, runSeconds = runSeconds, sharpening = sharpening, sharpenArea = sharpenArea,
         )
     }
 }

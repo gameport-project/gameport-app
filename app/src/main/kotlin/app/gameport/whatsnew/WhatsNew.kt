@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Deblur
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Celebration
 import androidx.compose.material.icons.filled.Description
@@ -239,6 +240,7 @@ private fun WindowIcon(name: String) {
         "celebration" -> Icon(Icons.Filled.Celebration, contentDescription = null, tint = Color(0xFFFFB300), modifier = size)
         "speed" -> Icon(Icons.Filled.Speed, contentDescription = null, tint = app.gameport.core.designsystem.PerformanceTeal, modifier = size)
         "tune" -> Icon(Icons.Filled.Tune, contentDescription = null, tint = app.gameport.core.designsystem.PerformanceTeal, modifier = size)
+        "sharpness" -> Icon(Icons.Filled.Deblur, contentDescription = null, tint = app.gameport.core.designsystem.SharpnessPink, modifier = size)
         "bell" -> Icon(Icons.Filled.Notifications, contentDescription = null, tint = Color(0xFFFF8A3D), modifier = size)
         "description" -> Icon(Icons.Filled.Description, contentDescription = null, tint = tint, modifier = size)
         else -> Icon(Icons.Filled.Info, contentDescription = null, tint = tint, modifier = size)

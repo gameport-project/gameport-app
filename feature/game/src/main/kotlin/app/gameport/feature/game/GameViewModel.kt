@@ -70,6 +70,9 @@ sealed interface GameUiState {
         /** The image drawn for one eye at that percentage, when the device's screen is known. */
         val performanceSizes: Pair<Int, Int>? = null,
         val performanceRefresh: Int = 0,
+        /** The sharpening this game gets (its own choice, else the general one), when it is not off, and the part of the view it covers where GamePort does it (else 0). */
+        val performanceSharpening: app.gameport.core.model.Sharpness? = null,
+        val performanceSharpenArea: Int = 0,
         /** What the player chose for the device's graphics in this game, when anything: the page offers to turn it off after a problem. */
         val performanceChoices: app.gameport.core.model.GameSettings? = null,
         /** The game has saves and the ones on this device and on Steam do not agree. */
@@ -218,7 +221,13 @@ class GameViewModel @Inject constructor(
             else -> Repatch.None
         }
         val shown = if (repatch != Repatch.None && installedPackage != null) InstallState.Installed(installedPackage) else install
-        game.copy(install = shown, issues = issues + listOfNotNull(GameIssue.SavesApart.takeIf { !saveMode.usesPc && game.game.androidBuild?.saveRules?.any { it.pcCloudPrefix != null } == true }), repatch = repatch, controllerProfile = device.isHeadset, controllerFrame = device.isHeadset && controllers.forced, controllerAutomatic = device.isHeadset && controllers.automatic, compatNotice = device.isHeadset && compatNotice, favorite = appId in favorites, hidden = appId in hidden, vrDevice = device.isHeadset, performanceDevice = device.isHeadset, performanceResolution = if (device.isHeadset) own.resolutionPercent else 0, performanceRefresh = if (device.isHeadset) own.refreshRate else 0, performanceSizes = eyeScreen?.takeIf { device.isHeadset && own.resolutionPercent != 0 }?.let { app.gameport.core.model.PerformanceTuning.scaledSizes(it.first, it.second, own.resolutionPercent) }, performanceChoices = own.takeIf { device.isHeadset && (reports.suspectedAt(installer.installedPackage(appId).orEmpty()) ?: 0L) > it.performanceChangedAt && (it.refreshRate != 0 || it.resolutionPercent != 0 || it.cpuLevel != -1 || it.gpuLevel != -1) })
+        val platform = device.vrPlatform?.id
+        val general = gameSettingsStore.defaults.value
+        // Not told as active when it turned itself off in this game, or cannot be done there.
+        val idle = app.gameport.core.model.Sharpening.byGamePort(platform) && (gameSettingsStore.sharpeningUnavailable(appId) || gameSettingsStore.sharpeningStopped(appId) && !own.sharpeningForced)
+        val sharpened = (own.sharpening ?: general.sharpening).takeIf { !idle && app.gameport.core.model.Sharpening.offeredOn(platform) && it != app.gameport.core.model.Sharpness.OFF }
+        val sharpenArea = if (sharpened != null && app.gameport.core.model.Sharpening.byGamePort(platform)) own.sharpenArea ?: general.sharpenArea else 0
+        game.copy(performanceSharpening = sharpened, performanceSharpenArea = sharpenArea, install = shown, issues = issues + listOfNotNull(GameIssue.SavesApart.takeIf { !saveMode.usesPc && game.game.androidBuild?.saveRules?.any { it.pcCloudPrefix != null } == true }), repatch = repatch, controllerProfile = device.isHeadset, controllerFrame = device.isHeadset && controllers.forced, controllerAutomatic = device.isHeadset && controllers.automatic, compatNotice = device.isHeadset && compatNotice, favorite = appId in favorites, hidden = appId in hidden, vrDevice = device.isHeadset, performanceDevice = device.isHeadset, performanceResolution = if (device.isHeadset) own.resolutionPercent else 0, performanceRefresh = if (device.isHeadset) own.refreshRate else 0, performanceSizes = eyeScreen?.takeIf { device.isHeadset && own.resolutionPercent != 0 }?.let { app.gameport.core.model.PerformanceTuning.scaledSizes(it.first, it.second, own.resolutionPercent) }, performanceChoices = own.takeIf { device.isHeadset && (reports.suspectedAt(installer.installedPackage(appId).orEmpty()) ?: 0L) > it.performanceChangedAt && (it.refreshRate != 0 || it.resolutionPercent != 0 || it.cpuLevel != -1 || it.gpuLevel != -1) })
     }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), GameUiState.Loading)
 

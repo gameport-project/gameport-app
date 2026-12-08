@@ -299,8 +299,9 @@
     <string name="settings_sharpening_description">Rend l\'image plus nette, par le compositeur de l\'appareil sur l\'image finale, pour un coût quasi nul pour un jeu. Chaque jeu peut choisir la sienne depuis sa page Performances. Un changement s\'applique pendant qu\'un jeu tourne.</string>
     <string name="settings_filter_off">Désactivée</string>
     <string name="settings_filter_on">Activée</string>
-    <string name="settings_sharpening_description_centre">Rend le centre de la vue plus net, par GamePort sur ce que dessine un jeu, pour un coût de quelques images par seconde dans un jeu déjà à sa limite. Chaque jeu peut choisir la sienne depuis sa page Performances. Un changement s\'applique pendant qu\'un jeu tourne.</string>
+    <string name="settings_sharpening_description_centre">Accentue le centre de la vue, au prix d\'images par seconde : une zone plus petite en coûte moins. Chaque jeu peut choisir la sienne sur sa page Performances.</string>
+    <string name="settings_sharpening_area">Zone</string>
     <string name="settings_sharpness_low">Faible</string>
     <string name="settings_sharpness_medium">Moyenne</string>
-    <string name="settings_sharpness_high">Forte</string>
+    <string name="settings_sharpness_high">Élevée</string>
 </resources>

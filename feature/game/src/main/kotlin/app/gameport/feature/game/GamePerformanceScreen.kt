@@ -46,6 +46,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Deblur
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -87,7 +88,7 @@ fun GamePerformanceScreen(onBack: () -> Unit, viewModel: GamePerformanceViewMode
         settings, gameName, viewModel.eyeSides, viewModel.optimizerState, viewModel.refreshRates, viewModel.displayRates, refreshNeedsPatch, viewModel::onPatchAgain, onBack,
         viewModel::onResolutionChosen, viewModel::onRefreshRateChosen, viewModel::onCpuLevelChosen, viewModel::onGpuLevelChosen, refreshOutcome, lastRun,
                 resolutionNotice = resolutionNotice, resolutionCarried = viewModel.resolutionCarried, onResolutionNoticeSeen = viewModel::onResolutionNoticeSeen,
-        defaults = defaults, platformId = viewModel.platformId, sharpeningStopped = sharpeningStopped, sharpeningUnavailable = sharpeningUnavailable, onSharpeningForced = viewModel::onSharpeningForced, onSharpeningChosen = viewModel::onSharpeningChosen,
+        defaults = defaults, platformId = viewModel.platformId, sharpeningStopped = sharpeningStopped, sharpeningUnavailable = sharpeningUnavailable, onSharpeningForced = viewModel::onSharpeningForced, onSharpenArea = viewModel::onSharpenArea, onSharpeningChosen = viewModel::onSharpeningChosen,
     )
 }
 
@@ -116,6 +117,7 @@ internal fun GamePerformanceContent(
     sharpeningStopped: Boolean = false,
     sharpeningUnavailable: Boolean = false,
     onSharpeningForced: (Boolean) -> Unit = {},
+    onSharpenArea: (Int?) -> Unit = {},
     onSharpeningChosen: (app.gameport.core.model.Sharpness?) -> Unit = {},
 ) {
     val performance = PerformanceTuning
@@ -154,23 +156,31 @@ internal fun GamePerformanceContent(
                 lastRun?.let { LastRunPerformanceRow(it, Modifier.fillMaxWidth()) }
                 // The sharpening is not something an optimizer sets: it stays whatever sets the rest.
                 if (app.gameport.core.model.Sharpening.offeredOn(platformId)) {
-                    SharpnessChoice(settings.sharpening, defaults.sharpening, platformId, onSharpeningChosen)
                     val asked = (settings.sharpening ?: defaults.sharpening) != app.gameport.core.model.Sharpness.OFF
-                    if (asked && app.gameport.core.model.Sharpening.byGamePort(platformId)) {
+                    val own = asked && app.gameport.core.model.Sharpening.byGamePort(platformId)
+                    // What only GamePort's own sharpening has stays inside the card of the sharpening.
+                    SharpnessChoice(settings.sharpening, defaults.sharpening, platformId, onSharpeningChosen, extra = if (!own) null else { {
                         // GamePort stops its sharpening in a game it slows down; the player may keep it all the same.
                         if (sharpeningUnavailable) {
                             Text(stringResource(R.string.gameperf_sharpening_unavailable), color = CompatOrange, style = MaterialTheme.typography.bodySmall)
                         } else {
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                            app.gameport.core.designsystem.PercentSlider(
+                                title = stringResource(R.string.gameperf_sharpening_area),
+                                percent = settings.sharpenArea ?: defaults.sharpenArea,
+                                range = app.gameport.core.model.Sharpening.AREA_RANGE,
+                                onChosen = { onSharpenArea(app.gameport.core.model.Sharpening.area(it).takeIf { area -> area != defaults.sharpenArea }) },
+                                color = app.gameport.core.designsystem.SharpnessPink,
+                            )
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 Column(Modifier.weight(1f)) {
-                                    Text(stringResource(R.string.gameperf_sharpening_force), style = MaterialTheme.typography.titleMedium)
+                                    Text(stringResource(R.string.gameperf_sharpening_force), style = MaterialTheme.typography.bodyMedium)
                                     Text(stringResource(R.string.gameperf_sharpening_force_legend), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-                                    if (sharpeningStopped && !settings.sharpeningForced) Text(stringResource(R.string.gameperf_sharpening_stopped), color = CompatOrange, style = MaterialTheme.typography.bodySmall)
                                 }
                                 androidx.compose.material3.Switch(checked = settings.sharpeningForced, onCheckedChange = onSharpeningForced)
                             }
+                            if (sharpeningStopped && !settings.sharpeningForced) Text(stringResource(R.string.gameperf_sharpening_stopped), color = CompatOrange, style = MaterialTheme.typography.bodySmall)
                         }
-                    }
+                    } })
                 }
                 if (optimizerState != OptimizerState.NONE) {
                     // Something else sets the graphics of this game: its choices are the ones that count, and these would only be a second setting.
@@ -194,6 +204,7 @@ internal fun GamePerformanceContent(
                     accent = PerformanceTeal,
                     fitLabels = true,
                     icon = Icons.Filled.Speed,
+                    iconTint = app.gameport.core.designsystem.PerformanceGreen,
                 )
                 refreshOutcome?.let { RefreshOutcomeNotice(it) }
                 if (refreshNeedsPatch) PatchAgainRow(onPatchAgain)
@@ -399,28 +410,33 @@ private fun ResolutionChangedNotice(carried: ResolutionCarried?, onSeen: () -> U
 }
 
 
-/** The sharpening of a game: the default of GamePort's settings (said in its label), or one of the levels this device offers. */
+/** The sharpening of a game among the levels this device offers. Picking the level of GamePort's settings keeps the game following them. */
 @Composable
 internal fun SharpnessChoice(
     chosen: app.gameport.core.model.Sharpness?,
     default: app.gameport.core.model.Sharpness,
     platformId: String?,
     onChosen: (app.gameport.core.model.Sharpness?) -> Unit,
+    extra: (@Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit)? = null,
 ) {
     val sharpening = app.gameport.core.model.Sharpening
     val own = sharpening.byGamePort(platformId)
     val levels = sharpening.offered(platformId)
     val names = levels.associateWith { stringResource(sharpnessName(it, own)) }
-    val choices: List<app.gameport.core.model.Sharpness?> = listOf(null) + levels
+    val general = sharpening.shown(default, platformId)
     ChoiceBox(
         title = stringResource(R.string.gameperf_sharpening),
         legend = stringResource(if (own) R.string.gameperf_sharpening_legend_centre else R.string.gameperf_sharpening_legend),
-        labels = choices.map { if (it == null) stringResource(R.string.gameperf_filter_default, names.getValue(sharpening.shown(default, platformId))) else names.getValue(it) },
-        selected = choices.indexOf(chosen?.let { sharpening.shown(it, platformId) }),
-        onSelect = { onChosen(choices[it]) },
+        labels = levels.map { names.getValue(it) },
+        selected = levels.indexOf(chosen?.let { sharpening.shown(it, platformId) } ?: general),
+        onSelect = { onChosen(levels[it].takeIf { level -> level != general }) },
+        extra = extra,
+        // The levels stand next to the name: the card stays short.
+        onTitleLine = true,
         accent = PerformanceTeal,
         fitLabels = true,
-        icon = Icons.Filled.AspectRatio,
+        icon = Icons.Filled.Deblur,
+        iconTint = app.gameport.core.designsystem.SharpnessPink,
     )
 }
 

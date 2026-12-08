@@ -475,6 +475,8 @@ internal fun GameContent(
                     performanceResolution = uiState.performanceResolution,
                     performanceSizes = uiState.performanceSizes,
                     performanceRefresh = uiState.performanceRefresh,
+                    performanceSharpening = uiState.performanceSharpening,
+                    performanceSharpenArea = uiState.performanceSharpenArea,
                     onOpenControllers = onOpenControllers,
                     onOpenCompat = onOpenCompat,
                     onOpenComfort = onOpenComfort,
@@ -569,6 +571,8 @@ private fun GameDetails(
     performanceResolution: Int = 0,
     performanceSizes: Pair<Int, Int>? = null,
     performanceRefresh: Int = 0,
+    performanceSharpening: app.gameport.core.model.Sharpness? = null,
+    performanceSharpenArea: Int = 0,
     performanceChoices: app.gameport.core.model.GameSettings? = null,
     onOpenControllers: () -> Unit,
     onOpenCompat: () -> Unit,
@@ -854,8 +858,8 @@ private fun GameDetails(
                     )
                 }
                 // The image size or the frame rate was changed for this game: the Performance page is one tap away, its icon in the page's colour for it.
-                if ((performanceResolution != 0 || performanceRefresh != 0) && performanceDevice && vrDevice && install is InstallState.Installed) {
-                    PerformanceShortcut(performanceResolution, performanceSizes, performanceRefresh, onOpenPerformance, repatch !is Repatch.Running, buttonFill)
+                if ((performanceResolution != 0 || performanceRefresh != 0 || performanceSharpening != null) && performanceDevice && vrDevice && game.androidBuild?.isVr != false && install is InstallState.Installed && !gone) {
+                    PerformanceShortcut(performanceResolution, performanceSizes, performanceRefresh, onOpenPerformance, repatch !is Repatch.Running, buttonFill, sharpening = performanceSharpening?.let { sharpeningWords(it, performanceSharpenArea) })
                 }
                 // Opens the actions of the game. The steps of the tour that point at the buttons inside it point here.
                 Box(Modifier.tourTarget(TourIds.GAME_MENU)) {
@@ -2247,3 +2251,15 @@ private fun deviceName(kind: String): String = stringResource(
 
 /** The controllers button when the player forced the Steam Frame's controls. */
 private val ControllerForcedColor = Color(0xFFFFB74D)
+
+/** The sharpening of a game as its shortcut says it: "on" where there is no strength, else the strength and the part of the view. */
+@Composable
+private fun sharpeningWords(level: app.gameport.core.model.Sharpness, area: Int): String {
+    if (area == 0) return stringResource(R.string.gameperf_filter_on)
+    val strength = stringResource(when (level) {
+        app.gameport.core.model.Sharpness.LOW -> R.string.gameperf_sharpness_low
+        app.gameport.core.model.Sharpness.HIGH -> R.string.gameperf_sharpness_high
+        else -> R.string.gameperf_sharpness_medium
+    })
+    return stringResource(R.string.gameperf_hover_sharpening, strength, area)
+}

@@ -230,16 +230,16 @@ private fun LanguageBox(chosen: String, onChosen: (String) -> Unit) {
 
 /** A choice among a few, always showing which is taken, with its legend. The first is the automatic one, where GamePort decides. */
 @Composable
-internal fun ChoiceBox(modifier: Modifier = Modifier, title: String, legend: String, labels: List<String>, selected: Int, onSelect: (Int) -> Unit, note: String? = null, warning: String? = null, accent: Color = CompatOrange, titleEnd: String? = null, fitLabels: Boolean = false, icon: androidx.compose.ui.graphics.vector.ImageVector? = null) {
+internal fun ChoiceBox(modifier: Modifier = Modifier, title: String, legend: String, labels: List<String>, selected: Int, onSelect: (Int) -> Unit, note: String? = null, warning: String? = null, accent: Color = CompatOrange, titleEnd: String? = null, fitLabels: Boolean = false, icon: androidx.compose.ui.graphics.vector.ImageVector? = null, extra: (@Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit)? = null, onTitleLine: Boolean = labels.size <= 3, iconTint: Color = app.gameport.core.designsystem.KindBlue) {
     val card = RoundedCornerShape(16.dp)
     Column(
         modifier.fillMaxWidth().glass(card).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         // With few choices the tabs stand on the title's line, to the right; with more, under the legend, across the card.
-        val inline = labels.size <= 3
+        val inline = onTitleLine
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (icon != null) Icon(icon, contentDescription = null, tint = app.gameport.core.designsystem.KindBlue, modifier = Modifier.size(22.dp))
+            if (icon != null) Icon(icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(22.dp))
             Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
             if (titleEnd != null) Text(titleEnd, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.titleMedium)
             if (inline) PillTabs(labels, selected, onSelect, Modifier.width((labels.sumOf { it.length + 6 } * 9).dp), fitLabels = true)
@@ -258,6 +258,8 @@ internal fun ChoiceBox(modifier: Modifier = Modifier, title: String, legend: Str
                 Text(warning, color = accent, style = MaterialTheme.typography.bodySmall)
             }
         }
+        // What goes with the choice, inside the same card.
+        extra?.invoke(this)
     }
 }
 

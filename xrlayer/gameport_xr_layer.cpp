@@ -634,7 +634,7 @@ XrResult XRAPI_CALL Layer_xrEnumerateEnvironmentBlendModes(XrInstance instance, 
     return XR_SUCCESS;
 }
 
-// GamePort's own sharpening of the centre of the view (fsr_pass.h), on a Pico: what the player chose rides in bits 8 to 14 of GAMEPORT_XR_FILTER, as a percentage of the strength (0 is off).
+// GamePort's own sharpening of the centre of the view (fsr_pass.h), on a Pico: what the player chose rides in bits 8 to 14 of GAMEPORT_XR_FILTER, as a percentage of the strength (0 is off), and in bits 16 to 22 the part of the view it covers (0 leaves half).
 // The test file xr_layer_fsr.txt takes precedence and is read again twice a second: a strength from 0 to 100 (or "off"), and optionally "region=60", the side of the sharpened part as a
 // percentage of the view's (50 without it).
 gp::FsrPass g_fsr;
@@ -664,6 +664,8 @@ float FsrStrength() {
     } else if (const char* chosen = getenv("GAMEPORT_XR_FILTER")) {
         g_fsr.stage.store(gp::FsrPass::kAll);
         percent = (int)((strtoul(chosen, nullptr, 0) >> 8) & 0x7F);
+        const int area = (int)((strtoul(chosen, nullptr, 0) >> 16) & 0x7F);
+        if (area > 0) region = area;
     }
     percent = percent < 0 ? 0 : (percent > 100 ? 100 : percent);
     region = region < 10 ? 10 : (region > 100 ? 100 : region);
@@ -671,6 +673,9 @@ float FsrStrength() {
     if (percent != cached.exchange(percent) || regionChanged) LOGI("sharpening of the centre: strength %d%%, side %d%% of the view (%s)", percent, region, text.empty() ? "chosen in GamePort" : "test file");
     return percent / 100.0f;
 }
+
+// How much the pass is asked to do: its strength times the part of the view it covers.
+int FsrLoad() { return (int)(FsrStrength() * 100.0f + 0.5f) * g_fsrRegion.load(); }
 
 // Keeps, for each swapchain a projection layer shows, the centre of each view in it: where the view looks straight ahead, from its field of view.
 void NoteShownAreas(const XrFrameEndInfo* endInfo) {
@@ -708,18 +713,22 @@ void NoteShownAreas(const XrFrameEndInfo* endInfo) {
 }
 
 // What the pass does to the game's frame rate is watched (sharpen_guard.h): it moves to another moment of the frame, or stops, by itself. The verdict is kept in sharpen_verdict.txt of the
-// game's folder ("2 <mode>"), where the hook reads it to tell GamePort. kGuardVersion changes when the pass does, and old verdicts are then tried again.
-constexpr int kGuardVersion = 4;
+// game's folder ("<version> <load> <mode>", the load being the strength times the area it was found against), where the hook reads it to tell GamePort. kGuardVersion changes when the pass does, and old verdicts are then tried again.
+constexpr int kGuardVersion = 5;
+int g_verdictLoad = 0;                   // under g_guardMutex: what the pass was asked to do when the verdict was reached
 gp::SharpenGuard g_guard;                 // under g_guardMutex
 std::mutex g_guardMutex;
 std::atomic<float> g_passMs{0.0f};        // time spent in the pass since the last frame
 std::vector<XrSwapchain> g_pendingReleases;  // under g_mutex: images whose release waits for the end of the frame
 std::mutex g_releaseMutex;                   // held from taking a held release out of the list until the runtime has it
 
+int FsrLoad();
+
 void KeepVerdict(int mode) {
+    g_verdictLoad = FsrLoad();
     const std::string path = GamePortFolder() + "sharpen_verdict.txt";
     if (FILE* out = fopen(path.c_str(), "w")) {
-        fprintf(out, "%d %d\n", kGuardVersion, mode);
+        fprintf(out, "%d %d %d\n", kGuardVersion, g_verdictLoad, mode);
         fclose(out);
     }
 }
@@ -729,7 +738,9 @@ void RestoreVerdict() {
     g_guard = gp::SharpenGuard();
     int version = 0, mode = 0;
     const std::string text = TestFileText("sharpen_verdict.txt");
-    if (sscanf(text.c_str(), "%d %d", &version, &mode) == 2 && version == kGuardVersion) {
+    g_verdictLoad = 0;
+    if (sscanf(text.c_str(), "%d %d %d", &version, &load, &mode) == 3 && version == kGuardVersion) {
+        g_verdictLoad = load;
         g_guard.Restore(mode);
         LOGI("sharpening: what an earlier run found against the pass is taken: from mode %d (0 at release, 1 at the end of the frame, 2 off)", mode);
     } else if (!text.empty()) {
@@ -814,6 +825,12 @@ void WatchFrame(const XrFrameEndInfo* endInfo) {
             g_guard.Rest();
         }
         return;
+    }
+    // Asked to do less than what was found against it (a lower strength, a smaller area): that no longer says anything, and it is tried again.
+    if (g_verdictLoad > 0 && FsrLoad() < g_verdictLoad) {
+        g_verdictLoad = 0;
+        g_guard = gp::SharpenGuard();
+        remove((GamePortFolder() + "sharpen_verdict.txt").c_str());
     }
     if (g_fsrForced.load()) { g_guard.Rest(); return; }
     if (!shows || before == 0) return;

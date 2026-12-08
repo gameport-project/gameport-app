@@ -120,6 +120,8 @@ class GamePerformanceViewModel @Inject constructor(
 
     fun onSharpeningChosen(level: app.gameport.core.model.Sharpness?) = settings.set(appId, gameSettings.value.copy(sharpening = level))
 
+    fun onSharpenArea(percent: Int?) = settings.set(appId, gameSettings.value.copy(sharpenArea = percent))
+
     fun onResolutionChosen(percent: Int) = settings.set(appId, gameSettings.value.copy(resolutionPercent = percent))
     /** The rate, and with it the image size when the rate only comes with a smaller picture (one change, so the second does not overwrite the first). */
     fun onRefreshRateChosen(rate: Int, resolutionPercent: Int? = null) =

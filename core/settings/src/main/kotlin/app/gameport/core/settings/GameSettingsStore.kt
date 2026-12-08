@@ -35,8 +35,9 @@ class GameSettingsStore @Inject constructor(
     fun setDefaults(value: PlayerDefaults) {
         val height = value.heightCm.coerceIn(PlayerDefaults.HEIGHT_RANGE_CM)
         prefs.edit().putInt(KEY_DEFAULT_HEIGHT, height)
-            .putString(KEY_DEFAULT_SHARPENING, value.sharpening.name.lowercase()).apply()
-        _defaults.value = PlayerDefaults(height, value.sharpening)
+            .putString(KEY_DEFAULT_SHARPENING, value.sharpening.name.lowercase())
+            .putInt(KEY_DEFAULT_SHARPEN_AREA, app.gameport.core.model.Sharpening.area(value.sharpenArea)).apply()
+        _defaults.value = readDefaults()
         changes.value += 1
     }
 
@@ -49,6 +50,7 @@ class GameSettingsStore @Inject constructor(
         eyeFoveation = eyeFoveationOf(appId),
         sharpening = sharpnessOf("sharpening_$appId"),
         sharpeningForced = prefs.getBoolean("sharpening_forced_$appId", false),
+        sharpenArea = if (prefs.contains("sharpen_area_$appId")) prefs.getInt("sharpen_area_$appId", 0) else null,
         handTilt = app.gameport.core.model.HandTilt.parse(prefs.getString("hand_tilt_$appId", null)),
         language = prefs.getString("language_$appId", null)?.takeIf { key -> app.gameport.core.model.SteamLanguage.choices.any { it.first == key } }.orEmpty(),
         hapticsPercent = app.gameport.core.model.HapticsStrength.normalize(prefs.getInt("haptics_$appId", app.gameport.core.model.HapticsStrength.NORMAL)),
@@ -78,6 +80,10 @@ class GameSettingsStore @Inject constructor(
         prefs.edit().putBoolean("sharpening_unavailable_$appId", unavailable).apply()
         changes.value += 1
     }
+
+    fun sharpeningUnavailable(appId: Int): Boolean = prefs.getBoolean("sharpening_unavailable_$appId", false)
+
+    fun sharpeningStopped(appId: Int): Boolean = prefs.getBoolean("sharpening_stopped_$appId", false)
 
     /** Whether the running game said GamePort's sharpening stopped itself because it slowed this game. */
     fun observeSharpeningStopped(appId: Int): Flow<Boolean> = changes.map { prefs.getBoolean("sharpening_stopped_$appId", false) }
@@ -327,12 +333,14 @@ class GameSettingsStore @Inject constructor(
     private fun readDefaults() = PlayerDefaults(
         prefs.getInt(KEY_DEFAULT_HEIGHT, PlayerDefaults.DEFAULT_HEIGHT_CM),
         sharpnessOf(KEY_DEFAULT_SHARPENING) ?: Sharpness.OFF,
+        prefs.getInt(KEY_DEFAULT_SHARPEN_AREA, app.gameport.core.model.Sharpening.AREA_DEFAULT),
     )
 
     private companion object {
         const val PREFS = "gameport_game_settings"
         const val KEY_DEFAULT_HEIGHT = "default_height"
         const val KEY_DEFAULT_SHARPENING = "default_sharpening"
+        const val KEY_DEFAULT_SHARPEN_AREA = "default_sharpen_area"
     }
 }
 

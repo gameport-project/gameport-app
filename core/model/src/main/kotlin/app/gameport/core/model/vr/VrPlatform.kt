@@ -45,6 +45,9 @@ interface VrPlatform {
      */
     fun storeDisguise(osVersion: String?): Boolean = false
 
+    /** The system's version as a player knows it ("5.15.7"), from [osVersionProperty]'s value and Android's [display] string. Null when neither says it. */
+    fun osVersionName(osVersion: String?, display: String): String? = null
+
     /** The system setting that keeps the image size this system recommends to a game, as "1920*1920"; null when it keeps none. */
     val recommendedEyeSizeSetting: String? get() = null
 
@@ -102,6 +105,8 @@ object MetaQuestPlatform : VrPlatform {
     // From Horizon OS 2.10 on, the block of a game that is not from the store is got round by the name of GamePort's own together with GamePort's name and logo.
     override val osVersionProperty = "ro.hzos.build.display_name"
 
+    override fun osVersionName(osVersion: String?, display: String): String? = osVersion?.trim()?.takeIf { it.firstOrNull()?.isDigit() == true && it.length <= 40 }
+
     override fun storeDisguise(osVersion: String?): Boolean {
         val parts = osVersion?.trim()?.split('.') ?: return false
         val major = parts.getOrNull(0)?.toIntOrNull() ?: return false
@@ -122,10 +127,15 @@ object MetaQuestPlatform : VrPlatform {
     )
 }
 
+private val PICO_VERSION = Regex("""\d+(\.\d+)+""")
+
 object PicoPlatform : VrPlatform {
     override val id = "pico"
 
     override fun storeDisguise(osVersion: String?) = true
+
+    // A Pico's display string is the version of PICO OS itself.
+    override fun osVersionName(osVersion: String?, display: String): String? = display.trim().takeIf { PICO_VERSION.matches(it) }
 
     override fun matches(device: DeviceInfo) =
         device.manufacturer.equals("Pico", ignoreCase = true) || device.brand.equals("Pico", ignoreCase = true)
