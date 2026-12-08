@@ -130,6 +130,10 @@ class VoteTest {
         val own = RunFigures.of(stats.copy(givenWidth = 0, givenHeight = 0, fpsSamples = 0), chosenPercent = 0, soc = "", ramMb = 0, osBuild = "", runSeconds = 400)
         val plain = sent(Steadiness(400, 380, 72, own)).getValue("run").jsonObject
         assertEquals("default", plain.getValue("sizeMode").jsonPrimitive.content)
+        // A size forced by a tool of the device is said so, and the player's own percentage, which did not apply, is not.
+        val forced = RunFigures.of(stats, chosenPercent = 140, soc = "", ramMb = 0, osBuild = "", runSeconds = 400, optimized = true)
+        assertEquals("optimizer", forced.sizeMode)
+        assertEquals(0, forced.sizePercent)
         for (key in listOf("sizePercent", "givenW", "givenH", "soc", "osBuild", "ramMb", "slowestStretch")) assertFalse(key, plain.containsKey(key))
         // No figures, or a steadiness too short to be sent: no block.
         assertFalse(sent(Steadiness(400, 380, 72)).containsKey("run"))
@@ -562,4 +566,11 @@ class VoteTest {
         assertEquals("Some.Name", Json.parseToJsonElement(base.copy(discord = "  @Some.Name ").toJson()).jsonObject.getValue("discord").jsonPrimitive.content)
         assertEquals("", Json.parseToJsonElement(base.copy(discord = "").toJson()).jsonObject.getValue("discord").jsonPrimitive.content)
     }
+    @Test
+    fun `what is said more about the controls goes with their code and leaves with it`() {
+        val works = VerdictBook().reportedWorking(7, "0.9.7", "2026-12-08", send = true, noControls = true, controls = setOf(Symptom.NO_CONTROLS, Symptom.CONTROLS_HANDS, Symptom.SLOW))
+        assertEquals(listOf("no_controls", "controls_hands"), works.unsent().single().issues)
+        assertEquals(emptySet<Symptom>(), Symptom.toggled(setOf(Symptom.NO_CONTROLS, Symptom.CONTROLS_BUTTON), Symptom.NO_CONTROLS))
+    }
+
 }

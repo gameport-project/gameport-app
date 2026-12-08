@@ -95,7 +95,7 @@ object CompatRows {
 
     /** The symptoms players ticked, the most said first; a code this version does not know is left out. */
     private fun symptomsOf(issues: Map<String, Int>): List<Symptom> =
-        issues.entries.sortedByDescending { it.value }.mapNotNull { Symptom.parse(listOf(it.key)).firstOrNull() }
+        issues.entries.sortedByDescending { it.value }.mapNotNull { Symptom.parse(listOf(it.key)).firstOrNull()?.takeIf { symptom -> symptom.parent == null } }
 
     private fun fromCounts(counts: CompatCounts?): List<CompatRow> {
         val rows = mutableListOf<CompatRow>()

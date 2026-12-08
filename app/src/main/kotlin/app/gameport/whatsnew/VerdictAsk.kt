@@ -417,7 +417,7 @@ private fun ReportFollowUpDialog(state: ReportFollowUp, discordName: String, onD
                     ReportStatus.UNAVAILABLE -> R.string.report_status_unavailable to MaterialTheme.colorScheme.onSurfaceVariant
                 }
                 Text(stringResource(message), color = color)
-                SymptomPicker(selected = symptoms, onToggle = { symptom -> codes = (if (symptom in symptoms) symptoms - symptom else symptoms + symptom).map { it.code } })
+                SymptomPicker(selected = symptoms, onToggle = { symptom -> codes = Symptom.toggled(symptoms, symptom).map { it.code } })
                 OutlinedTextField(
                     value = description,
                     onValueChange = { description = it.take(ReportDescription.MAX) },

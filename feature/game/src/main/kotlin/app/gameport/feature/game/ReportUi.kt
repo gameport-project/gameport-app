@@ -113,7 +113,7 @@ internal fun ReportDialog(gameName: String, report: ReportActions, onClose: () -
                     leading = { Icon(if (works) Icons.Filled.CheckCircle else Icons.Filled.Info, contentDescription = null, modifier = Modifier.size(16.dp)) },
                     verticalPadding = 8.dp,
                 )
-                SymptomPicker(selected = symptoms, onToggle = { symptom -> codes = (if (symptom in symptoms) symptoms - symptom else symptoms + symptom).map { it.code } })
+                SymptomPicker(selected = symptoms, onToggle = { symptom -> codes = Symptom.toggled(symptoms, symptom).map { it.code } })
                 // Optional, and said to matter: the files show how the game ran, only the player knows what was seen.
                 OutlinedTextField(
                     value = description,

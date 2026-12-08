@@ -192,12 +192,15 @@ data class VerdictBook(
      * [noControls] is "the game works, but not the controls": the verdict stays "it worked" and the answer carries the one code [Symptom.NO_CONTROLS], which the relay keeps on that verdict.
      * [launch] is what is known of the arguments of the run at that moment.
      */
-    fun answered(appId: Int, verdict: Verdict, appVersion: String, today: String, send: Boolean, holdForReport: Boolean = false, steadiness: Steadiness? = null, noControls: Boolean = false, launch: LaunchChoice? = null): VerdictBook =
+    fun answered(appId: Int, verdict: Verdict, appVersion: String, today: String, send: Boolean, holdForReport: Boolean = false, steadiness: Steadiness? = null, noControls: Boolean = false, launch: LaunchChoice? = null, controls: Set<Symptom> = emptySet()): VerdictBook =
         copy(
-            games = games + (appId to GameVerdict(verdict.wire, appVersion, today, sent = !send, offline = verdict == Verdict.WORKS && appId in offlineRuns, issues = if (noControls && verdict == Verdict.WORKS) listOf(Symptom.NO_CONTROLS.code) else emptyList(), holding = send && holdForReport, steadiness = steadiness?.takeIf { it.usable }, launch = launch)),
+            games = games + (appId to GameVerdict(verdict.wire, appVersion, today, sent = !send, offline = verdict == Verdict.WORKS && appId in offlineRuns, issues = if (noControls && verdict == Verdict.WORKS) controlCodes(controls) else emptyList(), holding = send && holdForReport, steadiness = steadiness?.takeIf { it.usable }, launch = launch)),
             pending = pending - appId,
             offlineRuns = offlineRuns - appId,
         )
+
+    /** The code of the controls, with what the player said more about them. */
+    private fun controlCodes(said: Set<Symptom>): List<String> = listOf(Symptom.NO_CONTROLS.code) + said.filter { it.parent == Symptom.NO_CONTROLS }.map { it.code }
 
     /** The player closed the question without answering: it is not asked again for this version. */
     fun dismissed(appId: Int, appVersion: String, today: String): VerdictBook =
@@ -229,15 +232,15 @@ data class VerdictBook(
      * asked for, the offline mark, the state of its report): only [noControls] can be added to it, never taken away. An answer "works only offline" is kept too, not replaced by
      * "it worked". With no answer, or "it did not work", the answer becomes "it worked" (with the controls code when [noControls]).
      */
-    fun reportedWorking(appId: Int, appVersion: String, today: String, send: Boolean, noControls: Boolean = false, launch: LaunchChoice? = null): VerdictBook {
+    fun reportedWorking(appId: Int, appVersion: String, today: String, send: Boolean, noControls: Boolean = false, launch: LaunchChoice? = null, controls: Set<Symptom> = emptySet()): VerdictBook {
         val game = games[appId]
         return when (game?.verdict) {
             Verdict.WORKS.wire -> {
-                val code = Symptom.NO_CONTROLS.code
-                if (!noControls || code in game.issues) this else copy(games = games + (appId to game.copy(issues = game.issues + code, sent = !send)))
+                val added = if (noControls) controlCodes(controls) - game.issues.toSet() else emptyList()
+                if (added.isEmpty()) this else copy(games = games + (appId to game.copy(issues = game.issues + added, sent = !send)))
             }
             Verdict.OFFLINE_ONLY.wire -> this
-            else -> answered(appId, Verdict.WORKS, appVersion, today, send, noControls = noControls, launch = launch)
+            else -> answered(appId, Verdict.WORKS, appVersion, today, send, noControls = noControls, launch = launch, controls = controls)
         }
     }
 
@@ -315,6 +318,8 @@ internal fun RunFigures.toJson() = buildJsonObject {
     soc.trim().takeIf { it.isNotEmpty() }?.let { put("soc", it) }
     osBuild.trim().takeIf { it.isNotEmpty() }?.let { put("osBuild", it) }
     put("sizeMode", sizeMode)
+    if (sharpening.isNotEmpty()) put("sharpening", sharpening)
+    number("sharpenArea", sharpenArea)
     number("ramMb", ramMb); number("sizePercent", sizePercent)
     number("drawnW", drawnWidth); number("drawnH", drawnHeight)
     number("givenW", givenWidth); number("givenH", givenHeight)

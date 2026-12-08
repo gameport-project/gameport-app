@@ -437,7 +437,7 @@ class GameViewModel @Inject constructor(
         // A problem reported by hand counts as "it did not work" for the players' totals, unless the player already said so; what was ticked goes with that answer.
         val version = context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
         // A player who says the game works keeps that answer (with the controls code when they ticked it): the report is only help, not a failure.
-        if (works) verdicts.reportedWorking(appId, version, java.time.LocalDate.now().toString(), noControls = app.gameport.core.model.Symptom.NO_CONTROLS in symptoms)
+        if (works) verdicts.reportedWorking(appId, version, java.time.LocalDate.now().toString(), noControls = app.gameport.core.model.Symptom.NO_CONTROLS in symptoms, controls = symptoms)
         else {
             verdicts.reportedProblem(appId, version, java.time.LocalDate.now().toString())
             if (symptoms.isNotEmpty()) verdicts.setIssues(appId, symptoms)

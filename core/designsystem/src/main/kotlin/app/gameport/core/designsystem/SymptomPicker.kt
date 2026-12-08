@@ -39,6 +39,9 @@ fun symptomLabel(symptom: Symptom): String = stringResource(
         Symptom.CLOSES -> R.string.symptom_closes
         Symptom.STUCK_LOADING -> R.string.symptom_stuck_loading
         Symptom.NO_CONTROLS -> R.string.symptom_no_controls
+        Symptom.CONTROLS_NOTHING -> R.string.symptom_controls_nothing
+        Symptom.CONTROLS_BUTTON -> R.string.symptom_controls_button
+        Symptom.CONTROLS_HANDS -> R.string.symptom_controls_hands
         Symptom.NO_SOUND -> R.string.symptom_no_sound
         Symptom.NO_ONLINE -> R.string.symptom_no_online
         Symptom.SLOW -> R.string.symptom_slow
@@ -76,10 +79,11 @@ fun SymptomPicker(selected: Set<Symptom>, onToggle: (Symptom) -> Unit, modifier:
             }
             // The list stays open while several are ticked.
             BackdropMenu(expanded = open, onDismissRequest = { open = false }) {
-                labels.forEach { (symptom, label) ->
+                // What says more about a symptom is listed under it, once it is ticked.
+                labels.filter { (symptom, _) -> symptom.parent?.let { it in selected } != false }.forEach { (symptom, label) ->
                     val on = symptom in selected
                     Row(
-                        Modifier.fillMaxWidth().clickable { onToggle(symptom) }.padding(horizontal = 16.dp, vertical = 10.dp),
+                        Modifier.fillMaxWidth().clickable { onToggle(symptom) }.padding(start = if (symptom.parent == null) 16.dp else 44.dp, end = 16.dp, top = 10.dp, bottom = 10.dp),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {

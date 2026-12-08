@@ -18,7 +18,7 @@ data class DeviceCounts(
     val turn: CompatTurn? = null,
 ) {
     /** The symptoms players reported, most reported first; a code this version does not know is left out. */
-    fun reported(): List<Pair<Symptom, Int>> = issues.mapNotNull { (code, n) -> Symptom.parse(listOf(code)).firstOrNull()?.let { it to n } }.sortedWith(compareByDescending<Pair<Symptom, Int>> { it.second }.thenBy { it.first.ordinal })
+    fun reported(): List<Pair<Symptom, Int>> = issues.mapNotNull { (code, n) -> Symptom.parse(listOf(code)).firstOrNull()?.takeIf { it.parent == null }?.let { it to n } }.sortedWith(compareByDescending<Pair<Symptom, Int>> { it.second }.thenBy { it.first.ordinal })
 }
 
 /** What the players of one model of device said about a game: how many said it works, works offline only, or fails, and the name the relay knows the model by. */
