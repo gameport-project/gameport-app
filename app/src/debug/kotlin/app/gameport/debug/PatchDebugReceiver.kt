@@ -17,6 +17,11 @@ import javax.inject.Inject
  * Patches the installed game again with only those patches (an empty list removes them all; with no `patches` extra it is patched again with
  * everything, as the game's menu does), to
  * find out which one a game does not get along with. Android still asks to confirm the install.
+ *
+ * Add `--es without id1,id2` (instead of `--es patches`) to patch it again with everything except those patches, for example `--es without steam_frame_extensions`.
+ *
+ * Add `--ez disguise true` to turn on the Pico store disguise (GamePort added to the label, the logo inset into the icon); it only does anything on a Pico,
+ * for a VR game. With `--es patches`, keep `app_label` and `pico_disguise` in the list for the full disguise.
  */
 @AndroidEntryPoint
 class PatchDebugReceiver : BroadcastReceiver() {
@@ -27,13 +32,16 @@ class PatchDebugReceiver : BroadcastReceiver() {
         val appId = intent.getIntExtra("appId", 0)
         val all = !intent.hasExtra("patches")
         val ids = intent.getStringExtra("patches").orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
-        Log.i("GPPatch", "app $appId: patching with " + if (all) "everything GamePort gives a game" else ids.ifEmpty { setOf("nothing but the launcher entry") }.toString())
+        val without = intent.getStringExtra("without").orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+        val disguise = intent.getBooleanExtra("disguise", false)
+        Log.i("GPPatch", "app $appId: patching with " + (if (all) "everything GamePort gives a game" else ids.ifEmpty { setOf("nothing but the launcher entry") }.toString()) + (if (disguise) " (Pico store disguise on)" else ""))
         val pending = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 // The app may just have been started by this broadcast: sign in before patching.
                 auth.restoreSession()
-                if (all) installer.repatch(appId) else installer.repatchWith(appId, ids + "vr_launcher_entry")
+                if (without.isNotEmpty()) installer.repatchWithout(appId, without, disguise)
+                else if (all) installer.repatch(appId, disguise) else installer.repatchWith(appId, ids + "vr_launcher_entry", disguise)
             } finally {
                 pending.finish()
             }

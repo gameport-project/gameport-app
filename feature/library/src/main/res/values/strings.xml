@@ -9,7 +9,8 @@
     <string name="library_tab_flat">Flat</string>
     <string name="library_kind_vr">VR</string>
     <string name="library_family_shared">Family</string>
-    <string name="library_scanning">Looking for Android games…</string>
+    <string name="library_scanning">Syncing your games…</string>
+    <string name="library_scan_progress">%1$d of %2$d games</string>
     <string name="library_empty">No Android games found in the library.</string>
     <string name="library_no_match">No game matches the search or the filters.</string>
     <string name="library_game_update_one">Update: %1$s</string>
@@ -24,6 +25,7 @@
     <string name="library_play">Play</string>
     <string name="library_open">Open</string>
     <string name="library_sort">Sort: %1$s</string>
+    <string name="library_sort_added">Recently added</string>
     <string name="library_sort_name">A–Z</string>
     <string name="library_sort_played">Recently played</string>
     <string name="library_sort_installed">Recently installed</string>
@@ -71,4 +73,19 @@
     <string name="guest_sign_in">Sign in to Steam</string>
     <string name="guest_settings">Settings</string>
     <string name="library_ports">Ports</string>
+    <string name="alerts_bell">Alerts</string>
+    <string name="alerts_title">Notifications</string>
+    <string name="alerts_line">%1$s has an Android version · %2$s</string>
+    <string name="alerts_empty">No alerts for now.</string>
+    <string name="alerts_reason_wishlist">On the wishlist</string>
+    <string name="alerts_reason_library">In the library</string>
+    <string name="alerts_view">View</string>
+    <string name="alerts_read_all">Mark all as read</string>
+    <string name="alerts_close">Close</string>
+    <string name="alerts_fold">Fold to the bell</string>
+    <string name="alerts_card_one">An Android version is now available for %1$s.</string>
+    <plurals name="alerts_card_many">
+        <item quantity="one">An Android version is now available for %d followed game.</item>
+        <item quantity="other">Android versions are now available for %d followed games.</item>
+    </plurals>
 </resources>

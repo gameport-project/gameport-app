@@ -25,6 +25,9 @@ val GlassBorder = Color.White.copy(alpha = 0.14f)
 
 fun Modifier.glass(shape: Shape): Modifier = this.clip(shape).background(GlassFill).border(1.dp, GlassBorder, shape)
 
+/** The glass of a card that informs: a faint blue tint and a fine blue outline, never used for a card that asks for a choice. */
+fun Modifier.infoGlass(shape: Shape): Modifier = this.clip(shape).background(GlassFill).background(KindBlue.copy(alpha = 0.07f), shape).border(1.dp, KindBlue.copy(alpha = 0.35f), shape)
+
 @Composable
 fun glassTextFieldColors() = OutlinedTextFieldDefaults.colors(
     focusedContainerColor = GlassFill,
@@ -47,6 +50,8 @@ fun GlassChip(
     accent: Color? = null,
     /** An icon before the label. */
     leading: (@Composable () -> Unit)? = null,
+    /** An icon after the label, such as the arrow of a chip that opens a list. */
+    trailing: (@Composable () -> Unit)? = null,
     /** Room above and below the label; less makes a chip that fits in a line of text. */
     verticalPadding: androidx.compose.ui.unit.Dp = 6.dp,
     /** The size of the label; a smaller style makes a smaller chip. */
@@ -91,6 +96,7 @@ fun GlassChip(
                     lift = Math.round(middleOfCapitals - middleOfLine)
                 },
             )
+            if (trailing != null) trailing()
         }
     }
 }

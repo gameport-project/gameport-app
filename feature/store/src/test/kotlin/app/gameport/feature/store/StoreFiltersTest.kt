@@ -41,6 +41,33 @@ class StoreFiltersTest {
 
     private fun quick(vararg filters: StoreFilter) = StoreFilters(quick = filters.toSet())
 
+    private val levels = mapOf(1 to CompatLevel.WORKS, 2 to CompatLevel.FAILS)
+
+    private fun hidden(filters: StoreFilters, text: String = "", vrDevice: Boolean = true) = withoutReports(apps, text, filters, emptySet(), today, vrDevice, levels = levels)
+
+    @Test
+    fun `the games a compatibility filter leaves out are the ones nobody reported on, among those that pass the other filters`() {
+        // Games 3, 4 and 5 have no report: with only the compatibility filter on, they are what an empty or short list does not show.
+        assertEquals(3, hidden(quick(StoreFilter.COMPATIBLE)))
+        assertEquals(3, hidden(quick(StoreFilter.INCOMPATIBLE)))
+        // Flat games with a compatible filter: Bravo failed, Delta has no report, so the list is empty and one game is left out for want of a report.
+        assertEquals(emptyList<Int>(), storeList(apps, "", quick(StoreFilter.FLAT, StoreFilter.COMPATIBLE), emptySet(), today, true, levels = levels).map { it.appid })
+        assertEquals(1, hidden(quick(StoreFilter.FLAT, StoreFilter.COMPATIBLE)))
+    }
+
+    @Test
+    fun `the other filters and the search narrow what is counted, and a device without VR counts no VR game`() {
+        assertEquals(1, hidden(quick(StoreFilter.COMPATIBLE, StoreFilter.INSTALLABLE, StoreFilter.VR)))
+        assertEquals(1, hidden(quick(StoreFilter.COMPATIBLE), text = "echo"))
+        assertEquals(1, hidden(quick(StoreFilter.COMPATIBLE), vrDevice = false))
+    }
+
+    @Test
+    fun `nothing is counted when every game passing the other filters has a report`() {
+        assertEquals(0, hidden(quick(StoreFilter.FLAT, StoreFilter.COMPATIBLE), text = "bravo"))
+        assertEquals(0, hidden(quick(StoreFilter.COMPATIBLE), text = "alpha"))
+    }
+
     @Test
     fun `the newest come first, then the best liked, then by name`() {
         assertEquals(listOf(1, 5, 2, 4, 3), ids())
@@ -276,5 +303,14 @@ class StoreFiltersTest {
         assertEquals(listOf(1, 2, 3, 4, 5), order(StoreSort.NAME))
         assertEquals(listOf(5, 2, 4), order(StoreSort.RATING).take(3))
         assertEquals(listOf(4, 1, 2), order(StoreSort.PRICE_DESC).take(3))
+    }
+
+    @Test
+    fun `not tested yet lists only the games nobody reported on, and its count does not depend on the compatibility filter`() {
+        val levels = mapOf(1 to CompatLevel.WORKS, 4 to CompatLevel.FAILS)
+        assertEquals(setOf(2, 3, 5), storeList(apps, "", quick(StoreFilter.UNREPORTED), emptySet(), today, true, levels = levels).map { it.appid }.toSet())
+        assertEquals(3, withoutReports(apps, "", StoreFilters(), emptySet(), today, true, levels = levels))
+        assertEquals(3, withoutReports(apps, "", quick(StoreFilter.UNREPORTED), emptySet(), today, true, levels = levels))
+        assertEquals(setOf(StoreFilter.UNREPORTED), StoreFilters(quick = setOf(StoreFilter.COMPATIBLE)).toggled(StoreFilter.UNREPORTED).quick)
     }
 }

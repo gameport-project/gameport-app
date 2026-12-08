@@ -27,4 +27,10 @@ class GameStateTest {
     fun `reports not found once the scan is over`() = runTest {
         assertEquals(GameUiState.NotFound, flowOf(Library(emptyList(), isScanning = false)).toGameState(7).first())
     }
+
+    @Test
+    fun `a game with no licence any more keeps its page`() = kotlinx.coroutines.test.runTest {
+        val gone = app.gameport.core.model.Game(appId = 7, name = "Gone", ownership = app.gameport.core.model.Ownership.GONE, androidBuild = null)
+        assertEquals(GameUiState.Content(gone), flowOf(Library(emptyList(), isScanning = false, gone = listOf(gone))).toGameState(7).first())
+    }
 }

@@ -7,7 +7,8 @@
     <string name="library_settings">Paramètres</string>
     <string name="library_tab_flat">Plat</string>
     <string name="library_family_shared">Famille</string>
-    <string name="library_scanning">Recherche des jeux Android…</string>
+    <string name="library_scanning">Synchronisation de vos jeux…</string>
+    <string name="library_scan_progress">%1$d sur %2$d jeux</string>
     <string name="library_empty">Aucun jeu Android trouvé dans la bibliothèque.</string>
     <string name="library_no_match">Aucun jeu ne correspond à la recherche ou aux filtres.</string>
     <string name="library_game_update_one">Mise à jour : %1$s</string>
@@ -22,6 +23,7 @@
     <string name="library_play">Jouer</string>
     <string name="library_open">Ouvrir</string>
     <string name="library_sort">Trier : %1$s</string>
+    <string name="library_sort_added">Récemment ajoutés</string>
     <string name="library_sort_name">A–Z</string>
     <string name="library_sort_played">Récemment joués</string>
     <string name="library_sort_installed">Récemment installés</string>
@@ -69,4 +71,19 @@
     <string name="guest_sign_in">Se connecter à Steam</string>
     <string name="guest_settings">Réglages</string>
     <string name="library_ports">Ports</string>
+    <string name="alerts_bell">Alertes</string>
+    <string name="alerts_title">Notifications</string>
+    <string name="alerts_line">%1$s a une version Android · %2$s</string>
+    <string name="alerts_empty">Aucune alerte pour le moment.</string>
+    <string name="alerts_reason_wishlist">Dans la liste de souhaits</string>
+    <string name="alerts_reason_library">Dans la bibliothèque</string>
+    <string name="alerts_view">Voir</string>
+    <string name="alerts_read_all">Tout marquer comme lu</string>
+    <string name="alerts_close">Fermer</string>
+    <string name="alerts_fold">Replier sur la cloche</string>
+    <string name="alerts_card_one">Une version Android est maintenant disponible pour %1$s.</string>
+    <plurals name="alerts_card_many">
+        <item quantity="one">Une version Android est maintenant disponible pour %d jeu suivi.</item>
+        <item quantity="other">Des versions Android sont maintenant disponibles pour %d jeux suivis.</item>
+    </plurals>
 </resources>

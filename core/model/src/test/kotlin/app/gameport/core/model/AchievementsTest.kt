@@ -46,6 +46,11 @@ class AchievementsTest {
     @Test
     fun `a language Steam does not have falls back to English`() {
         assertEquals("english", SteamLanguage.of("sw"))
+        assertEquals("english", SteamLanguage.of("sw"))
+        // Every language a device can give is one a player can also choose for a game.
+        for (code in listOf("ar", "bg", "cs", "da", "nl", "en", "fi", "fr", "de", "el", "hu", "id", "it", "ja", "ko", "no", "pl", "ro", "ru", "sv", "th", "tr", "uk", "vi", "pt", "es", "zh")) {
+            assert(SteamLanguage.choices.any { it.first == SteamLanguage.of(code) }) { code }
+        }
     }
 
     @Test

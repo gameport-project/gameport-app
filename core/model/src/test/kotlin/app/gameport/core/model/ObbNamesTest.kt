@@ -1,38 +1,13 @@
 package app.gameport.core.model
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ObbNamesTest {
     private val pkg = "com.vankrupt.pavlov"
-
-    @Test
-    fun `the main and the patch follow the version of the APK`() {
-        assertEquals("main.2418.$pkg.obb", ObbNames.aligned("main.2398.$pkg.obb", pkg, 2418))
-        assertEquals("patch.2418.$pkg.obb", ObbNames.aligned("patch.2398.$pkg.obb", pkg, 2418))
-    }
-
-    @Test
-    fun `the overflow files follow it too`() {
-        assertEquals("overflow1.2418.$pkg.obb", ObbNames.aligned("overflow1.2398.$pkg.obb", pkg, 2418))
-        assertEquals("overflow2.2418.$pkg.obb", ObbNames.aligned("overflow2.2398.$pkg.obb", pkg, 2418))
-        assertEquals("overflow12.2418.$pkg.obb", ObbNames.aligned("overflow12.2398.$pkg.obb", pkg, 2418))
-    }
-
-    @Test
-    fun `a file that already has the version is left alone`() {
-        assertNull(ObbNames.aligned("main.2418.$pkg.obb", pkg, 2418))
-        assertNull(ObbNames.aligned("overflow1.2418.$pkg.obb", pkg, 2418))
-    }
-
-    @Test
-    fun `what is not an expansion file of the game is left alone`() {
-        assertNull(ObbNames.aligned("main.2398.com.other.game.obb", pkg, 2418))
-        assertNull(ObbNames.aligned("main_assets_all.bundle", pkg, 2418))
-        assertNull(ObbNames.aligned("overflow.2398.$pkg.obb", pkg, 2418))
-        assertNull(ObbNames.aligned("extra1.2398.$pkg.obb", pkg, 2418))
-    }
 
     @Test
     fun `a data file at the top of the depot goes to the top of the folder`() {
@@ -67,26 +42,6 @@ class ObbNamesTest {
     }
 
     @Test
-    fun `an older file with the same part is replaced by the new one`() {
-        assertEquals(
-            listOf("main.2428.$pkg.obb"),
-            ObbNames.superseded(listOf("main.2428.$pkg.obb", "patch.2428.$pkg.obb"), listOf("main.2398.$pkg.obb"), pkg),
-        )
-        assertEquals(
-            listOf("overflow1.2428.$pkg.obb"),
-            ObbNames.superseded(listOf("overflow1.2428.$pkg.obb", "overflow2.2428.$pkg.obb"), listOf("overflow1.2398.$pkg.obb"), pkg),
-        )
-    }
-
-    @Test
-    fun `a file with the name of the new one, or of another part, or of another kind, is kept`() {
-        assertEquals(emptyList<String>(), ObbNames.superseded(listOf("main.2398.$pkg.obb"), listOf("main.2398.$pkg.obb"), pkg))
-        assertEquals(emptyList<String>(), ObbNames.superseded(listOf("patch.2428.$pkg.obb", "chunk.1.$pkg.obb", "data.bundle"), listOf("main.2398.$pkg.obb"), pkg))
-        assertEquals(emptyList<String>(), ObbNames.superseded(listOf("main.2428.com.other.obb"), listOf("main.2398.$pkg.obb"), pkg))
-        assertEquals(emptyList<String>(), ObbNames.superseded(listOf("main.2428.$pkg.obb"), listOf("chunk.1.$pkg.obb"), pkg))
-    }
-
-    @Test
     fun `a file is in an obb folder when the depot puts it there`() {
         assertEquals(true, ObbNames.inObbFolder("obb/assets/a.bundle", pkg))
         assertEquals(true, ObbNames.inObbFolder("Android/obb/$pkg/a.bundle", pkg))
@@ -95,4 +50,33 @@ class ObbNamesTest {
         assertEquals(false, ObbNames.inObbFolder("main_assets_all.bundle", pkg))
         assertEquals(false, ObbNames.inObbFolder("obb", pkg))
     }
+
+    @Test
+    fun `the small data files some games put beside the game are not expansion files named after a version`() {
+        // What Cubism ships: two tiny files, no .obb.
+        assertFalse(ObbNames.hasVersioned(listOf("vrpreferences.json", "RuntimeActionBindings.json"), "com.tvb.cubism"))
+        assertFalse(ObbNames.hasVersioned(emptyList(), "com.tvb.cubism"))
+    }
+
+    @Test
+    fun `a main or patch expansion file named after a version code is one`() {
+        assertTrue(ObbNames.hasVersioned(listOf("main.944116.com.vertigogames.ImpactDevelopment.obb", "chunk.1.com.vertigogames.ImpactDevelopment.obb"), "com.vertigogames.ImpactDevelopment"))
+        assertTrue(ObbNames.hasVersioned(listOf("patch.12.com.example.game.obb"), "com.example.game"))
+        assertFalse(ObbNames.hasVersioned(listOf("main.12.com.other.game.obb"), "com.example.game"))
+    }
+
+    @Test
+    fun `a depot that spells the folder out with the old package name lands in the game's own folder`() {
+        val came = "com.cmgames.unloop"
+        assertEquals("main_assets_all.bundle", ObbNames.placement("Android/obb/$came/main_assets_all.bundle", pkg, came))
+        assertEquals("sub/data.bin", ObbNames.placement("obb/$came/sub/data.bin", pkg, came))
+        assertTrue(ObbNames.inObbFolder("Android/obb/$came/a.bundle", pkg, came))
+        assertEquals(
+            listOf("Android/obb/$came/main.1.$came.obb" to "main.1.$came.obb"),
+            ObbNames.selectPlaced(listOf("Android/obb/$came/main.1.$came.obb"), pkg, came),
+        )
+        // Without the other name, the old package is not the game's: what a depot publishes under it is not its folder.
+        assertEquals("$came/main_assets_all.bundle", ObbNames.placement("Android/obb/$came/main_assets_all.bundle", pkg))
+    }
+
 }

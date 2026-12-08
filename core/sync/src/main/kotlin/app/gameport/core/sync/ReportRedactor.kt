@@ -4,8 +4,21 @@ package app.gameport.core.sync
 object ReportRedactor {
     private val steamId = Regex("""\b7656119\d{10}\b""")
     private val email = Regex("""[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}""")
-    private val ipv4 = Regex("""\b(?:\d{1,3}\.){3}\d{1,3}\b""")
+    // Only the ranges a device's own network address falls in (its Wi-Fi or local address): a build number or a firmware version can look just like an
+    // address (a Pico's own display string is four dot-separated numbers), and redacting every such number loses real diagnostic data for nothing.
+    // One number, 0 to 255: a build or a version number often exceeds that in one place, which a plain \d{1,3} would still accept.
+    private const val OCTET = """(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)"""
+    private val ipv4 = Regex("""\b(?:10\.$OCTET\.$OCTET\.$OCTET|172\.(?:1[6-9]|2\d|3[01])\.$OCTET\.$OCTET|192\.168\.$OCTET\.$OCTET|169\.254\.$OCTET\.$OCTET)\b""")
     private val mac = Regex("""\b(?:[0-9A-Fa-f]{2}[:\-]){5}[0-9A-Fa-f]{2}\b""")
+
+    // A Steam ticket is a long run of hexadecimal digits and carries the account number and the public address: any run that long is a secret of one kind or another.
+    private val longHex = Regex("""\b[0-9A-Fa-f]{64,}\b""")
+    // The account number as the Steam client writes it in hexadecimal (0x0110000100000000 and up), and in the "[U:1:n]" form.
+    private val steamIdHex = Regex("""\b0x0*110000[0-9A-Fa-f]{9,10}\b""", RegexOption.IGNORE_CASE)
+    private val steamIdBracket = Regex("""\[U:\d:\d+(?::\d+)?]""")
+    // The value of a key that holds a secret, in JSON or as key=value: the name stays, the value goes.
+    private val secretJson = Regex("""("(?:[A-Za-z_]*(?:ticket|token|password|passwd|secret|DeviceKey|apikey|api_key|authorization)[A-Za-z_]*)"\s*:\s*")([^"]{4,})(")""", RegexOption.IGNORE_CASE)
+    private val secretPair = Regex("""\b((?:[A-Za-z_]*(?:ticket|token|password|passwd|secret|apikey|api_key)[A-Za-z_]*)=)([^\s&,;]{8,})""", RegexOption.IGNORE_CASE)
 
     /** What the system and the games put in their own words: a name that is one of them would hide the words, not the person. */
     private val commonWords = setOf("true", "false", "null", "none", "default", "unknown", "android", "system", "game", "user", "debug", "error", "info")
@@ -22,6 +35,11 @@ object ReportRedactor {
             .replace(steamId, "[steamid]")
             .replace(email) { match -> if (isFile(text, match)) match.value else "[email]" }
             .replace(mac, "[mac]")
+            .replace(secretJson) { it.groupValues[1] + "[secret]" + it.groupValues[3] }
+            .replace(secretPair) { it.groupValues[1] + "[secret]" }
+            .replace(longHex, "[hex]")
+            .replace(steamIdHex, "[steamid]")
+            .replace(steamIdBracket, "[steamid]")
             .replace(ipv4) { match -> if (match.value.startsWith("0.") || match.value == "127.0.0.1") match.value else "[ip]" }
         names.map { it.trim() }.filter { it.length >= 3 && it.lowercase() !in commonWords }.distinct().forEach { name ->
             out = out.replace(Regex("(?<![\\p{L}\\p{N}])" + Regex.escape(name) + "(?![\\p{L}\\p{N}])", RegexOption.IGNORE_CASE), "[name]")

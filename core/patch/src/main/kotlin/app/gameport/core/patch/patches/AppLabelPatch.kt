@@ -7,6 +7,7 @@ import app.gameport.core.patch.PatchSession
 import app.gameport.core.patch.json.elemEach
 import app.gameport.core.patch.json.named
 import app.gameport.core.patch.json.takeAttributes
+import app.gameport.core.patch.json.takeEach
 import app.gameport.core.patch.json.takeNodesEach
 import com.reandroid.json.JSONArray
 import com.reandroid.json.JSONObject
@@ -23,9 +24,23 @@ object AppLabelPatch : ApkPatch {
 
     private const val ATTR_LABEL = 16842753
 
+    /** Added to the label when the game is disguised for the Pico store, so its name no longer matches a title the store sells. */
+    const val DISGUISE_SUFFIX = " · GamePort"
+
     override fun apply(session: PatchSession, context: PatchContext, assets: PatchAssets) {
         val name = context.gameName?.trim()?.takeIf { it.isNotEmpty() } ?: return
-        session.manifest.takeNodesEach({ named("manifest") }) {
+        patchManifest(session.manifest, displayName(name, context))
+    }
+
+    /**
+     * The label the game is shown under: its Steam name, with GamePort added when the game is disguised for the Pico store ([PicoDisguisePatch]). The Steam
+     * name is always the base, so patching a disguised game again never stacks the suffix.
+     */
+    internal fun displayName(name: String, context: PatchContext): String =
+        if (context.storeDisguise && PicoDisguisePatch.disguisedFamily(context.deviceFamily)) name + DISGUISE_SUFFIX else name
+
+    internal fun patchManifest(manifest: JSONObject, name: String) {
+        manifest.takeNodesEach({ named("manifest") }) {
             takeNodesEach({ named("application") }) {
                 takeAttributes {
                     // The label goes first, where the platform's own tools put the lowest resource id.
@@ -38,6 +53,10 @@ object AppLabelPatch : ApkPatch {
                         )
                         others.forEach { attributes.put(it) }
                     }
+                }
+                // A launcher shows the label of the activity that starts the game when it has one of its own, in place of the application's: they take the application's.
+                takeNodesEach({ named("activity") || named("activity-alias") }) {
+                    takeAttributes { this.also { it.takeEach<JSONObject>({ named("label") }) { null } } }
                 }
             }
         }

@@ -100,7 +100,7 @@ private fun PortPage(ui: PortUi, entry: PortEntry, viewModel: PortViewModel) {
     val artworkHeight = (LocalConfiguration.current.screenHeightDp * ARTWORK_SHARE).dp
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
         Box(Modifier.fillMaxWidth().height(HERO_HEIGHT)) {
-            (manifest.media.hero ?: manifest.media.cover)?.let { FadingArtwork(it.url(), artworkHeight) }
+            (manifest.media.hero ?: manifest.media.cover)?.let { FadingArtwork(app.gameport.core.model.Art(it.url()), artworkHeight) }
         }
         BoxWithConstraints(Modifier.fillMaxWidth().pullUp(CONTENT_OVERLAP)) {
             val compact = maxWidth < COMPACT_WIDTH
@@ -114,13 +114,12 @@ private fun PortPage(ui: PortUi, entry: PortEntry, viewModel: PortViewModel) {
                         if (focusGame != null) {
                             // The page of one game of the port: the cover of that game.
                             GameImage(
-                                url = SteamImages.asset(focusGame.appId ?: 0, "library_600x900.jpg"),
-                                fallbackUrl = SteamImages.asset(focusGame.appId ?: 0, "header.jpg"),
+                                art = app.gameport.core.model.Art(SteamImages.asset(focusGame.appId ?: 0, "library_600x900.jpg"), listOfNotNull(SteamImages.asset(focusGame.appId ?: 0, "header.jpg"))),
                                 contentDescription = focusName,
                                 modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(14.dp)),
                             )
                         } else manifest.media.cover?.let {
-                            GameImage(url = it.url(), contentDescription = manifest.name, modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(14.dp)))
+                            GameImage(art = app.gameport.core.model.Art(it.url()), contentDescription = manifest.name, modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(14.dp)))
                         }
                     }
                     Column(Modifier.fillMaxWidth().glass(RoundedCornerShape(16.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -330,8 +329,7 @@ private fun GameRow(
     val needs = source.requires.filter { it !in allPresent }.mapNotNull { id -> all.firstOrNull { it.id == id }?.label?.inLanguage(language) }
     Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
         GameImage(
-            url = SteamImages.asset(source.appId ?: 0, "library_600x900.jpg"),
-            fallbackUrl = SteamImages.asset(source.appId ?: 0, "header.jpg"),
+            art = app.gameport.core.model.Art(SteamImages.asset(source.appId ?: 0, "library_600x900.jpg"), listOfNotNull(SteamImages.asset(source.appId ?: 0, "header.jpg"))),
             contentDescription = name,
             modifier = Modifier.size(width = 56.dp, height = 84.dp).clip(RoundedCornerShape(8.dp)),
         )

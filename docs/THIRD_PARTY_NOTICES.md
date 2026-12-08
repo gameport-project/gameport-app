@@ -6,7 +6,7 @@ GamePort is open source. Everything below is used under its own licence; keep th
 
 | Project | Used in | Licence | Notes |
 |---|---|---|---|
-| [ovrport](https://github.com/ovrport/app) | `core/patch` (two files adapted: `VrLauncherPatch.kt`, `JsonNav.kt`) | GPLv3 | Idea and code of the launcher patch, and the helpers walking the manifest. No fork is kept. |
+| [ovrport](https://github.com/ovrport/app) | `core/patch` (two files adapted: `VrLauncherPatch.kt`, `JsonNav.kt`; one idea: `UnrealUnityPlayerStubPatch.kt`) | GPLv3 | Idea and code of the launcher patch, and the helpers walking the manifest; the idea of giving an Unreal game the current activity in Unity's player class (OVRPort's `patch_fix_unreal_crash`), done here with a stand-in class and the hook instead of editing the game's code. The same OpenXR permissions as OVRPort's VR metadata patch are added on a Pico. No fork is kept. |
 | [Goldberg Steam Emulator](https://gitlab.com/Mr_Goldberg/goldberg_emulator) | repository `gameport-steamworks-shim` | LGPLv3 | Base of the Steamworks shim. Our changes are on branch `gameport`. |
 
 ## Code copied from other projects
@@ -14,6 +14,20 @@ GamePort is open source. Everything below is used under its own licence; keep th
 | Project | Licence | What we copy |
 |---|---|---|
 | [GameNative](https://github.com/utkarshdalal/GameNative) (kept outside this repository) | GPLv3 | Nothing yet. Files copied later are listed here with their path and origin. |
+
+## AMD FidelityFX Super Resolution 1 (RCAS)
+- The sharpening pass of GamePort's OpenXR layer (`scripts/fsr/rcas.frag`, compiled into `xrlayer/fsr_shaders.h`) follows the RCAS of [FidelityFX-FSR](https://github.com/GPUOpen-Effects/FidelityFX-FSR) — MIT.
+
+  Copyright (c) 2021 Advanced Micro Devices, Inc. All rights reserved.
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without
+  restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom
+  the Software is furnished to do so, subject to the following conditions: the above copyright notice and this permission notice shall be included in all copies or substantial portions
+  of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE
+  AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
+  ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ## Build-time libraries
 
@@ -23,6 +37,10 @@ GamePort is open source. Everything below is used under its own licence; keep th
 | Abseil | Apache-2.0 | Linked statically into the shim (protobuf dependency). |
 | utf8_range | MIT | Linked statically into the shim (protobuf dependency). |
 | ARSCLib | to be confirmed | Binary manifest/resource editing in the patcher (through ovrport). |
+
+## Logos
+
+- The Steam and Discord logos (`core/designsystem/src/main/res/drawable/ic_steam.xml`, `ic_discord.xml`) come from [Simple Icons](https://simpleicons.org), CC0. The marks belong to Valve and Discord and only say "this opens Steam" or "this opens Discord".
 
 ## Not redistributed
 

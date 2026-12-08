@@ -46,6 +46,9 @@ interface UpdatesSource {
     /** The ids of those games, to mark their covers. */
     fun observeIds(): Flow<Set<Int>> = flowOf(emptySet())
 
+    /** The ids of the games whose update is going on: their cover shows a spinner instead of the mark. */
+    fun observeUpdating(): Flow<Set<Int>> = flowOf(emptySet())
+
     /** The version of GamePort itself that can be installed, if a newer one exists. */
     fun observeApp(): Flow<String?> = flowOf(null)
 
@@ -85,13 +88,17 @@ internal class InstalledGamesUpdatesSource @Inject constructor(
     private val portUpdates: app.gameport.core.ports.PortUpdates,
     private val device: app.gameport.core.device.DeviceProfile,
 ) : UpdatesSource {
-    override fun observe(): Flow<List<String>> = updates.updates.map { list -> list.map { it.name } }
+    // The notice at the top of the home is for the updates to start: a game whose update is going on is not in it.
+    override fun observe(): Flow<List<String>> = kotlinx.coroutines.flow.combine(updates.updates, installer.observeUpdating()) { list, running -> list.filter { it.appId !in running }.map { it.name } }
 
     override fun observeApp(): Flow<String?> = app.state.map { state ->
         (state as? AppUpdateState.Available)?.release?.version?.takeIf { app.canUpdateInPlace }
     }
 
-    override fun observeIds(): Flow<Set<Int>> = updates.updates.map { list -> list.map { it.appId }.toSet() }
+    // An update that is going on is not offered again.
+    override fun observeIds(): Flow<Set<Int>> = kotlinx.coroutines.flow.combine(updates.updates, installer.observeUpdating()) { list, running -> list.map { it.appId }.toSet() - running }
+
+    override fun observeUpdating(): Flow<Set<Int>> = installer.observeUpdating()
 
     override fun observeConnection(): Flow<SteamConnection> = auth.connection
 

@@ -59,7 +59,7 @@ class PlaytimeTracker @Inject constructor(
 
     /** The game came to the screen. */
     @Synchronized
-    fun resumed(packageName: String) {
+    fun resumed(packageName: String, processId: Int = 0) {
         val game = gameOf(packageName) ?: return
         game.release?.cancel()
         game.release = null
@@ -69,7 +69,7 @@ class PlaytimeTracker @Inject constructor(
         listener?.back(packageName)
         if (!game.steamHeld && settings.countPlaytimeOnSteam.value) {
             game.steamHeld = true
-            scope.launch { withSession { it.holdPlaying(game.appId) } }
+            scope.launch { withSession { it.holdPlaying(game.appId, processId) } }
         }
         startWatchdog()
     }
@@ -110,6 +110,10 @@ class PlaytimeTracker @Inject constructor(
     }
 
     private fun gameCalledRecently() = lastGameCall != 0L && now() - lastGameCall < GAME_CALL_WINDOW_MS
+
+    /** True while the game is there to go back to: on screen, still held on Steam, or only just left (a game that stopped is not). */
+    @Synchronized
+    fun isActive(packageName: String): Boolean = games[packageName]?.let { it.meter.running || it.steamHeld || it.release?.isActive == true } == true
 
     /** True while the game is on screen. */
     @Synchronized

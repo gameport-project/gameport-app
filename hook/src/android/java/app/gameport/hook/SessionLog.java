@@ -3,6 +3,7 @@ package app.gameport.hook;
 import android.app.ActivityManager;
 import android.app.ApplicationExitInfo;
 import android.content.Context;
+import android.net.TrafficStats;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -44,11 +45,33 @@ final class SessionLog {
     private static final long LATER_FLUSH_MS = 30_000;
 
     private final Context context;
+    /** When this process began, in wall-clock milliseconds: what tells a table of this run from the one the run before left. */
+    private final long processStartMs = System.currentTimeMillis() - (android.os.SystemClock.elapsedRealtime() - android.os.Process.getStartElapsedRealtime());
     private final ArrayList<String> head = new ArrayList<>();
     private final ArrayDeque<String> tail = new ArrayDeque<>();
+
+    /** What the game asked for natively and did not find, seen in its whole log and not only the lines kept (see [NativeGaps]). */
+    private final NativeGaps nativeGaps = new NativeGaps();
+    /** What the whole log says (exceptions, repeats, sign-in problems, session states, frame rate, steps), counted on every line and not only the kept ones (see [StreamDigest]). */
+    private final StreamDigest digest = new StreamDigest();
     /** The runtime's once-a-second performance lines (frame rate, CPU and GPU levels), kept apart because they would flood the log. */
     private final ArrayDeque<String> performance = new ArrayDeque<>();
     private static final int PERFORMANCE_LINES = 180;
+    /** How much data the game has received and sent, sampled every few seconds: tells whether a transfer that looks stuck moves at all. */
+    private final ArrayDeque<String> network = new ArrayDeque<>();
+    private static final int NETWORK_LINES = 300;
+    private static final long NETWORK_EVERY_MS = 5_000;
+    private int networkVersion;
+    private int sentNetworkVersion = -1;
+    /** What each thread of the game was doing at a few moments (state and processor time), to tell a game that waits from one that works when its log stops. */
+    private final ArrayList<String> threads = new ArrayList<>();
+    private static final long[] THREAD_SNAPSHOTS_MS = {8_000, 20_000, 45_000};
+    private int threadsVersion;
+    private int sentThreadsVersion = -1;
+    /** Files of diagnostics from {@link Diagnostics}, by name: each is sent as a file of the report (diag-<name>.txt). */
+    private final java.util.LinkedHashMap<String, String> diagnostics = new java.util.LinkedHashMap<>();
+    private int diagnosticsVersion;
+    private int sentDiagnosticsVersion = -1;
     private Handler handler;
     private int version;
     private int sentVersion = -1;
@@ -58,12 +81,34 @@ final class SessionLog {
     private int performanceVersion;
     private int sentPerformanceVersion = -1;
     private String sentLibraries = "";
+    /**
+     * The calls the game made to Steam, as the shim's table says (see [SteamCalls]). The counts never stop growing, so the table is sent again when a new kind of call appears
+     * and otherwise at most every two minutes, not at each flush: a quiet game would otherwise send its whole report every thirty seconds.
+     */
+    private static final long STEAM_CALLS_REFRESH_MS = 120_000;
+    private int sentSteamKinds = -1;
+    private long sentSteamCallsAt;
+    private String previousRunCalls;
     private volatile String launchInfo = "";
     private String lastEngineDigest = "";
     private volatile boolean crashFlushed = false;
+    /** The record kept in the game's own folder, which survives what the hand-overs to GamePort do not (see {@link BlackBox}). */
+    private final BlackBox box;
+    /** A hand-over to GamePort gives up waiting after this long: GamePort stopped by the headset, or not answering, must not stop the hand-overs that follow. */
+    private static final long SEND_TIMEOUT_MS = 8_000;
+    private final java.util.concurrent.ExecutorService sender = java.util.concurrent.Executors.newSingleThreadExecutor(new java.util.concurrent.ThreadFactory() {
+        @Override public Thread newThread(Runnable task) {
+            Thread thread = new Thread(task, "gameport-send");
+            thread.setDaemon(true);
+            return thread;
+        }
+    });
+    /** The call to GamePort that is on its way, null when none: only one at a time. */
+    private volatile java.util.concurrent.Future<Bundle> sending;
 
     SessionLog(Context context) {
         this.context = context.getApplicationContext();
+        this.box = new BlackBox(this.context);
     }
 
     /** How the game was started (action, categories, flags, extra names), recorded when its first screen is created. */
@@ -72,6 +117,10 @@ final class SessionLog {
     }
 
     void start() {
+        box.start();
+        // The layer's files about the controllers that the run before left are set apart before this run's layer writes its own (see ControllerFiles).
+        File files = context.getExternalFilesDir(null);
+        ControllerFiles.setPreviousApart(files == null ? null : new File(files, "gameport"));
         HandlerThread thread = new HandlerThread("gameport-log");
         thread.start();
         handler = new Handler(thread.getLooper());
@@ -85,7 +134,136 @@ final class SessionLog {
         }, "gameport-perf");
         perf.setDaemon(true);
         perf.start();
+        Thread net = new Thread(new Runnable() {
+            @Override public void run() { followNetwork(); }
+        }, "gameport-net");
+        net.setDaemon(true);
+        net.start();
+        new Diagnostics(context, this).start();
+        Thread snapshots = new Thread(new Runnable() {
+            @Override public void run() { followThreads(); }
+        }, "gameport-threads");
+        snapshots.setDaemon(true);
+        snapshots.start();
         scheduleNext();
+    }
+
+    /** Keeps a diagnostic file (replacing the one of the same name); it goes to GamePort with the next hand-over. */
+    void putDiagnostic(String name, String text) {
+        synchronized (diagnostics) {
+            diagnostics.put(name, text);
+            diagnosticsVersion++;
+        }
+    }
+
+    /** Writes the state of every thread of the game (read from /proc, which a process may read for itself) at a few moments after its start. */
+    private void followThreads() {
+        try {
+            long started = System.currentTimeMillis();
+            for (long at : THREAD_SNAPSHOTS_MS) {
+                long wait = at - (System.currentTimeMillis() - started);
+                if (wait > 0) Thread.sleep(wait);
+                StringBuilder text = new StringBuilder("after " + ((System.currentTimeMillis() - started) / 1000) + " s (tid, name, state S=sleeping R=running D=blocked, processor ticks user+system):\n");
+                File[] tasks = new File("/proc/self/task").listFiles();
+                if (tasks != null) {
+                    Arrays.sort(tasks);
+                    for (File task : tasks) {
+                        try {
+                            String stat = readSmall(new File(task, "stat"));
+                            int open = stat.indexOf('('), close = stat.lastIndexOf(')');
+                            if (open < 0 || close < open) continue;
+                            String[] rest = stat.substring(close + 2).split(" ");
+                            // After the name: state is field 0, utime field 11, stime field 12.
+                            String state = rest.length > 0 ? rest[0] : "?";
+                            long ticks = rest.length > 12 ? Long.parseLong(rest[11]) + Long.parseLong(rest[12]) : -1;
+                            text.append(task.getName()).append(' ').append(stat, open + 1, close).append(' ').append(state).append(' ').append(ticks).append('\n');
+                        } catch (Throwable ignored) {
+                            // A thread that ended meanwhile.
+                        }
+                    }
+                }
+                synchronized (threads) {
+                    threads.add(text.toString());
+                    threadsVersion++;
+                }
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "the threads of the game cannot be listed", t);
+        }
+    }
+
+    private static String readSmall(File file) throws java.io.IOException {
+        try (FileInputStream in = new FileInputStream(file)) {
+            byte[] buffer = new byte[2048];
+            int n = in.read(buffer);
+            return n <= 0 ? "" : new String(buffer, 0, n, "UTF-8").trim();
+        }
+    }
+
+    /**
+     * Samples the bytes this game received and sent (the system's counters for its own uid, which any app may read). A line is kept when something moved, and
+     * at least every half minute otherwise, so a quiet stretch shows as one.
+     */
+    private void followNetwork() {
+        try {
+            int uid = android.os.Process.myUid();
+            long started = System.currentTimeMillis();
+            long lastRx = TrafficStats.getUidRxBytes(uid);
+            long lastTx = TrafficStats.getUidTxBytes(uid);
+            if (lastRx == TrafficStats.UNSUPPORTED || lastTx == TrafficStats.UNSUPPORTED) {
+                synchronized (network) { network.addLast("the system does not count this game's traffic"); networkVersion++; }
+                // The memory is read from /proc, not from the traffic counters: it is still followed.
+                while (true) {
+                    Thread.sleep(NETWORK_EVERY_MS);
+                    sampleMemory(started);
+                }
+            }
+            long lastWritten = 0;
+            while (true) {
+                Thread.sleep(NETWORK_EVERY_MS);
+                long rx = TrafficStats.getUidRxBytes(uid);
+                long tx = TrafficStats.getUidTxBytes(uid);
+                long now = System.currentTimeMillis();
+                long moved = (rx - lastRx) + (tx - lastTx);
+                if (moved > 0 || now - lastWritten >= 30_000) {
+                    String line = ((now - started) / 1000) + " s: received " + rx + " B (+" + (rx - lastRx) + "), sent " + tx + " B (+" + (tx - lastTx) + ")";
+                    synchronized (network) {
+                        network.addLast(line);
+                        if (moved > 0) networkVersion++;
+                        if (network.size() > NETWORK_LINES) network.removeFirst();
+                    }
+                    lastWritten = now;
+                }
+                lastRx = rx;
+                lastTx = tx;
+                sampleMemory(started);
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "the game's traffic cannot be followed", t);
+        }
+    }
+
+    /** The memory the game holds and the device has left, read from /proc (an app may read its own): a game that leaks or is short of memory shows it over time. */
+    private void sampleMemory(long started) {
+        try {
+            long resident = kbOf(readSmall(new File("/proc/self/status")), "VmRSS:");
+            long available = kbOf(readSmall(new File("/proc/meminfo")), "MemAvailable:");
+            if (resident < 0 || available < 0) return;
+            if (digest.memory(System.currentTimeMillis(), started, resident, available)) synchronized (network) { networkVersion++; }
+        } catch (Throwable ignored) {
+            // Not readable on this system: the report simply has no memory lines.
+        }
+    }
+
+    /** The number of a line such as "VmRSS:   123456 kB", or -1. */
+    private static long kbOf(String text, String key) {
+        int at = text.indexOf(key);
+        if (at < 0) return -1;
+        int start = at + key.length();
+        while (start < text.length() && text.charAt(start) == ' ') start++;
+        int end = start;
+        while (end < text.length() && Character.isDigit(text.charAt(end))) end++;
+        return end > start ? Long.parseLong(text.substring(start, end)) : -1;
     }
 
     /** Sends what is new now (the game left the screen or is closing). */
@@ -96,6 +274,15 @@ final class SessionLog {
     }
 
     /** Sends what is new on the calling thread; for the last moments of the process. */
+    /** Keeps what every thread was doing as the process begins to end (diag-exit.txt of the report). */
+    void noteExit() {
+        try {
+            putDiagnostic("exit", Diagnostics.atExit());
+        } catch (Throwable ignored) {
+            // The report simply has no such file.
+        }
+    }
+
     void flushNow() {
         flush();
     }
@@ -113,6 +300,18 @@ final class SessionLog {
         }, delay);
     }
 
+    private static final int MAX_OBB_SIGNALS = 20;
+    /** The lines of this run that say whether the engine found its expansion files ([ObbRule#signalOf]), the first ones only. */
+    private final java.util.List<String> obbSignals = new java.util.ArrayList<>();
+
+    private void noteObbSignal(String line) {
+        String signal = ObbRule.signalOf(line);
+        if (signal == null) return;
+        synchronized (obbSignals) {
+            if (obbSignals.size() < MAX_OBB_SIGNALS) obbSignals.add((line.length() >= 18 ? line.substring(0, 18) + " " : "") + signal);
+        }
+    }
+
     private void follow() {
         try {
             // Everything from information up, minus the tags that only repeat themselves every second.
@@ -123,8 +322,17 @@ final class SessionLog {
                     "OpenGLRenderer:S", "AdrenoGLES-0:S", "NetworkChangedManager:S")
                     .redirectErrorStream(true).start();
             BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream(), "UTF-8"));
+            LogTimes times = new LogTimes(System.currentTimeMillis(), java.util.TimeZone.getDefault());
             String line;
             while ((line = reader.readLine()) != null) {
+                box.line();
+                if (beforeThisRun(times, line)) continue;
+                // On a Pico the frame rate comes from GamePort's OpenXR layer (the same form as Meta's line), and the runtime says once what the system set for the application.
+                if ((line.contains(" GPXR") && line.contains("FPS=")) || (line.contains("PxrPerformanceParams") && line.contains("package_name " + context.getPackageName()))) digest.frameRate(line);
+                nativeGaps.scan(line);
+                noteObbSignal(line);
+                // A line that came again and again is counted by the digest and not kept: it filled the kept lines in seconds and hid the rest of the run.
+                if (!digest.scan(line)) continue;
                 synchronized (head) {
                     if (head.size() < HEAD_LINES) head.add(line);
                     else {
@@ -135,6 +343,10 @@ final class SessionLog {
                 }
                 // A native crash writes this line from the crashing process, which then waits a moment for the crash dumper: that moment is enough to send the log
                 // and the engine's own log files, which would be lost with the process otherwise.
+                if (GraphicsCache.isGraphicsCrash(line) && line.contains("pid " + android.os.Process.myPid() + " (")) {
+                    // Kept for the next start, which puts the shader caches aside (see GraphicsCache).
+                    GraphicsCache.noteCrash(new File(context.getFilesDir(), "gameport/graphics_crashed"));
+                }
                 if (!crashFlushed && line.contains("Fatal signal ")) {
                     crashFlushed = true;
                     try { flush(); } catch (Throwable t) { Log.w(TAG, "the log cannot be sent at the crash", t); }
@@ -145,12 +357,24 @@ final class SessionLog {
         }
     }
 
+    /**
+     * The system log still holds what the earlier runs of this app wrote, and an app can read all of it: a line written before this process began (a little earlier is allowed,
+     * the clock of the log and the one that dates the start are not the same) belongs to a run before and must not count in this one's log, steps or frame rate.
+     */
+    private boolean beforeThisRun(LogTimes times, String line) {
+        long at = times.of(line);
+        return at >= 0 && at < processStartMs - 2_000;
+    }
+
     private void followPerformance() {
         try {
             Process process = new ProcessBuilder("logcat", "-v", "threadtime", "VrApi:I", "*:S").redirectErrorStream(true).start();
             BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream(), "UTF-8"));
+            LogTimes times = new LogTimes(System.currentTimeMillis(), java.util.TimeZone.getDefault());
             String line;
             while ((line = reader.readLine()) != null) {
+                if (beforeThisRun(times, line)) continue;
+                digest.frameRate(line);
                 synchronized (performance) {
                     performance.addLast(line);
                     performanceVersion++;
@@ -172,9 +396,16 @@ final class SessionLog {
         String librariesSignature = librariesSignature(libraries);
         int performanceAt;
         synchronized (performance) { performanceAt = performanceVersion; }
+        int networkAt;
+        synchronized (network) { networkAt = networkVersion; }
+        int threadsAt;
+        synchronized (threads) { threadsAt = threadsVersion; }
+        int diagnosticsAt;
+        synchronized (diagnostics) { diagnosticsAt = diagnosticsVersion; }
+        String steamCalls = steamCalls();
         synchronized (head) {
             at = version;
-            if (at == sentVersion && performanceAt == sentPerformanceVersion && librariesSignature.equals(sentLibraries) && exitSent) return;
+            if (at == sentVersion && performanceAt == sentPerformanceVersion && networkAt == sentNetworkVersion && threadsAt == sentThreadsVersion && diagnosticsAt == sentDiagnosticsVersion && librariesSignature.equals(sentLibraries) && steamCallsKinds(steamCalls) == sentSteamKinds && System.currentTimeMillis() - sentSteamCallsAt < STEAM_CALLS_REFRESH_MS && exitSent) return;
             StringBuilder h = new StringBuilder();
             for (String line : head) h.append(line).append('\n');
             StringBuilder t = new StringBuilder();
@@ -188,27 +419,205 @@ final class SessionLog {
         StringBuilder perf = new StringBuilder();
         synchronized (performance) { for (String line : performance) perf.append(line).append('\n'); }
         extras.putByteArray("performanceGz", gzip(perf.toString()));
+        StringBuilder traffic = new StringBuilder();
+        synchronized (network) { for (String line : network) traffic.append(line).append('\n'); }
+        extras.putByteArray("networkGz", gzip(traffic.toString()));
+        StringBuilder snapshots = new StringBuilder();
+        synchronized (threads) { for (String text : threads) snapshots.append(text).append('\n'); }
+        extras.putByteArray("threadsGz", gzip(snapshots.toString()));
+        StringBuilder diag = new StringBuilder();
+        synchronized (diagnostics) {
+            for (java.util.Map.Entry<String, String> file : diagnostics.entrySet()) diag.append('\u0001').append(file.getKey()).append('\n').append(file.getValue()).append('\n');
+        }
+        extras.putByteArray("diagGz", gzip(diag.toString()));
         extras.putString("launch", launchInfo);
+        extras.putString("nativeGaps", nativeGaps.report());
+        // What the game said about its expansion files (mounted, not found, its downloader started), kept with the naming rule's journal.
+        StringBuilder obb = new StringBuilder();
+        synchronized (obbSignals) { for (String line : obbSignals) obb.append(line).append('\n'); }
+        extras.putString("obbSignals", obb.toString());
+        // What the OpenXR layer left of the frame rate (asked, answered, accepted, observed): GamePort tells the player when a rate was refused or not kept.
+        extras.putString("refreshReport", refreshReport());
+        // What each action of the game answered (the layer's table, see xrlayer/action_trace.h): the report says which control does what.
+        extras.putString("actions", actionsReport());
+        // Every controller table of the game and what its controls did (xrlayer/controller_tables.h, controller_usage.h), and once the ones the run before left.
+        addControllerFiles(extras);
+        extras.putString("digest", digest.report());
+        // How steady the run was, counted by the digest: the app shows it when the game closes, and sends it with the answer if the player agrees.
+        extras.putInt("steadinessSeconds", digest.stabilitySeconds());
+        extras.putInt("steadinessHeld", digest.stabilityHeldSeconds());
+        extras.putInt("steadinessTarget", digest.stabilityTarget());
+        // What the run measured, for the card of the game's page and the advice on the resolution: the size of image, the frame rate, the memory, how long the start took, and how long
+        // the run had lasted when this was handed over (a game that stops answering leaves the last of these behind while the run goes on).
+        int[] recommended = digest.recommendedImage();
+        int[] image = digest.frameImage();
+        // Last, so the first thirteen keep their places (a run of an older hook hands over those only): the image the layer gave the game for the player's choice ({0, 0} when nothing was chosen).
+        int[] given = digest.givenImage();
+        extras.putIntArray("runStats", new int[] {
+            recommended[0], recommended[1], image[0], image[1],
+            digest.fpsMedian(), digest.fpsLowTenth(), digest.fpsSamples(), digest.stabilityTarget(), digest.longestSlowStretch(),
+            digest.peakResidentMb(), digest.minAvailableMb(), digest.startupSeconds(),
+            (int) ((System.currentTimeMillis() - processStartMs) / 1000),
+            given[0], given[1],
+        });
+        extras.putString("steamCalls", steamCalls);
         extras.putString("libraries", libraries);
         // Which run this is: GamePort keeps the log of the run before when a new one begins.
         extras.putInt("pid", android.os.Process.myPid());
         String engine = engineLogs();
-        String digest = Integer.toHexString(engine.hashCode());
-        if (!digest.equals(lastEngineDigest) && !engine.isEmpty()) {
+        String engineDigest = Integer.toHexString(engine.hashCode());
+        if (!engineDigest.equals(lastEngineDigest) && !engine.isEmpty()) {
             extras.putByteArray("engineGz", gzip(engine));
-            lastEngineDigest = digest;
+            lastEngineDigest = engineDigest;
         }
         if (!exitSent) addPreviousExit(extras);
+        // What the run before left in its record, handed over once (it is kept until GamePort has taken it).
+        String boxBefore = box.previous();
+        if (!boxBefore.isEmpty()) extras.putByteArray("blackBoxGz", gzip(boxBefore));
+        // One hand-over at a time: while the one before still waits for GamePort, this one is not made (the next flush tries again), except at a crash, which must go at once.
+        java.util.concurrent.Future<Bundle> inFlight = sending;
+        if (!crashFlushed && inFlight != null && !inFlight.isDone()) {
+            box.note("send skipped: the one before still waits for GamePort");
+            return;
+        }
+        long sendStartedAt = android.os.SystemClock.elapsedRealtime();
         try {
-            Bundle result = Calls.call(context, Owner.cloud(context), "log", context.getPackageName(), extras);
+            Bundle result = callGamePort(extras);
+            long took = android.os.SystemClock.elapsedRealtime() - sendStartedAt;
+            if (result == null) box.sendResult(false, took, "no answer");
+            else box.sendResult(true, took, "");
             if (result != null) {
+                if (!boxBefore.isEmpty()) box.previousHandedOver();
+                if (extras.containsKey("previousControllerTablesGz") || extras.containsKey("previousControllerUsageGz")) previousControllersHandedOver = true;
                 sentVersion = at;
                 sentPerformanceVersion = performanceAt;
+                sentNetworkVersion = networkAt;
+                sentThreadsVersion = threadsAt;
+                sentDiagnosticsVersion = diagnosticsAt;
                 sentLibraries = librariesSignature;
+                sentSteamKinds = steamCallsKinds(steamCalls);
+                sentSteamCallsAt = System.currentTimeMillis();
                 exitSent = true;
             }
         } catch (Throwable t) {
+            box.sendResult(false, android.os.SystemClock.elapsedRealtime() - sendStartedAt, t.getClass().getSimpleName() + ": " + t.getMessage());
             Log.w(TAG, "could not hand the log to GamePort", t);
+        }
+    }
+
+    /**
+     * The hand-over itself, on a thread of its own that is waited for a few seconds only: a call that does not come back leaves this one free, and the next flush finds it still on its
+     * way and waits its turn. At a crash it is made at once on the calling thread, as it always was.
+     */
+    private Bundle callGamePort(final Bundle extras) throws Exception {
+        if (crashFlushed) return Calls.call(context, Owner.cloud(context), "log", context.getPackageName(), extras);
+        java.util.concurrent.Future<Bundle> call = sender.submit(new java.util.concurrent.Callable<Bundle>() {
+            @Override public Bundle call() {
+                return Calls.call(context, Owner.cloud(context), "log", context.getPackageName(), extras);
+            }
+        });
+        sending = call;
+        try {
+            return call.get(SEND_TIMEOUT_MS, java.util.concurrent.TimeUnit.MILLISECONDS);
+        } catch (java.util.concurrent.TimeoutException e) {
+            throw new java.io.IOException("GamePort did not answer in " + SEND_TIMEOUT_MS + " ms");
+        } catch (java.util.concurrent.ExecutionException e) {
+            throw e.getCause() instanceof Exception ? (Exception) e.getCause() : e;
+        }
+    }
+
+    /** The frame-rate report of the OpenXR layer (file of the game's folder), or an empty text when the layer left none. */
+    private String refreshReport() {
+        try {
+            File folder = new File(context.getExternalFilesDir(null), "gameport");
+            byte[] file = readAll(new File(folder, "xr_refresh.txt"));
+            return file == null ? "" : new String(file, java.nio.charset.StandardCharsets.UTF_8);
+        } catch (Throwable t) {
+            return "";
+        }
+    }
+
+    /** The layer's controller files of the run before were handed over: they are not sent again in this run. */
+    private volatile boolean previousControllersHandedOver;
+
+    /** The layer's controller files, gzip-compressed (they can reach a few hundred kilobytes), this run's at every hand-over and the run before's until handed over once. */
+    private void addControllerFiles(Bundle extras) {
+        try {
+            File folder = new File(context.getExternalFilesDir(null), "gameport");
+            byte[] tables = ControllerFiles.capped(readAll(new File(folder, ControllerFiles.TABLES)), ControllerFiles.MAX_BYTES);
+            byte[] usage = ControllerFiles.capped(readAll(new File(folder, ControllerFiles.USAGE)), ControllerFiles.MAX_BYTES);
+            if (tables != null && tables.length > 0) extras.putByteArray("controllerTablesGz", gzip(tables));
+            if (usage != null && usage.length > 0) extras.putByteArray("controllerUsageGz", gzip(usage));
+            if (previousControllersHandedOver) return;
+            byte[] previousTables = ControllerFiles.capped(readAll(new File(folder, ControllerFiles.PREVIOUS_TABLES)), ControllerFiles.MAX_BYTES);
+            byte[] previousUsage = ControllerFiles.capped(readAll(new File(folder, ControllerFiles.PREVIOUS_USAGE)), ControllerFiles.MAX_BYTES);
+            if (previousTables != null && previousTables.length > 0) extras.putByteArray("previousControllerTablesGz", gzip(previousTables));
+            if (previousUsage != null && previousUsage.length > 0) extras.putByteArray("previousControllerUsageGz", gzip(previousUsage));
+        } catch (Throwable ignored) {
+            // The report goes without them.
+        }
+    }
+
+    /** The table of what each action answered, kept by the OpenXR layer in a file of the game's folder (at most a few kilobytes), or an empty text when the layer left none. */
+    private String actionsReport() {
+        try {
+            File folder = new File(context.getExternalFilesDir(null), "gameport");
+            byte[] file = readAll(new File(folder, "xr_actions.txt"));
+            if (file == null) return "";
+            // A table longer than 40,000 bytes is cut at the last whole line that fits, so a long one still tells what its first lines say.
+            int length = file.length;
+            if (length > 40_000) {
+                length = 40_000;
+                while (length > 0 && file[length - 1] != '\n') length--;
+            }
+            return new String(file, 0, length, java.nio.charset.StandardCharsets.UTF_8);
+        } catch (Throwable t) {
+            return "";
+        }
+    }
+
+    /**
+     * The table of the calls the game made to Steam, which the shim keeps in a file of the game's folder, and the one the run before left in its own (a game that was killed
+     * leaves the table that says how far it got). Read by this process, which owns the folder.
+     */
+    private String steamCalls() {
+        try {
+            File folder = new File(context.getExternalFilesDir(null), "gameport");
+            byte[] file = readAll(new File(folder, "steam-calls.bin"));
+            // The stand-in renames the file of the run before when it starts, which can come after this reads: a table that began before this process is the run before's, not this run's.
+            boolean ofThisRun = SteamCalls.startedMs(file) >= processStartMs;
+            String current = ofThisRun ? SteamCalls.render(file) : "";
+            if (previousRunCalls == null) {
+                byte[] before = !ofThisRun && file != null && SteamCalls.startedMs(file) >= 0 ? file : readAll(new File(folder, "steam-calls.previous.bin"));
+                previousRunCalls = SteamCalls.render(before);
+            }
+            if (previousRunCalls.isEmpty()) return current;
+            return current + (current.isEmpty() ? "" : "\n\n") + "== The run before this one: the table it left in its file ==\n" + previousRunCalls;
+        } catch (Throwable t) {
+            return "";
+        }
+    }
+
+    /** How many kinds of call the text lists (one per line): a call never leaves the table, so a larger number means a new kind appeared. */
+    private static int steamCallsKinds(String text) {
+        int lines = 0;
+        for (int i = 0; i < text.length(); i++) if (text.charAt(i) == '\n') lines++;
+        return lines;
+    }
+
+    private static byte[] readAll(File file) {
+        if (!file.isFile() || file.length() > 400_000) return null;
+        try (FileInputStream in = new FileInputStream(file)) {
+            byte[] bytes = new byte[(int) file.length()];
+            int done = 0;
+            while (done < bytes.length) {
+                int n = in.read(bytes, done, bytes.length - done);
+                if (n < 0) break;
+                done += n;
+            }
+            return done == bytes.length ? bytes : Arrays.copyOf(bytes, done);
+        } catch (Throwable t) {
+            return null;
         }
     }
 
@@ -328,6 +737,7 @@ final class SessionLog {
             boolean traced = false;
             for (ApplicationExitInfo info : exits) {
                 out.append("time=").append(info.getTimestamp())
+                        .append(" pid=").append(info.getPid())
                         .append(" reason=").append(reasonName(info.getReason()))
                         .append(" status=").append(info.getStatus())
                         .append(" importance=").append(info.getImportance())
@@ -381,6 +791,9 @@ final class SessionLog {
             case ApplicationExitInfo.REASON_USER_REQUESTED: return "USER_REQUESTED";
             case ApplicationExitInfo.REASON_USER_STOPPED: return "USER_STOPPED";
             case ApplicationExitInfo.REASON_DEPENDENCY_DIED: return "DEPENDENCY_DIED";
+            case 14: return "FREEZER";
+            case 15: return "PACKAGE_STATE_CHANGE";
+            case 16: return "PACKAGE_UPDATED";
             default: return "OTHER_" + reason;
         }
     }

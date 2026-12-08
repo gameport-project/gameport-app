@@ -8,6 +8,15 @@
     <string name="store_search_hint">Rechercher un jeu ou un studio</string>
     <string name="store_unavailable">La liste n\'a pas encore pu être chargée.</string>
     <string name="store_empty">Aucun jeu ne correspond.</string>
+    <string name="store_compat_empty_title">Aucun retour pour cet appareil</string>
+    <string name="store_compat_empty_text">La compatibilité repose sur les retours que les joueurs envoient après une partie. Une liste vide ne veut pas dire que les jeux sont incompatibles, seulement qu\'aucun n\'a encore reçu de retour.</string>
+    <string name="store_compat_none_works">Aucun jeu de ces filtres n\'a été signalé comme fonctionnant sur cet appareil.</string>
+    <string name="store_compat_none_fails">Aucun jeu de ces filtres n\'a été signalé comme ne fonctionnant pas sur cet appareil.</string>
+    <string name="store_compat_remove">Retirer le filtre de compatibilité</string>
+    <plurals name="store_compat_hidden">
+        <item quantity="one">%1$d jeu sans retour pour cet appareil n\'est pas listé.</item>
+        <item quantity="other">%1$d jeux sans retour pour cet appareil ne sont pas listés.</item>
+    </plurals>
     <string name="store_filter_vr">VR</string>
     <string name="store_filter_flat">Plat</string>
     <string name="store_filter_installable">Installable</string>
@@ -34,8 +43,8 @@
     <string name="storegame_players_fails">Problèmes, selon les joueurs</string>
     <string name="storegame_metacritic">Metacritic %1$d</string>
     <string name="storegame_open_steam">Voir sur Steam</string>
-    <string name="storegame_multi_warning">A une partie multijoueur : elle ne fonctionne pas pour le moment, et le jeu peut ne pas démarrer.</string>
-    <string name="storegame_multi_warning_detail">GamePort se concentre sur le jeu solo et les sauvegardes. La partie en ligne d\'un jeu, ses serveurs et son matchmaking, ne fonctionne souvent pas encore sur ces appareils.</string>
+    <string name="storegame_multi_warning">A une partie multijoueur : elle fonctionne dans plusieurs jeux, et quelques rares jeux sont bloqués, par exemple par une protection de l\'APK.</string>
+    <string name="storegame_multi_warning_detail">La partie en ligne d\'un jeu, ses serveurs et son matchmaking, fonctionne dans plusieurs jeux. Quelques rares jeux ne fonctionneront pas, à cause d\'une protection de l\'APK ou d\'un autre blocage.</string>
     <string name="storegame_add">Ajouter à la bibliothèque</string>
     <string name="storegame_adding">Ajout…</string>
     <string name="storegame_add_title">Ajouter à la bibliothèque</string>
@@ -46,7 +55,18 @@
     <string name="storegame_add_not_connected">Pas connecté à Steam.</string>
     <string name="storegame_add_failed">Steam n\'a pas répondu. Réessayer dans un instant.</string>
     <string name="storegame_add_already">Le compte l\'a déjà.</string>
-    <string name="storegame_open_library">Ouvrir sa page dans ma bibliothèque</string>
+    <string name="storegame_wish">Ajouter à la liste de souhaits</string>
+    <string name="storegame_unwish">Retirer de la liste de souhaits</string>
+    <string name="storegame_removing">Retrait…</string>
+    <string name="storegame_wish_checking">Vérification…</string>
+    <string name="storegame_unwish_failed">Steam ne l\'a pas retiré de la liste de souhaits. Réessayer dans un instant.</string>
+    <string name="storegame_wish_failed">Steam ne l\'a pas ajouté à la liste de souhaits. Réessayer dans un instant.</string>
+    <string name="storegame_open_library">Voir dans la bibliothèque</string>
+    <string name="storegame_dlc_title">Contenu additionnel</string>
+    <string name="storegame_dlc_owned">Dans la bibliothèque</string>
+    <string name="storegame_dlc_free">Gratuit</string>
+    <string name="storegame_dlc_open">Ouvrir sur Steam</string>
+    <string name="storegame_dlc_added">Ajouté à la bibliothèque.</string>
     <string name="storegame_details">Détails</string>
     <string name="storegame_developer">Développeur</string>
     <string name="storegame_publisher">Éditeur</string>
@@ -73,6 +93,7 @@
     <string name="store_group_languages">Langues</string>
     <string name="store_group_genres">Genres</string>
     <string name="store_language_text">Texte</string>
+    <string name="storegame_languages_missing">Les langues n\'ont pas pu être récupérées pour ce jeu.</string>
     <string name="store_language_voice">Voix</string>
     <string name="store_language_subtitles">Sous-titres</string>
     <string name="store_pick_languages">Toutes les langues</string>
@@ -81,6 +102,7 @@
     <string name="store_price_free">Gratuits</string>
     <string name="store_price_paid">Payants</string>
     <string name="store_group_adult">Contenu pour adultes</string>
+    <string name="storemedia_title">Images et bande-annonce</string>
     <string name="store_adult_only">Seulement</string>
     <string name="store_adult_hidden">Masqué</string>
     <string name="store_group_types">Type</string>
@@ -115,6 +137,7 @@
     <string name="store_compat_all">Tous</string>
     <string name="store_compat_yes">Compatibles</string>
     <string name="store_compat_no">Non compatibles</string>
+    <string name="store_compat_unreported">Pas encore testé (%1$d)</string>
     <string name="storegame_price_lowest">Plus bas relevé</string>
     <string name="storegame_price_last_sale">Dernière promotion</string>
     <string name="storegame_price_no_sale">Aucune</string>
@@ -136,4 +159,8 @@
     <string name="storegame_price_sale_fine_past">%1$s · le %2$s</string>
     <string name="storegame_price_instead_of">au lieu de %1$s</string>
     <string name="store_all_games">Tous les jeux</string>
+    <string name="demo_notice">Aperçu : valeurs inventées, rien n\'est installé</string>
+    <string name="demo_game_summary">La courte description du jeu apparaît ici, telle que le catalogue la donne.</string>
+    <string name="demo_tag_adventure">Aventure</string>
+    <string name="demo_tag_vr">VR</string>
 </resources>

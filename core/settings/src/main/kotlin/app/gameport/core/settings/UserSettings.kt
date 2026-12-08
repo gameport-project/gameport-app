@@ -51,6 +51,16 @@ class UserSettings @Inject constructor(
         _useWithoutSteam.value = value
     }
 
+    private val _freeMemoryBeforeLaunch = MutableStateFlow(prefs.getBoolean(KEY_FREE_MEMORY, true))
+
+    /** Whether the apps running in the background are asked to close just before a game starts. On until the user turns it off. */
+    val freeMemoryBeforeLaunch: StateFlow<Boolean> = _freeMemoryBeforeLaunch.asStateFlow()
+
+    fun setFreeMemoryBeforeLaunch(free: Boolean) {
+        prefs.edit().putBoolean(KEY_FREE_MEMORY, free).apply()
+        _freeMemoryBeforeLaunch.value = free
+    }
+
     private val _countPlaytimeOnSteam = MutableStateFlow(prefs.getBoolean(KEY_COUNT_PLAYTIME, true))
 
     /** Whether Steam is told a game is being played, so its time counts on the account; Steam allows one game at a time per account. */
@@ -83,6 +93,31 @@ class UserSettings @Inject constructor(
         prefs.edit().putInt(KEY_WHATS_NEW_SEEN, versionCode).apply()
         _whatsNewSeen.value = versionCode
     }
+
+    private val _expansionNoticeSeen = MutableStateFlow(prefs.getBoolean(KEY_EXPANSION_NOTICE_SEEN, false))
+
+    /** Whether the window about games that may be missing their large files was understood: it is shown once, then each game's page keeps the notice. */
+    val expansionNoticeSeen: StateFlow<Boolean> = _expansionNoticeSeen.asStateFlow()
+
+    fun markExpansionNoticeSeen() {
+        prefs.edit().putBoolean(KEY_EXPANSION_NOTICE_SEEN, true).apply()
+        _expansionNoticeSeen.value = true
+    }
+
+    private val _homeTourSeen = MutableStateFlow(prefs.getBoolean(KEY_HOME_TOUR_SEEN, false))
+
+    /** Whether the complete guided tour was started once, so it opens by itself only the first time. */
+    val homeTourSeen: StateFlow<Boolean> = _homeTourSeen.asStateFlow()
+
+    fun markHomeTourSeen() {
+        prefs.edit().putBoolean(KEY_HOME_TOUR_SEEN, true).apply()
+        _homeTourSeen.value = true
+    }
+
+    /** Whether the first run after the tours appeared has been told apart from a first install; see [TourController.decideFirstRun]. */
+    var tourDecided: Boolean
+        get() = prefs.getBoolean(KEY_TOUR_DECIDED, false)
+        set(value) = prefs.edit().putBoolean(KEY_TOUR_DECIDED, value).apply()
 
     // Before this setting, a switch ("return_to_gameport") said whether a game started by GamePort opens it again: that is kept.
     private val _returnMode = MutableStateFlow(
@@ -125,6 +160,17 @@ class UserSettings @Inject constructor(
     fun setGameLanguage(language: String) {
         prefs.edit().putString(KEY_GAME_LANGUAGE, language).apply()
         _gameLanguage.value = language
+    }
+
+    private val _downloadsAtOnce = MutableStateFlow(prefs.getInt(KEY_DOWNLOADS_AT_ONCE, DEFAULT_DOWNLOADS_AT_ONCE).coerceIn(MIN_DOWNLOADS_AT_ONCE, MAX_DOWNLOADS_AT_ONCE))
+
+    /** How many games download at the same time, from [MIN_DOWNLOADS_AT_ONCE] to [MAX_DOWNLOADS_AT_ONCE]; the others wait their turn. Installs always go one after the other. */
+    val downloadsAtOnce: StateFlow<Int> = _downloadsAtOnce.asStateFlow()
+
+    fun setDownloadsAtOnce(count: Int) {
+        val kept = count.coerceIn(MIN_DOWNLOADS_AT_ONCE, MAX_DOWNLOADS_AT_ONCE)
+        prefs.edit().putInt(KEY_DOWNLOADS_AT_ONCE, kept).apply()
+        _downloadsAtOnce.value = kept
     }
 
     private val _display = MutableStateFlow(readDisplay())
@@ -210,10 +256,15 @@ class UserSettings @Inject constructor(
         const val KEY_GAME_LANGUAGE = "game_language"
         const val GAME_LANGUAGE_AUTO = "auto"
         const val DEFAULT_PORT_UPDATE_HOURS = 12
+        const val KEY_DOWNLOADS_AT_ONCE = "downloads_at_once"
+        const val DEFAULT_DOWNLOADS_AT_ONCE = 2
+        const val MIN_DOWNLOADS_AT_ONCE = 1
+        const val MAX_DOWNLOADS_AT_ONCE = 10
         const val KEY_RETURN = "return_to_gameport"
         const val KEY_RETURN_MODE = "return_mode"
         const val KEY_COUNT_PLAYTIME = "count_playtime_on_steam"
         const val KEY_WITHOUT_STEAM = "use_without_steam"
+        const val KEY_FREE_MEMORY = "free_memory_before_launch"
         const val KEY_SEND_ACHIEVEMENTS = "send_achievements_to_steam"
         const val KEY_WHATS_NEW_SEEN = "whats_new_seen"
         const val KEY_BACKDROP = "library_backdrop"
@@ -235,5 +286,8 @@ class UserSettings @Inject constructor(
         const val KEY_PORTS = "home_ports"
         const val KEY_HIDE_UNINSTALLED = "hide_uninstalled"
         const val KEY_SORT = "library_sort"
+        const val KEY_TOUR_DECIDED = "tour_decided"
+        const val KEY_EXPANSION_NOTICE_SEEN = "expansion_notice_seen"
+        const val KEY_HOME_TOUR_SEEN = "home_tour_seen"
     }
 }

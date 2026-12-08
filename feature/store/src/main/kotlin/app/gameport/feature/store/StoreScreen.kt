@@ -1,5 +1,7 @@
 package app.gameport.feature.store
 
+import app.gameport.core.designsystem.TourIds
+import app.gameport.core.designsystem.tourTarget
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.layout.wrapContentHeight
@@ -54,6 +56,8 @@ import androidx.compose.foundation.background
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import app.gameport.core.designsystem.AlertNote
 import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.Devices
 import androidx.compose.material.icons.filled.FilterList
@@ -104,6 +108,7 @@ import app.gameport.core.designsystem.PricePill
 import app.gameport.core.designsystem.SidePanel
 import app.gameport.core.designsystem.glass
 import app.gameport.core.model.AndroidApp
+import app.gameport.core.model.ArtSlot
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -143,6 +148,7 @@ fun StoreScreen(onBack: () -> Unit, onGameClick: (Int) -> Unit, onStoreGame: (In
                         content?.let { c ->
                             countText(c).let { count -> if (c.vrDevice && count.isNotEmpty()) tabNames[tab] + " \u00b7 " + count else count }
                         }.orEmpty(),
+                        tour = app.gameport.core.model.TourKind.STORE,
                     ) {
                         Icon(Icons.Filled.Storefront, contentDescription = null, tint = KindBlue, modifier = Modifier.size(52.dp))
                     }
@@ -151,7 +157,7 @@ fun StoreScreen(onBack: () -> Unit, onGameClick: (Int) -> Unit, onStoreGame: (In
                             labels = tabNames,
                             selectedIndex = tab,
                             onSelect = { viewModel.onGroupChosen(setOf(StoreFilter.VR, StoreFilter.FLAT), listOf(null, StoreFilter.VR, StoreFilter.FLAT)[it]) },
-                            modifier = Modifier.align(Alignment.CenterEnd).width(240.dp),
+                            modifier = Modifier.align(Alignment.CenterEnd).padding(end = 72.dp).width(240.dp).tourTarget(TourIds.STORE_TABS),
                             height = 40.dp,
                         )
                     }
@@ -165,10 +171,10 @@ fun StoreScreen(onBack: () -> Unit, onGameClick: (Int) -> Unit, onStoreGame: (In
                                 value = current.query,
                                 onValueChange = viewModel::onQueryChanged,
                                 placeholder = stringResource(R.string.store_search_hint),
-                                modifier = Modifier.weight(1f),
+                                modifier = Modifier.weight(1f).tourTarget(TourIds.STORE_SEARCH),
                             )
                             // The number of things narrowing the list sits on the button, as on the home, so a filter left on is never a mystery.
-                            Box {
+                            Box(Modifier.tourTarget(TourIds.STORE_FILTERS)) {
                                 GlassIconButton(onClick = { panelOpen = true }, modifier = Modifier.size(48.dp)) {
                                     Icon(Icons.Filled.FilterList, contentDescription = stringResource(R.string.store_filters))
                                 }
@@ -186,13 +192,51 @@ fun StoreScreen(onBack: () -> Unit, onGameClick: (Int) -> Unit, onStoreGame: (In
                                     )
                                 }
                             }
-                            SortButton(current.sort, viewModel::onSortChosen)
-                            ViewModeButtons(current.viewMode, current.listColumns, viewModel::onViewModeChosen, viewModel::onListColumnsToggled)
+                            Box(Modifier.tourTarget(TourIds.STORE_SORT)) { SortButton(current.sort, viewModel::onSortChosen) }
+                            Box(Modifier.tourTarget(TourIds.STORE_VIEW)) {
+                                ViewModeButtons(current.viewMode, current.listColumns, viewModel::onViewModeChosen, viewModel::onListColumnsToggled)
+                            }
+                            // The tour of the page acts out the ways to see the games, one at each step, and puts back the one the player had.
+                            val shown = current.viewMode to current.listColumns
+                            val kept = remember { arrayOfNulls<Pair<StoreViewMode, Int>>(1) }
+                            val putBack = {
+                                kept[0]?.let { (mode, columns) ->
+                                    viewModel.onViewModeChosen(mode)
+                                    viewModel.onListColumnsChosen(columns)
+                                }
+                                kept[0] = null
+                            }
+                            app.gameport.core.designsystem.TourDemo(TourIds.DEMO_STORE_LIST, putBack) {
+                                if (kept[0] == null) kept[0] = shown
+                                tap(TourIds.STORE_VIEW_LIST)
+                                viewModel.onViewModeChosen(StoreViewMode.LIST)
+                            }
+                            app.gameport.core.designsystem.TourDemo(TourIds.DEMO_STORE_COLUMNS, putBack) {
+                                tap(TourIds.STORE_VIEW_LIST)
+                                viewModel.onListColumnsToggled()
+                            }
+                            app.gameport.core.designsystem.TourDemo(TourIds.DEMO_STORE_COLUMNS_AGAIN, putBack) {
+                                tap(TourIds.STORE_VIEW_LIST)
+                                viewModel.onListColumnsToggled()
+                            }
+                            app.gameport.core.designsystem.TourDemo(TourIds.DEMO_STORE_COVERS, putBack) {
+                                tap(TourIds.STORE_VIEW_COVERS)
+                                viewModel.onViewModeChosen(StoreViewMode.COVERS)
+                            }
                         }
                         StateFilters(current, viewModel)
+                        val compatOn = current.filters.quick.any { it in COMPAT_FILTERS && it != StoreFilter.UNREPORTED }
                         if (current.apps.isEmpty()) {
-                            Text(stringResource(R.string.store_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (compatOn) {
+                                CompatEmpty(current.withoutReports, wanted = StoreFilter.COMPATIBLE in current.filters.quick, onRemove = viewModel::onCompatFilterRemoved)
+                            } else {
+                                Text(stringResource(R.string.store_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
                         } else {
+                            // The compatibility filter lists only the games the players reported on: the others are not hidden for being incompatible, and the list says so.
+                            if (compatOn && current.withoutReports > 0) {
+                                CompatNotice(null, pluralStringResource(R.plurals.store_compat_hidden, current.withoutReports, current.withoutReports), Modifier.padding(bottom = 12.dp))
+                            }
                             val covers = current.viewMode == StoreViewMode.COVERS
                             // Whatever narrows or orders the list, quick filter, panel, sort or search, sends it back to its top. The first composition, and the return from a
                             // game page, keep the place the list was at.
@@ -204,6 +248,7 @@ fun StoreScreen(onBack: () -> Unit, onGameClick: (Int) -> Unit, onStoreGame: (In
                             }
                             // The bottom margin matches the top one.
                             LazyVerticalGrid(
+                                modifier = Modifier.tourTarget(TourIds.STORE_LIST),
                                 state = gridState,
                                 columns = if (covers) GridCells.Adaptive(minSize = current.coverWidth.dp) else GridCells.Fixed(current.listColumns),
                                 contentPadding = PaddingValues(bottom = 24.dp),
@@ -231,7 +276,7 @@ fun StoreScreen(onBack: () -> Unit, onGameClick: (Int) -> Unit, onStoreGame: (In
                                     val owned = app.appid in current.ownedIds
                                     val isNew = app.appid in current.newIds
                                     val onPointed = { on: Boolean -> if (on) pointed = app else if (pointed?.appid == app.appid) pointed = null }
-                                    val open = { if (owned) onGameClick(app.appid) else onStoreGame(app.appid) }
+                                    val open = { if (app.appid in current.libraryIds) onGameClick(app.appid) else onStoreGame(app.appid) }
                                     val level = current.levels[app.appid]
                                     val sortValue = sortValueOf(app, current.sort)
                                     Pointable(onPointed) { pointedNow ->
@@ -285,13 +330,43 @@ private fun sortValueOf(app: AndroidApp, sort: StoreSort): String? = when (sort)
 }
 
 /** Three three-way switches on one low row: what can be installed, what the account has, and what works on this device. "All" is each one's first position, and it lists the games nobody rated too. */
+/** A notice about the compatibility filter, as an alert: a card of glass with an orange outline and a mark, the title (when there is one) over the words. */
+@Composable
+private fun CompatNotice(title: String?, text: String, modifier: Modifier = Modifier) = AlertNote(title, text, modifier)
+
+/**
+ * What an empty list says when a compatibility filter is on. The filter keeps only the games that players reported on for this device, so an empty list does not mean that
+ * nothing is compatible: when games were left out for want of a report, the text says so, with how many, and the filter can be removed from there.
+ */
+@Composable
+private fun CompatEmpty(withoutReports: Int, wanted: Boolean, onRemove: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 24.dp)) {
+        if (withoutReports > 0) {
+            CompatNotice(
+                stringResource(R.string.store_compat_empty_title),
+                stringResource(R.string.store_compat_empty_text) + "\n" + pluralStringResource(R.plurals.store_compat_hidden, withoutReports, withoutReports),
+            )
+        } else {
+            CompatNotice(null, stringResource(if (wanted) R.string.store_compat_none_works else R.string.store_compat_none_fails))
+        }
+        GlassButton(onClick = onRemove, contentPadding = PaddingValues(horizontal = 16.dp)) {
+            Icon(Icons.Filled.Close, contentDescription = null, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.store_compat_remove))
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun StateFilters(state: StoreUiState.Content, viewModel: StoreViewModel) {
     val quick = state.filters.quick
     val availability = setOf(StoreFilter.INSTALLABLE, StoreFilter.FUTURE)
     val library = setOf(StoreFilter.OWNED, StoreFilter.NOT_OWNED)
-    val compat = setOf(StoreFilter.COMPATIBLE, StoreFilter.INCOMPATIBLE)
-    Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+    val compat = COMPAT_FILTERS
+    // The three switches have the width their labels need. When the window is too narrow for all of them on one line, the last goes to the next line, instead of being squeezed until
+    // its labels are cut and run together.
+    FlowRow(Modifier.fillMaxWidth().padding(bottom = 12.dp).tourTarget(TourIds.STORE_STATE), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         PillTabs(
             labels = listOf(stringResource(R.string.store_all), stringResource(R.string.store_avail_installable), stringResource(R.string.store_avail_future)),
             selectedIndex = when {
@@ -317,16 +392,19 @@ private fun StateFilters(state: StoreUiState.Content, viewModel: StoreViewModel)
             textStyle = MaterialTheme.typography.labelMedium,
         )
         PillTabs(
-            labels = listOf(stringResource(R.string.store_compat_all), stringResource(R.string.store_compat_yes), stringResource(R.string.store_compat_no)),
+            labels = listOf(stringResource(R.string.store_compat_all), stringResource(R.string.store_compat_yes), stringResource(R.string.store_compat_no), stringResource(R.string.store_compat_unreported, state.withoutReports)),
             selectedIndex = when {
                 StoreFilter.COMPATIBLE in quick -> 1
                 StoreFilter.INCOMPATIBLE in quick -> 2
+                StoreFilter.UNREPORTED in quick -> 3
                 else -> 0
             },
-            onSelect = { viewModel.onGroupChosen(compat, listOf(null, StoreFilter.COMPATIBLE, StoreFilter.INCOMPATIBLE)[it]) },
-            modifier = Modifier.width(330.dp),
+            onSelect = { viewModel.onGroupChosen(compat, listOf(null, StoreFilter.COMPATIBLE, StoreFilter.INCOMPATIBLE, StoreFilter.UNREPORTED)[it]) },
+            modifier = Modifier.width(440.dp),
             height = 34.dp,
             textStyle = MaterialTheme.typography.labelMedium,
+            // The four labels are of very different lengths ("Tous", "Pas encore testé (N)"): each tab takes what its label needs.
+            fitLabels = true,
         )
     }
 }
@@ -350,8 +428,7 @@ private fun ArtBackdrop(app: AndroidApp?, strength: Int) {
     Crossfade(targetState = app, label = "store-backdrop", modifier = Modifier.fillMaxSize()) { shown ->
         if (shown != null) {
             GameImage(
-                url = shown.banner ?: shown.header ?: shown.cover ?: "",
-                fallbackUrl = shown.header,
+                art = shown.art(ArtSlot.BANNER, ArtSlot.HEADER, ArtSlot.COVER),
                 contentDescription = null,
                 modifier = Modifier.fillMaxSize().blur(blur),
             )
@@ -418,7 +495,7 @@ private fun ViewModeButtons(mode: StoreViewMode, columns: Int, onChosen: (StoreV
             Triple(StoreViewMode.COVERS, Icons.Filled.GridView, R.string.store_view_covers),
         ).forEach { (value, icon, label) ->
             // The list button says how many games a row holds; pressed again while the list is shown, it goes to the other number.
-            Box {
+            Box(Modifier.tourTarget(if (value == StoreViewMode.LIST) TourIds.STORE_VIEW_LIST else TourIds.STORE_VIEW_COVERS)) {
                 GlassIconButton(onClick = { if (value == StoreViewMode.LIST && mode == StoreViewMode.LIST) onColumns() else onChosen(value) }, modifier = Modifier.size(48.dp)) {
                     Icon(icon, contentDescription = stringResource(label), tint = if (value == mode) KindBlue else LocalContentColor.current)
                 }
@@ -446,9 +523,7 @@ private fun Cover(app: AndroidApp, owned: Boolean, isNew: Boolean, level: Compat
     val shape = RoundedCornerShape(14.dp)
     Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).glass(shape).clip(shape).clickable(onClick = onClick)) {
         GameImage(
-            url = app.cover ?: app.header ?: app.banner ?: "",
-            fallbackUrl = app.header,
-            moreFallbacks = listOfNotNull(app.capsule),
+            art = app.art(ArtSlot.COVER, ArtSlot.HEADER, ArtSlot.BANNER, ArtSlot.CAPSULE),
             contentDescription = null,
             modifier = Modifier.fillMaxSize(),
         )
@@ -493,9 +568,7 @@ private fun GameRow(app: AndroidApp, owned: Boolean, isNew: Boolean, level: Comp
     val picture: @Composable (Modifier) -> Unit = { modifier ->
         Box(modifier) {
             GameImage(
-                url = app.header ?: app.capsule ?: app.cover ?: "",
-                fallbackUrl = app.capsule,
-                moreFallbacks = listOfNotNull(app.cover),
+                art = app.art(ArtSlot.HEADER, ArtSlot.CAPSULE, ArtSlot.COVER),
                 contentDescription = null,
                 modifier = Modifier.fillMaxSize(),
             )
@@ -559,9 +632,7 @@ private fun PromoRail(apps: List<AndroidApp>, prices: Map<Int, StorePrice>, leve
                         Column(Modifier.width(PROMO_WIDTH).frosted(shape).clickable { onOpen(app.appid) }) {
                             Box(Modifier.fillMaxWidth().aspectRatio(460f / 215f)) {
                                 GameImage(
-                                    url = app.header ?: app.capsule ?: app.cover ?: "",
-                                    fallbackUrl = app.capsule,
-                                    moreFallbacks = listOfNotNull(app.cover),
+                                    art = app.art(ArtSlot.HEADER, ArtSlot.CAPSULE, ArtSlot.COVER),
                                     contentDescription = null,
                                     modifier = Modifier.fillMaxSize(),
                                 )
@@ -644,7 +715,7 @@ private fun FilterPanel(open: Boolean, state: StoreUiState.Content, viewModel: S
                 textStyle = MaterialTheme.typography.labelMedium,
             )
         }
-        PanelGroup(stringResource(R.string.store_group_adult)) {
+        if (state.adultFilter) PanelGroup(stringResource(R.string.store_group_adult)) {
             val adult = setOf(StoreFilter.ADULT, StoreFilter.NOT_ADULT)
             PillTabs(
                 labels = listOf(stringResource(R.string.store_all), stringResource(R.string.store_adult_only), stringResource(R.string.store_adult_hidden)),

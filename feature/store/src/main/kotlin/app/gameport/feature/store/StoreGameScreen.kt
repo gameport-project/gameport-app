@@ -1,5 +1,7 @@
 package app.gameport.feature.store
 
+import app.gameport.core.designsystem.TourIds
+import app.gameport.core.designsystem.tourTarget
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -13,6 +15,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.FlowRowScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.shape.CircleShape
@@ -31,6 +34,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.BookmarkAdd
+import androidx.compose.material.icons.filled.BookmarkRemove
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.LibraryAdd
@@ -70,12 +75,15 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.gameport.core.designsystem.GameImage
+import app.gameport.core.designsystem.MediaGallery
 import app.gameport.core.designsystem.GlassButton
+import app.gameport.core.designsystem.GlassIconButton
 import app.gameport.core.designsystem.GlassChip
 import app.gameport.core.designsystem.KindBlue
 import app.gameport.core.designsystem.PageHeader
 import app.gameport.core.designsystem.glass
 import app.gameport.core.model.AndroidApp
+import app.gameport.core.model.ArtSlot
 import app.gameport.feature.compat.VerdictChip
 import app.gameport.core.model.PriceStory
 import app.gameport.core.model.PriceVerdict
@@ -102,22 +110,59 @@ private val COVER_OVER_PICTURE: Dp get() = COVER_WIDTH * 1.5f - (BUTTON_BLOCK_HE
  * game: nothing here installs, plays or patches.
  */
 @Composable
-fun StoreGameScreen(onBack: () -> Unit, onGameClick: (Int) -> Unit, viewModel: StoreGameViewModel = hiltViewModel()) {
+fun StoreGameScreen(onBack: () -> Unit, onGameClick: (Int) -> Unit, onOpenSteam: (url: String, title: String) -> Unit, viewModel: StoreGameViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val media by viewModel.media.collectAsStateWithLifecycle()
+    val dlc by viewModel.dlc.collectAsStateWithLifecycle()
+    val dlcAdds by viewModel.dlcAdds.collectAsStateWithLifecycle()
+    val wish by viewModel.wish.collectAsStateWithLifecycle()
+    StoreGameContent(state, onBack, onGameClick, viewModel::onAddToLibrary, media, dlc, dlcAdds, viewModel::onAddDlc, onOpenSteam, wish, viewModel::onToggleWishlist)
+}
+
+/** The page of a game on Steam's shop, which the buttons of this page open inside GamePort. */
+internal fun steamStoreUrl(appId: Int) = "https://store.steampowered.com/app/$appId"
+
+/** The page from what it shows: the screen feeds it from the catalog, the tour of the page feeds it a made-up game. */
+@Composable
+internal fun StoreGameContent(
+    state: StoreGameUiState,
+    onBack: () -> Unit,
+    onGameClick: (Int) -> Unit,
+    onAddToLibrary: () -> Unit,
+    media: app.gameport.core.model.AppMedia? = null,
+    dlc: StoreGameViewModel.DlcState = StoreGameViewModel.DlcState(),
+    dlcAdds: Map<Int, StoreGameViewModel.DlcAdd> = emptyMap(),
+    onAddDlc: (Int) -> Unit = {},
+    onOpenSteam: (url: String, title: String) -> Unit = { _, _ -> },
+    wish: StoreGameViewModel.Wish = StoreGameViewModel.Wish(),
+    onWish: () -> Unit = {},
+) {
     val context = LocalContext.current
     Scaffold { padding ->
         Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 32.dp)) {
             val content = state as? StoreGameUiState.Content
-            PageHeader(onBack, content?.app?.name ?: stringResource(R.string.store_title), content?.app?.let { (it.developer + it.publisher).distinct().joinToString(" · ") }.orEmpty(), trailing = content?.app?.let { app -> { Rating(app) } }) {
+            PageHeader(onBack, content?.app?.name ?: stringResource(R.string.store_title), content?.app?.let { (it.developer + it.publisher).distinct().joinToString(" · ") }.orEmpty(), trailing = content?.app?.let { app -> { Rating(app) } }, tour = app.gameport.core.model.TourKind.STORE_GAME,
+                // A game of the library: its page there, at the top, next to the help.
+                action = content?.takeIf { it.inLibrary && it.app != null }?.let { owned -> {
+                    // Filled white, like the Play button of a game: it is the way to the page of the game in the library, and must be seen.
+                    androidx.compose.material3.Button(
+                        onClick = { onGameClick(owned.appId) }, modifier = Modifier.height(ROW_HEIGHT), contentPadding = BUTTON_PADDING,
+                        colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color(0xFF1B1F2A)),
+                    ) {
+                        Icon(Icons.Filled.VideogameAsset, contentDescription = null, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.storegame_open_library))
+                    }
+                } }) {
                 Icon(Icons.Filled.Storefront, contentDescription = null, tint = KindBlue, modifier = Modifier.size(52.dp))
             }
             when {
                 content == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                 content.app == null -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(stringResource(R.string.storegame_not_listed), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    SteamButton(null) { openOnSteam(context, content.appId) }
+                    SteamButton(null) { onOpenSteam(steamStoreUrl(content.appId), content.app?.name ?: "Steam") }
                 }
-                else -> Details(content, content.app, onGameClick, viewModel::onAddToLibrary, context)
+                else -> Details(content, content.app, onGameClick, onAddToLibrary, context, media, dlc, dlcAdds, onAddDlc, onOpenSteam, wish, onWish)
             }
         }
     }
@@ -132,14 +177,27 @@ private fun Modifier.pullUp(amount: Dp): Modifier = layout { measurable, constra
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Details(content: StoreGameUiState.Content, app: AndroidApp, onGameClick: (Int) -> Unit, onAdd: () -> Unit, context: Context) {
+private fun Details(
+    content: StoreGameUiState.Content,
+    app: AndroidApp,
+    onGameClick: (Int) -> Unit,
+    onAdd: () -> Unit,
+    context: Context,
+    media: app.gameport.core.model.AppMedia?,
+    dlc: StoreGameViewModel.DlcState,
+    dlcAdds: Map<Int, StoreGameViewModel.DlcAdd>,
+    onAddDlc: (Int) -> Unit,
+    onOpenSteam: (url: String, title: String) -> Unit,
+    wish: StoreGameViewModel.Wish,
+    onWish: () -> Unit,
+) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Column(Modifier.fillMaxWidth().widthIn(max = CONTENT_WIDTH)) {
             Box {
                 Hero(app)
                 // The labels lie over the picture, at the right of the cover.
                 FlowRow(
-                    Modifier.align(Alignment.BottomEnd).padding(start = COVER_WIDTH + 34.dp, end = 12.dp, bottom = 10.dp),
+                    Modifier.align(Alignment.BottomEnd).padding(start = COVER_WIDTH + 34.dp, end = 12.dp, bottom = 10.dp).tourTarget(TourIds.STOREGAME_LABELS),
                     horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                     itemVerticalAlignment = Alignment.CenterVertically,
@@ -151,15 +209,13 @@ private fun Details(content: StoreGameUiState.Content, app: AndroidApp, onGameCl
             Row(Modifier.fillMaxWidth().pullUp(COVER_OVER_PICTURE).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                 val cover = RoundedCornerShape(14.dp)
                 GameImage(
-                    url = app.cover ?: app.header ?: app.banner ?: "",
-                    fallbackUrl = app.header,
-                    moreFallbacks = listOfNotNull(app.capsule),
+                    art = app.art(ArtSlot.COVER, ArtSlot.HEADER, ArtSlot.BANNER, ArtSlot.CAPSULE),
                     contentDescription = null,
                     modifier = Modifier.width(COVER_WIDTH).aspectRatio(2f / 3f).glass(cover).clip(cover),
                 )
                 Column(Modifier.weight(1f).height(COVER_WIDTH * 1.5f), verticalArrangement = Arrangement.Bottom) {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-                        Buttons(content, app, onGameClick, onAdd, context)
+                    FlowRow(Modifier.tourTarget(TourIds.STOREGAME_BUTTONS), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+                        Buttons(content, app, onAdd, onOpenSteam, wish, onWish)
                     }
                 }
             }
@@ -182,7 +238,15 @@ private fun Details(content: StoreGameUiState.Content, app: AndroidApp, onGameCl
                 }
             }
         }
-        Section(stringResource(R.string.storegame_details)) {
+        if (media != null && !media.isEmpty) {
+            Section(stringResource(R.string.storemedia_title)) { MediaGallery(app.appid, media) }
+        }
+        // The extra content of the game, as Steam's shop lists it; it comes in the background, so the page is there before it.
+        // While it is asked for, pale blocks hold its place; when the game has none, the section is not there at all.
+        if (dlc.loading || dlc.items.isNotEmpty()) {
+            Section(stringResource(R.string.storegame_dlc_title)) { if (dlc.loading) DlcSkeleton() else DlcList(dlc.items, dlc.owned, dlcAdds, onAddDlc, onOpenSteam) }
+        }
+        Box(Modifier.tourTarget(TourIds.STOREGAME_DETAILS)) { Section(stringResource(R.string.storegame_details)) {
             // Two halves side by side where there is room: the facts, and the languages as a table. One under the other on a narrow screen.
             BoxWithConstraints(Modifier.fillMaxWidth()) {
                 if (maxWidth >= 640.dp) {
@@ -197,26 +261,134 @@ private fun Details(content: StoreGameUiState.Content, app: AndroidApp, onGameCl
                     }
                 }
             }
-        }
+        } }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Buttons(content: StoreGameUiState.Content, app: AndroidApp, onGameClick: (Int) -> Unit, onAdd: () -> Unit, context: Context) {
+private fun FlowRowScope.Buttons(content: StoreGameUiState.Content, app: AndroidApp, onAdd: () -> Unit, onOpenSteam: (url: String, title: String) -> Unit, wish: StoreGameViewModel.Wish, onWish: () -> Unit) {
     // The button with its note under it, then the figures of the history, each as high as the button and centred on it.
     Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.Top) {
         Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            SteamButton(content.price) { openOnSteam(context, app.appid) }
+            // The page of the game on Steam opens inside GamePort, with the account signed in. (The way to the game's page in the library is at the top of the page.)
+            SteamButton(content.price) { onOpenSteam(steamStoreUrl(app.appid), app.name) }
             PriceNote(content.price, content.story?.verdict(content.price))
         }
         if (content.storyLoading) StatsSkeleton() else content.story?.let { PriceStats(it) }
     }
-    if (content.owned) {
-        GlassButton(onClick = { onGameClick(app.appid) }, modifier = Modifier.height(ROW_HEIGHT), contentPadding = BUTTON_PADDING) { Text(stringResource(R.string.storegame_open_library)) }
-    } else if (content.price == StorePrice.Free) {
+    if (!content.owned && content.price == StorePrice.Free) {
         AddToLibrary(content, app, onAdd)
     }
+    // A game the account does not have can be put on its wishlist, and taken off it again; one it has needs no wish. The button sits at the right of the line.
+    if (!content.owned) WishlistButton(wish, onWish, Modifier.weight(1f))
 }
+
+/**
+ * Puts the game on the wishlist of the signed-in account, or takes it off when it is on it, in one tap and without leaving the page. What Steam said when it did not take
+ * the change is under the button, in orange.
+ */
+@Composable
+private fun WishlistButton(wish: StoreGameViewModel.Wish, onWish: () -> Unit, modifier: Modifier = Modifier) {
+    Box(modifier, contentAlignment = Alignment.CenterEnd) {
+        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            GlassButton(onClick = onWish, enabled = !wish.running && !wish.checking, modifier = Modifier.height(ROW_HEIGHT), contentPadding = BUTTON_PADDING) {
+                if (wish.running || wish.checking) {
+                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                } else {
+                    Icon(if (wish.wished) Icons.Filled.BookmarkRemove else Icons.Filled.BookmarkAdd, contentDescription = null, modifier = Modifier.size(20.dp))
+                }
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(if (wish.checking) R.string.storegame_wish_checking else if (wish.running) (if (wish.wished) R.string.storegame_removing else R.string.storegame_adding) else if (wish.wished) R.string.storegame_unwish else R.string.storegame_wish))
+            }
+            val note = when (wish.outcome) {
+                app.gameport.core.steam.WishlistOutcome.NotConnected -> R.string.storegame_add_not_connected
+                app.gameport.core.steam.WishlistOutcome.Failed -> if (wish.wished) R.string.storegame_unwish_failed else R.string.storegame_wish_failed
+                else -> null
+            }
+            note?.let { Text(stringResource(it), style = MaterialTheme.typography.labelMedium, color = StoreOrange) }
+        }
+    }
+}
+
+/**
+ * The extra content of the game as Steam's shop lists it, one line each: its picture when it has one, its name, what it costs or that it is free, a button to add it to the library
+ * when it is free (the account is only written to after the player confirms, as for a game), and its page on Steam, which opens inside GamePort.
+ */
+@Composable
+private fun DlcList(items: List<app.gameport.core.sync.StoreDlc>, owned: Set<Int>, adds: Map<Int, StoreGameViewModel.DlcAdd>, onAdd: (Int) -> Unit, onOpenSteam: (url: String, title: String) -> Unit) {
+    var asking by rememberSaveable { mutableStateOf<Int?>(null) }
+    items.firstOrNull { it.appId == asking }?.let { item ->
+        BackdropDialog(
+            onDismissRequest = { asking = null },
+            title = { Text(stringResource(R.string.storegame_add_title)) },
+            text = { Text(stringResource(R.string.storegame_add_text, item.name)) },
+            confirmButton = { GlassButton(onClick = { asking = null; onAdd(item.appId) }) { Text(stringResource(R.string.storegame_add_confirm)) } },
+            dismissButton = { GlassButton(onClick = { asking = null }) { Text(stringResource(R.string.storegame_add_cancel)) } },
+        )
+    }
+    Card(Modifier.fillMaxWidth()) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            items.forEach { item ->
+                val add = adds[item.appId]
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    item.image?.let { GameImage(art = app.gameport.core.model.Art(it), contentDescription = null, modifier = Modifier.width(DLC_IMAGE_WIDTH).height(DLC_IMAGE_HEIGHT).clip(RoundedCornerShape(8.dp))) }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(item.name, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        // What came of the request, said under the name: the page does not claim more than Steam said.
+                        val note = when (add?.outcome) {
+                            FreeLicenseOutcome.Added -> R.string.storegame_dlc_added
+                            FreeLicenseOutcome.NotFree -> R.string.storegame_add_not_free
+                            FreeLicenseOutcome.NotConnected -> R.string.storegame_add_not_connected
+                            FreeLicenseOutcome.Failed -> R.string.storegame_add_failed
+                            FreeLicenseOutcome.AlreadyOwned -> R.string.storegame_add_already
+                            null -> null
+                        }
+                        note?.let { Text(stringResource(it), style = MaterialTheme.typography.labelMedium, color = StoreOrange) }
+                    }
+                    // Cost nothing more: the account already has it, said in green where the button to add it would be.
+                    if (item.appId in owned || add?.outcome == FreeLicenseOutcome.Added || add?.outcome == FreeLicenseOutcome.AlreadyOwned) {
+                        Row(
+                            Modifier.height(ROW_HEIGHT).clip(RoundedCornerShape(50)).background(StoreGreen.copy(alpha = 0.22f)).border(1.dp, StoreGreen, RoundedCornerShape(50)).padding(horizontal = 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(Icons.Filled.Check, contentDescription = null, tint = StoreGreen, modifier = Modifier.size(20.dp))
+                            Text(stringResource(R.string.storegame_dlc_owned), color = Color.White, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        }
+                    }
+                    if (item.free && item.appId !in owned && add?.outcome != FreeLicenseOutcome.Added && add?.outcome != FreeLicenseOutcome.AlreadyOwned) {
+                        GlassButton(onClick = { asking = item.appId }, enabled = add?.running != true, contentPadding = BUTTON_PADDING) {
+                            if (add?.running == true) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Icon(Icons.Filled.LibraryAdd, contentDescription = null, modifier = Modifier.size(20.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text(stringResource(if (add?.running == true) R.string.storegame_adding else R.string.storegame_add))
+                        }
+                    }
+                    // Its page on Steam, in the same blue as the one of the game, with its price (or "Free"); it opens inside GamePort.
+                    SteamLabelButton(if (item.free) stringResource(R.string.storegame_free) else item.price) { onOpenSteam(steamStoreUrl(item.appId), item.name) }
+                }
+            }
+        }
+    }
+}
+
+/** Where the extra content will be, while the shop is asked: three pale lines, a picture and a name each. */
+@Composable
+private fun DlcSkeleton() {
+    Card(Modifier.fillMaxWidth()) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            repeat(3) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.width(DLC_IMAGE_WIDTH).height(DLC_IMAGE_HEIGHT).background(Color.White.copy(alpha = 0.08f), RoundedCornerShape(8.dp)))
+                    Box(Modifier.width(180.dp).height(16.dp).background(Color.White.copy(alpha = 0.08f), RoundedCornerShape(6.dp)))
+                }
+            }
+        }
+    }
+}
+
+private val DLC_IMAGE_WIDTH = 120.dp
+private val DLC_IMAGE_HEIGHT = 56.dp
 
 /**
  * The button that adds a free game or demo to the library, and what came of it. The account is only written to after the player confirms, in a window that
@@ -262,8 +434,7 @@ private fun Hero(app: AndroidApp) {
     val shape = RoundedCornerShape(18.dp)
     Box(Modifier.fillMaxWidth().height(HERO_HEIGHT).clip(shape)) {
         GameImage(
-            url = app.banner ?: app.header ?: app.cover ?: "",
-            fallbackUrl = app.header,
+            art = app.art(ArtSlot.BANNER, ArtSlot.HEADER, ArtSlot.COVER),
             contentDescription = null,
             modifier = Modifier.fillMaxSize(),
         )
@@ -461,7 +632,17 @@ private fun Fact(label: Int, value: String?) {
 @Composable
 private fun LanguageTable(app: AndroidApp) {
     val codes = (app.languages + app.audio + app.subtitles).distinct()
-    if (codes.isEmpty()) return
+    if (codes.isEmpty()) {
+        // Steam gave no languages for this game: the card says so, centred, instead of staying empty.
+        Text(
+            stringResource(R.string.storegame_languages_missing),
+            modifier = Modifier.fillMaxWidth(),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        )
+        return
+    }
     val column = 64.dp
     Row(verticalAlignment = Alignment.CenterVertically) {
         // The first column has no title: the languages say what it is.
@@ -492,7 +673,18 @@ private val BUTTON_PADDING = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
  * arrow. The words stay for the screen readers.
  */
 @Composable
-private fun SteamButton(price: StorePrice?, onClick: () -> Unit) {
+private fun SteamButton(price: StorePrice?, onClick: () -> Unit) = SteamLabelButton(
+    when (price) {
+        StorePrice.Free -> stringResource(R.string.storegame_free)
+        is StorePrice.Paid -> price.finalText()
+        null -> null
+    },
+    onClick,
+)
+
+/** The same blue capsule with the words given: the price of a game, of an extra content, or "Free". */
+@Composable
+private fun SteamLabelButton(label: String?, onClick: () -> Unit) {
     val words = stringResource(R.string.storegame_open_steam)
     Row(
         Modifier.height(ROW_HEIGHT).clip(RoundedCornerShape(50)).background(SteamBlue).clickable(onClick = onClick).padding(horizontal = 16.dp),
@@ -500,11 +692,7 @@ private fun SteamButton(price: StorePrice?, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(painterResource(DesignR.drawable.ic_steam), contentDescription = words, tint = Color.White, modifier = Modifier.size(22.dp))
-        when (price) {
-            StorePrice.Free -> Text(stringResource(R.string.storegame_free), color = Color.White, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1)
-            is StorePrice.Paid -> Text(price.finalText(), color = Color.White, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1)
-            null -> Unit
-        }
+        if (label != null) Text(label, color = Color.White, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1)
         Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, tint = Color.White.copy(alpha = 0.85f), modifier = Modifier.size(15.dp))
     }
 }
@@ -554,9 +742,3 @@ private fun platformName(code: String) = when (code) {
     else -> code
 }
 
-/** Opens the page of the game on Steam, where it is bought. Nothing happens on a device that has no browser. */
-private fun openOnSteam(context: Context, appId: Int) = openLink(context, "https://store.steampowered.com/app/$appId")
-
-private fun openLink(context: Context, url: String) {
-    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-}

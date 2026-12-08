@@ -1,0 +1,296 @@
+{
+  "version": "0.9.6",
+  "previous": "0.9.5",
+  "code": 906,
+  "patchNeeded": true,
+  "window": {
+    "items": [
+      {
+        "id": "alerts",
+        "icon": "bell",
+        "text": {
+          "en": "A bell tells when a game of the library or wishlist gets an Android version.",
+          "fr": "Une cloche signale quand un jeu de la bibliothèque ou de la liste de souhaits reçoit une version Android."
+        }
+      },
+      {
+        "id": "controllers",
+        "icon": "tune",
+        "text": {
+          "en": "Controllers better handled: more games answer the buttons from the start, and mappings that players say work are applied.",
+          "fr": "Manettes mieux gérées : plus de jeux répondent aux boutons dès le départ, et les mappings qui fonctionnent d'après les joueurs sont appliqués."
+        }
+      },
+      {
+        "id": "resolution",
+        "icon": "speed",
+        "text": {
+          "en": "Image size adjustable from 50% to 200% in every kind of game.",
+          "fr": "Taille d'image réglable de 50 % à 200 % dans tous les types de jeu."
+        }
+      },
+      {
+        "id": "store-disguise",
+        "icon": "key",
+        "text": {
+          "en": "Fewer games blocked by the device: GamePort offers to reinstall them under its own name and icon.",
+          "fr": "Moins de jeux bloqués par l'appareil : GamePort propose de les réinstaller sous son nom et son icône."
+        }
+      },
+      {
+        "id": "expansion-names",
+        "icon": "build",
+        "text": {
+          "en": "Games find their data again: GamePort repairs wrongly named files on its own.",
+          "fr": "Les jeux retrouvent leurs données : GamePort remet en état tout seul les fichiers mal nommés."
+        }
+      },
+      {
+        "id": "troubleshooting",
+        "icon": "description",
+        "text": {
+          "en": "A troubleshooting window checks a game's files and tries the usual fixes.",
+          "fr": "Une fenêtre de dépannage vérifie les fichiers d'un jeu et essaie les corrections habituelles."
+        }
+      },
+      {
+        "id": "pause",
+        "icon": "play",
+        "text": {
+          "en": "The Steam Frame's view button opens the pause without taking the X and Y buttons.",
+          "fr": "Le bouton « vue » du Steam Frame ouvre la pause sans prendre les boutons X et Y."
+        }
+      },
+      {
+        "id": "graphics-cache",
+        "icon": "speed",
+        "text": {
+          "en": "Unreal games crashing while loading: GamePort sets a spoiled graphics cache aside, and a button clears it.",
+          "fr": "Jeux Unreal qui plantent au chargement : GamePort met de côté le cache graphique abîmé, et un bouton le vide."
+        }
+      },
+      {
+        "id": "trailers",
+        "icon": "play",
+        "text": {
+          "en": "Trailers play with sound, which can be cut.",
+          "fr": "Les bandes-annonces se jouent avec le son, qu'on peut couper."
+        }
+      },
+      {
+        "id": "saves-private",
+        "icon": "cloud-sync",
+        "text": {
+          "en": "Saves of games like Red Matter 2, missed before, now go to Steam Cloud.",
+          "fr": "Les sauvegardes de jeux comme Red Matter 2, jusque-là ignorées, partent maintenant vers Steam Cloud."
+        }
+      },
+      {
+        "id": "frame-plugin",
+        "icon": "tune",
+        "text": {
+          "en": "The Steam Frame's d-pad arrows work in games like Red Matter 2, with a switch per game.",
+          "fr": "Les flèches de la croix du Steam Frame fonctionnent dans des jeux comme Red Matter 2, avec un interrupteur par jeu."
+        }
+      },
+      {
+        "id": "recentering",
+        "icon": "build",
+        "text": {
+          "en": "An option per game makes games like Puzzling Places and Red Matter 2 follow the recentering.",
+          "fr": "Une option par jeu fait suivre le recentrage à des jeux comme Puzzling Places et Red Matter 2."
+        }
+      },
+      {
+        "id": "pico-notifications",
+        "icon": "bell",
+        "text": {
+          "en": "Notifications now work on a Pico, with their icon, and achievements get a gold trophy.",
+          "fr": "Les notifications fonctionnent maintenant sur Pico, avec leur icône, et les succès ont une coupe dorée."
+        }
+      },
+      {
+        "id": "smaller",
+        "icon": "celebration",
+        "text": {
+          "en": "Steam wishlist from the store, library sorted by recent addition, closable cards.",
+          "fr": "Liste de souhaits Steam depuis la boutique, bibliothèque triée par ajout récent, cartes qui se ferment."
+        }
+      }
+    ]
+  },
+  "notes": [
+    {
+      "id": "section-0",
+      "title": {
+        "en": "New features",
+        "fr": "Nouvelles fonctionnalités"
+      },
+      "items": [
+        {
+          "id": "item-0-0",
+          "text": {
+            "en": "**Controllers.** GamePort recognises better what a game asks for, even when it does not name its controls as expected, and follows what each control does during the game. The controllers of a Pico are recognised whatever their model.",
+            "fr": "**Manettes.** GamePort reconnaît mieux ce que demande un jeu, même quand il ne nomme pas ses commandes comme prévu, et suit ce que chaque commande fait pendant la partie. Les manettes d'un Pico sont reconnues quel que soit leur modèle."
+          }
+        },
+        {
+          "id": "item-0-1",
+          "text": {
+            "en": "**Controller page.** Real controllers with arrows, ready-made presets and saved mappings, and a folded list of the keys the game uses. Games were made for the Steam Frame: some name only its controllers, others more, and the page says so. A Community group applies the mappings players say work, and a Vote button gives the answer for the current one.",
+            "fr": "**Page des manettes.** De vraies manettes avec des flèches, des préréglages et des mappings gardés, et une liste repliée des touches utilisées par le jeu. Les jeux sont prévus pour le Steam Frame : certains ne nomment que ses manettes, d'autres plus, et la page le dit. Un groupe Communauté applique les mappings dont des joueurs disent qu'ils fonctionnent, et un bouton Voter donne la réponse pour l'actuel."
+          }
+        },
+        {
+          "id": "item-0-2",
+          "text": {
+            "en": "**Reinstall under GamePort's name.** When a Pico, or a Quest with the latest system, blocks a game, GamePort offers to install it again with its own name and icon. The card of the game says why this install is offered.",
+            "fr": "**Réinstallation sous le nom de GamePort.** Quand un Pico, ou un Quest avec le dernier système, bloque un jeu, GamePort propose de le réinstaller avec son nom et son icône. La carte du jeu explique pourquoi cette réinstallation est proposée."
+          }
+        },
+        {
+          "id": "item-0-3",
+          "text": {
+            "en": "**Troubleshooting.** From the menu of a game or from the notice of a game that closed, a window checks its files and tries the usual fixes.",
+            "fr": "**Dépannage.** Depuis le menu d'un jeu ou depuis l'avis d'un jeu fermé, une fenêtre vérifie ses fichiers et essaie les corrections habituelles."
+          }
+        },
+        {
+          "id": "item-0-4",
+          "text": {
+            "en": "**Graphics cache.** GamePort sets it aside after a crash or an update of the game, and a button of the Performance page clears it. The next start is longer, once.",
+            "fr": "**Cache graphique.** GamePort le met de côté après un plantage ou une mise à jour du jeu, et un bouton de la page Performance le vide. Le démarrage suivant est plus long, une seule fois."
+          }
+        },
+        {
+          "id": "item-0-5",
+          "text": {
+            "en": "**Wishlist.** A game is added to the Steam wishlist, or taken off, from its page in the store.",
+            "fr": "**Liste de souhaits Steam.** Un jeu s'ajoute ou se retire depuis sa page dans la boutique."
+          }
+        },
+        {
+          "id": "item-0-6",
+          "text": {
+            "en": "**Library.** Games are sorted by recent addition, and the synchronisation message gives the number of games.",
+            "fr": "**Bibliothèque.** Les jeux sont triés par ajout récent, et le message de synchronisation donne le nombre de jeux."
+          }
+        },
+        {
+          "id": "item-0-7",
+          "text": {
+            "en": "**Alerts.** A bell next to Discord, and optionally a card, tells when a game of the library or of the wishlist gets an Android version. The notification permission is asked once, and the settings keep the bell alone, the bell with a card, or nothing.",
+            "fr": "**Alertes.** Une cloche à côté de Discord, et en option une carte, indique quand un jeu de la bibliothèque ou de la liste de souhaits reçoit une version Android. L'autorisation des notifications est demandée une fois, et les réglages gardent la cloche seule, la cloche avec une carte, ou rien."
+          }
+        },
+        {
+          "id": "item-0-8",
+          "text": {
+            "en": "**Image size.** From 50% to 200% on the Performance page, in every kind of game, with the real size shown. Default sends nothing and leaves the game as it is.",
+            "fr": "**Taille d'image.** De 50 % à 200 % sur la page Performance, dans tous les types de jeu, avec la taille réelle affichée. Défaut n'envoie rien et laisse le jeu tel quel."
+          }
+        },
+        {
+          "id": "item-0-9",
+          "text": {
+            "en": "**New pages window.** After the news, a window with pictures shows the Performance and controller pages. Settings > Help shows it again.",
+            "fr": "**Fenêtre des nouvelles pages.** Après les nouveautés, une fenêtre avec des images montre les pages Performance et manettes. Réglages > Aide la remontre."
+          }
+        },
+        {
+          "id": "item-0-10",
+          "text": {
+            "en": "**Cards of the game page.** Each notice closes with a round cross, and the advice to turn off performance choices only appears after a real crash.",
+            "fr": "**Cartes de la page d'un jeu.** Chaque avis se ferme avec une croix ronde, et le conseil de désactiver les choix de performance n'apparaît qu'après un vrai plantage."
+          }
+        },
+        {
+          "id": "item-0-11",
+          "text": {
+            "en": "**Steam Frame d-pad.** The arrows of the Steam Frame's d-pad work in games made with Valve's Unreal plugin, like Red Matter 2. A switch on the controller page turns it off for a game.",
+            "fr": "**Croix du Steam Frame.** Les flèches de la croix du Steam Frame fonctionnent dans les jeux faits avec le plugin Unreal de Valve, comme Red Matter 2. Un interrupteur de la page des manettes la coupe pour un jeu."
+          }
+        },
+        {
+          "id": "item-0-14",
+          "text": {
+            "en": "**Notifications.** They now work on a Pico, which showed none before: an alert shows its icon, and an achievement its picture and a gold trophy.",
+            "fr": "**Notifications.** Elles fonctionnent maintenant sur Pico, qui n'en montrait aucune : une alerte montre son icône, et un succès son image et une coupe dorée."
+          }
+        }
+      ]
+    },
+    {
+      "id": "section-1",
+      "title": {
+        "en": "Fixes",
+        "fr": "Corrections"
+      },
+      "items": [
+        {
+          "id": "item-1-0",
+          "text": {
+            "en": "The data files of games are named the way each game expects them, and games left in a bad state are put right on their own.",
+            "fr": "Les fichiers de données des jeux sont nommés comme chaque jeu les attend, et les jeux laissés dans un mauvais état sont remis en état tout seuls."
+          }
+        },
+        {
+          "id": "item-1-1",
+          "text": {
+            "en": "A patch cut short no longer leaves a game installed without its data.",
+            "fr": "Un patch interrompu ne laisse plus un jeu installé sans ses données."
+          }
+        },
+        {
+          "id": "item-1-2",
+          "text": {
+            "en": "The Pico store marks are taken off every VR game on a Pico.",
+            "fr": "Les marques du magasin de Pico sont retirées de tous les jeux VR sur Pico."
+          }
+        },
+        {
+          "id": "item-1-3",
+          "text": {
+            "en": "The extra content the account owns is told to the game even when it has no Android files.",
+            "fr": "Les contenus supplémentaires que le compte possède sont signalés au jeu même sans fichiers Android."
+          }
+        },
+        {
+          "id": "item-1-4",
+          "text": {
+            "en": "Choosing the reinstall under GamePort's name by hand now works like the automatic one.",
+            "fr": "Choisir à la main la réinstallation sous le nom de GamePort fonctionne maintenant comme l'automatique."
+          }
+        },
+        {
+          "id": "item-1-5",
+          "text": {
+            "en": "The compatibility page speaks of this device.",
+            "fr": "La page de compatibilité parle de cet appareil."
+          }
+        },
+        {
+          "id": "item-1-6",
+          "text": {
+            "en": "The trailers of a store page or a game page play with their sound, which can be cut and turned on again, and the next trailer starts when the arrow is used.",
+            "fr": "Les bandes-annonces d'une fiche du magasin ou d'un jeu se jouent avec leur son, qu'on peut couper et remettre, et la suivante démarre quand on utilise la flèche."
+          }
+        },
+        {
+          "id": "item-1-7",
+          "text": {
+            "en": "The saves of a game that writes them where Steam does not look are found and sent. Before, nothing was seen, so nothing was synchronised.",
+            "fr": "Les sauvegardes d'un jeu qui les écrit là où Steam ne regarde pas sont retrouvées et envoyées. Avant, rien n'était vu, donc rien n'était synchronisé."
+          }
+        },
+        {
+          "id": "item-1-10",
+          "text": {
+            "en": "The compatibility page no longer repeats the choice of the controllers, which stays on the controller page, where each button is shown.",
+            "fr": "La page de compatibilité ne répète plus le choix des manettes, qui reste sur la page des manettes, où chaque bouton est montré."
+          }
+        }
+      ]
+    }
+  ]
+}

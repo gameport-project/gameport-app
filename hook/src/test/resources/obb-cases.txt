@@ -1,0 +1,186 @@
+# Cases of the expansion-file rule, shared by the hook's tests (a folder in memory) and GamePort's (a real folder through ExpansionFiles):
+# the same decisions on both sides. One case per block, `end` closes it. Names come last on their line (they may hold spaces).
+#   engine <unreal|unity|other>, format <string of the engine> (any number), codes <C> <V0>, package <installed> [<other>...]
+#   plan <size> <depot name>, folder <size> <name>, apksizes <size>..., samebuild <true|false>, cleanup
+#   expect <RENAME|ASIDE> <from> -> <to> | expect DELETE <name> (all of them, in order), missing <plan name>, after <size> <name> (the whole folder after the run)
+
+case red matter 2 patch numbered by an older rule
+engine unreal
+format main.%d.%s.obb
+format patch.0.%s.obb
+format overflow1.%s.obb
+codes 75 75
+package com.vr.rm2
+plan 2779 main.75.com.vr.rm2.obb
+plan 3220 patch.0.com.vr.rm2.obb
+plan 1999 overflow1.com.vr.rm2.obb
+folder 2779 main.75.com.vr.rm2.obb
+folder 3220 patch.75.com.vr.rm2.obb
+folder 1999 overflow1.com.vr.rm2.obb
+expect RENAME patch.75.com.vr.rm2.obb -> patch.0.com.vr.rm2.obb
+after 2779 main.75.com.vr.rm2.obb
+after 3220 patch.0.com.vr.rm2.obb
+after 1999 overflow1.com.vr.rm2.obb
+end
+
+case red matter 2 healthy
+engine unreal
+format main.%d.%s.obb
+format patch.0.%s.obb
+format overflow1.%s.obb
+codes 75 75
+package com.vr.rm2
+folder 2779 main.75.com.vr.rm2.obb
+folder 3220 patch.0.com.vr.rm2.obb
+folder 1999 overflow1.com.vr.rm2.obb
+apksizes 2779 3220
+after 2779 main.75.com.vr.rm2.obb
+after 3220 patch.0.com.vr.rm2.obb
+after 1999 overflow1.com.vr.rm2.obb
+end
+
+case red matter 2 without a plan, overflow numbered by an older rule
+engine unreal
+format main.%d.%s.obb
+format patch.0.%s.obb
+format overflow1.%s.obb
+codes 80 75
+package com.vr.rm2
+folder 2779 main.80.com.vr.rm2.obb
+folder 3220 patch.80.com.vr.rm2.obb
+folder 1999 overflow1.80.com.vr.rm2.obb
+apksizes 2779 3220
+expect RENAME overflow1.80.com.vr.rm2.obb -> overflow1.com.vr.rm2.obb
+expect RENAME patch.80.com.vr.rm2.obb -> patch.0.com.vr.rm2.obb
+end
+
+case moss ii raised by an older gameport
+engine unreal
+format main.%d.%s.obb
+format patch.%d.%s.obb
+format overflow1.%d.%s.obb
+format overflow2.%d.%s.obb
+codes 117081 117068
+package com.polyarc.Moss2
+plan 3547 main.117068.com.polyarc.Moss2.obb
+plan 1540 patch.117068.com.polyarc.Moss2.obb
+folder 3547 main.117068.com.polyarc.Moss2.obb
+folder 1540 patch.0.com.polyarc.Moss2.obb
+expect RENAME main.117068.com.polyarc.Moss2.obb -> main.117081.com.polyarc.Moss2.obb
+expect RENAME patch.0.com.polyarc.Moss2.obb -> patch.117081.com.polyarc.Moss2.obb
+end
+
+case red matter under a package of gameport's own
+engine unreal
+format main.%d.%s.obb
+format patch.0.%s.obb
+format overflow1.%s.obb
+codes 38 38
+package com.gameport.g966680 com.vr.rm1
+plan 2895 main.38.com.vr.rm1.obb
+folder 2895 main.38.com.vr.rm1.obb
+expect RENAME main.38.com.vr.rm1.obb -> main.38.com.gameport.g966680.obb
+end
+
+case escape simulator raised, its assets folder untouched
+engine unity
+format %s/main.%d.%s.obb
+format %s/patch.%d.%s.obb
+codes 1231 1221
+package com.pine.escape
+plan 900 main.1221.com.pine.escape.obb
+plan 30 assets/aa/catalog.json
+folder 900 main.1221.com.pine.escape.obb
+folder 30 assets/aa/catalog.json
+expect RENAME main.1221.com.pine.escape.obb -> main.1231.com.pine.escape.obb
+end
+
+case a depot name of its own, and free names never touched
+engine unity
+format %s/main.%d.%s.obb
+codes 12 12
+package com.tn.qv
+plan 700 Quantum Void.main.obb
+plan 5 The Lost Relic.obb
+folder 700 Quantum Void.main.obb
+folder 5 The Lost Relic.obb
+folder 3 settings.json
+expect RENAME Quantum Void.main.obb -> main.12.com.tn.qv.obb
+end
+
+case an engine that could not be read
+engine other
+codes 80 75
+package com.a.b
+plan 10 main.75.com.a.b.obb
+plan 20 patch.0.com.a.b.obb
+folder 10 main.75.com.a.b.obb
+folder 20 patch.0.com.a.b.obb
+expect RENAME main.75.com.a.b.obb -> main.80.com.a.b.obb
+end
+
+case a taken name is set aside, never deleted
+engine unreal
+format main.%d.%s.obb
+format patch.0.%s.obb
+codes 75 75
+package com.vr.rm2
+plan 2779 main.75.com.vr.rm2.obb
+plan 3220 patch.0.com.vr.rm2.obb
+folder 2779 main.75.com.vr.rm2.obb
+folder 12 patch.0.com.vr.rm2.obb
+folder 3220 patch.75.com.vr.rm2.obb
+expect ASIDE patch.0.com.vr.rm2.obb -> patch.0.com.vr.rm2.obb.gameport-aside
+expect RENAME patch.75.com.vr.rm2.obb -> patch.0.com.vr.rm2.obb
+after 2779 main.75.com.vr.rm2.obb
+after 3220 patch.0.com.vr.rm2.obb
+after 12 patch.0.com.vr.rm2.obb.gameport-aside
+end
+
+case after a placement the stale files go once all is verified
+engine unreal
+format main.%d.%s.obb
+format patch.0.%s.obb
+codes 76 76
+package com.vr.rm2
+plan 2800 main.76.com.vr.rm2.obb
+plan 3220 patch.0.com.vr.rm2.obb
+folder 2779 main.75.com.vr.rm2.obb
+folder 2800 main.76.com.vr.rm2.obb
+folder 3220 patch.0.com.vr.rm2.obb
+folder 5 notes.txt
+cleanup
+expect DELETE main.75.com.vr.rm2.obb
+after 2800 main.76.com.vr.rm2.obb
+after 3220 patch.0.com.vr.rm2.obb
+after 5 notes.txt
+end
+
+case files of another build are left alone
+engine unreal
+format main.%d.%s.obb
+format patch.0.%s.obb
+codes 75 75
+package com.vr.rm2
+plan 2779 main.75.com.vr.rm2.obb
+plan 3220 patch.0.com.vr.rm2.obb
+folder 2779 main.75.com.vr.rm2.obb
+folder 3220 patch.75.com.vr.rm2.obb
+samebuild false
+end
+
+case only what is nowhere is downloaded
+engine unreal
+format main.%d.%s.obb
+format patch.0.%s.obb
+format overflow1.%s.obb
+codes 75 75
+package com.vr.rm2
+plan 2779 main.75.com.vr.rm2.obb
+plan 3220 patch.0.com.vr.rm2.obb
+plan 1999 overflow1.com.vr.rm2.obb
+folder 2779 main.75.com.vr.rm2.obb
+folder 0 overflow1.com.vr.rm2.obb
+missing patch.0.com.vr.rm2.obb
+missing overflow1.com.vr.rm2.obb
+end

@@ -32,13 +32,16 @@ final class ProviderLink implements GamePortLink {
     }
 
     @Override
-    public Begin begin() throws IOException {
-        Bundle result = call("begin", null);
+    public Begin begin(boolean launch, int pass) throws IOException {
+        Bundle extras = new Bundle();
+        extras.putBoolean("launch", launch);
+        extras.putInt("pass", pass);
+        Bundle result = call("begin", extras);
         String status = result.getString("status", "ERROR");
         List<SaveRule> rules = new ArrayList<>();
         String[] lines = result.getStringArray("rules");
         if (lines != null) for (String line : lines) rules.add(SaveRule.parse(line));
-        return new Begin(status, rules);
+        return new Begin(status, rules, result.getBoolean("more", false));
     }
 
     @Override
@@ -76,13 +79,15 @@ final class ProviderLink implements GamePortLink {
     @Override
     public InputStream fetch(String cloudName) throws IOException {
         Uri uri = base.buildUpon().appendPath("fetch").appendQueryParameter("pkg", pkg).appendQueryParameter("name", cloudName).build();
-        return context.getContentResolver().openInputStream(uri);
+        ParcelFileDescriptor descriptor = Calls.openFile(context, uri, "r");
+        if (descriptor == null) throw new FileNotFoundException("no download for " + cloudName);
+        return new ParcelFileDescriptor.AutoCloseInputStream(descriptor);
     }
 
     @Override
     public OutputStream push(String rel) throws IOException {
         Uri uri = base.buildUpon().appendPath("push").appendQueryParameter("pkg", pkg).appendQueryParameter("rel", rel).build();
-        ParcelFileDescriptor descriptor = context.getContentResolver().openFileDescriptor(uri, "w");
+        ParcelFileDescriptor descriptor = Calls.openFile(context, uri, "w");
         if (descriptor == null) throw new FileNotFoundException("no upload target for " + rel);
         return new ParcelFileDescriptor.AutoCloseOutputStream(descriptor);
     }

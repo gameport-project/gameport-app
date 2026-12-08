@@ -8,6 +8,15 @@
     <string name="store_search_hint">Search a game or a studio</string>
     <string name="store_unavailable">The list could not be loaded yet.</string>
     <string name="store_empty">No game matches.</string>
+    <string name="store_compat_empty_title">No report yet for this device</string>
+    <string name="store_compat_empty_text">Compatibility comes from the reports that players send after a game. An empty list does not mean that the games are incompatible, only that none has been reported yet.</string>
+    <string name="store_compat_none_works">No game with these filters has been reported as working on this device.</string>
+    <string name="store_compat_none_fails">No game with these filters has been reported as not working on this device.</string>
+    <string name="store_compat_remove">Remove the compatibility filter</string>
+    <plurals name="store_compat_hidden">
+        <item quantity="one">%1$d game with no report for this device is not listed.</item>
+        <item quantity="other">%1$d games with no report for this device are not listed.</item>
+    </plurals>
     <string name="store_filter_vr">VR</string>
     <string name="store_filter_flat">Flat</string>
     <string name="store_filter_installable">Installable</string>
@@ -34,9 +43,14 @@
     <string name="storegame_players_fails">Problems, say players</string>
     <string name="storegame_metacritic">Metacritic %1$d</string>
     <string name="storegame_open_steam">See on Steam</string>
-    <string name="storegame_open_library">Open its page in my library</string>
-    <string name="storegame_multi_warning">Has a multiplayer part: it does not work for now, and the game may not start.</string>
-    <string name="storegame_multi_warning_detail">GamePort focuses on single player and saves. The online part of a game, its servers and its matchmaking, often does not work on these devices yet.</string>
+    <string name="storegame_open_library">See in library</string>
+    <string name="storegame_dlc_title">Extra content</string>
+    <string name="storegame_dlc_owned">In the library</string>
+    <string name="storegame_dlc_free">Free</string>
+    <string name="storegame_dlc_open">Open on Steam</string>
+    <string name="storegame_dlc_added">Added to the library.</string>
+    <string name="storegame_multi_warning">Has a multiplayer part: it works in several games, and a few rare ones are blocked, for example by an APK protection.</string>
+    <string name="storegame_multi_warning_detail">The online part of a game, its servers and its matchmaking, works in several games. A few rare games will not work, because of an APK protection or another block.</string>
     <string name="storegame_add">Add to the library</string>
     <string name="storegame_adding">Adding…</string>
     <string name="storegame_add_title">Add to the library</string>
@@ -47,6 +61,12 @@
     <string name="storegame_add_not_connected">Not connected to Steam.</string>
     <string name="storegame_add_failed">Steam did not answer. Try again in a moment.</string>
     <string name="storegame_add_already">The account already has it.</string>
+    <string name="storegame_wish">Add to the wishlist</string>
+    <string name="storegame_unwish">Remove from the wishlist</string>
+    <string name="storegame_removing">Removing…</string>
+    <string name="storegame_wish_checking">Checking…</string>
+    <string name="storegame_unwish_failed">Steam did not take it off the wishlist. Try again in a moment.</string>
+    <string name="storegame_wish_failed">Steam did not add it to the wishlist. Try again in a moment.</string>
     <string name="storegame_details">Details</string>
     <string name="storegame_developer">Developer</string>
     <string name="storegame_publisher">Publisher</string>
@@ -73,6 +93,7 @@
     <string name="store_group_languages">Languages</string>
     <string name="store_group_genres">Genres</string>
     <string name="store_language_text">Text</string>
+    <string name="storegame_languages_missing">Languages could not be retrieved for this game.</string>
     <string name="store_language_voice">Voices</string>
     <string name="store_language_subtitles">Subtitles</string>
     <string name="store_pick_languages">Any language</string>
@@ -81,6 +102,7 @@
     <string name="store_price_free">Free</string>
     <string name="store_price_paid">Paid</string>
     <string name="store_group_adult">Adult content</string>
+    <string name="storemedia_title">Pictures and trailer</string>
     <string name="store_adult_only">Only</string>
     <string name="store_adult_hidden">Hidden</string>
     <string name="store_group_types">Type</string>
@@ -115,6 +137,7 @@
     <string name="store_compat_all">All</string>
     <string name="store_compat_yes">Compatible</string>
     <string name="store_compat_no">Not compatible</string>
+    <string name="store_compat_unreported">Not tested yet (%1$d)</string>
     <string name="storegame_price_lowest">Lowest seen</string>
     <string name="storegame_price_last_sale">Last sale</string>
     <string name="storegame_price_no_sale">None</string>
@@ -136,4 +159,8 @@
     <string name="storegame_price_sale_fine_past">%1$s · on %2$s</string>
     <string name="storegame_price_instead_of">instead of %1$s</string>
     <string name="store_all_games">All games</string>
+    <string name="demo_notice">Preview: made-up values, nothing is installed</string>
+    <string name="demo_game_summary">The short description of the game appears here, as the catalog gives it.</string>
+    <string name="demo_tag_adventure">Adventure</string>
+    <string name="demo_tag_vr">VR</string>
 </resources>

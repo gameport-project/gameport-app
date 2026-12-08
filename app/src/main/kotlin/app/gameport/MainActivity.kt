@@ -6,6 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import app.gameport.core.designsystem.GamePortTheme
 import app.gameport.core.settings.AppLocale
@@ -28,11 +29,44 @@ class MainActivity : ComponentActivity() {
 
     @Inject lateinit var achievements: app.gameport.core.sync.AchievementNotifier
 
+    @Inject lateinit var alertStore: app.gameport.core.settings.AndroidAlertStore
+
+    @Inject lateinit var installer: app.gameport.core.install.GameInstallRepository
+
+    /** The game whose Workshop page was asked for from outside (a game's "browse" button), until the screen has opened it. */
+    private val workshopRequest = androidx.compose.runtime.mutableStateOf<Int?>(null)
+
+    /** The mock-up of a game's page, asked for with `--ez mockup true` and only by a debug build. */
+    private val mockupRequest = androidx.compose.runtime.mutableStateOf(false)
+
+    private fun wantsMockup(intent: android.content.Intent?) =
+        intent?.getBooleanExtra("mockup", false) == true && applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0
+
+    private val notificationPermission = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { }
+
+    /**
+     * Android 13 and later show no notification until it is allowed, and GamePort's (a new Android version of a game, an achievement) would stay silent. The system's own window is shown
+     * once per start, only when alerts are on and the device has not answered yet; the system stops showing it after two refusals.
+     */
+    private fun askForNotifications() {
+        if (android.os.Build.VERSION.SDK_INT < 33) return
+        lifecycleScope.launch {
+            alertStore.display.first { it != app.gameport.core.model.AlertDisplay.OFF }
+            if (checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                runCatching { notificationPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS) }
+            }
+        }
+    }
+
     override fun attachBaseContext(newBase: Context) = super.attachBaseContext(AppLocale.wrap(newBase))
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         acknowledgeAchievement(intent)
+        // A turn of the screen starts the activity again with the same intent: the page is not opened a second time.
+        if (savedInstanceState == null) workshopRequest.value = workshopAppId(intent)
+        // (Read every time: a phone turns the screen at start-up, which starts the activity again, and the page asked for must survive it.)
+        mockupRequest.value = wantsMockup(intent)
         // Looks for a newer GamePort when the last look is old enough (and the player has not turned it off).
         appUpdater.checkIfDue()
         // Logs kept for problem reports: a week at most, and not for a game that was uninstalled.
@@ -40,18 +74,30 @@ class MainActivity : ComponentActivity() {
         // The manifest starts every device in landscape, which is what a headset's panel needs (it cuts a portrait one off);
         // a phone or a tablet is then let turn as it is held.
         if (!device.isHeadset) requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_USER
+        askForNotifications()
         enableEdgeToEdge()
         setContent {
             val display by settings.display.collectAsState()
             GamePortTheme(accent = Color(display.accent), gradientStart = Color(display.gradientStart), gradientEnd = Color(display.gradientEnd)) {
-                GamePortApp()
+                GamePortApp(
+                    openWorkshop = workshopRequest.value, onWorkshopOpened = { workshopRequest.value = null },
+                    openMockup = mockupRequest.value, onMockupOpened = { mockupRequest.value = false },
+                )
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // The player is here to see Android's window: the copies that renamed installs left behind are removed now, not while nobody wears the headset.
+        installer.removeLeftoverCopies()
     }
 
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         acknowledgeAchievement(intent)
+        workshopAppId(intent)?.let { workshopRequest.value = it }
+        if (wantsMockup(intent)) mockupRequest.value = true
     }
 
     /** GamePort was opened from the notification of an achievement: it is not brought back any more. */

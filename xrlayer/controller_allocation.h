@@ -70,6 +70,9 @@ inline const Targets& Fallbacks(const std::string& source) {
         {"right:x", {"left:x", "left:y"}},
         {"right:y", {"left:y", "left:x"}},
         {"right:menu", {"left:menu"}},
+        // The view button only ever takes the menu's control, and only when nothing else has it: the device's menu button is the right menu's (the Steam Frame's own), never two things at once.
+        // Never a face button, so that Y and X of the device keep the actions a player gave them and do not open the pause by surprise.
+        {"left:view", {"left:menu"}},
         // Valve maps the Touch's top button onto the Frame's left, up and right and its bottom one onto down; the other way round, by what the game uses.
         {"left:dpad_up", {"left:y", "left:x"}},
         {"left:dpad_down", {"left:x", "left:y"}},
@@ -77,6 +80,9 @@ inline const Targets& Fallbacks(const std::string& source) {
         {"left:dpad_right", {"left:y", "left:x"}},
         {"left:bumper", {"left:squeeze"}},
         {"right:bumper", {"right:squeeze"}},
+        // The Steam Frame's profile names the bumpers "shoulder" (the older name in these tables is "bumper"): the same controls.
+        {"left:shoulder", {"left:squeeze"}},
+        {"right:shoulder", {"right:squeeze"}},
     };
     static const Targets none;
     auto it = table.find(source);
@@ -86,13 +92,13 @@ inline const Targets& Fallbacks(const std::string& source) {
 // The order in which the fallbacks are given out: the face buttons first, then the D-pad, the bumpers and the rest.
 inline const std::vector<std::string>& FallbackOrder() {
     static const std::vector<std::string> order = {"right:x", "right:y", "left:dpad_up", "left:dpad_down", "left:dpad_left", "left:dpad_right",
-                                                   "right:menu", "left:bumper", "right:bumper"};
+                                                   "right:menu", "left:view", "left:bumper", "right:bumper", "left:shoulder", "right:shoulder"};
     return order;
 }
 
 // For each control in [used] (the controls the game binds), where it goes. A control the player chose for ([overrides], when [useOverrides]) goes
 // there. Else it keeps its name when the device has it; else it takes the first of its fallbacks that no other control has taken, and when they
-// are all taken it shares the first one. A control with no fallback (view, the extra ones) goes nowhere.
+// are all taken it shares the first one, except the view button, which then goes nowhere. A control with no fallback (the extra ones) goes nowhere.
 inline std::map<std::string, Targets> Allocate(const std::set<std::string>& used, const std::map<std::string, Targets>& overrides, bool useOverrides) {
     std::map<std::string, Targets> result;
     std::set<std::string> taken;
@@ -119,12 +125,43 @@ inline std::map<std::string, Targets> Allocate(const std::set<std::string>& used
         if (free != candidates.end()) {
             result[source] = {*free};
             taken.insert(*free);
-        } else {
+        } else if (source != "left:view") {
             result[source] = {candidates.front()};
         }
     }
     for (const std::string& source : used) if (!result.count(source)) result[source] = {};
     return result;
+}
+
+// Cases (a control of the game that took a fallback, no control of its own on the device):
+//   the game also binds the d-pad, and all the actions of the control are also reached by controls that keep their own -> a copy: it takes nothing;
+//   the game also binds the d-pad, and one of its actions is reached by no such control -> kept, it shares the device's button with the d-pad (documented behaviour);
+//   the game does not bind the d-pad -> kept as it always was: its fallback takes a free button of the device, nothing competes, and a copy there only gives a second way to press;
+//   the player chose its target (an override, when used) -> kept; a control with no action known, or with no target -> left alone.
+// A control of the game that has no control of its own on the device, and whose actions are ALL bound to controls that do keep their own, is a copy for the device: it takes no control, so
+// that the device's face buttons do not also fire the actions of the buttons they stand in for (Red Matter 2 binds the Steam Frame's X to the action of B and Y to the one of A: left X would press B
+// too, next to the d-pad's own action). [actionsOf]: for each control of the game, the actions it is bound to. What a player chose for a control ([overrides], when [useOverrides]) is kept.
+inline void DropCopies(std::map<std::string, Targets>& allocation, const std::map<std::string, std::set<unsigned long long>>& actionsOf, const std::map<std::string, Targets>& overrides, bool useOverrides) {
+    bool dpad = false;
+    for (const auto& [source, targets] : allocation) if (source.rfind("left:dpad_", 0) == 0) dpad = true;
+    if (!dpad) return;
+    std::set<std::string> own;
+    for (const auto& [source, targets] : allocation) if (targets.size() == 1 && targets.front() == source) own.insert(source);
+    for (auto& [source, targets] : allocation) {
+        if (targets.empty() || own.count(source) || (useOverrides && overrides.count(source))) continue;
+        auto found = actionsOf.find(source);
+        if (found == actionsOf.end() || found->second.empty()) continue;
+        bool copy = true;
+        for (unsigned long long action : found->second) {
+            bool reached = false;
+            for (const std::string& other : own) {
+                auto theirs = actionsOf.find(other);
+                if (theirs != actionsOf.end() && theirs->second.count(action)) { reached = true; break; }
+            }
+            if (!reached) { copy = false; break; }
+        }
+        if (copy) targets.clear();
+    }
 }
 
 // The controls of the device that receive more than one control of the game: pressing one fires every action bound to the others too.
@@ -175,7 +212,7 @@ inline bool ActionsLookSilent(unsigned polls, unsigned active, long long elapsed
 // Whether an input path belongs to the Steam Frame's controllers only: the controllers of a Meta device have no D-pad, no bumper and no view button.
 // A table whose profile name could not be read is recognised as the Steam Frame's by these.
 inline bool IsFrameControlPath(const std::string& path) {
-    return path.find("/input/dpad_") != std::string::npos || path.find("/input/bumper") != std::string::npos || path.find("/input/view") != std::string::npos;
+    return path.find("/input/dpad_") != std::string::npos || path.find("/input/bumper") != std::string::npos || path.find("/input/shoulder") != std::string::npos || path.find("/input/view") != std::string::npos;
 }
 
 // How the actions of a game's Steam Frame table compare with those of its tables for the device's own controllers. Measured on Unity and Unreal games:
@@ -201,6 +238,41 @@ Gaps<A> FindGaps(const std::set<A>& frame, const std::vector<std::set<A>>& nativ
         gaps.lacking.clear();
     }
     return gaps;
+}
+
+// How much a control matters on the controllers of a Quest 3 or a Pico 4 / Ultra, to say what the runtime refused (it changes nothing of what is given to it).
+//  Essential: what those controllers have (trigger, squeeze, thumbstick, a, b, x, y, menu, the thumbrest's touch, the poses, the haptics).
+//  EssentialPlus: what a Quest 3 adds through its Touch Plus profile (the curl, the slide and the proximity of the fingers).
+//  Dispensable: the rest (the thumbrest's force of a Touch Pro, the stylus, controls of other controllers).
+enum class ControlTier { Essential, EssentialPlus, Dispensable };
+
+inline ControlTier ClassifyControl(const std::string& path) {
+    const std::string left = "/user/hand/left/", right = "/user/hand/right/";
+    std::string rest;
+    if (path.compare(0, left.size(), left) == 0) rest = path.substr(left.size());
+    else if (path.compare(0, right.size(), right) == 0) rest = path.substr(right.size());
+    else return ControlTier::Dispensable;
+    if (rest == "output/haptic") return ControlTier::Essential;
+    if (rest.compare(0, 6, "input/") != 0) return ControlTier::Dispensable;
+    rest = rest.substr(6);
+    if (rest.find("curl") != std::string::npos || rest.find("slide") != std::string::npos || rest.find("proximity") != std::string::npos) return ControlTier::EssentialPlus;
+    const size_t slash = rest.find('/');
+    const std::string group = rest.substr(0, slash);
+    const std::string sub = slash == std::string::npos ? "" : rest.substr(slash + 1);
+    if (group == "grip" || group == "aim") return sub == "pose" ? ControlTier::Essential : ControlTier::Dispensable;
+    if (group == "trigger") return (sub.empty() || sub == "value" || sub == "touch" || sub == "click") ? ControlTier::Essential : ControlTier::Dispensable;
+    if (group == "squeeze") return (sub.empty() || sub == "value" || sub == "click") ? ControlTier::Essential : ControlTier::Dispensable;
+    if (group == "thumbstick") return (sub.empty() || sub == "x" || sub == "y" || sub == "click" || sub == "touch") ? ControlTier::Essential : ControlTier::Dispensable;
+    if (group == "thumbrest") return sub == "touch" ? ControlTier::Essential : ControlTier::Dispensable;
+    if (group == "a" || group == "b" || group == "x" || group == "y") return (sub.empty() || sub == "click" || sub == "touch") ? ControlTier::Essential : ControlTier::Dispensable;
+    if (group == "menu") return (sub.empty() || sub == "click") ? ControlTier::Essential : ControlTier::Dispensable;
+    return ControlTier::Dispensable;
+}
+
+// A path as it is written in the log: without "/user/hand/".
+inline std::string ShortControlName(const std::string& path) {
+    const std::string prefix = "/user/hand/";
+    return path.compare(0, prefix.size(), prefix) == 0 ? path.substr(prefix.size()) : path;
 }
 
 }  // namespace gp

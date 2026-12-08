@@ -29,6 +29,8 @@ sealed interface LibraryUiState {
         /** Games after search and filters. */
         val games: List<Game>,
         val isScanning: Boolean,
+        /** How many apps of the account the scan has looked at out of how many, while it counts them. */
+        val scanProgress: app.gameport.core.model.ScanProgress? = null,
         val query: String,
         val tab: LibraryTab,
         /** The VR / Flat tabs are only offered on headsets. */
@@ -36,8 +38,12 @@ sealed interface LibraryUiState {
         val libraryIsEmpty: Boolean,
         /** Every game this device can show, whatever tab is selected: the "continue" row spans VR and flat games. */
         val anyKind: List<Game> = games,
-        /** Games that need the player's attention (an outdated patch). */
+        /** Games that need the player's attention (an outdated patch, a problem suspected, a save conflict...). */
         val attention: Set<Int> = emptySet(),
+        /** Among them, the games with a patch to apply. */
+        val patchToApply: Set<Int> = emptySet(),
+        /** The games that have a question for the player (blue mark), which are not problems. */
+        val questions: Set<Int> = emptySet(),
         /** What the players who use this kind of device say of the games they said enough about. */
         val compat: Map<Int, app.gameport.core.model.CompatLevel> = emptyMap(),
         /** What is shown besides the covers: the artwork behind them, the names, their size. */
@@ -60,6 +66,8 @@ sealed interface LibraryUiState {
         val appUpdate: String? = null,
         /** Installed games with a newer build, to mark their covers in green. */
         val updatable: Set<Int> = emptySet(),
+        /** Installed games whose update is going on: a spinner on their cover. */
+        val updating: Set<Int> = emptySet(),
         /** How GamePort stands with Steam; a notice shows when it is not connected. */
         val connection: SteamConnection = SteamConnection.ONLINE,
         /** How many installed games are behind on patches, and the run that patches them. */
@@ -73,7 +81,7 @@ sealed interface LibraryUiState {
     ) : LibraryUiState
 }
 
-private class HeaderInfo(val games: List<String>, val app: String?, val connection: SteamConnection, val ids: Set<Int>, val patchAll: PatchAllInfo, val installing: Int = 0)
+private class HeaderInfo(val games: List<String>, val app: String?, val connection: SteamConnection, val ids: Set<Int>, val patchAll: PatchAllInfo, val installing: Int = 0, val updating: Set<Int> = emptySet())
 
 @HiltViewModel
 class LibraryViewModel @Inject constructor(
@@ -92,19 +100,19 @@ class LibraryViewModel @Inject constructor(
     private val showTabs = headsetDetector.isHeadset()
 
     private val shelf: Flow<LibraryUiState.Content> = combine(
-        combine(repository.observeLibrary(), query, tab, attention.observe(), combine(appearance.observe(), history.observe(), filters) { shown, played, narrowed -> Triple(shown, played, narrowed) }) { library, query, tab, outdated, (shown, played, narrowed) ->
-            library.toUiState(query, tab, showTabs).copy(attention = outdated, compat = played.compat).arranged(shown, played, narrowed)
+        combine(repository.observeLibrary(), query, tab, combine(attention.observe(), attention.observePatches(), attention.observeQuestions()) { all, patches, questions -> Triple(all, patches, questions) }, combine(appearance.observe(), history.observe(), filters) { shown, played, narrowed -> Triple(shown, played, narrowed) }) { library, query, tab, (outdated, patches, questions), (shown, played, narrowed) ->
+            library.toUiState(query, tab, showTabs).copy(attention = outdated, patchToApply = patches, questions = questions, compat = played.compat).arranged(shown, played, narrowed)
         },
         combine(
             combine(updates.observe(), updates.observeApp(), updates.observeConnection(), updates.observeIds(), updates.observePatchAll()) { games, app, connection, ids, patchAll -> HeaderInfo(games, app, connection, ids, patchAll) },
-            updates.observeInstalling(),
-        ) { info, installing -> HeaderInfo(info.games, info.app, info.connection, info.ids, info.patchAll, installing) },
+            combine(updates.observeInstalling(), updates.observeUpdating()) { installing, updating -> installing to updating },
+        ) { info, (installing, updating) -> HeaderInfo(info.games, info.app, info.connection, info.ids, info.patchAll, installing, updating) },
         updates.observePorts(),
     ) { state, info, installedPorts ->
         // A search looks through the games only; a headset splits the ports in the tabs as the games, a device without VR shows the flat ones.
         val shown = if (!state.appearance.showPorts || state.query.isNotBlank()) emptyList()
         else installedPorts.filter { if (!showTabs) it.flat else if (state.tab == LibraryTab.VR) it.vr else it.flat }
-        state.copy(ports = shown, updates = info.games, appUpdate = info.app, connection = info.connection, updatable = info.ids, patchAll = info.patchAll, installing = info.installing) }
+        state.copy(ports = shown, updates = info.games, appUpdate = info.app, connection = info.connection, updatable = info.ids, updating = info.updating, patchAll = info.patchAll, installing = info.installing) }
 
     val uiState: StateFlow<LibraryUiState> = combine(shelf, catalog.observe(), tab, catalog.observePrices()) { state, android, shownTab, prices ->
         // A search looks through the library and shows no row; a device without VR is shown flat games only.
@@ -171,6 +179,7 @@ internal fun Library.toUiState(query: String, tab: LibraryTab, showTabs: Boolean
     return LibraryUiState.Content(
         games = visible,
         isScanning = isScanning,
+        scanProgress = scan,
         query = query,
         tab = tab,
         showTabs = showTabs,
@@ -205,6 +214,8 @@ internal fun LibraryUiState.Content.arranged(display: DisplaySettings, history: 
     val unplayedAnywhere = (if (byTab) visible else everywhere).filter { it.appId in installedIds && it.appId !in history.lastPlayed }.sortedWith(newestInstall.then(byName))
     val others = visible.filter { it.appId !in installedIds }.sortedWith(byName)
     val sorted = when (display.sort) {
+        // What came into the account last comes first; the games with no date (offline) follow, by name.
+        LibrarySort.RECENTLY_ADDED -> visible.sortedWith(compareByDescending<Game> { it.addedAt ?: 0L }.then(byName))
         LibrarySort.NAME -> visible.sortedWith(byName)
         LibrarySort.RECENTLY_PLAYED -> played + unplayed + others
         LibrarySort.RECENTLY_INSTALLED -> visible.filter { it.appId in installedIds }.sortedWith(newestInstall.then(byName)) + others

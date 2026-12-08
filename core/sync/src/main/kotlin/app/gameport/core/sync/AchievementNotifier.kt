@@ -1,6 +1,7 @@
 package app.gameport.core.sync
 
 import android.app.Notification
+import app.gameport.core.install.GamePortNotifications
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -41,6 +42,7 @@ class AchievementNotifier @Inject constructor(
     @ApplicationContext private val context: Context,
     private val installed: InstalledGames,
     private val achievements: AchievementsRepository,
+    private val notifications: GamePortNotifications,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val store = File(context.filesDir, "pending-achievements.json")
@@ -132,7 +134,7 @@ class AchievementNotifier @Inject constructor(
             postSummary(manager, appId)
             // A headset draws the alert for a second or two, and the system decides how long: the notification is posted again, silently,
             // so that the alert comes back, for as long as the player has not removed it.
-            repeat(REPEATS) {
+            repeat(if (notifications.repostsAlerts) REPEATS else 0) {
                 delay(REPEAT_AFTER_MS)
                 if (manager.activeNotifications.none { it.id == id }) return@repeat
                 manager.notify(id, build(QUIET_CHANNEL_ID, pending, picture))
@@ -148,12 +150,16 @@ class AchievementNotifier @Inject constructor(
      * the head of a group by its time picks the summary, and not an achievement.
      */
     private fun postSummary(manager: NotificationManager, appId: Int) {
+        // A notification centre that does not fold a group shows its summary as one more line: there is none to post there, and the ones an earlier build posted are taken away.
+        if (!notifications.groups) {
+            manager.cancel(summaryId(appId))
+            return
+        }
         val unlocked = load().filter { it.appId == appId }
         if (unlocked.isEmpty()) return
         val game = unlocked.maxByOrNull { it.whenMillis }?.game?.ifEmpty { labelOf(appId) }.orEmpty()
         val removed = Intent(context, AchievementDismissReceiver::class.java).putExtra(EXTRA_GAME, appId)
-        val summary = Notification.Builder(context, LIST_CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_achievement)
+        val summary = notifications.builder(LIST_CHANNEL_ID, R.drawable.ic_achievement)
             .setPriority(Notification.PRIORITY_LOW)
             .setContentTitle(game.ifEmpty { context.getString(R.string.achievement_channel) })
             .setContentText(context.resources.getQuantityString(R.plurals.achievement_group_count, unlocked.size, unlocked.size))
@@ -210,8 +216,8 @@ class AchievementNotifier @Inject constructor(
         // Opening it opens GamePort, and tells it which one was opened, so it is not brought back; removing it does the same.
         val launch = context.packageManager.getLaunchIntentForPackage(context.packageName)?.putExtra(EXTRA_OPENED, pending.key)
         val removed = Intent(context, AchievementDismissReceiver::class.java).putExtra(EXTRA_OPENED, pending.key)
-        val builder = Notification.Builder(context, channel)
-            .setSmallIcon(R.drawable.ic_achievement)
+        // The picture of the achievement is the small icon where the system draws that one as it is (a Pico shows no large picture); everywhere else it is the large picture below, as always.
+        val builder = notifications.builder(channel, R.drawable.ic_achievement, headsUp = channel != LIST_CHANNEL_ID, picture = picture, color = GOLD)
             // Only the announcement while the game runs is an alert. What is brought back later is a plain entry in the list: a headset
             // reads the priority and the category of the notification itself, and would show it again as a pop-up.
             .also { if (channel != LIST_CHANNEL_ID) it.setCategory(Notification.CATEGORY_MESSAGE).setPriority(Notification.PRIORITY_MAX) else it.setPriority(Notification.PRIORITY_LOW) }
@@ -221,11 +227,11 @@ class AchievementNotifier @Inject constructor(
             // The time it was unlocked, as the shim recorded it, and not the time the notification is posted again.
             .setShowWhen(pending.whenMillis > 0)
             .setWhen(pending.whenMillis)
-            .setGroup(groupOf(pending.appId))
+            .also { if (notifications.groups) it.setGroup(groupOf(pending.appId)) }
             .setAutoCancel(true)
             .setDeleteIntent(PendingIntent.getBroadcast(context, pending.key.hashCode(), removed, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
         launch?.let { builder.setContentIntent(PendingIntent.getActivity(context, pending.key.hashCode(), it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)) }
-        picture?.let(builder::setLargeIcon)
+        if (picture != null && !notifications.pictureIsSmallIcon) builder.setLargeIcon(picture)
         return builder.build()
     }
 
@@ -257,13 +263,26 @@ class AchievementNotifier @Inject constructor(
     private fun loadPicture(appId: Int, file: String): Bitmap? = AchievementArtwork.urls(appId, file).firstNotNullOfOrNull { address ->
         runCatching {
             val connection = URL(address).openConnection().apply { connectTimeout = PICTURE_TIMEOUT_MS; readTimeout = PICTURE_TIMEOUT_MS }
-            connection.getInputStream().use { BitmapFactory.decodeStream(it) }
+            // A notification travels through a binder call of limited size: the picture is kept small (Steam's artwork is about 184 pixels).
+            connection.getInputStream().use { BitmapFactory.decodeStream(it) }?.let { bitmap ->
+                if (bitmap.width <= PICTURE_MAX_SIDE && bitmap.height <= PICTURE_MAX_SIDE) bitmap
+                else {
+                    val scale = PICTURE_MAX_SIDE.toFloat() / maxOf(bitmap.width, bitmap.height)
+                    Bitmap.createScaledBitmap(bitmap, (bitmap.width * scale).toInt().coerceAtLeast(1), (bitmap.height * scale).toInt().coerceAtLeast(1), true)
+                }
+            }
         }.getOrNull()
     }
 
     companion object {
         /** Carried by the intents of a notification: the key (`appId:name`) of the achievement it is about. */
         const val EXTRA_OPENED = "app.gameport.extra.ACHIEVEMENT"
+
+        /** The longest side, in pixels, of the picture of an achievement in a notification. */
+        private const val PICTURE_MAX_SIDE = 256
+
+        /** The gold of the trophy of the achievements page (the middle of GoldTrophy's gradient), the colour of every achievement notification (the small icon is the same trophy). */
+        private const val GOLD = 0xFFF2B705.toInt()
 
         /** Carried by the intent of the summary of a game: its app id. */
         const val EXTRA_GAME = "app.gameport.extra.ACHIEVEMENT_GAME"

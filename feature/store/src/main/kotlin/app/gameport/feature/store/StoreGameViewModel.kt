@@ -30,7 +30,9 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -45,8 +47,10 @@ sealed interface StoreGameUiState {
         val summary: String?,
         /** The names of its heaviest tags, in the language of the device. */
         val tags: List<String>,
-        /** The account has the game, so its page in the library exists. */
+        /** The account has the game in its Steam library, whether or not GamePort lists it (a game with no Android build yet is owned too). */
         val owned: Boolean,
+        /** GamePort lists the game in its library, so its page there exists. */
+        val inLibrary: Boolean = owned,
         /** What the players of this kind of device say of it, when enough of them did. */
         val players: Compat?,
         /** What Steam sells it for in the country of the device, from the history the catalog keeps; null when it has none. */
@@ -67,11 +71,14 @@ class StoreGameViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val catalog: AndroidCatalogRepository,
     private val texts: CatalogTextsRepository,
-    library: SteamLibraryRepository,
+    private val library: SteamLibraryRepository,
     compat: CompatRepository,
     private val priceRepository: PriceRepository,
     private val accountRegion: AccountRegion,
     private val freeLicenses: FreeLicenseRepository,
+    private val wishlist: app.gameport.core.steam.WishlistRepository,
+    private val mediaRepository: app.gameport.core.sync.MediaRepository,
+    private val dlcRepository: app.gameport.core.sync.StoreDlcRepository,
 ) : ViewModel() {
     private val appId = savedStateHandle.toRoute<StoreGameRoute>().appId
     private val language = CatalogLanguages.of(Locale.getDefault())
@@ -115,6 +122,49 @@ class StoreGameViewModel @Inject constructor(
         }
     }
 
+    /** The wishlist of the account for this game: the request running, whether the game is on it, and what Steam said when it did not take it. */
+    data class Wish(val running: Boolean = false, val wished: Boolean = false, val outcome: app.gameport.core.steam.WishlistOutcome? = null, val checking: Boolean = false)
+
+    // The button is greyed while Steam is asked whether the game is on the wishlist: that answer is slow.
+    private val _wish = MutableStateFlow(Wish(checking = true))
+    val wish: StateFlow<Wish> = _wish.asStateFlow()
+
+    /**
+     * Asks Steam to put the game on the wishlist of the account, or to take it off when it is on it, one request at a time. The only thing written to the account is that line,
+     * and only on the player's tap. When Steam does not take the change, the page keeps showing what it was.
+     */
+    fun onToggleWishlist() {
+        val now = _wish.value
+        if (now.running) return
+        val removing = now.wished
+        _wish.value = now.copy(running = true, outcome = null)
+        viewModelScope.launch {
+            val outcome = if (removing) wishlist.remove(appId) else wishlist.add(appId)
+            _wish.value = when (outcome) {
+                app.gameport.core.steam.WishlistOutcome.Added -> Wish(wished = true)
+                app.gameport.core.steam.WishlistOutcome.Removed -> Wish(wished = false)
+                else -> Wish(wished = removing, outcome = outcome)
+            }
+        }
+    }
+
+    init {
+        // The game may be on the wishlist already: read in the background, and only a clear yes changes what the page shows.
+        viewModelScope.launch {
+            val on = runCatching { wishlist.contains(appId) }.getOrNull() == true
+            _wish.value = _wish.value.copy(checking = false, wished = _wish.value.wished || on)
+        }
+    }
+
+    init {
+        // The account may have this game while GamePort does not list it yet (its Android build came after the last scan): the page being opened reads that one app again,
+        // and the game joins the library at once if Steam has a build for it. Only when the account has it, and only once per page.
+        viewModelScope.launch {
+            val known = library.observeLibrary().first { it.ownedAppIds.isNotEmpty() }
+            if (appId in known.ownedAppIds && known.games.none { it.appId == appId }) library.refreshGame(appId)
+        }
+    }
+
     val uiState: StateFlow<StoreGameUiState> = combine(
         catalog.observe(), texts.observe(language), texts.observe(ENGLISH), library.observeLibrary(), combine(compat.observe(appId), pricing, adding) { players, priced, request -> Triple(players, priced, request) },
     ) { listed, mine, english, owned, (players, priced, request) ->
@@ -124,7 +174,8 @@ class StoreGameViewModel @Inject constructor(
             appId = appId,
             summary = mine?.summary(appId) ?: english?.summary(appId),
             tags = app?.tags.orEmpty().mapNotNull { mine?.tagName(it) ?: english?.tagName(it) },
-            owned = owned.games.any { it.appId == appId },
+            owned = owned.games.any { it.appId == appId } || appId in owned.ownedAppIds,
+            inLibrary = owned.games.any { it.appId == appId },
             players = players,
             price = priced.price,
             story = priced.story,
@@ -134,7 +185,43 @@ class StoreGameViewModel @Inject constructor(
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), StoreGameUiState.Loading)
 
+    /** The screenshots and trailers of the page, once the device has the file that holds them. */
+    val media: StateFlow<app.gameport.core.model.AppMedia?> = mediaRepository.observe(appId)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** The extra content of the game as Steam's shop lists it, asked for in the background when the page opens: nothing is shown until it is there. */
+    data class DlcState(val items: List<app.gameport.core.sync.StoreDlc> = emptyList(), val loading: Boolean = true, val owned: Set<Int> = emptySet())
+
+    private val _dlc = MutableStateFlow(DlcState())
+    /** The extra content, with which of it the account already has (read from what Steam says the account can use, so a free one already added shows no button). */
+    val dlc: StateFlow<DlcState> = combine(_dlc, library.observeLibrary().map { it.ownedAppIds }.distinctUntilChanged()) { state, owned -> state.copy(owned = owned) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, DlcState())
+
+    /** The request to add a free extra content to the library: running, and what it ended with. */
+    data class DlcAdd(val running: Boolean = false, val outcome: FreeLicenseOutcome? = null)
+
+    private val _dlcAdds = MutableStateFlow<Map<Int, DlcAdd>>(emptyMap())
+    val dlcAdds: StateFlow<Map<Int, DlcAdd>> = _dlcAdds.asStateFlow()
+
+    /** Asks Steam to add a free extra content to the account, one request at a time for each. Only for what the shop says is free. */
+    fun onAddDlc(dlcId: Int) {
+        val item = _dlc.value.items.firstOrNull { it.appId == dlcId } ?: return
+        if (!item.free || _dlcAdds.value[dlcId]?.running == true) return
+        _dlcAdds.value = _dlcAdds.value + (dlcId to DlcAdd(running = true))
+        viewModelScope.launch {
+            val outcome = freeLicenses.add(dlcId)
+            _dlcAdds.value = _dlcAdds.value + (dlcId to DlcAdd(outcome = outcome))
+        }
+    }
+
     init {
+        viewModelScope.launch {
+            // The country of the prices: the one of the account when it is known soon, else the device's.
+            val place = kotlinx.coroutines.withTimeoutOrNull(DLC_COUNTRY_WAIT_MS) { country.first { it != null } } ?: Locale.getDefault().country.ifEmpty { "US" }
+            val items = runCatching { dlcRepository.of(appId, place, language) }.getOrDefault(emptyList())
+            _dlc.value = DlcState(items, loading = false)
+        }
+        viewModelScope.launch { runCatching { mediaRepository.refreshIfStale() } }
         viewModelScope.launch { runCatching { catalog.refreshIfStale() } }
         // The history is read from the device at once, so the page has it without waiting; then the network is asked, and the page takes what it brings.
         viewModelScope.launch {
@@ -150,5 +237,6 @@ class StoreGameViewModel @Inject constructor(
     private companion object {
         const val ENGLISH = "en"
         const val STOP_TIMEOUT_MS = 5_000L
+        const val DLC_COUNTRY_WAIT_MS = 2_000L
     }
 }

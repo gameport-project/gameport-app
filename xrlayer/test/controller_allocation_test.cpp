@@ -1,6 +1,7 @@
 // Host test of controller_allocation.h: scripts/test_xr_layer.sh. No framework; a failed check prints and the exit code is 1.
 #include <cstdio>
 #include <cstdlib>
+#include <set>
 
 #include "../controller_allocation.h"
 
@@ -13,6 +14,63 @@ static Targets T(std::initializer_list<const char*> items) { return Targets(item
 static std::map<std::string, Targets> none() { return {}; }
 
 int main() {
+    // Red Matter 2 on a Steam Frame table with the d-pad: the Steam Frame's X and Y are copies of B and A (their actions are also bound to B and A), so they take no control, and the d-pad
+    // keeps the device's left X and Y to itself.
+    {
+        auto a = gp::Allocate({"right:a", "right:b", "right:x", "right:y", "left:dpad_up", "left:dpad_down", "left:dpad_left", "left:dpad_right"}, none(), false);
+        std::map<std::string, std::set<unsigned long long>> actions = {
+            {"right:a", {14, 19}}, {"right:b", {25, 20}}, {"right:x", {25, 20}}, {"right:y", {14}},
+            {"left:dpad_up", {24, 22}}, {"left:dpad_down", {13, 21}}, {"left:dpad_left", {13, 21}}, {"left:dpad_right", {24, 22}}};
+        gp::DropCopies(a, actions, none(), false);
+        CHECK(a["right:x"].empty());
+        CHECK(a["right:y"].empty());
+        CHECK(a["right:a"] == T({"right:a"}));
+        CHECK(a["left:dpad_up"] == T({"left:y"}));
+        CHECK(a["left:dpad_down"] == T({"left:x"}));
+        CHECK(a["left:dpad_left"] == T({"left:x"}));
+        CHECK(a["left:dpad_right"] == T({"left:y"}));
+        // The d-pad's controls still share the two buttons between them, and nothing else does.
+        for (const auto& [target, sources] : gp::SharedTargets(a)) for (const std::string& source : sources) CHECK(source.rfind("left:dpad_", 0) == 0);
+    }
+    // Without the d-pad in the game nothing competes for the device's left X and Y: a copy keeps its fallback, as before.
+    {
+        auto a = gp::Allocate({"right:a", "right:b", "right:x", "right:y"}, none(), false);
+        std::map<std::string, std::set<unsigned long long>> actions = {{"right:a", {14}}, {"right:b", {25}}, {"right:x", {25}}, {"right:y", {14}}};
+        gp::DropCopies(a, actions, none(), false);
+        CHECK(a["right:x"] == T({"left:x"}));
+        CHECK(a["right:y"] == T({"left:y"}));
+    }
+    // A copy that is only partly a copy (one of its actions is on no control of its own) is kept; so is a control whose actions are unknown.
+    {
+        auto a = gp::Allocate({"right:b", "right:x", "right:y", "left:dpad_up"}, none(), false);
+        std::map<std::string, std::set<unsigned long long>> actions = {{"right:b", {7}}, {"right:x", {7, 8}}, {"left:dpad_up", {9}}};
+        gp::DropCopies(a, actions, none(), false);
+        CHECK(!a["right:x"].empty());
+        CHECK(!a["right:y"].empty());
+    }
+    // A control of the game that is a copy of another copy, and of nothing that keeps its own, is not dropped: nothing cascades.
+    {
+        auto a = gp::Allocate({"right:x", "right:y", "left:dpad_up"}, none(), false);
+        std::map<std::string, std::set<unsigned long long>> actions = {{"right:x", {5}}, {"right:y", {5}}, {"left:dpad_up", {6}}};
+        gp::DropCopies(a, actions, none(), false);
+        CHECK(!a["right:x"].empty());
+        CHECK(!a["right:y"].empty());
+    }
+    // A Steam Frame X that has an action of its own is not a copy: it keeps its fallback.
+    {
+        auto a = gp::Allocate({"right:a", "right:x"}, none(), false);
+        std::map<std::string, std::set<unsigned long long>> actions = {{"right:a", {1}}, {"right:x", {2}}};
+        gp::DropCopies(a, actions, none(), false);
+        CHECK(a["right:x"] == T({"left:x"}));
+    }
+    // What a player chose is kept, even for a copy.
+    {
+        std::map<std::string, Targets> chosen = {{"right:x", T({"left:y"})}};
+        auto a = gp::Allocate({"right:b", "right:x"}, chosen, true);
+        std::map<std::string, std::set<unsigned long long>> actions = {{"right:b", {7}}, {"right:x", {7}}};
+        gp::DropCopies(a, actions, chosen, true);
+        CHECK(a["right:x"] == T({"left:y"}));
+    }
     // A game made for a Quest and ported: the D-pad's up and down stand for Y and X.
     {
         auto a = gp::Allocate({"left:dpad_up", "left:dpad_down", "right:a", "right:b", "left:thumbstick"}, none(), false);
@@ -62,16 +120,31 @@ int main() {
         auto a = gp::Allocate({"left:bumper", "right:bumper"}, none(), false);
         CHECK(a["left:bumper"] == T({"left:squeeze"}));
         CHECK(a["right:bumper"] == T({"right:squeeze"}));
+        // The profile of the Steam Frame calls them shoulders.
+        auto s = gp::Allocate({"left:shoulder", "right:shoulder"}, none(), false);
+        CHECK(s["left:shoulder"] == T({"left:squeeze"}));
+        CHECK(s["right:shoulder"] == T({"right:squeeze"}));
         auto b = gp::Allocate({"right:bumper", "right:squeeze"}, none(), false);
         CHECK(b["right:squeeze"] == T({"right:squeeze"}));
         CHECK(b["right:bumper"] == T({"right:squeeze"}));
         CHECK(gp::SharedTargets(b)["right:squeeze"].size() == 2);
     }
-    // The right menu goes to the left menu; the view buttons and unknown controls go nowhere.
+    // The right menu goes to the left menu, the left view button goes to the menu too and never to a face button; the right view and unknown controls go nowhere.
     {
         auto a = gp::Allocate({"right:menu", "left:view", "right:view", "left:steam"}, none(), false);
         CHECK(a["right:menu"] == T({"left:menu"}));
-        CHECK(a["left:view"].empty() && a["right:view"].empty() && a["left:steam"].empty());
+        CHECK(a["left:view"].empty());
+        CHECK(a["right:view"].empty() && a["left:steam"].empty());
+        // The menu button takes one thing only.
+        CHECK(!gp::SharedTargets(a).count("left:menu"));
+    }
+    // With X and Y of the Steam Frame in use, the view button still shares the menu's control; alone, it has the menu's control to itself.
+    {
+        auto b = gp::Allocate({"right:menu", "left:view", "right:x", "right:y"}, none(), false);
+        CHECK(b["left:view"].empty());
+        CHECK(!gp::SharedTargets(b).count("left:menu"));
+        auto c = gp::Allocate({"left:view"}, none(), false);
+        CHECK(c["left:view"] == T({"left:menu"}));
     }
     // A control the game does not use takes nothing: only what is used competes.
     {
@@ -145,10 +218,29 @@ int main() {
     // A table is the Steam Frame's when it binds a control only that controller has.
     CHECK(gp::IsFrameControlPath("/user/hand/left/input/dpad_up/click"));
     CHECK(gp::IsFrameControlPath("/user/hand/right/input/bumper/click"));
+    CHECK(gp::IsFrameControlPath("/user/hand/left/input/shoulder/click"));
     CHECK(gp::IsFrameControlPath("/user/hand/left/input/view/click"));
     CHECK(!gp::IsFrameControlPath("/user/hand/left/input/thumbstick/x"));
     CHECK(!gp::IsFrameControlPath("/user/hand/right/input/a/click"));
     CHECK(!gp::IsFrameControlPath("/user/hand/left/input/squeeze/value"));
+    // What matters on a Quest 3 or a Pico 4: the controls they have are essential, the Touch Plus extras are "plus", the rest can be left out.
+    CHECK(gp::ClassifyControl("/user/hand/left/input/trigger/value") == gp::ControlTier::Essential);
+    CHECK(gp::ClassifyControl("/user/hand/right/input/squeeze/click") == gp::ControlTier::Essential);
+    CHECK(gp::ClassifyControl("/user/hand/left/input/thumbstick/x") == gp::ControlTier::Essential);
+    CHECK(gp::ClassifyControl("/user/hand/right/input/a/touch") == gp::ControlTier::Essential);
+    CHECK(gp::ClassifyControl("/user/hand/left/input/menu/click") == gp::ControlTier::Essential);
+    CHECK(gp::ClassifyControl("/user/hand/left/input/thumbrest/touch") == gp::ControlTier::Essential);
+    CHECK(gp::ClassifyControl("/user/hand/right/input/grip/pose") == gp::ControlTier::Essential);
+    CHECK(gp::ClassifyControl("/user/hand/right/output/haptic") == gp::ControlTier::Essential);
+    CHECK(gp::ClassifyControl("/user/hand/left/input/trigger/curl_meta") == gp::ControlTier::EssentialPlus);
+    CHECK(gp::ClassifyControl("/user/hand/right/input/trigger/slide_fb") == gp::ControlTier::EssentialPlus);
+    CHECK(gp::ClassifyControl("/user/hand/left/input/thumb_meta/proximity_meta") == gp::ControlTier::EssentialPlus);
+    CHECK(gp::ClassifyControl("/user/hand/left/input/thumbrest/force") == gp::ControlTier::Dispensable);
+    CHECK(gp::ClassifyControl("/user/hand/right/input/stylus_fb/force") == gp::ControlTier::Dispensable);
+    CHECK(gp::ClassifyControl("/user/hand/left/input/dpad_up/click") == gp::ControlTier::Dispensable);
+    CHECK(gp::ClassifyControl("/user/head/input/system/click") == gp::ControlTier::Dispensable);
+    CHECK(gp::ClassifyControl("/user/hand/left/input/trigger/bogus") == gp::ControlTier::Dispensable);
+    CHECK(gp::ShortControlName("/user/hand/left/input/thumbrest/force") == "left/input/thumbrest/force");
     CHECK(gp::ParseOverrides(nullptr).empty());
     CHECK(gp::ParseOverrides("").empty());
     if (failures == 0) std::printf("all checks passed\n");

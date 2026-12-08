@@ -1,7 +1,12 @@
 package app.gameport.feature.settings
 
+import app.gameport.core.designsystem.TourIds
+import app.gameport.core.designsystem.tourTarget
+import app.gameport.core.model.BackdropPresets
 import app.gameport.core.designsystem.DangerTextButton
 import app.gameport.core.designsystem.GameImage
+import androidx.compose.material.icons.filled.Deblur
+import androidx.compose.material.icons.filled.Refresh
 import app.gameport.core.designsystem.GlassButton
 import app.gameport.core.model.Game
 import androidx.compose.foundation.layout.aspectRatio
@@ -31,6 +36,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenu
@@ -92,19 +99,23 @@ private enum class Category(val title: Int) {
     HOME(R.string.settings_category_home),
     LANGUAGE(R.string.settings_category_language),
     UPDATES(R.string.settings_category_updates),
+    MANAGE(R.string.settings_category_manage),
     GAMES(R.string.settings_category_games),
+    PERFORMANCE(R.string.settings_category_performance),
     HIDDEN(R.string.settings_category_hidden),
     INCOMPATIBLE(R.string.settings_category_incompatible),
+    HELP(R.string.settings_category_help),
 }
 
 /** A full settings page: categories on the left, the selected one on the right. */
 @Composable
-fun SettingsScreen(onBack: () -> Unit, startOnAccount: Boolean = false, viewModel: SettingsViewModel = hiltViewModel()) {
+fun SettingsScreen(onBack: () -> Unit, onOpenGame: (Int) -> Unit = {}, startOnUpdates: Boolean = false, viewModel: SettingsViewModel = hiltViewModel()) {
     val speedUnit by viewModel.speedUnit.collectAsStateWithLifecycle()
     val accountName by viewModel.accountName.collectAsStateWithLifecycle()
     val playerDefaults by viewModel.playerDefaults.collectAsStateWithLifecycle()
     val display by viewModel.display.collectAsStateWithLifecycle()
     val countPlaytime by viewModel.countPlaytimeOnSteam.collectAsStateWithLifecycle()
+    val freeMemory by viewModel.freeMemoryBeforeLaunch.collectAsStateWithLifecycle()
     val sendAchievements by viewModel.sendAchievementsToSteam.collectAsStateWithLifecycle()
     val shareVerdicts by viewModel.shareVerdicts.collectAsStateWithLifecycle()
     val returnMode by viewModel.returnMode.collectAsStateWithLifecycle()
@@ -117,7 +128,36 @@ fun SettingsScreen(onBack: () -> Unit, startOnAccount: Boolean = false, viewMode
     val activity = LocalContext.current as? Activity
     // The window of "patch all", opened by its button; closing it stops nothing.
     var patchWindow by rememberSaveable { mutableStateOf(false) }
-    var category by rememberSaveable { mutableStateOf(if (!startOnAccount && viewModel.updateState.value is AppUpdateState.Available) Category.UPDATES else Category.ACCOUNT) }
+    // The settings open on their first category; the notice of a new version asks for the Updates category.
+    var category by rememberSaveable { mutableStateOf(if (startOnUpdates) Category.UPDATES else Category.ACCOUNT) }
+    // The games are measured again each time their page opens.
+    androidx.compose.runtime.LaunchedEffect(category) { if (category == Category.MANAGE) viewModel.refreshManage() }
+    // The tour of the settings acts out two of the pages: it opens Appearance and tries a few colours, then puts back the ones the player had.
+    val shownDisplay = display
+    app.gameport.core.designsystem.TourDemo(TourIds.DEMO_SETTINGS_LOOK) {
+        try {
+            tap(TourIds.SETTINGS_APPEARANCE_ITEM)
+            category = Category.APPEARANCE
+            kotlinx.coroutines.delay(1_800)
+            BackdropPresets.pairs.drop(1).take(2).forEach { (start, end) ->
+                viewModel.onDisplayChanged { it.copy(gradientStart = start, gradientEnd = end) }
+                kotlinx.coroutines.delay(1_500)
+            }
+            AccentPresets.colors.drop(1).take(2).forEach { colour ->
+                viewModel.onDisplayChanged { it.copy(accent = colour) }
+                kotlinx.coroutines.delay(1_300)
+            }
+        } finally {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+                viewModel.onDisplayChanged { it.copy(gradientStart = shownDisplay.gradientStart, gradientEnd = shownDisplay.gradientEnd, accent = shownDisplay.accent) }
+            }
+        }
+    }
+    app.gameport.core.designsystem.TourDemo(TourIds.DEMO_SETTINGS_HELP) {
+        tap(TourIds.SETTINGS_HELP_ITEM)
+        category = Category.HELP
+        kotlinx.coroutines.delay(2_000)
+    }
 
     Scaffold { padding ->
         Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 32.dp)) {
@@ -127,20 +167,24 @@ fun SettingsScreen(onBack: () -> Unit, startOnAccount: Boolean = false, viewMode
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 BackButton(onClick = onBack)
-                Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.headlineMedium)
+                Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
+                app.gameport.core.designsystem.TourHelpButton(app.gameport.core.model.TourKind.SETTINGS)
             }
             // A wide screen has the categories on the left; a narrow one has them in a row above the page.
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val compact = maxWidth < COMPACT_WIDTH
-                val entries = Category.entries.filter { it != Category.GAMES || viewModel.isHeadset }
+                val entries = Category.entries.filter { (it != Category.GAMES && it != Category.PERFORMANCE) || viewModel.isHeadset }
                 val page: @Composable (Modifier) -> Unit = { modifier ->
+                    val pageScroll = rememberScrollState()
+                    val pageScope = rememberCoroutineScope()
+                    val patchAll = viewModel.patchAll.collectAsStateWithLifecycle().value
                     Column(
-                        modifier.fillMaxHeight().verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
+                        modifier.fillMaxHeight().tourTarget(TourIds.SETTINGS_PAGE).verticalScroll(pageScroll).padding(bottom = 24.dp),
                         verticalArrangement = Arrangement.spacedBy(20.dp),
                     ) {
                         when (category) {
-                            Category.ACCOUNT -> AccountSection(accountName, offline, viewModel::onOfflineModeChanged, countPlaytime, viewModel::onCountPlaytimeOnSteamChanged, sendAchievements, viewModel::onSendAchievementsToSteamChanged, shareVerdicts, viewModel::onShareVerdictsChanged, returnMode, viewModel::onReturnModeChanged, viewModel::onSignOut)
-                            Category.DOWNLOADS -> DownloadsSection(speedUnit, viewModel::onSpeedUnitSelected, viewModel.downloadRegionId.collectAsStateWithLifecycle().value, viewModel::onDownloadRegionSelected)
+                            Category.ACCOUNT -> AccountSection(accountName, offline, viewModel::onOfflineModeChanged, countPlaytime, viewModel::onCountPlaytimeOnSteamChanged, sendAchievements, viewModel::onSendAchievementsToSteamChanged, shareVerdicts, viewModel::onShareVerdictsChanged, returnMode, viewModel::onReturnModeChanged, viewModel::onRefreshLibrary, viewModel::onSignOut)
+                            Category.DOWNLOADS -> DownloadsSection(speedUnit, viewModel::onSpeedUnitSelected, viewModel.downloadRegionId.collectAsStateWithLifecycle().value, viewModel::onDownloadRegionSelected, viewModel.downloadsAtOnce.collectAsStateWithLifecycle().value, viewModel::onDownloadsAtOnceChanged)
                             Category.APPEARANCE -> AppearanceSection(display, viewModel::onDisplayChanged)
                             Category.HOME -> HomeSection(display, viewModel.isHeadset, viewModel::onDisplayChanged)
                             Category.LANGUAGE -> LanguageSection(language) { chosen ->
@@ -152,48 +196,59 @@ fun SettingsScreen(onBack: () -> Unit, startOnAccount: Boolean = false, viewMode
                                 UpdatesSection(
                                     viewModel.installedVersion, updateState, updateBlocker, viewModel.canUpdateInPlace,
                                     checkHours, viewModel::onUpdateCheckHoursChanged, portCheckHours, viewModel::onPortUpdateCheckHoursChanged, viewModel::onCheckForUpdate, viewModel::onUpdate,
+                                    onNotesFocused = { pageScope.launch { pageScroll.animateScrollTo(0) } },
                                 )
-                                val patchAll = viewModel.patchAll.collectAsStateWithLifecycle().value
                                 PatchAllRow(patchAll) {
                                     if (!patchAll.running) viewModel.onPatchAll()
                                     patchWindow = true
                                 }
-                                if (patchWindow) {
-                                    patchAll.progress?.let { progress ->
-                                        app.gameport.core.designsystem.PatchAllDialog(
-                                            state = progress,
-                                            names = viewModel.gameNames.collectAsStateWithLifecycle().value,
-                                            onClose = {
-                                                patchWindow = false
-                                                if (progress.finished) viewModel.onClosePatchAll()
-                                            },
-                                            onStop = viewModel::onStopPatchAll,
-                                        )
-                                    }
-                                }
                             }
+                            Category.MANAGE -> ManageGamesSection(
+                                state = viewModel.manage.collectAsStateWithLifecycle().value,
+                                onOpenGame = onOpenGame,
+                                onUpdate = viewModel::onUpdateGames,
+                                onPatch = { ids -> viewModel.onPatchGames(ids); patchWindow = true },
+                                onUninstall = viewModel::onUninstallGames,
+                                onDiscard = viewModel::onDiscardUnfinished,
+                            )
                             Category.GAMES -> GamesSection(playerDefaults.heightCm, viewModel::onDefaultHeightChanged)
+                            Category.PERFORMANCE -> PerformanceSection(freeMemory, viewModel::onFreeMemoryBeforeLaunchChanged, playerDefaults, viewModel.platformId, viewModel::onDefaultSharpeningChosen, viewModel::onDefaultSharpenAreaChosen)
                             Category.HIDDEN -> HiddenSection(viewModel.hiddenGames.collectAsStateWithLifecycle().value, viewModel::onShowAgain)
+                            Category.HELP -> HelpSection(viewModel::onStartCompleteTour, viewModel::onStartTour, viewModel::onShowFeatures)
                             Category.INCOMPATIBLE -> IncompatibleSection(
                                 viewModel.incompatibleGames.collectAsStateWithLifecycle().value,
                                 viewModel.showIncompatible.collectAsStateWithLifecycle().value,
                                 viewModel::onShowIncompatibleChanged,
                             )
-                    }
+                        }
+                        // The window of a run that patches games, whichever page started it: Updates (all) or Manage games (the chosen ones).
+                        if (patchWindow) {
+                            patchAll.progress?.let { progress ->
+                                app.gameport.core.designsystem.PatchAllDialog(
+                                    state = progress,
+                                    names = viewModel.gameNames.collectAsStateWithLifecycle().value,
+                                    onClose = {
+                                        patchWindow = false
+                                        if (progress.finished) viewModel.onClosePatchAll()
+                                    },
+                                    onStop = viewModel::onStopPatchAll,
+                                )
+                            }
+                        }
                     }
                 }
                 if (compact) {
                     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            entries.forEach { entry -> CategoryItem(entry, entry == category, compact = true) { category = entry } }
+                        Row(Modifier.tourTarget(TourIds.SETTINGS_CATEGORIES).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            entries.forEach { entry -> CategoryItem(entry, entry == category, compact = true, Modifier.tourTarget(tourIdOf(entry))) { category = entry } }
                         }
                         page(Modifier.weight(1f).fillMaxWidth())
                     }
                 } else {
                     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
                         // Scrolls: with every category the list is taller than a headset screen, and the last ones were cut off.
-                        Column(Modifier.width(260.dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            entries.forEach { entry -> CategoryItem(entry, entry == category, compact = false) { category = entry } }
+                        Column(Modifier.width(260.dp).fillMaxHeight().tourTarget(TourIds.SETTINGS_CATEGORIES).verticalScroll(rememberScrollState()).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            entries.forEach { entry -> CategoryItem(entry, entry == category, compact = false, Modifier.tourTarget(tourIdOf(entry))) { category = entry } }
                         }
                         page(Modifier.weight(1f))
                     }
@@ -216,6 +271,7 @@ private fun AccountSection(
     onShareVerdictsChanged: (Boolean) -> Unit,
     returnMode: ReturnMode,
     onReturnModeChanged: (ReturnMode) -> Unit,
+    onRefreshLibrary: () -> Unit,
     onSignOut: () -> Unit,
 ) {
     var confirming by rememberSaveable { mutableStateOf(false) }
@@ -239,6 +295,7 @@ private fun AccountSection(
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     accountName?.let { Text(stringResource(R.string.settings_signed_in_as, it), style = MaterialTheme.typography.titleMedium) }
+    AgeBlock()
     Row(Modifier.fillMaxWidth().widthIn(max = 720.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(stringResource(R.string.settings_offline), style = MaterialTheme.typography.titleMedium)
@@ -289,6 +346,21 @@ private fun AccountSection(
             }
         }
     }
+    AlertsSettingRow()
+    // Reads the library again in the background: nothing is emptied, the games shown stay while it goes on.
+    var refreshAsked by remember { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth().widthIn(max = 720.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.settings_refresh_library), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.settings_refresh_library_description), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (refreshAsked) Text(stringResource(R.string.settings_refresh_library_asked), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+        }
+        GlassButton(onClick = { refreshAsked = true; onRefreshLibrary() }) {
+            Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.settings_refresh_library_button))
+        }
+    }
     Button(
         onClick = { confirming = true },
         colors = ButtonDefaults.buttonColors(containerColor = DangerRed, contentColor = OnDangerRed),
@@ -296,7 +368,7 @@ private fun AccountSection(
 }
 
 @Composable
-private fun DownloadsSection(speedUnit: SpeedUnit, onSelect: (SpeedUnit) -> Unit, regionId: Int, onRegionSelected: (Int) -> Unit) {
+private fun DownloadsSection(speedUnit: SpeedUnit, onSelect: (SpeedUnit) -> Unit, regionId: Int, onRegionSelected: (Int) -> Unit, downloadsAtOnce: Int, onDownloadsAtOnceChanged: (Int) -> Unit) {
     Text(stringResource(R.string.settings_category_downloads), style = MaterialTheme.typography.headlineSmall)
     Text(stringResource(R.string.settings_speed_unit), style = MaterialTheme.typography.titleMedium)
     SpeedUnit.entries.forEach { unit ->
@@ -327,6 +399,22 @@ private fun DownloadsSection(speedUnit: SpeedUnit, onSelect: (SpeedUnit) -> Unit
             DropdownMenuItem(text = { Text(stringResource(R.string.settings_download_region_auto)) }, onClick = { onRegionSelected(app.gameport.core.model.SteamRegions.AUTOMATIC); choosing = false })
             app.gameport.core.model.SteamRegions.all.forEach { (id, name) ->
                 DropdownMenuItem(text = { Text(name) }, onClick = { onRegionSelected(id); choosing = false })
+            }
+        }
+    }
+
+    // How many games download at once, from 1 to 10; the installs that follow always go one after the other.
+    Text(stringResource(R.string.settings_downloads_at_once), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 16.dp))
+    Text(stringResource(R.string.settings_downloads_at_once_description), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.widthIn(max = 720.dp))
+    var choosingCount by remember { mutableStateOf(false) }
+    Box {
+        OutlinedButton(onClick = { choosingCount = true }, contentPadding = PaddingValues(start = 16.dp, end = 8.dp)) {
+            Text(downloadsAtOnce.toString())
+            Icon(Icons.Filled.ArrowDropDown, contentDescription = null, modifier = Modifier.size(24.dp))
+        }
+        DropdownMenu(expanded = choosingCount, onDismissRequest = { choosingCount = false }) {
+            (1..10).forEach { count ->
+                DropdownMenuItem(text = { Text(count.toString()) }, onClick = { onDownloadsAtOnceChanged(count); choosingCount = false })
             }
         }
     }
@@ -362,6 +450,61 @@ private fun GamesSection(heightCm: Int, onHeightChanged: (Int) -> Unit) {
     Text(stringResource(R.string.settings_games_height_description), color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
+@Composable
+private fun PerformanceSection(
+    freeMemory: Boolean,
+    onFreeMemoryChanged: (Boolean) -> Unit,
+    defaults: PlayerDefaults,
+    platformId: String?,
+    onSharpeningChosen: (app.gameport.core.model.Sharpness) -> Unit,
+    onSharpenAreaChosen: (Int) -> Unit,
+) {
+    Text(stringResource(R.string.settings_category_performance), style = MaterialTheme.typography.headlineSmall)
+    Text(stringResource(R.string.settings_performance_description), color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Row(Modifier.fillMaxWidth().widthIn(max = 720.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.settings_free_memory), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.settings_free_memory_description), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Switch(checked = freeMemory, onCheckedChange = onFreeMemoryChanged)
+    }
+    if (app.gameport.core.model.Sharpening.offeredOn(platformId)) SharpnessDefault(defaults.sharpening, platformId, onSharpeningChosen)
+    if (app.gameport.core.model.Sharpening.byGamePort(platformId) && defaults.sharpening != app.gameport.core.model.Sharpness.OFF) {
+        app.gameport.core.designsystem.PercentSlider(
+            title = stringResource(R.string.settings_sharpening_area),
+            percent = defaults.sharpenArea,
+            range = app.gameport.core.model.Sharpening.AREA_RANGE,
+            onChosen = { onSharpenAreaChosen(app.gameport.core.model.Sharpening.area(it)) },
+            modifier = Modifier.fillMaxWidth().widthIn(max = 720.dp),
+            color = app.gameport.core.designsystem.SharpnessPink,
+        )
+    }
+}
+
+/** The default sharpening, for every game that made no choice of its own, among the levels this device offers. */
+@Composable
+private fun SharpnessDefault(chosen: app.gameport.core.model.Sharpness, platformId: String?, onChosen: (app.gameport.core.model.Sharpness) -> Unit) {
+    val sharpening = app.gameport.core.model.Sharpening
+    val own = sharpening.byGamePort(platformId)
+    val levels = sharpening.offered(platformId)
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Icon(androidx.compose.material.icons.Icons.Filled.Deblur, contentDescription = null, tint = app.gameport.core.designsystem.SharpnessPink)
+        Text(stringResource(R.string.settings_sharpening), style = MaterialTheme.typography.titleMedium)
+    }
+    app.gameport.core.designsystem.PillTabs(
+        labels = levels.map { stringResource(when (it) {
+            app.gameport.core.model.Sharpness.OFF -> R.string.settings_filter_off
+            app.gameport.core.model.Sharpness.LOW -> R.string.settings_sharpness_low
+            app.gameport.core.model.Sharpness.MEDIUM -> if (own) R.string.settings_sharpness_medium else R.string.settings_filter_on
+            app.gameport.core.model.Sharpness.HIGH -> R.string.settings_sharpness_high
+        }) },
+        selectedIndex = levels.indexOf(sharpening.shown(chosen, platformId)),
+        onSelect = { onChosen(levels[it]) },
+        modifier = Modifier.fillMaxWidth().widthIn(max = 720.dp),
+    )
+    Text(stringResource(if (own) R.string.settings_sharpening_description_centre else R.string.settings_sharpening_description), color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
 /** The games hidden in GamePort, each with a button to show it again. Steam's own hidden games are another matter and stay as they are. */
 @Composable
 private fun HiddenSection(games: List<Game>, onShowAgain: (Int) -> Unit) {
@@ -377,9 +520,7 @@ private fun HiddenSection(games: List<Game>, onShowAgain: (Int) -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             GameImage(
-                url = game.capsuleUrl,
-                fallbackUrl = game.capsuleFallbacks.firstOrNull(),
-                moreFallbacks = game.capsuleFallbacks.drop(1),
+                art = game.capsuleArt,
                 contentDescription = null,
                 modifier = Modifier.width(48.dp).aspectRatio(2f / 3f).clip(RoundedCornerShape(6.dp)),
             )
@@ -412,9 +553,7 @@ private fun IncompatibleSection(entries: List<SettingsViewModel.IncompatibleEntr
     entries.forEach { entry ->
         Row(Modifier.fillMaxWidth().widthIn(max = 720.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.Top) {
             GameImage(
-                url = entry.game.capsuleUrl,
-                fallbackUrl = entry.game.capsuleFallbacks.firstOrNull(),
-                moreFallbacks = entry.game.capsuleFallbacks.drop(1),
+                art = entry.game.capsuleArt,
                 contentDescription = null,
                 modifier = Modifier.width(62.dp).aspectRatio(2f / 3f).clip(RoundedCornerShape(6.dp)),
             )
@@ -447,17 +586,36 @@ private fun returnModeLabel(mode: ReturnMode): Int = when (mode) {
 /** Below this width the categories move from the left to a row above the page. */
 private val COMPACT_WIDTH = 600.dp
 
+private fun tourIdOf(entry: Category): String = when (entry) {
+    Category.APPEARANCE -> TourIds.SETTINGS_APPEARANCE_ITEM
+    Category.HELP -> TourIds.SETTINGS_HELP_ITEM
+    else -> "settings_item_" + entry.name
+}
+
 @Composable
-private fun CategoryItem(entry: Category, selected: Boolean, compact: Boolean, onClick: () -> Unit) {
+private fun CategoryItem(entry: Category, selected: Boolean, compact: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Surface(
         shape = RoundedCornerShape(12.dp),
         color = if (selected) Color.White.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.06f),
-        modifier = (if (compact) Modifier else Modifier.fillMaxWidth()).clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick),
+        modifier = modifier.then(if (compact) Modifier else Modifier.fillMaxWidth()).clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick),
     ) {
         Text(
             stringResource(entry.title),
             modifier = Modifier.padding(if (compact) PaddingValues(horizontal = 16.dp, vertical = 10.dp) else PaddingValues(16.dp)),
             style = MaterialTheme.typography.titleMedium,
         )
+    }
+}
+
+/** Whether adult games are shown: the answer to the question asked once, which can be changed here at any time. */
+@Composable
+private fun AgeBlock(viewModel: AgeViewModel = androidx.hilt.navigation.compose.hiltViewModel()) {
+    val canSee by viewModel.canSeeAdult.collectAsStateWithLifecycle()
+    Row(Modifier.fillMaxWidth().widthIn(max = 720.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.settings_age, app.gameport.core.model.AgePolicy.ADULT_AGE), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.settings_age_description), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Switch(checked = canSee, onCheckedChange = viewModel::onAnswer)
     }
 }

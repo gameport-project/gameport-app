@@ -4,10 +4,31 @@ import androidx.navigation.NavController
 import android.app.Activity
 import android.view.WindowManager
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.navigation.compose.currentBackStackEntryAsState
+import app.gameport.core.designsystem.LocalTourTargets
+import app.gameport.core.designsystem.TourOverlay
+import app.gameport.core.designsystem.TourTransition
+import app.gameport.core.designsystem.TourTargets
+import app.gameport.core.model.TourKind
+import app.gameport.feature.game.gameDemoScreens
+import app.gameport.feature.game.navigateToGame
+import app.gameport.feature.game.isTourDemo
+import app.gameport.feature.game.navigateToTourDemo
+import app.gameport.feature.downloads.downloadsDemoScreen
+import app.gameport.feature.downloads.isDownloadsDemo
+import app.gameport.feature.downloads.navigateToDownloadsDemo
+import app.gameport.feature.store.isStoreGameDemo
+import app.gameport.feature.store.navigateToStoreGameDemo
+import app.gameport.feature.store.storeGameDemoScreen
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -26,9 +47,16 @@ import app.gameport.feature.downloads.DownloadsRoute
 import app.gameport.feature.downloads.downloadsScreen
 import app.gameport.feature.game.gameScreen
 import app.gameport.feature.game.gameCompatScreen
+import app.gameport.feature.game.gamePerformanceScreen
+import app.gameport.feature.game.navigateToGamePerformance
 import app.gameport.feature.game.gameControllersScreen
 import app.gameport.feature.game.navigateToGameCompat
 import app.gameport.feature.game.gameAchievementsScreen
+import app.gameport.feature.game.gameWorkshopScreen
+import app.gameport.feature.game.gameMockupScreen
+import app.gameport.feature.game.navigateToSteamPage
+import app.gameport.feature.game.steamPageScreen
+import app.gameport.feature.game.navigateToGameWorkshop
 import app.gameport.feature.game.navigateToGameAchievements
 import app.gameport.feature.game.gameSavesScreen
 import app.gameport.feature.game.gameSettingsScreen
@@ -48,13 +76,13 @@ import app.gameport.feature.settings.settingsScreen
 import app.gameport.feature.library.libraryScreen
 
 @Composable
-fun GamePortApp(viewModel: AppViewModel = hiltViewModel()) {
+fun GamePortApp(viewModel: AppViewModel = hiltViewModel(), openWorkshop: Int? = null, onWorkshopOpened: () -> Unit = {}, openMockup: Boolean = false, onMockupOpened: () -> Unit = {}) {
     // The height of the app's window is known to the dialogs, which keep to about 70 % of it.
-    app.gameport.core.designsystem.ProvideAppWindowHeight { GamePortContent(viewModel) }
+    app.gameport.core.designsystem.ProvideAppWindowHeight { GamePortContent(viewModel, openWorkshop, onWorkshopOpened, openMockup, onMockupOpened) }
 }
 
 @Composable
-private fun GamePortContent(viewModel: AppViewModel) {
+private fun GamePortContent(viewModel: AppViewModel, openWorkshop: Int?, onWorkshopOpened: () -> Unit, openMockup: Boolean, onMockupOpened: () -> Unit) {
     val authState by viewModel.authState.collectAsStateWithLifecycle()
     val keepScreenOn by viewModel.keepScreenOn.collectAsStateWithLifecycle()
     val window = (LocalContext.current as? Activity)?.window
@@ -85,6 +113,25 @@ private fun GamePortContent(viewModel: AppViewModel) {
         }
     }
 
+    // The Workshop of a game asked for from outside opens once the account is signed in, on top of the library.
+    LaunchedEffect(signedIn, openWorkshop) {
+        if (!signedIn || openWorkshop == null) return@LaunchedEffect
+        navController.navigateToGameWorkshop(openWorkshop)
+        onWorkshopOpened()
+    }
+
+    // The page of a game with made-up data (the one of the tour), asked for by a debug build only (see MainActivity): it needs no account, so a phone or an emulator can show it.
+    LaunchedEffect(openMockup) {
+        if (!openMockup) return@LaunchedEffect
+        // After the start-up navigation (sign-in or library), which would otherwise take the page back.
+        kotlinx.coroutines.delay(800)
+        navController.navigate(app.gameport.feature.game.GameDemoRoute)
+        onMockupOpened()
+    }
+
+    if (signedIn) app.gameport.feature.settings.AgeAsk()
+    val targets = remember { TourTargets() }
+    CompositionLocalProvider(LocalTourTargets provides targets, app.gameport.core.designsystem.LocalTourStarter provides { kind -> viewModel.tour.start(kind) }) {
     NavHost(navController = navController, startDestination = AuthRoute) {
         authScreen()
         guestHomeScreen(onOpenPort = { id, game -> navController.navigate(PortRoute(id, game)) }, onOpenSettings = { navController.navigate(SettingsRoute()) })
@@ -96,6 +143,7 @@ private fun GamePortContent(viewModel: AppViewModel) {
             onOpenPorts = { navController.navigate(PortsRoute) },
             onOpenSettings = { navController.navigate(SettingsRoute()) },
             onOpenSteamSettings = { navController.navigate(SettingsRoute(account = true)) },
+            onOpenUpdates = { navController.navigate(SettingsRoute(updates = true)) },
             onOpenGameSettings = navController::navigateToGameSettings,
             onOpenCompat = { navController.navigate(CompatRoute) },
             onOpenStore = { navController.navigate(StoreRoute) },
@@ -104,18 +152,30 @@ private fun GamePortContent(viewModel: AppViewModel) {
         )
         compatScreen(onBack = navController::goBack, onGameClick = navController::navigateToGame, onUnownedClick = { navController.navigate(StoreGameRoute(it)) })
         storeScreen(onBack = navController::goBack, onGameClick = navController::navigateToGame, onStoreGame = { navController.navigate(StoreGameRoute(it)) })
-        storeGameScreen(onBack = navController::goBack, onGameClick = navController::navigateToGame)
-        settingsScreen(onBack = navController::goBack)
+        // A link to Steam opens in the browser GamePort has for its pages, so everything stays inside.
+        storeGameScreen(onBack = navController::goBack, onGameClick = navController::navigateToGame, onOpenSteam = navController::navigateToSteamPage)
+        steamPageScreen(onBack = navController::goBack)
+        settingsScreen(onBack = navController::goBack, onOpenGame = navController::navigateToGame)
         downloadsScreen(onBack = navController::goBack, onGameClick = navController::navigateToGame, onPortClick = { id, game -> navController.navigate(PortRoute(id, game)) })
-        gameScreen(onBack = navController::goBack, onOpenSettings = navController::navigateToGameSettings, onOpenSaves = navController::navigateToGameSaves, onOpenControllers = navController::navigateToGameControllers, onOpenCompat = navController::navigateToGameCompat, onOpenAchievements = navController::navigateToGameAchievements, onOpenSteamSettings = { navController.navigate(SettingsRoute(account = true)) })
+        gameScreen(onBack = navController::goBack, onOpenSettings = navController::navigateToGameSettings, onOpenSaves = navController::navigateToGameSaves, onOpenControllers = navController::navigateToGameControllers, onOpenCompat = navController::navigateToGameCompat, onOpenPerformance = navController::navigateToGamePerformance, onOpenComfort = { navController.navigateToGameSettings(it, comfort = true) }, onOpenAchievements = navController::navigateToGameAchievements, onOpenSteamSettings = { navController.navigate(SettingsRoute(account = true)) }, onOpenWorkshop = navController::navigateToGameWorkshop, onOpenStore = { navController.navigate(StoreGameRoute(it)) })
+        gameWorkshopScreen(onBack = navController::goBack)
+        gameMockupScreen(onBack = navController::goBack)
         gameControllersScreen(onBack = navController::goBack)
         gameCompatScreen(onBack = navController::goBack)
+        gamePerformanceScreen(onBack = navController::goBack)
         gameAchievementsScreen(onBack = navController::goBack)
         gameSavesScreen(onBack = navController::goBack)
         gameSettingsScreen(onBack = navController::goBack)
+        // Pages of made-up values, for the guided tours.
+        gameDemoScreens(onBack = navController::goBack)
+        downloadsDemoScreen(onBack = navController::goBack)
+        storeGameDemoScreen(onBack = navController::goBack)
     }
     // What a new version changes, and the games to patch again when it needs it.
     if (signedIn) app.gameport.whatsnew.WhatsNewHost()
+    if (signedIn) app.gameport.whatsnew.ExpansionNoticeHost()
+    if (signedIn) TourHost(navController, viewModel)
+    }
 }
 
 /**
@@ -124,4 +184,71 @@ private fun GamePortContent(viewModel: AppViewModel) {
  */
 private fun NavController.goBack() {
     if (previousBackStackEntry != null) popBackStack()
+}
+
+/**
+ * The guided tours. The complete one opens by itself the first time and goes through every page; each page's own can be started from Settings > Help or
+ * from the help button of the page. The page of a tour is opened first when it is not on screen, and the pages of a game (which a first launch has none
+ * of) are pages of made-up values, so the tours show every button and notice. When a tour on such a page ends, the page is left.
+ */
+@Composable
+private fun TourHost(navController: NavController, viewModel: AppViewModel) {
+    val tour = viewModel.tour
+    val active by tour.active.collectAsStateWithLifecycle()
+    val entry by navController.currentBackStackEntryAsState()
+    val destination = entry?.destination
+    val onHome = destination?.hasRoute<LibraryRoute>() == true
+
+    // The first time, the home shows itself a moment, then the complete tour starts.
+    LaunchedEffect(onHome) {
+        if (onHome && tour.firstLaunchDue()) {
+            delay(1_200)
+            if (tour.firstLaunchDue()) tour.startComplete()
+        }
+    }
+    val kind = active
+    val onPage = kind != null && destination?.let { isPageOf(kind, it) } == true
+    // A tour brings its page first. In the complete tour each page replaces the last, so the pages do not pile up.
+    LaunchedEffect(kind, onPage) {
+        if (kind == null || onPage) return@LaunchedEffect
+        if (tour.chaining && kind != TourKind.HOME) navController.popBackStack<LibraryRoute>(inclusive = false)
+        when (kind) {
+            TourKind.HOME -> navController.popBackStack<LibraryRoute>(inclusive = false)
+            TourKind.STORE -> navController.navigate(StoreRoute)
+            TourKind.STORE_GAME -> navController.navigateToStoreGameDemo()
+            TourKind.COMPAT_TABLE -> navController.navigate(CompatRoute)
+            TourKind.DOWNLOADS -> navController.navigateToDownloadsDemo()
+            TourKind.SETTINGS -> navController.navigate(SettingsRoute())
+            TourKind.GAME, TourKind.GAME_COMPAT, TourKind.GAME_CONTROLLERS, TourKind.GAME_SAVES -> navController.navigateToTourDemo(kind)
+        }
+    }
+    // In the complete tour, each page is entered with its mark growing in the middle of the screen, while the page opens behind it.
+    var introduced by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<TourKind?>(null) }
+    LaunchedEffect(kind) { if (kind == null) introduced = null }
+    if (kind != null && tour.chaining && introduced != kind) {
+        TourTransition(
+            caption = stringResource(if (kind == TourKind.HOME) R.string.tour_caption_start else R.string.tour_caption_next),
+            title = stringResource(tourPageName(kind)),
+            icon = { TourPageIcon(kind) },
+        ) { introduced = kind }
+    } else if (kind != null && onPage) {
+        val next = tour.upcoming
+        TourOverlay(tourSteps(kind), lastStepLabel = next?.let { stringResource(R.string.tour_next_page, stringResource(tourPageName(it))) }) { completed ->
+            val wasComplete = tour.chaining
+            tour.finish(completed)
+            // The tour is over: a page of made-up values is left, back to where the tour was started from, and the complete tour ends on the home.
+            if (tour.active.value == null && (kind.onDemoPage || wasComplete)) navController.goBack()
+        }
+    }
+}
+
+/** Whether [destination] is the page a tour of [kind] runs on: the real page, or the page of made-up values for a game's pages. */
+private fun isPageOf(kind: TourKind, destination: androidx.navigation.NavDestination): Boolean = when (kind) {
+    TourKind.HOME -> destination.hasRoute<LibraryRoute>()
+    TourKind.STORE -> destination.hasRoute<StoreRoute>()
+    TourKind.COMPAT_TABLE -> destination.hasRoute<CompatRoute>()
+    TourKind.SETTINGS -> destination.hasRoute<SettingsRoute>()
+    TourKind.STORE_GAME -> destination.isStoreGameDemo()
+    TourKind.DOWNLOADS -> destination.isDownloadsDemo()
+    TourKind.GAME, TourKind.GAME_COMPAT, TourKind.GAME_CONTROLLERS, TourKind.GAME_SAVES -> destination.isTourDemo(kind)
 }

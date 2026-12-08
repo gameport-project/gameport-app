@@ -1,7 +1,7 @@
 package app.gameport.core.model
 
 /** How the library orders its "all games" row. */
-enum class LibrarySort { NAME, RECENTLY_PLAYED, RECENTLY_INSTALLED }
+enum class LibrarySort { RECENTLY_ADDED, NAME, RECENTLY_PLAYED, RECENTLY_INSTALLED }
 
 /** The width of a cover, in dp. */
 enum class CoverSize(val dp: Int) { MINI(110), SMALL(140), MEDIUM(190), LARGE(240) }
@@ -82,7 +82,7 @@ data class DisplaySettings(
     /** The row of the ports installed from GamePort, with the games. */
     val showPorts: Boolean = true,
     val hideUninstalled: Boolean = false,
-    val sort: LibrarySort = LibrarySort.NAME,
+    val sort: LibrarySort = LibrarySort.RECENTLY_ADDED,
     /** How much of the height of a game's page its artwork covers, from 0 (none) to 100 (all of it). */
     val gameArtworkHeight: Int = DEFAULT_GAME_ARTWORK_HEIGHT,
 ) {

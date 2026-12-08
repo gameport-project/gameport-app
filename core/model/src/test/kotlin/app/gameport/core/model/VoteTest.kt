@@ -27,10 +27,134 @@ class VoteTest {
     }
 
     @Test
+    fun `the plugin of the Steam Frame is said for a game that carries it, true when offered and false when not, and left out for the others`() {
+        fun fields(plugin: Boolean?) = Json.parseToJsonElement(VoteMessage(2081470, Verdict.WORKS, "0.9.6", "pico", "0123456789abcdef0123456789abcdef", framePlugin = plugin).toJson()).jsonObject
+        assertFalse(fields(null).containsKey("framePlugin"))
+        assertEquals("true", fields(true).getValue("framePlugin").jsonPrimitive.content)
+        assertEquals("false", fields(false).getValue("framePlugin").jsonPrimitive.content)
+    }
+
+    @Test
+    fun `the arguments of the run are said when known, even empty, and left out when not known or not fit to send`() {
+        fun fields(launch: LaunchChoice?) = Json.parseToJsonElement(VoteMessage(1, Verdict.WORKS, "0.9.6", "quest", "0123456789abcdef0123456789abcdef", launch = launch).toJson()).jsonObject
+        val sent = fields(LaunchChoice("-vrmode oculus", LaunchSource.LIST)).getValue("launch").jsonObject
+        assertEquals("-vrmode oculus", sent.getValue("args").jsonPrimitive.content)
+        assertEquals("list", sent.getValue("source").jsonPrimitive.content)
+        val none = fields(LaunchChoice("", LaunchSource.NONE)).getValue("launch").jsonObject
+        assertEquals("", none.getValue("args").jsonPrimitive.content)
+        assertEquals("none", none.getValue("source").jsonPrimitive.content)
+        assertFalse(fields(null).containsKey("launch"))
+        assertFalse(fields(LaunchChoice("-cp \"x\"", LaunchSource.STEAM)).containsKey("launch"))
+        assertFalse(fields(LaunchChoice("x".repeat(121), LaunchSource.PLAYER)).containsKey("launch"))
+        assertFalse(fields(LaunchChoice("-vr", LaunchSource.NONE)).containsKey("launch"))
+    }
+
+    @Test
+    fun `the arguments are left out of an answer they would make too large for an earlier relay`() {
+        val launch = LaunchChoice("x".repeat(120), LaunchSource.PLAYER)
+        fun message(padding: Int) = VoteMessage(1, Verdict.WORKS, "0.9.6", "quest", "0123456789abcdef0123456789abcdef", model = "m".repeat(padding), launch = launch)
+        val overhead = message(1).toJson().toByteArray().size - 1
+        val fits = message(1024 - overhead).toJson()
+        assertEquals(1024, fits.toByteArray().size)
+        assertTrue("\"launch\"" in fits)
+        val over = message(1025 - overhead).toJson()
+        assertFalse("\"launch\"" in over)
+        assertTrue("\"model\"" in over)
+    }
+
+    @Test
+    fun `the arguments are kept as they were when the player answered, through what is added to the answer later`() {
+        val launch = LaunchChoice("-xr", LaunchSource.PLAYER)
+        val book = VerdictBook().answered(1, Verdict.FAILS, "0.9.6", day1, send = true, holdForReport = true, launch = launch)
+        val after = VerdictBook.fromJson(book.toJson()).reportStated(1, ReportStates.SENT, send = true).withIssues(1, setOf(Symptom.CLOSES), send = true)
+        assertEquals(launch, after.unsent().single().launch)
+        assertEquals(launch, VerdictBook().reportedProblem(2, "0.9.6", day1, send = true, launch = launch).unsent().single().launch)
+        assertEquals(launch, VerdictBook().reportedWorking(3, "0.9.6", day1, send = true, launch = launch).unsent().single().launch)
+        assertNull(VerdictBook().answered(4, Verdict.WORKS, "0.9.6", day1, send = true).unsent().single().launch)
+    }
+
+    @Test
+    fun `the model and the codename are sent when the device has them, trimmed, and left out when empty or blank`() {
+        val with = VoteMessage(1, Verdict.FAILS, "0.9.0", "quest", "0123456789abcdef0123456789abcdef", model = " Quest 3 ", codename = "eureka")
+        val json = Json.parseToJsonElement(with.toJson()).jsonObject
+        assertEquals("Quest 3", json.getValue("model").jsonPrimitive.content)
+        assertEquals("eureka", json.getValue("codename").jsonPrimitive.content)
+        val without = Json.parseToJsonElement(VoteMessage(1, Verdict.FAILS, "0.9.0", "phone", "0123456789abcdef0123456789abcdef", model = "  ").toJson()).jsonObject
+        assertEquals(setOf("v", "appId", "verdict", "app", "device", "voter"), without.keys)
+    }
+
+    @Test
     fun `the game build is sent only when there is one`() {
         val with = VoteMessage(1, Verdict.FAILS, "0.7.2", "pico", "0123456789abcdef0123456789abcdef", "b-1.2")
         assertEquals("b-1.2", Json.parseToJsonElement(with.toJson()).jsonObject.getValue("game").jsonPrimitive.content)
         assertEquals("fails", Json.parseToJsonElement(with.toJson()).jsonObject.getValue("verdict").jsonPrimitive.content)
+    }
+
+    @Test
+    fun `a game build the relay would refuse is left out, so it never costs the answer`() {
+        fun sent(build: String?) = Json.parseToJsonElement(VoteMessage(1, Verdict.WORKS, "0.9.4", "quest", "0123456789abcdef0123456789abcdef", build).toJson()).jsonObject
+        assertEquals("1.1.87759", sent(" 1.1.87759 ").getValue("game").jsonPrimitive.content)
+        assertFalse(sent("1.1 beta").containsKey("game"))
+        assertFalse(sent("x".repeat(33)).containsKey("game"))
+        assertFalse(sent("").containsKey("game"))
+        assertFalse(sent(null).containsKey("game"))
+    }
+
+    @Test
+    fun `how steadily a run went goes with the answer only when there was enough play`() {
+        fun sent(steady: Steadiness?) = Json.parseToJsonElement(VoteMessage(1, Verdict.WORKS, "0.9.4", "quest", "0123456789abcdef0123456789abcdef", steadiness = steady).toJson()).jsonObject
+        val perf = sent(Steadiness(seconds = 240, held = 200, target = 72)).getValue("perf").jsonObject
+        assertEquals(240, perf.getValue("seconds").jsonPrimitive.content.toInt())
+        assertEquals(200, perf.getValue("held").jsonPrimitive.content.toInt())
+        assertEquals(72, perf.getValue("target").jsonPrimitive.content.toInt())
+        // Under three minutes, or numbers that do not fit together, are left out: the relay would refuse them.
+        assertFalse(sent(Steadiness(seconds = 179, held = 100, target = 72)).containsKey("perf"))
+        assertFalse(sent(Steadiness(seconds = 240, held = 241, target = 72)).containsKey("perf"))
+        assertFalse(sent(Steadiness(seconds = 240, held = 200, target = 10)).containsKey("perf"))
+        assertFalse(sent(null).containsKey("perf"))
+    }
+
+    @Test
+    fun `the figures of a run go with the answer, only what is known, and only with a usable steadiness`() {
+        fun sent(steady: Steadiness?) = Json.parseToJsonElement(VoteMessage(1, Verdict.WORKS, "0.9.6", "pico", "0123456789abcdef0123456789abcdef", steadiness = steady).toJson()).jsonObject
+        val stats = RunStats(1920, 1920, 2688, 2688, 72, 66, 300, 72, 0, 3100, 900, 12, 400, givenWidth = 2688, givenHeight = 2688)
+        val figures = RunFigures.of(stats, chosenPercent = 140, soc = "SM8550", ramMb = 11800, osBuild = "TQ3A.230901.001", runSeconds = 400)
+        val run = sent(Steadiness(400, 380, 72, figures)).getValue("run").jsonObject
+        assertEquals("custom", run.getValue("sizeMode").jsonPrimitive.content)
+        assertEquals(140, run.getValue("sizePercent").jsonPrimitive.content.toInt())
+        assertEquals(2688, run.getValue("drawnW").jsonPrimitive.content.toInt())
+        assertEquals(1920, run.getValue("recommendedH").jsonPrimitive.content.toInt())
+        assertEquals("SM8550", run.getValue("soc").jsonPrimitive.content)
+        assertEquals(12, run.getValue("startupS").jsonPrimitive.content.toInt())
+        // The default sends no size and no given image; an unknown chip or a run without frame rate leaves them out.
+        val own = RunFigures.of(stats.copy(givenWidth = 0, givenHeight = 0, fpsSamples = 0), chosenPercent = 0, soc = "", ramMb = 0, osBuild = "", runSeconds = 400)
+        val plain = sent(Steadiness(400, 380, 72, own)).getValue("run").jsonObject
+        assertEquals("default", plain.getValue("sizeMode").jsonPrimitive.content)
+        // A size forced by a tool of the device is said so, and the player's own percentage, which did not apply, is not.
+        val forced = RunFigures.of(stats, chosenPercent = 140, soc = "", ramMb = 0, osBuild = "", runSeconds = 400, optimized = true)
+        assertEquals("optimizer", forced.sizeMode)
+        assertEquals(0, forced.sizePercent)
+        for (key in listOf("sizePercent", "givenW", "givenH", "soc", "osBuild", "ramMb", "slowestStretch")) assertFalse(key, plain.containsKey(key))
+        // No figures, or a steadiness too short to be sent: no block.
+        assertFalse(sent(Steadiness(400, 380, 72)).containsKey("run"))
+        assertFalse(sent(Steadiness(100, 90, 72, figures)).containsKey("run"))
+    }
+
+    @Test
+    fun `an answer keeps the steadiness the player agreed to send, and only a usable one`() {
+        val book = VerdictBook().answered(7, Verdict.WORKS, "0.9.4", "2026-11-07", send = true, steadiness = Steadiness(300, 250, 72))
+        assertEquals(Steadiness(300, 250, 72), book.unsent().single().steadiness)
+        assertEquals(83, book.unsent().single().steadiness?.percent)
+        assertNull(VerdictBook().answered(7, Verdict.WORKS, "0.9.4", "2026-11-07", send = true, steadiness = Steadiness(100, 90, 72)).unsent().single().steadiness)
+        assertNull(VerdictBook().answered(7, Verdict.WORKS, "0.9.4", "2026-11-07", send = true).unsent().single().steadiness)
+    }
+
+    @Test
+    fun `steadiness is written as three numbers and read back`() {
+        assertEquals(Steadiness(300, 250, 72), Steadiness.parse(Steadiness(300, 250, 72).write()))
+        assertNull(Steadiness.parse(null))
+        assertNull(Steadiness.parse("300 250"))
+        assertNull(Steadiness.parse("a b c"))
     }
 
     @Test
@@ -106,6 +230,84 @@ class VoteTest {
         val first = VerdictBook().answered(1, Verdict.WORKS, "0.7.2", day1, send = true)
         val changed = first.answered(1, Verdict.FAILS, "0.7.2", day1, send = true)
         assertEquals(listOf(Answer(1, Verdict.FAILS, false)), changed.sent(1, Verdict.WORKS).unsent())
+    }
+
+    @Test
+    fun `an answer that waits for its report is not sent until the state of the report is known, and then goes with it`() {
+        val held = VerdictBook().answered(1, Verdict.FAILS, "0.9.1", day1, send = true, holdForReport = true)
+        assertTrue(held.games.getValue(1).holding)
+        assertTrue(held.unsent().isEmpty())
+        val stated = held.reportStated(1, ReportStates.SENT, send = true)
+        assertEquals(listOf(Answer(1, Verdict.FAILS, false, report = ReportStates.SENT)), stated.unsent())
+        assertFalse(stated.games.getValue(1).holding)
+    }
+
+    @Test
+    fun `the state of the report goes again with the answer when it changes, and is not sent twice when it does not`() {
+        val sent = VerdictBook().answered(1, Verdict.FAILS, "0.9.1", day1, send = true, holdForReport = true)
+            .reportStated(1, ReportStates.WAITING, send = true).sent(1, Verdict.FAILS)
+        assertTrue(sent.unsent().isEmpty())
+        assertTrue(sent.reportStated(1, ReportStates.WAITING, send = true).unsent().isEmpty())
+        assertEquals(listOf(Answer(1, Verdict.FAILS, false, report = ReportStates.SENT)), sent.reportStated(1, ReportStates.SENT, send = true).unsent())
+    }
+
+    @Test
+    fun `a game that works but not its controls waits for its report, and is let go once the report has been dealt with, without the state of it`() {
+        val held = VerdictBook().answered(1, Verdict.WORKS, "0.9.5", day1, send = true, holdForReport = true, noControls = true)
+        assertTrue(held.games.getValue(1).holding)
+        assertTrue(held.unsent().isEmpty())
+        val let = held.reportStated(1, ReportStates.SENT, send = true)
+        assertFalse(let.games.getValue(1).holding)
+        assertNull(let.games.getValue(1).report)
+        assertEquals(listOf(Answer(1, Verdict.WORKS, false, issues = listOf(Symptom.NO_CONTROLS.code))), let.unsent())
+        // Said again, or with no state at all (the report could not be made), nothing more changes and the answer is let go all the same.
+        assertEquals(let, let.reportStated(1, ReportStates.SENT, send = true))
+        assertFalse(held.reportStated(1, null, send = true).games.getValue(1).holding)
+    }
+
+    @Test
+    fun `a state the relay does not know is never kept, and one for an answer that worked, or a game without an answer, changes nothing`() {
+        val book = VerdictBook().answered(1, Verdict.FAILS, "0.9.1", day1, send = true, holdForReport = true)
+        assertNull(book.reportStated(1, "lost", send = true).games.getValue(1).report)
+        assertFalse(book.reportStated(1, "lost", send = true).games.getValue(1).holding)
+        val worked = VerdictBook().answered(2, Verdict.WORKS, "0.9.1", day1, send = true).sent(2, Verdict.WORKS)
+        assertEquals(worked, worked.reportStated(2, ReportStates.SENT, send = true))
+        assertEquals(worked, worked.reportStated(9, ReportStates.SENT, send = true))
+    }
+
+    @Test
+    fun `answers that waited for a report of an earlier run are let go with no state`() {
+        val book = VerdictBook().answered(1, Verdict.FAILS, "0.9.1", day1, send = true, holdForReport = true)
+        assertTrue(book.unsent().isEmpty())
+        assertEquals(listOf(Answer(1, Verdict.FAILS, false)), book.releaseHolds().unsent())
+        assertEquals(book.releaseHolds(), book.releaseHolds().releaseHolds())
+    }
+
+    @Test
+    fun `nothing is held, or queued, when the player does not share, and the state changes nothing then`() {
+        val book = VerdictBook().answered(1, Verdict.FAILS, "0.9.1", day1, send = false, holdForReport = true)
+        assertFalse(book.games.getValue(1).holding)
+        assertTrue(book.reportStated(1, ReportStates.NONE, send = false).unsent().isEmpty())
+    }
+
+    @Test
+    fun `the report goes in the message only when it is a word the relay knows`() {
+        val voter = "0123456789abcdef0123456789abcdef"
+        for (state in ReportStates.ALL) {
+            val json = Json.parseToJsonElement(VoteMessage(1, Verdict.FAILS, "0.9.1", "pico", voter, report = state).toJson()).jsonObject
+            assertEquals(state, json.getValue("report").jsonPrimitive.content)
+        }
+        for (bad in listOf(null, "lost", "")) {
+            assertFalse(Json.parseToJsonElement(VoteMessage(1, Verdict.FAILS, "0.9.1", "pico", voter, report = bad).toJson()).jsonObject.containsKey("report"))
+        }
+    }
+
+    @Test
+    fun `an old book without the report is still read`() {
+        val old = """{"games":{"1":{"verdict":"fails","askedFor":"0.9.0","askedDay":"2026-10-08","sent":false}}}"""
+        val book = VerdictBook.fromJson(old)
+        assertEquals(listOf(Answer(1, Verdict.FAILS, false)), book.unsent())
+        assertFalse(book.games.getValue(1).holding)
     }
 
     @Test
@@ -238,4 +440,137 @@ class VoteTest {
         assertEquals(setOf(2), book.pending)
         assertTrue(book.openRuns.isEmpty())
     }
+
+    @Test
+    fun `what was ticked goes with a failing answer and sends it again`() {
+        val answered = VerdictBook().answered(1, Verdict.FAILS, "0.9.0", "2026-10-26", send = true).sent(1, Verdict.FAILS)
+        assertTrue(answered.unsent().isEmpty())
+        val ticked = answered.withIssues(1, setOf(Symptom.NO_SOUND, Symptom.NO_IMAGE), send = true)
+        val again = ticked.unsent().single()
+        assertEquals(listOf("no_image", "no_sound"), again.issues)
+        // The same ticks again change nothing; and the vote that went is not sent a third time.
+        assertEquals(ticked, ticked.withIssues(1, setOf(Symptom.NO_IMAGE, Symptom.NO_SOUND), send = true))
+    }
+
+    @Test
+    fun `nothing is kept for an answer that worked, or for a game that was not answered`() {
+        val worked = VerdictBook().answered(1, Verdict.WORKS, "0.9.0", "2026-10-26", send = true)
+        assertEquals(worked, worked.withIssues(1, setOf(Symptom.SLOW), send = true))
+        assertEquals(VerdictBook(), VerdictBook().withIssues(9, setOf(Symptom.SLOW), send = true))
+    }
+
+    @Test
+    fun `a new answer starts without the ticks of the one before`() {
+        val first = VerdictBook().answered(1, Verdict.FAILS, "0.9.0", "d", send = true).withIssues(1, setOf(Symptom.CLOSES), send = true)
+        assertTrue(first.answered(1, Verdict.OFFLINE_ONLY, "0.9.0", "d", send = true).unsent().single().issues.isEmpty())
+    }
+
+    @Test
+    fun `the message carries the ticks only when there are some`() {
+        val base = VoteMessage(1, Verdict.FAILS, "0.9.0", "pico", "v".repeat(32))
+        assertTrue(!base.toJson().contains("issues"))
+        assertTrue(base.copy(issues = listOf("no_sound", "slow")).toJson().contains("\"issues\":[\"no_sound\",\"slow\"]"))
+    }
+
+    @Test
+    fun `a problem reported by hand counts as it did not work, for a game with no answer or one that worked`() {
+        val none = VerdictBook().reportedProblem(7, "0.9.0", day1, send = true)
+        assertEquals(Verdict.FAILS.wire, none.games[7]?.verdict)
+        assertEquals(listOf(Answer(7, Verdict.FAILS, false)), none.unsent())
+        val worked = VerdictBook().answered(7, Verdict.WORKS, "0.8.0", day1, send = true).sent(7, Verdict.WORKS).reportedProblem(7, "0.9.0", day2, send = true)
+        assertEquals(Verdict.FAILS.wire, worked.games[7]?.verdict)
+        assertEquals(false, worked.games[7]?.sent)
+    }
+
+    @Test
+    fun `a problem reported by hand leaves an answer that already says it did not work, or works only offline`() {
+        val failed = VerdictBook().answered(7, Verdict.FAILS, "0.8.0", day1, send = true).sent(7, Verdict.FAILS)
+        assertEquals(failed, failed.reportedProblem(7, "0.9.0", day2, send = true))
+        val offline = VerdictBook().answered(7, Verdict.OFFLINE_ONLY, "0.8.0", day1, send = true).sent(7, Verdict.OFFLINE_ONLY)
+        assertEquals(offline, offline.reportedProblem(7, "0.9.0", day2, send = true))
+    }
+
+    @Test
+    fun `a report sent for a game that works keeps the answer it worked, with its steadiness and the version it was asked for`() {
+        val steady = Steadiness(seconds = 240, held = 200, target = 72)
+        val worked = VerdictBook().answered(7, Verdict.WORKS, "0.8.0", day1, send = true, steadiness = steady).sent(7, Verdict.WORKS)
+        val after = worked.reportedWorking(7, "0.9.0", day2, send = true)
+        assertEquals(worked, after)
+        assertEquals(steady, after.games[7]?.steadiness)
+        assertEquals("0.8.0", after.games[7]?.askedFor)
+        assertEquals(day1, after.games[7]?.askedDay)
+        assertEquals(emptyList<Answer>(), after.unsent())
+    }
+
+    @Test
+    fun `a report sent for a game that works keeps the controls code it had, and adds it when ticked`() {
+        val noControls = VerdictBook().answered(7, Verdict.WORKS, "0.8.0", day1, send = true, noControls = true).sent(7, Verdict.WORKS)
+        // The player sends a report again without ticking it: the code stays.
+        val again = noControls.reportedWorking(7, "0.9.0", day2, send = true, noControls = false)
+        assertEquals(listOf(Symptom.NO_CONTROLS.code), again.games[7]?.issues)
+        assertEquals(noControls, again)
+        // A game that worked without a code gets it when the report ticks it, and the answer goes again.
+        val plain = VerdictBook().answered(7, Verdict.WORKS, "0.8.0", day1, send = true).sent(7, Verdict.WORKS)
+        val ticked = plain.reportedWorking(7, "0.9.0", day2, send = true, noControls = true)
+        assertEquals(Verdict.WORKS.wire, ticked.games[7]?.verdict)
+        assertEquals(listOf(Symptom.NO_CONTROLS.code), ticked.games[7]?.issues)
+        assertEquals(false, ticked.games[7]?.sent)
+        assertEquals("0.8.0", ticked.games[7]?.askedFor)
+    }
+
+    @Test
+    fun `a report sent for a game that works only offline keeps that answer`() {
+        val offline = VerdictBook().answered(7, Verdict.OFFLINE_ONLY, "0.8.0", day1, send = true).sent(7, Verdict.OFFLINE_ONLY)
+        assertEquals(offline, offline.reportedWorking(7, "0.9.0", day2, send = true, noControls = true))
+    }
+
+    @Test
+    fun `a report sent for a game that works makes the answer it worked when there is none or it did not work`() {
+        val none = VerdictBook().reportedWorking(7, "0.9.0", day1, send = true)
+        assertEquals(Verdict.WORKS.wire, none.games[7]?.verdict)
+        assertEquals(listOf(Answer(7, Verdict.WORKS, false)), none.unsent())
+        val failed = VerdictBook().answered(7, Verdict.FAILS, "0.8.0", day1, send = true).sent(7, Verdict.FAILS)
+        val worked = failed.reportedWorking(7, "0.9.0", day2, send = true, noControls = true)
+        assertEquals(Verdict.WORKS.wire, worked.games[7]?.verdict)
+        assertEquals(listOf(Symptom.NO_CONTROLS.code), worked.games[7]?.issues)
+        assertEquals(false, worked.games[7]?.sent)
+        // Not shared: the answer stays on the device.
+        assertEquals(emptyList<Answer>(), VerdictBook().reportedWorking(7, "0.9.0", day1, send = false).unsent())
+    }
+
+    @Test
+    fun `a problem reported by hand is kept on the device when the player does not share`() {
+        val book = VerdictBook().reportedProblem(7, "0.9.0", day1, send = false)
+        assertEquals(Verdict.FAILS.wire, book.games[7]?.verdict)
+        assertEquals(emptyList<Answer>(), book.unsent())
+    }
+
+    @Test
+    fun `an answer held for its report goes once, with what was ticked and what became of the report`() {
+        var book = VerdictBook().answered(7, Verdict.FAILS, "0.9.2", "2026-11-03", send = true, holdForReport = true)
+        // Nothing goes while the player says what went wrong: neither the answer, nor the answer again with what was ticked.
+        assertTrue(book.unsent().isEmpty())
+        book = book.withIssues(7, setOf(Symptom.NO_SOUND), send = true)
+        assertTrue(book.unsent().isEmpty())
+        // Once the report has gone, the answer leaves, one time, carrying both.
+        book = book.reportStated(7, ReportStates.SENT, send = true)
+        val answer = book.unsent().single()
+        assertEquals(listOf("no_sound"), answer.issues)
+        assertEquals(ReportStates.SENT, answer.report)
+    }
+
+    @Test
+    fun `the Discord name goes with the answer when it is given, even empty, and not at all when nothing is said`() {
+        val base = VoteMessage(1, Verdict.FAILS, "0.9.4", "quest", "0123456789abcdef0123456789abcdef")
+        assertEquals(false, Json.parseToJsonElement(base.toJson()).jsonObject.containsKey("discord"))
+        assertEquals("Some.Name", Json.parseToJsonElement(base.copy(discord = "  @Some.Name ").toJson()).jsonObject.getValue("discord").jsonPrimitive.content)
+        assertEquals("", Json.parseToJsonElement(base.copy(discord = "").toJson()).jsonObject.getValue("discord").jsonPrimitive.content)
+    }
+    @Test
+    fun `what is said more about the controls goes with their code and leaves with it`() {
+        val works = VerdictBook().reportedWorking(7, "0.9.7", "2026-12-08", send = true, noControls = true, controls = setOf(Symptom.NO_CONTROLS, Symptom.CONTROLS_HANDS, Symptom.SLOW))
+        assertEquals(listOf("no_controls", "controls_hands"), works.unsent().single().issues)
+        assertEquals(emptySet<Symptom>(), Symptom.toggled(setOf(Symptom.NO_CONTROLS, Symptom.CONTROLS_BUTTON), Symptom.NO_CONTROLS))
+    }
+
 }

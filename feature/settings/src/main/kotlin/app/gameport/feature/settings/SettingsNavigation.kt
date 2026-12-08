@@ -6,9 +6,9 @@ import androidx.navigation.toRoute
 import kotlinx.serialization.Serializable
 
 @Serializable
-/** [account] opens the Steam account page; otherwise the page that needs attention (a new version) or the account page. */
-data class SettingsRoute(val account: Boolean = false)
+/** The settings open on their first category, the Steam account; [updates] opens the Updates category, for the notice of a new version. */
+data class SettingsRoute(val account: Boolean = false, val updates: Boolean = false)
 
-fun NavGraphBuilder.settingsScreen(onBack: () -> Unit) {
-    composable<SettingsRoute> { entry -> SettingsScreen(onBack = onBack, startOnAccount = entry.toRoute<SettingsRoute>().account) }
+fun NavGraphBuilder.settingsScreen(onBack: () -> Unit, onOpenGame: (Int) -> Unit) {
+    composable<SettingsRoute> { entry -> SettingsScreen(onBack = onBack, onOpenGame = onOpenGame, startOnUpdates = entry.toRoute<SettingsRoute>().updates) }
 }

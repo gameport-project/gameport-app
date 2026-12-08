@@ -13,4 +13,9 @@ dependencies {
     api(libs.androidx.compose.material.icons.extended)
     implementation(libs.coil.network.okhttp)
     implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.lifecycle.runtime.compose)
+    // The trailers are Steam's HLS streams, whose sound is a separate rendition: the framework's VideoView plays them without it on some devices, Media3 plays both.
+    implementation(libs.androidx.media3.exoplayer)
+    implementation(libs.androidx.media3.exoplayer.hls)
+    implementation(libs.androidx.media3.ui)
 }

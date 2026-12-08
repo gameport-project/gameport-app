@@ -9,8 +9,10 @@ android {
 
     defaultConfig {
         applicationId = "app.gameport"
-        versionCode = 802
-        versionName = "0.8.2"
+        versionCode = 906
+        versionName = "0.9.6"
+        // The CI names an alpha build "<version>-alpha.<n>": the number stays the release's, the name tells the build apart in a report.
+        (findProperty("versionNameSuffix") as String?)?.let { versionName += it }
     }
 
     // One debug key for everyone: a build from a developer's machine and one from the CI update each other.
@@ -65,4 +67,6 @@ dependencies {
     implementation(libs.androidx.navigation.compose)
     implementation(libs.androidx.hilt.navigation.compose)
     implementation(libs.kotlinx.serialization.json)
+
+    testImplementation(libs.junit)
 }

@@ -5,6 +5,7 @@ import android.app.Application;
 import android.content.ContentProvider;
 import android.content.ContentValues;
 import android.content.Context;
+import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Bundle;
@@ -32,6 +33,7 @@ public final class GamePortHookProvider extends ContentProvider {
     private static final long EXIT_FLUSH_MS = 10_000;
     private static final long ALIVE_INTERVAL_MS = 30_000L;
     private static final long WARM_INTERVAL_MS = 25_000;
+    private static final long FILTER_POLL_MS = 1_000;
 
     private SaveSync sync;
     // Whether GamePort asked to be opened again when the game it started closes, and whether it started this game.
@@ -51,6 +53,46 @@ public final class GamePortHookProvider extends ContentProvider {
     public boolean onCreate() {
         Context context = getContext();
         if (context == null) return false;
+        // The Workshop page the game opens from its own button is handed to GamePort instead of the browser.
+        WorkshopRedirect.install(context);
+        // The package the game was made under, for the OpenXR layer: a game that names the expansion folder of that package in its data reads the installed one.
+        try {
+            android.os.Bundle meta = context.getPackageManager().getApplicationInfo(context.getPackageName(), android.content.pm.PackageManager.GET_META_DATA).metaData;
+            String original = meta == null ? null : meta.getString("app.gameport.original_package");
+            if (original != null && !original.isEmpty() && !original.equals(context.getPackageName())) {
+                android.system.Os.setenv("GAMEPORT_ORIGINAL_PACKAGE", original, true);
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "could not tell the layer the game's original package", t);
+        }
+        // The copy Unity made of the game's code on an earlier run is dropped when the game was installed again since: it would hide what a patch changed in the code (see Il2cppCache).
+        try {
+            File external = context.getExternalFilesDir(null);
+            if (external != null) {
+                long installedAt = context.getPackageManager().getPackageInfo(context.getPackageName(), 0).lastUpdateTime;
+                if (Il2cppCache.refresh(external, new File(context.getFilesDir(), "gameport/il2cpp_installed_at"), installedAt)) {
+                    Log.i(TAG, "the copy Unity made of the game's code was removed: the game was installed again");
+                }
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "could not check the copy Unity made of the game's code", t);
+        }
+        // The shader caches of an Unreal game are put aside when the run before crashed in its graphics threads, and when the game is not the build that wrote them (see GraphicsCache).
+        try {
+            File external = context.getExternalFilesDir(null);
+            if (external != null) {
+                File gameport = new File(context.getFilesDir(), "gameport");
+                if (GraphicsCache.takeCrash(external, new File(gameport, "graphics_crashed"))) {
+                    Log.i(TAG, "the shader caches were put aside: the run before crashed in its graphics threads");
+                }
+                android.content.pm.PackageInfo info = context.getPackageManager().getPackageInfo(context.getPackageName(), 0);
+                if (GraphicsCache.refreshForBuild(external, new File(gameport, "graphics_build"), info.versionName + ":" + info.versionCode) > 0) {
+                    Log.i(TAG, "the shader caches were put aside: the game is not the build that wrote them");
+                }
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "could not check the shader caches", t);
+        }
         // Where the APK is, for the Steamworks shim, which reads its config out of it. Asking the system is surer than finding the APK among
         // the memory mappings of the process, which the shim used to do alone.
         try {
@@ -62,7 +104,10 @@ public final class GamePortHookProvider extends ContentProvider {
             File root = Environment.getExternalStorageDirectory();
             File files = context.getExternalFilesDir(null);
             File backups = new File(files != null ? files : context.getFilesDir(), "gameport-backup");
-            sync = new SaveSync(root, backups, new ProviderLink(context), new SaveSync.Log() {
+            // The private data of the game is in the folder that holds the data of every app; only this process can read it.
+            // Where the game was seen writing its saves is kept in a small file of its own folder, which the sync never reads as a save.
+            SaveRoots roots = new SaveRoots(root, context.getDataDir().getParentFile(), context.getPackageName(), new File(context.getFilesDir(), "gameport/saves_place"));
+            sync = new SaveSync(roots, backups, new ProviderLink(context), new SaveSync.Log() {
                 @Override public void info(String message) { Log.i(TAG, message); }
             }, CONFLICT_WAIT_MS);
             if (startedToSendSaves(context)) {
@@ -80,6 +125,23 @@ public final class GamePortHookProvider extends ContentProvider {
         return true;
     }
 
+    /** What looks like a save, and where (see [Diagnostics.savesWhere]), in a file of GamePort's folder: written at the start, a little after it, and at the end of a run. */
+    private synchronized void writeSavesWhere(Context context) {
+        java.io.FileWriter out = null;
+        try {
+            File files = context.getExternalFilesDir(null);
+            File dir = new File(files != null ? files : context.getFilesDir(), "gameport");
+            dir.mkdirs();
+            String text = Diagnostics.savesWhere(context);
+            out = new java.io.FileWriter(new File(dir, "saves_where.txt"));
+            out.write(text);
+        } catch (Throwable t) {
+            Log.w(TAG, "could not write where the saves are", t);
+        } finally {
+            if (out != null) try { out.close(); } catch (java.io.IOException ignored) { }
+        }
+    }
+
     /** Everything that is done when a game starts: sync the saves before it reads them, then the Steam ticket, the achievements and the watchers. */
     private void startUp(Context context) {
         synchronized (startLock) {
@@ -88,6 +150,18 @@ public final class GamePortHookProvider extends ContentProvider {
         }
         long start = SystemClock.elapsedRealtime();
         try {
+            // Before the engine opens its expansion files: their names, by the rule GamePort runs too (on devices where only the game can write its folder).
+            ObbAtLaunch.run(context);
+            final Context listing = context.getApplicationContext();
+            Thread listingThread = new Thread(new Runnable() {
+                @Override public void run() {
+                    writeSavesWhere(listing);
+                    try { Thread.sleep(45_000L); } catch (InterruptedException ignored) { return; }
+                    writeSavesWhere(listing);
+                }
+            }, "gameport-saves-where");
+            listingThread.setDaemon(true);
+            listingThread.start();
             applyXrSettings(context);
             // Before the game reads its saves.
             sync.syncAtLaunch();
@@ -95,6 +169,9 @@ public final class GamePortHookProvider extends ContentProvider {
             // The player cancelled the launch: nothing else is set up, the game closes.
             if (prepareSteamTicket(context)) return;
             watchTicketRequests(context);
+            watchRelayRequests(context, "workshop");
+            watchRelayRequests(context, "dlc");
+            watchBrowseRequests(context);
             pullAchievementsFromSteam(context);
             watchAchievements(context);
             reportControllerProfile(context);
@@ -102,19 +179,73 @@ public final class GamePortHookProvider extends ContentProvider {
 
             watchForUploads(context);
             // What the game says in the system log, for a problem report.
-            sessionLog = new SessionLog(context);
-            sessionLog.start();
+            // Not when a test file of the game's folder says the report is off (to measure what the collection costs): the game then runs without the log reader and the record.
+            if (reportOff(context)) {
+                Log.i(TAG, "the log for a report is off (test file)");
+            } else {
+                sessionLog = new SessionLog(context);
+                sessionLog.start();
+            }
+            followActivityForUnityPlayerStub(context);
             // A game that quits by itself (System.exit) leaves no activity callback: this still tells GamePort it is gone.
             final Context closing = context.getApplicationContext();
             Runtime.getRuntime().addShutdownHook(new Thread(new Runnable() {
                 @Override public void run() {
-                    if (sessionLog != null) sessionLog.flushNow();
+                    if (sessionLog != null) {
+                        sessionLog.noteExit();
+                        sessionLog.flushNow();
+                    }
                     flushSavesBeforeExit();
+                    // After the saves are sent, and never for long: a walk of a big folder must not hold the end of the game.
+                    Thread listing = new Thread(new Runnable() {
+                        @Override public void run() { writeSavesWhere(closing); }
+                    }, "gameport-saves-where-exit");
+                    listing.setDaemon(true);
+                    listing.start();
+                    try { listing.join(400L); } catch (InterruptedException ignored) { }
                     tellGamePort(closing, "closed");
                 }
             }, "gameport-closed"));
         } catch (Throwable t) {
             Log.w(TAG, "save sync unavailable; the game runs without it", t);
+        }
+    }
+
+    /** True when the file `gameport/no_report.txt` of the game's folder exists: a test switch, never written by GamePort. */
+    private static boolean reportOff(Context context) {
+        try {
+            File files = context.getExternalFilesDir(null);
+            return new File(new File(files != null ? files : context.getFilesDir(), "gameport"), "no_report.txt").exists();
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /**
+     * An Unreal game that carries Meta's plugins can look for the current activity in Unity's player class, which it does not have: the patch gives it a class of that name
+     * with an empty field, and this fills it with the game's activity, as Unity's player would. Only for a game the patch marked, and never for one that has a Unity player of its
+     * own: the mark is only written for a game without one.
+     */
+    private static void followActivityForUnityPlayerStub(Context context) {
+        try {
+            android.content.pm.ApplicationInfo info = context.getPackageManager().getApplicationInfo(context.getPackageName(), android.content.pm.PackageManager.GET_META_DATA);
+            if (info.metaData == null || !"true".equals(String.valueOf(info.metaData.get("app.gameport.unreal_unityplayer_stub")))) return;
+            final java.lang.reflect.Field field = Class.forName("com.unity3d.player.UnityPlayer").getField("currentActivity");
+            Application application = (Application) context.getApplicationContext();
+            application.registerActivityLifecycleCallbacks(new Application.ActivityLifecycleCallbacks() {
+                private void remember(Activity activity) {
+                    try { field.set(null, activity); } catch (Throwable ignored) { /* the field is a help, never a duty */ }
+                }
+                @Override public void onActivityCreated(Activity activity, Bundle state) { remember(activity); }
+                @Override public void onActivityStarted(Activity activity) { remember(activity); }
+                @Override public void onActivityResumed(Activity activity) { remember(activity); }
+                @Override public void onActivityPaused(Activity activity) { }
+                @Override public void onActivityStopped(Activity activity) { }
+                @Override public void onActivitySaveInstanceState(Activity activity, Bundle state) { }
+                @Override public void onActivityDestroyed(Activity activity) { }
+            });
+        } catch (Throwable t) {
+            Log.w(TAG, "the Unity player stand-in is not followed", t);
         }
     }
 
@@ -154,6 +285,9 @@ public final class GamePortHookProvider extends ContentProvider {
      */
     @Override
     public Bundle call(String method, String arg, Bundle extras) {
+        if ("obb_pull".equals(method)) return pullExpansionFiles();
+        if ("obb_report".equals(method)) return reportExpansionFiles();
+        if ("clear_saves".equals(method)) return putSavesAside(extras);
         if (!"catchup".equals(method)) return super.call(method, arg, extras);
         Context context = getContext();
         if (context == null || sync == null || !calledByGamePort(context)) return null;
@@ -169,6 +303,105 @@ public final class GamePortHookProvider extends ContentProvider {
             tellGamePort(context, "catchup_done");
             exitIfNobodyPlays();
         }
+        return out;
+    }
+
+    /**
+     * GamePort asks for the saves on this device to be put aside (a test, a clean start): the game's own folders can only be reached from here. The rules come
+     * with the call, so nothing is asked of Steam, and nothing is removed from it. A process started only for this goes away again.
+     */
+    private Bundle putSavesAside(Bundle extras) {
+        Context context = getContext();
+        if (context == null || sync == null || !calledByGamePort(context)) return null;
+        Bundle out = new Bundle();
+        try {
+            java.util.List<SaveRule> rules = new java.util.ArrayList<>();
+            String[] lines = extras == null ? null : extras.getStringArray("rules");
+            if (lines != null) for (String line : lines) rules.add(SaveRule.parse(line));
+            out.putInt("moved", sync.putLocalSavesAside(rules));
+            out.putString("status", "OK");
+        } catch (Throwable t) {
+            Log.w(TAG, "could not put the saves aside", t);
+            out.putString("status", "ERROR");
+        }
+        exitIfNobodyPlays();
+        return out;
+    }
+
+    /**
+     * GamePort asks which expansion files the game holds, by size: the game can list its own folder, which no other app can read. Only sizes leave the game, never a
+     * name or a content. Nobody else may ask. A process started only for this goes away again, as it does after sending saves.
+     */
+    private Bundle reportExpansionFiles() {
+        Context context = getContext();
+        if (context == null || !calledByGamePort(context)) return null;
+        Bundle out = new Bundle();
+        java.util.ArrayList<Long> sizes = new java.util.ArrayList<>();
+        boolean listed = false;
+        try {
+            java.io.File folder = context.getObbDir();
+            if (folder != null && folder.listFiles() != null) {
+                listed = true;
+                addSizesOf(folder, sizes, 0);
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "could not list the expansion files", t);
+        }
+        long[] list = new long[sizes.size()];
+        for (int i = 0; i < list.length; i++) list[i] = sizes.get(i);
+        out.putString("status", listed ? "OK" : "UNREADABLE");
+        out.putLongArray("sizes", list);
+        if (catchUpMode) exitIfNobodyPlays();
+        return out;
+    }
+
+    /** The sizes of the files in [folder] and in the folders inside it: a game can keep its large files in sub-folders (some depots do), and they count as much as the others. */
+    private static void addSizesOf(java.io.File folder, java.util.List<Long> sizes, int depth) {
+        java.io.File[] files = folder.listFiles();
+        if (files == null || depth > 12) return;
+        for (java.io.File file : files) {
+            if (file.isDirectory()) addSizesOf(file, sizes, depth + 1);
+            // A file still being copied is not a file the game can load.
+            else if (file.isFile() && !file.getName().endsWith(".part")) sizes.add(file.length());
+        }
+    }
+
+    private final java.util.concurrent.atomic.AtomicBoolean pullingExpansionFiles = new java.util.concurrent.atomic.AtomicBoolean();
+
+    /**
+     * GamePort asks the game to place its expansion files in its own folder (it cannot write that folder itself on some devices). Answers at once and does the copying
+     * in the background, telling GamePort how far it is and when it is done. Nobody else may ask.
+     */
+    private Bundle pullExpansionFiles() {
+        final Context context = getContext();
+        if (context == null || !calledByGamePort(context)) return null;
+        Bundle out = new Bundle();
+        out.putString("status", "STARTED");
+        if (!pullingExpansionFiles.compareAndSet(false, true)) return out;
+        Thread worker = new Thread(new Runnable() {
+            @Override public void run() {
+                ObbPuller.Result result;
+                try {
+                    result = ObbPuller.run(context, new ObbPuller.Log() {
+                        @Override public void info(String message) { Log.i(TAG, message); }
+                    });
+                } finally {
+                    pullingExpansionFiles.set(false);
+                }
+                try {
+                    Bundle done = new Bundle();
+                    done.putBoolean("ok", result.ok);
+                    if (result.reason != null) done.putString("reason", result.reason);
+                    Calls.call(context, Owner.cloud(context), "obb_done", context.getPackageName(), done);
+                } catch (Throwable t) {
+                    Log.w(TAG, "could not tell GamePort the files are placed", t);
+                }
+                // Started for this and nothing else: the process goes away, unless a screen of the game has opened since.
+                if (catchUpMode) exitIfNobodyPlays();
+            }
+        }, "gameport-obb");
+        worker.setDaemon(true);
+        worker.start();
         return out;
     }
 
@@ -324,6 +557,7 @@ public final class GamePortHookProvider extends ContentProvider {
             java.util.List<String> controls = new java.util.ArrayList<>();
             String source = "";
             boolean both = false;
+            boolean palm = false;
             java.io.BufferedReader in = new java.io.BufferedReader(new java.io.FileReader(marker));
             try {
                 String line;
@@ -331,6 +565,7 @@ public final class GamePortHookProvider extends ContentProvider {
                     line = line.trim();
                     if (line.startsWith("source=")) source = line.substring("source=".length());
                     else if (line.equals("both=1")) both = true;
+                    else if (line.equals("palm=1")) palm = true;
                     // Other "name=value" lines are for the log and for people; a control is "hand:group".
                     else if (!line.isEmpty() && line.indexOf('=') < 0) controls.add(line);
                 }
@@ -342,15 +577,102 @@ public final class GamePortHookProvider extends ContentProvider {
             extras.putString("source", source);
             extras.putStringArray("controls", controls.toArray(new String[0]));
             extras.putBoolean("both", both);
+            // The game has a palm pose action: a tilt of the hand can be chosen for it.
+            extras.putBoolean("palm", palm);
             // The layer leaves this mark when, after a minute, not one action of the game answered active.
             extras.putBoolean("silent", new File(marker.getParentFile(), "xr_silent.txt").isFile());
             // The layer leaves this mark when the headset has no play area and it gave the game a space that follows the recentering.
             extras.putBoolean("stageFallback", new File(marker.getParentFile(), "xr_stage_fallback.txt").isFile());
+            addProfileExtras(extras, new File(marker.getParentFile(), "xr_profiles.txt"));
             Calls.call(context, Owner.cloud(context), "controller_profile", context.getPackageName(), extras);
             Log.i(TAG, "reported " + controls.size() + " " + source + " controls");
         } catch (Throwable t) {
             Log.w(TAG, "could not report the controller profile", t);
         }
+    }
+
+    /** The optional extras of the report, from the layer's xr_profiles.txt: no file, an old one or a damaged one adds nothing. */
+    private static void addProfileExtras(Bundle extras, File file) {
+        try {
+            if (!file.isFile()) return;
+            java.util.List<String> lines = new java.util.ArrayList<>();
+            java.io.BufferedReader in = new java.io.BufferedReader(new java.io.FileReader(file));
+            try {
+                String line;
+                while ((line = in.readLine()) != null && lines.size() < 200) lines.add(line);
+            } finally {
+                in.close();
+            }
+            ControllerProfiles.Report report = ControllerProfiles.parse(lines);
+            if (!report.profiles.isEmpty()) extras.putStringArray("profiles", report.profiles.toArray(new String[0]));
+            if (report.present != null) extras.putString("present", report.present);
+            if (report.presented != null) extras.putString("presented", report.presented);
+            if (report.used != null) extras.putString("used", report.used);
+            if (report.table != null) extras.putString("table", report.table);
+            if (!report.controls.isEmpty()) extras.putStringArray("tableControls", report.controls.toArray(new String[0]));
+            if (!report.frameControls.isEmpty()) extras.putStringArray("frameControls", report.frameControls.toArray(new String[0]));
+            if (!report.touchControls.isEmpty()) extras.putStringArray("touchControls", report.touchControls.toArray(new String[0]));
+            if (!report.nativeControls.isEmpty()) extras.putStringArray("nativeControls", report.nativeControls.toArray(new String[0]));
+        } catch (Throwable t) {
+            Log.w(TAG, "could not read the controller profiles", t);
+        }
+    }
+
+    /** The next time the sharpening is asked for when GamePort did not answer, or slowly: it is not woken again every second after the device closed it. */
+    private static final long FILTER_BACK_OFF_MS = 25_000;
+
+    /**
+     * Asks GamePort every second for the sharpening the player chose, so that a change made while the game runs reaches the layer. On a thread of its own: a slow answer never holds up a ticket.
+     * With it goes what the layer decided, in files of the game's folder: that it stopped the sharpening because it slowed the game, or that it cannot sharpen this game.
+     */
+    private void watchSharpening(final Context context, final File dir) {
+        Thread watcher = new Thread(new Runnable() {
+            @Override public void run() {
+                String last = null;
+                // What the environment holds at the start (the game's own setting, written at launch), "0,0,0" when nothing: a game without a tilt never has the variable written,
+                // and a tilt put back to zero before the first answer is not mistaken for the one it started with.
+                String lastTilt = android.system.Os.getenv("GAMEPORT_XR_HAND_TILT");
+                if (lastTilt == null) lastTilt = "0,0,0";
+                while (!Thread.currentThread().isInterrupted()) {
+                    long pause = FILTER_POLL_MS;
+                    try {
+                        Bundle told = new Bundle();
+                        File verdict = new File(dir, "sharpen_verdict.txt");
+                        // Read while the layer may be writing it: an empty file says nothing either way.
+                        String kept = verdict.isFile() ? readLines(verdict, 1)[0] : null;
+                        if (!verdict.isFile() || kept != null) told.putBoolean("sharpenStopped", kept != null && kept.trim().endsWith(" 2"));
+                        told.putBoolean("sharpenUnavailable", new File(dir, "sharpen_unavailable.txt").isFile());
+                        long asked = SystemClock.elapsedRealtime();
+                        Bundle answer = Calls.call(context, Owner.cloud(context), "image_filter", context.getPackageName(), told);
+                        if (answer == null || SystemClock.elapsedRealtime() - asked > 500) pause = FILTER_BACK_OFF_MS;
+                        if (answer != null && answer.containsKey("flags")) {
+                            String tilt = answer.getString("handTilt");
+                            if (tilt != null && !tilt.equals(lastTilt)) {
+                                lastTilt = tilt;
+                                android.system.Os.setenv("GAMEPORT_XR_HAND_TILT", tilt, true);
+                                Log.i(TAG, "hand tilt now " + tilt);
+                            }
+                            String flags = String.valueOf(answer.getInt("flags", 0));
+                            if (!flags.equals(last)) {
+                                last = flags;
+                                android.system.Os.setenv("GAMEPORT_XR_FILTER", flags, true);
+                                Log.i(TAG, "image filter flags now " + flags);
+                            }
+                        }
+                    } catch (Throwable e) {
+                        Log.w(TAG, "the sharpening could not be asked for", e);
+                        pause = FILTER_BACK_OFF_MS;
+                    }
+                    try {
+                        Thread.sleep(pause);
+                    } catch (InterruptedException e) {
+                        return;
+                    }
+                }
+            }
+        }, "gp-sharpening");
+        watcher.setDaemon(true);
+        watcher.start();
     }
 
     /**
@@ -364,6 +686,11 @@ public final class GamePortHookProvider extends ContentProvider {
         final File request = new File(dir, "steam_ticket.request");
         final File ticketFile = new File(dir, "steam_ticket.bin");
         final File ready = new File(dir, "steam_ticket.ready");
+        watchSharpening(context, dir);
+        // The encrypted app ticket has files of its own: a ticket of one kind must never be taken for the other (see EncryptedTicketRequest).
+        final File encryptedRequest = new File(dir, "encrypted_ticket.request");
+        final File encryptedFile = new File(dir, "encrypted_ticket.bin");
+        final File encryptedReady = new File(dir, "encrypted_ticket.ready");
         Thread watcher = new Thread(new Runnable() {
             @Override public void run() {
                 long lastWarm = SystemClock.elapsedRealtime();
@@ -375,12 +702,16 @@ public final class GamePortHookProvider extends ContentProvider {
                             Calls.call(context, Owner.cloud(context), "warm", context.getPackageName(), null);
                         }
                         if (request.exists()) {
-                            String id = readLine(request);
+                            // The first line is the id of the request, the second (when there is one) the service a web ticket is for.
+                            String[] lines = readLines(request, 2);
+                            String id = lines[0];
+                            String identity = lines[1];
                             request.delete();
                             long begun = SystemClock.elapsedRealtime();
                             // A ticket asked for while the game runs never opens the question: it was put when the game started.
                             Bundle quiet = new Bundle();
                             quiet.putBoolean("quiet", true);
+                            if (identity != null && !identity.isEmpty()) quiet.putString("identity", identity);
                             Bundle result = Calls.call(context, Owner.cloud(context), "ticket", context.getPackageName(), quiet);
                             byte[] ticket = result == null ? null : result.getByteArray("ticket");
                             if (ticket != null && ticket.length > 0) {
@@ -392,6 +723,28 @@ public final class GamePortHookProvider extends ContentProvider {
                             }
                             writeAll(ready, (id == null ? "" : id).getBytes("UTF-8"));
                         }
+                        if (encryptedRequest.exists()) {
+                            // A game that signs in to its own service with the encrypted app ticket (mod.io) asks for it: GamePort asks Steam for the real one. The answer is the ticket, or none.
+                            String[] lines = readLines(encryptedRequest, 2);
+                            encryptedRequest.delete();
+                            long begun = SystemClock.elapsedRealtime();
+                            EncryptedTicketRequest asked = EncryptedTicketRequest.of(lines[0], lines[1]);
+                            byte[] ticket = null;
+                            if (asked != null) {
+                                Bundle extras = new Bundle();
+                                extras.putByteArray("userdata", asked.userdata);
+                                Bundle result = Calls.call(context, Owner.cloud(context), "encryptedticket", context.getPackageName(), extras);
+                                ticket = result == null ? null : result.getByteArray("ticket");
+                            }
+                            if (ticket != null && ticket.length > 0) {
+                                writeAll(encryptedFile, ticket);
+                                Log.i(TAG, "real encrypted app ticket for request " + lines[0] + " (" + ticket.length + " bytes, " + (SystemClock.elapsedRealtime() - begun) + " ms)");
+                            } else {
+                                encryptedFile.delete();
+                                Log.i(TAG, "no real encrypted app ticket for request " + lines[0]);
+                            }
+                            writeAll(encryptedReady, (lines[0] == null ? "" : lines[0].trim()).getBytes("UTF-8"));
+                        }
                         Thread.sleep(80);
                     } catch (InterruptedException e) {
                         return;
@@ -402,6 +755,317 @@ public final class GamePortHookProvider extends ContentProvider {
                 }
             }
         }, "gameport-ticket");
+        watcher.setDaemon(true);
+        watcher.start();
+    }
+
+    /**
+     * A Workshop item that GamePort has downloaded waits in the game's expansion folder, the one place GamePort and the game both reach. Before the game is told where it
+     * is, it is copied into the game's own data folder (made by the game itself, so nothing about it is special), and that is the folder the game is given. The copy is made
+     * once, in a part folder that is renamed when whole. If anything fails, the game is given the original folder.
+     */
+    private static final java.util.Set<String> toldWorkshop = new java.util.HashSet<>();
+
+    /** Said once for each different thing: this runs every second, and a line each time would fill the log. */
+    private static void toldOnce(String line) {
+        synchronized (toldWorkshop) {
+            if (toldWorkshop.add(line)) Log.i(TAG, line);
+        }
+    }
+
+    private static String inGameFolder(Context context, String item) {
+        try {
+            String[] fields = item.split("\t", -1);
+            if (fields.length < 5 || !"INSTALLED".equals(fields[1])) {
+                if (fields.length >= 2) toldOnce("workshop item " + fields[0] + " is " + fields[1] + ": nothing to copy yet");
+                return item;
+            }
+            File files = context.getExternalFilesDir(null);
+            if (files == null) { toldOnce("workshop item " + fields[0] + " not copied: the game has no external files folder"); return item; }
+            long id = Long.parseLong(fields[0]);
+            long expected = Long.parseLong(fields[3]);
+            File root = new File(files, "gameport/workshop");
+            File target = new File(root, fields[0]);
+            if (folderSize(target) != expected || expected == 0) {
+                if (!pullWorkshopItem(context, id, root, target, expected)) return item;
+            }
+            fields[4] = target.getPath();
+            StringBuilder out = new StringBuilder();
+            for (int i = 0; i < fields.length; i++) out.append(i == 0 ? "" : "\t").append(fields[i]);
+            toldOnce("workshop item " + fields[0] + " is given from " + target.getPath());
+            return out.toString();
+        } catch (Throwable t) {
+            toldOnce("workshop item copy failed: " + t);
+            Log.w(TAG, "could not copy a workshop item into the game's folder", t);
+            return item;
+        }
+    }
+
+    /**
+     * Copies a Workshop item from GamePort, which serves its files, into the game's own folder: a folder GamePort makes cannot be entered by the game, and the one the game
+     * makes can. Made in a part folder, renamed when the sizes add up.
+     */
+    private static boolean pullWorkshopItem(Context context, long id, File root, File target, long expected) throws java.io.IOException {
+        android.net.Uri cloud = Owner.cloud(context);
+        String pkg = context.getPackageName();
+        Bundle extras = new Bundle();
+        extras.putLong("id", id);
+        Bundle list = Calls.call(context, cloud, "workshop_files", pkg, extras);
+        String[] names = list == null ? null : list.getStringArray("names");
+        long[] sizes = list == null ? null : list.getLongArray("sizes");
+        if (names == null || sizes == null || names.length != sizes.length || names.length == 0) { toldOnce("workshop item " + id + " not copied: GamePort gave no list of files"); return false; }
+        File part = new File(root, id + ".part");
+        deleteTree(part);
+        deleteTree(target);
+        long total = 0;
+        for (int i = 0; i < names.length; i++) {
+            String name = names[i];
+            if (name.startsWith("/") || name.contains("..")) { toldOnce("workshop item " + id + " not copied: a file has a name that is not allowed"); deleteTree(part); return false; }
+            File out = new File(part, name);
+            File parent = out.getParentFile();
+            if (parent != null && !parent.isDirectory() && !parent.mkdirs()) { toldOnce("workshop item " + id + " not copied: cannot make " + parent.getPath()); deleteTree(part); return false; }
+            android.net.Uri uri = cloud.buildUpon().appendPath("workshop").appendQueryParameter("pkg", pkg).appendQueryParameter("id", String.valueOf(id)).appendQueryParameter("name", name).build();
+            android.os.ParcelFileDescriptor descriptor = Calls.openFile(context, uri, "r");
+            if (descriptor == null) { toldOnce("workshop item " + id + " not copied: GamePort would not give " + name); deleteTree(part); return false; }
+            java.io.InputStream in = new java.io.FileInputStream(descriptor.getFileDescriptor());
+            try {
+                java.io.FileOutputStream stream = new java.io.FileOutputStream(out);
+                try {
+                    byte[] buffer = new byte[1 << 20];
+                    int read;
+                    while ((read = in.read(buffer)) > 0) { stream.write(buffer, 0, read); total += read; }
+                } finally {
+                    stream.close();
+                }
+            } finally {
+                try { in.close(); } catch (java.io.IOException ignored) { }
+                descriptor.close();
+            }
+        }
+        if (total != expected || !part.renameTo(target)) {
+            toldOnce("workshop item " + id + " not copied: " + total + " bytes came, " + expected + " expected");
+            deleteTree(part);
+            return false;
+        }
+        Log.i(TAG, "workshop item " + id + " copied into the game's own folder (" + total / 1024 + " KB, " + names.length + " file(s))");
+        return true;
+    }
+
+    /** "id:size" for each item whose copy in the game's folder is whole (a part folder is not). */
+    private static String[] heldWorkshopCopies(Context context) {
+        java.util.ArrayList<String> held = new java.util.ArrayList<>();
+        File files = context.getExternalFilesDir(null);
+        File[] folders = files == null ? null : new File(files, "gameport/workshop").listFiles();
+        if (folders != null) {
+            for (File folder : folders) {
+                if (folder.isDirectory() && folder.getName().matches("[0-9]+")) held.add(folder.getName() + ":" + folderSize(folder));
+            }
+        }
+        return held.toArray(new String[0]);
+    }
+
+    /** The copies of items GamePort no longer lists (the account left them) go from the game's folder, with any part folder a stopped copy left. */
+    private static void pruneWorkshopCopies(Context context, java.util.Set<String> keep) {
+        File files = context.getExternalFilesDir(null);
+        File[] folders = files == null ? null : new File(files, "gameport/workshop").listFiles();
+        if (folders == null) return;
+        for (File folder : folders) {
+            String name = folder.getName();
+            boolean part = name.endsWith(".part");
+            String id = part ? name.substring(0, name.length() - 5) : name;
+            if (!id.matches("[0-9]+") || (!part && keep.contains(id))) continue;
+            long size = folderSize(folder);
+            deleteTree(folder);
+            Log.i(TAG, "workshop item " + id + (part ? " (a copy that was stopped)" : " (the account left it)") + " taken away from the game's folder (" + size / 1024 + " KB freed)");
+        }
+    }
+
+    private static long folderSize(File folder) {
+        long total = 0;
+        File[] children = folder.listFiles();
+        if (children == null) return 0;
+        for (File child : children) total += child.isDirectory() ? folderSize(child) : child.length();
+        return total;
+    }
+
+    private static void deleteTree(File file) {
+        File[] children = file.listFiles();
+        if (children != null) for (File child : children) deleteTree(child);
+        file.delete();
+    }
+
+    private static void copyTree(File source, File target) throws java.io.IOException {
+        if (source.isDirectory()) {
+            if (!target.mkdirs() && !target.isDirectory()) throw new java.io.IOException("cannot make " + target);
+            File[] children = source.listFiles();
+            if (children != null) for (File child : children) copyTree(child, new File(target, child.getName()));
+            return;
+        }
+        java.io.FileInputStream in = new java.io.FileInputStream(source);
+        try {
+            java.io.FileOutputStream out = new java.io.FileOutputStream(target);
+            try {
+                byte[] buffer = new byte[1 << 20];
+                int read;
+                while ((read = in.read(buffer)) > 0) out.write(buffer, 0, read);
+            } finally {
+                out.close();
+            }
+        } finally {
+            in.close();
+        }
+    }
+
+    /** The language the Steam interface tells the game: the shim reads it from its own settings when the game starts Steam. A GamePort that says none leaves what was there. */
+    private static void writeLanguage(Context context, String language) {
+        if (language == null || !language.matches("[a-z]{3,20}")) return;
+        try {
+            File files = context.getExternalFilesDir(null);
+            File folder = new File(files != null ? files : context.getFilesDir(), "gameport/Goldberg SteamEmu Saves/settings");
+            if (!folder.isDirectory() && !folder.mkdirs()) return;
+            writeAll(new File(folder, "language.txt"), language.getBytes("UTF-8"));
+        } catch (Throwable t) {
+            Log.w(TAG, "could not write the language of the game", t);
+        }
+    }
+
+    private static void writeInstalledDlc(Context context, String ids, String withContent, String ownedApps) {
+        if (ids == null) return;
+        try {
+            File files = context.getExternalFilesDir(null);
+            File folder = new File(files != null ? files : context.getFilesDir(), "gameport/steam_settings");
+            if (!folder.isDirectory() && !folder.mkdirs()) return;
+            StringBuilder text = new StringBuilder("# c: has files of its own, i: is on the device\n");
+            if (withContent != null) for (String id : withContent.split(",")) if (!id.isEmpty()) text.append("c:").append(id).append('\n');
+            for (String id : ids.split(",")) if (!id.isEmpty()) text.append("i:").append(id).append('\n');
+            writeAll(new File(folder, "dlc_installed.txt"), text.toString().getBytes("UTF-8"));
+            // Every app the account can use: a game that asks about any extra content is told whether the account has it. Not written while Steam has not answered.
+            if (ownedApps != null && !ownedApps.isEmpty()) writeAll(new File(folder, "owned_apps.txt"), ownedApps.replace(',', '\n').concat("\n").getBytes("UTF-8"));
+        } catch (Throwable t) {
+            Log.w(TAG, "could not write the list of installed extra contents", t);
+        }
+    }
+
+    /**
+     * A page of Steam the game opens in its overlay (a Workshop page, where a player subscribes to an item) is opened in the headset's browser: the shim leaves the address
+     * in {@code browse.request}. Only pages of Steam are opened.
+     */
+    private void watchBrowseRequests(final Context context) {
+        File files = context.getExternalFilesDir(null);
+        final File request = new File(new File(files != null ? files : context.getFilesDir(), "gameport"), "browse.request");
+        Thread watcher = new Thread(new Runnable() {
+            @Override public void run() {
+                while (!Thread.currentThread().isInterrupted()) {
+                    try {
+                        if (request.isFile()) {
+                            String url = readText(request);
+                            request.delete();
+                            if (url != null) url = url.trim();
+                            if (url != null && (url.startsWith("https://steamcommunity.com/") || url.startsWith("https://store.steampowered.com/"))) {
+                                android.content.Intent view = new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url));
+                                view.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+                                // The Workshop page of a game opens in GamePort, where the account is already signed in; any other page, or a GamePort
+                                // that does not answer, leaves it to the browser.
+                                boolean inGamePort = false;
+                                if (WorkshopRedirect.workshopApp(android.net.Uri.parse(url)) != 0) {
+                                    try {
+                                        android.content.Intent own = new android.content.Intent(view).setPackage(Owner.packageName(context));
+                                        context.startActivity(own);
+                                        inGamePort = true;
+                                    } catch (Throwable t) {
+                                        Log.w(TAG, "GamePort did not take the Workshop page", t);
+                                    }
+                                }
+                                if (!inGamePort) context.startActivity(view);
+                                Log.i(TAG, inGamePort ? "opened a Workshop page in GamePort" : "opened a Steam page in the browser");
+                            }
+                        }
+                        Thread.sleep(700);
+                    } catch (InterruptedException e) {
+                        return;
+                    } catch (Throwable t) {
+                        Log.w(TAG, "could not open the page", t);
+                        try { Thread.sleep(2_000); } catch (InterruptedException e) { return; }
+                    }
+                }
+            }
+        }, "gameport-browse");
+        watcher.setDaemon(true);
+        watcher.start();
+    }
+
+    /**
+     * What the game asks of Steam that GamePort does (the Workshop items it fetches, the extra contents it installs; see the shim): the shim lists in {@code <kind>.request} the ids the game asked for, one per line, and this thread
+     * asks GamePort about them every moment, until every one is installed or has failed, and leaves what it answers in {@code <kind>.state} (one line per item, fields
+     * separated by tabs). The shim reads that file to tell the game how far each item is.
+     */
+    private void watchRelayRequests(final Context context, final String kind) {
+        File files = context.getExternalFilesDir(null);
+        final File dir = new File(files != null ? files : context.getFilesDir(), "gameport");
+        final File request = new File(dir, kind + ".request");
+        final File state = new File(dir, kind + ".state");
+        Thread watcher = new Thread(new Runnable() {
+            @Override public void run() {
+                long seen = 0;
+                boolean settled = false;
+                int lastCount = -1;
+                boolean lastDone = false;
+                // The Workshop items the account is subscribed to are asked about from time to time, even when the game asked for none.
+                long lastPoll = 0;
+                while (!Thread.currentThread().isInterrupted()) {
+                    try {
+                        long stamp = request.lastModified();
+                        if (stamp != seen) { seen = stamp; settled = false; }
+                        boolean periodic = "workshop".equals(kind) && SystemClock.elapsedRealtime() - lastPoll > 20_000;
+                        if ((request.isFile() && !settled) || periodic) {
+                            lastPoll = SystemClock.elapsedRealtime();
+                            java.util.ArrayList<Long> ids = new java.util.ArrayList<>();
+                            String requested = request.isFile() ? readText(request) : "";
+                            for (String line : (requested == null ? "" : requested).split("\n")) {
+                                try { if (!line.trim().isEmpty()) ids.add(Long.parseLong(line.trim())); } catch (NumberFormatException ignored) { }
+                            }
+                            if (!ids.isEmpty() || periodic) {
+                                long[] array = new long[ids.size()];
+                                for (int i = 0; i < array.length; i++) array[i] = ids.get(i);
+                                Bundle extras = new Bundle();
+                                extras.putLongArray("ids", array);
+                                // What the game holds whole already, so that GamePort can drop its own copy of those.
+                                if ("workshop".equals(kind)) extras.putStringArray("have", heldWorkshopCopies(context));
+                                Bundle result = Calls.call(context, Owner.cloud(context), kind, context.getPackageName(), extras);
+                                String[] items = result == null ? null : result.getStringArray("items");
+                                if (items != null) {
+                                    StringBuilder text = new StringBuilder();
+                                    boolean allDone = true;
+                                    java.util.HashSet<String> answered = new java.util.HashSet<>();
+                                    for (String item : items) {
+                                        if ("workshop".equals(kind)) {
+                                            answered.add(item.split("\t", 2)[0]);
+                                            item = inGameFolder(context, item);
+                                        }
+                                        text.append(item).append('\n');
+                                        String[] fields = item.split("\t", -1);
+                                        if (fields.length > 1 && !"INSTALLED".equals(fields[1]) && !"FAILED".equals(fields[1])) allDone = false;
+                                    }
+                                    writeAll(state, text.toString().getBytes("UTF-8"));
+                                    // An item the account left is taken away from the game's folder too, but only when GamePort read the subscriptions.
+                                    if ("workshop".equals(kind) && result.getBoolean("known", false)) pruneWorkshopCopies(context, answered);
+                                    settled = allDone;
+                                    if (items.length != lastCount || allDone != lastDone) Log.i(TAG, kind + ": " + items.length + " item(s) answered" + (allDone ? ", all settled" : ""));
+                                    lastCount = items.length;
+                                    lastDone = allDone;
+                                }
+                            }
+                        }
+                        Thread.sleep(settled ? 500 : 700);
+                    } catch (InterruptedException e) {
+                        return;
+                    } catch (Throwable t) {
+                        Log.w(TAG, kind + " request failed", t);
+                        try { Thread.sleep(2_000); } catch (InterruptedException e) { return; }
+                    }
+                }
+            }
+        }, "gameport-" + kind);
         watcher.setDaemon(true);
         watcher.start();
     }
@@ -568,6 +1232,16 @@ public final class GamePortHookProvider extends ContentProvider {
         return out.toString("UTF-8");
     }
 
+    /** Whether GamePort's patch left this mark in the game's manifest (see the patches that write one). */
+    private static boolean hasPatchMark(Context context, String key) {
+        try {
+            android.content.pm.ApplicationInfo info = context.getPackageManager().getApplicationInfo(context.getPackageName(), PackageManager.GET_META_DATA);
+            return info.metaData != null && info.metaData.containsKey(key);
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
     private static String readLine(File file) {
         try {
             java.io.BufferedReader in = new java.io.BufferedReader(new java.io.FileReader(file));
@@ -575,6 +1249,18 @@ public final class GamePortHookProvider extends ContentProvider {
         } catch (Throwable t) {
             return null;
         }
+    }
+
+    /** The first [count] lines of the file, null for the ones it does not have. */
+    private static String[] readLines(File file, int count) {
+        String[] lines = new String[count];
+        try {
+            java.io.BufferedReader in = new java.io.BufferedReader(new java.io.FileReader(file));
+            try { for (int i = 0; i < count; i++) lines[i] = in.readLine(); } finally { in.close(); }
+        } catch (Throwable t) {
+            // what could not be read stays null
+        }
+        return lines;
     }
 
     private static void writeAll(File file, byte[] bytes) throws java.io.IOException {
@@ -599,24 +1285,68 @@ public final class GamePortHookProvider extends ContentProvider {
         String controls = "";
         String family = "";
         String preferFrame = "0";
+        // The controllers the player chose to present to the game: auto, frame or touch (the 14th line of the cache, last; an older cache has none).
+        String present = "auto";
+        String framePlugin = "1";
+        String systemName = "";
+        String imageFilter = "0";
         String localFloor = "auto";
+        String eyeFov = "auto";
+        String haptics = "100";
+        // What the player asked of the device's graphics for this game: image size in pixels (width, then height), frame rate, processor and graphics levels (0, 0, -1, -1 leave them alone).
+        String resolution = "0";
+        String resolutionHeight = "0";
+        String refresh = "0";
+        String cpuLevel = "-1";
+        String gpuLevel = "-1";
         try {
             Bundle config = Calls.call(context, Owner.cloud(context), "config", context.getPackageName(), null);
             if (config == null) throw new java.io.IOException("no answer");
             seated = config.getBoolean("seated") ? "1" : "0";
+            // The player asked for the shader caches to be cleared: done before the engine reads them, then GamePort is told so that it asks only once.
+            if (config.getBoolean("clearGraphicsCache")) {
+                File external = context.getExternalFilesDir(null);
+                if (external != null) {
+                    int moved = GraphicsCache.putAside(external);
+                    Log.i(TAG, "the shader caches were put aside at the player's request: " + moved + " folder(s)");
+                }
+                try { Calls.call(context, Owner.cloud(context), "graphics_cache_cleared", context.getPackageName(), null); } catch (Throwable t) { Log.w(TAG, "GamePort could not be told that the shader caches were cleared", t); }
+            }
             eyeCm = String.valueOf(config.getInt("eyeCm"));
             String map = config.getString("xrMap");
             controls = map == null ? "" : map;
+            // The extra contents on the device now, for the Steam interface to answer "installed" for them only (its file is read when the game asks).
+            writeInstalledDlc(context, config.getString("dlcInstalled"), config.getString("dlcWithContent"), config.getString("ownedApps"));
+            writeLanguage(context, config.getString("steamLanguage"));
             String platform = config.getString("xrFamily");
             family = platform == null ? "" : platform;
             preferFrame = config.getBoolean("xrPreferFrame") ? "1" : "0";
+            present = ControllerProfiles.normalizePresent(config.getString("xrPresent"));
+            // A GamePort from before the choice does not say it: the plugin stays used.
+            framePlugin = config.containsKey("xrFramePlugin") && !config.getBoolean("xrFramePlugin") ? "0" : "1";
+            String chosenName = config.getString("xrSystemName");
+            systemName = chosenName == null ? "" : chosenName;
+            imageFilter = String.valueOf(config.getInt("xrImageFilter", 0));
             String recenter = config.getString("xrRecenter");
             localFloor = recenter == null || recenter.isEmpty() ? "auto" : recenter;
+            String eyeFoveation = config.getString("xrEyeFoveation");
+            eyeFov = eyeFoveation == null || eyeFoveation.isEmpty() ? "auto" : eyeFoveation;
+            haptics = String.valueOf(config.getInt("xrHaptics", 100));
+            // The tilt of the hands (only a GamePort that knows it says it; without it the layer applies none).
+            String chosenTilt = config.getString("xrHandTilt");
+            if (chosenTilt != null && !chosenTilt.isEmpty() && !chosenTilt.equals("0,0,0")) {
+                try { android.system.Os.setenv("GAMEPORT_XR_HAND_TILT", chosenTilt, true); } catch (Throwable ignored) { }
+            }
+            resolution = String.valueOf(config.getInt("xrResolution", 0));
+            resolutionHeight = String.valueOf(config.getInt("xrResolutionHeight", 0));
+            refresh = String.valueOf(config.getInt("xrRefreshRate", 0));
+            cpuLevel = String.valueOf(config.getInt("xrCpuLevel", -1));
+            gpuLevel = String.valueOf(config.getInt("xrGpuLevel", -1));
             String mode = config.getString("returnMode");
             // A GamePort from before the choice only says whether to come back for a game it started.
             returnMode = mode != null ? mode : (config.getBoolean("returnToGamePort") ? "app" : "never");
             java.io.FileWriter out = new java.io.FileWriter(cache);
-            out.write(seated + "\n" + eyeCm + "\n" + controls + "\n" + family + "\n" + preferFrame + "\n" + localFloor + "\n");
+            out.write(seated + "\n" + eyeCm + "\n" + controls + "\n" + family + "\n" + preferFrame + "\n" + localFloor + "\n" + eyeFov + "\n" + haptics + "\n" + resolution + "\n" + refresh + "\n" + cpuLevel + "\n" + gpuLevel + "\n" + resolutionHeight + "\n" + present + "\n" + framePlugin + "\n" + systemName + "\n" + imageFilter + "\n");
             out.close();
         } catch (Throwable t) {
             try {
@@ -631,6 +1361,27 @@ public final class GamePortHookProvider extends ContentProvider {
                 preferFrame = again == null ? "0" : again;
                 String floor = in.readLine();
                 localFloor = floor == null || floor.equals("0") ? "auto" : (floor.equals("1") ? "on" : floor);
+                String fov = in.readLine();
+                eyeFov = fov == null || fov.isEmpty() ? "auto" : fov;
+                String strength = in.readLine();
+                haptics = strength == null || strength.isEmpty() ? "100" : strength;
+                String res = in.readLine();
+                resolution = res == null || res.isEmpty() ? "0" : res;
+                String rate = in.readLine();
+                refresh = rate == null || rate.isEmpty() ? "0" : rate;
+                String cpu = in.readLine();
+                cpuLevel = cpu == null || cpu.isEmpty() ? "-1" : cpu;
+                String gpu = in.readLine();
+                gpuLevel = gpu == null || gpu.isEmpty() ? "-1" : gpu;
+                String resHeight = in.readLine();
+                resolutionHeight = resHeight == null || resHeight.isEmpty() ? "0" : resHeight;
+                present = ControllerProfiles.normalizePresent(in.readLine());
+                String plugin = in.readLine();
+                framePlugin = "0".equals(plugin) ? "0" : "1";
+                String name = in.readLine();
+                systemName = name == null ? "" : name;
+                String filter = in.readLine();
+                imageFilter = filter == null || filter.isEmpty() ? "0" : filter;
                 in.close();
             } catch (Throwable ignored) {
                 // No earlier answer either: seated mode stays off.
@@ -645,9 +1396,32 @@ public final class GamePortHookProvider extends ContentProvider {
             android.system.Os.setenv("GAMEPORT_XR_FAMILY", family, true);
             // The Steam Frame's controls, for a game that also has its own for the device's controllers (off by default).
             android.system.Os.setenv("GAMEPORT_XR_PREFER_FRAME", preferFrame, true);
+            // The controllers presented to the game: auto, frame or touch.
+            android.system.Os.setenv("GAMEPORT_XR_PRESENT", present, true);
+            // Valve's plugin for the Steam Frame: 0 makes the layer leave the Frame's d-pad out of what the game binds.
+            android.system.Os.setenv("GAMEPORT_XR_FRAME_DPAD", framePlugin, true);
+            // The headset name the game is shown (empty: the real one).
+            android.system.Os.setenv("GAMEPORT_XR_SYSTEM_NAME", systemName, true);
+            // The compositor's sharpening and super sampling (flags of XrCompositionLayerSettingsFB, 0 for none).
+            android.system.Os.setenv("GAMEPORT_XR_FILTER", imageFilter, true);
             // The play space that the headset's recentering moves, in place of the fixed one a game asks for (auto, on or off).
             android.system.Os.setenv("GAMEPORT_XR_LOCAL_FLOOR", localFloor, true);
+            // The foveation that follows the eyes: kept where the device can do it (auto), always (on) or never (off).
+            android.system.Os.setenv("GAMEPORT_XR_EYE_FOVEATION", eyeFov, true);
+            // How strongly the controllers vibrate, as a percentage of what the game asks for.
+            android.system.Os.setenv("GAMEPORT_XR_HAPTICS", haptics, true);
+            // The image size the player chose, in pixels for one eye (a share of the device's screen, 0 leaves the game's own), the frame rate and the processor and graphics levels;
+            // the layer gives the size to the game and asks the runtime for the rest.
+            android.system.Os.setenv("GAMEPORT_XR_RESOLUTION", resolution, true);
+            android.system.Os.setenv("GAMEPORT_XR_RESOLUTION_HEIGHT", resolutionHeight, true);
+            android.system.Os.setenv("GAMEPORT_XR_REFRESH", refresh, true);
+            android.system.Os.setenv("GAMEPORT_XR_CPU_LEVEL", cpuLevel, true);
+            android.system.Os.setenv("GAMEPORT_XR_GPU_LEVEL", gpuLevel, true);
+            // A game whose passthrough GamePort declared (the player chose it): the layer offers the alpha blend mode that shows the real world when the headset does not.
+            android.system.Os.setenv("GAMEPORT_XR_ALPHA_BLEND", hasPatchMark(context, "app.gameport.passthrough_feature") ? "1" : "0", true);
             Log.i(TAG, "seated mode " + seated + ", eye height " + eyeCm + " cm, controller overrides " + (controls.isEmpty() ? "none" : controls));
+            Log.i(TAG, "present=" + present);
+            Log.i(TAG, "patches: vr_game_activity=" + hasPatchMark(context, "app.gameport.vr_game_activity") + " ovrplugin_stand_in=" + hasPatchMark(context, "app.gameport.ovrplugin_stand_in") + " passthrough_feature=" + hasPatchMark(context, "app.gameport.passthrough_feature"));
         } catch (Throwable t) {
             Log.w(TAG, "could not pass the seated settings on", t);
         }
@@ -712,9 +1486,11 @@ public final class GamePortHookProvider extends ContentProvider {
                 // The game was closed (not just turned): bring GamePort back, which Horizon does not do by itself.
                 boolean last = --liveActivities <= 0;
                 boolean byGamePort = launchedByGamePort;
-                boolean returning = last && a.isFinishing() && ("all".equals(returnMode) || ("app".equals(returnMode) && byGamePort) || ("library".equals(returnMode) && !byGamePort));
+                // A splash activity closes itself right after it started the activity that runs the game, which is not created yet: that is a hand-over, not the end.
+                boolean handOver = a.getClass().getSimpleName().endsWith("SplashActivity");
+                boolean returning = last && a.isFinishing() && !handOver && ("all".equals(returnMode) || ("app".equals(returnMode) && byGamePort) || ("library".equals(returnMode) && !byGamePort));
                 Log.i(TAG, "activity destroyed: last=" + last + " finishing=" + a.isFinishing() + " returnMode=" + returnMode
-                        + " byGamePort=" + byGamePort + " -> " + (returning ? "opening GamePort" : "staying away"));
+                        + " byGamePort=" + byGamePort + " handOver=" + handOver + " -> " + (returning ? "opening GamePort" : "staying away"));
                 if (returning) openGamePort(a);
             }
             @Override public void onActivityCreated(Activity a, Bundle b) {

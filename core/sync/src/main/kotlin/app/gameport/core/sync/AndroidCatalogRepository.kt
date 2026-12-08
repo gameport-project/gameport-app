@@ -2,6 +2,7 @@ package app.gameport.core.sync
 
 import android.content.Context
 import app.gameport.core.model.AndroidCatalog
+import app.gameport.core.model.visibleTo
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.net.HttpURLConnection
@@ -119,28 +120,53 @@ class AndroidCatalogRepository internal constructor(
     folder: File,
     private val snapshot: () -> String?,
     transport: CatalogTransport,
+    /** Whether adult apps may be shown (see AgePolicy): when it is false they are left out of what this repository gives, whoever asks. */
+    private val canSeeAdult: kotlinx.coroutines.flow.StateFlow<Boolean> = MutableStateFlow(true),
+    private val adult: app.gameport.core.settings.AdultApps? = null,
     now: () -> Long = System::currentTimeMillis,
 ) {
     @Inject
-    constructor(@ApplicationContext context: Context) : this(
+    constructor(@ApplicationContext context: Context, age: app.gameport.core.settings.AgeStore, adult: app.gameport.core.settings.AdultApps) : this(
         folder = context.filesDir,
         snapshot = { runCatching { context.assets.open(SNAPSHOT).bufferedReader().use { it.readText() } }.getOrNull() },
         transport = HttpCatalogTransport(),
+        canSeeAdult = age.canSeeAdult,
+        adult = adult,
     )
 
     private val kept = KeptFile(folder, "android-catalog.json", "v1/catalog.json", transport, now, REFRESH_MS)
     private val lock = Mutex()
     private val catalog = MutableStateFlow(AndroidCatalog.parse(kept.read()) ?: AndroidCatalog.parse(snapshot()))
 
-    /** The catalog, or null if neither a kept copy nor the shipped one can be read. */
-    fun observe(): Flow<AndroidCatalog?> = catalog.asStateFlow()
+    init {
+        learnAdult(catalog.value)
+    }
 
-    val current: AndroidCatalog? get() = catalog.value
+    private fun learnAdult(read: AndroidCatalog?) {
+        read?.let { adult?.learn(it.apps.filter { app -> app.isAdult }.map { app -> app.appid }) }
+    }
+
+    /** The catalog, or null if neither a kept copy nor the shipped one can be read. */
+    fun observe(): Flow<AndroidCatalog?> = kotlinx.coroutines.flow.combine(catalog, canSeeAdult) { kept, ok -> kept?.visibleTo(ok) }
+
+    val current: AndroidCatalog? get() = catalog.value?.visibleTo(canSeeAdult.value)
+
+    /** Every app the catalogue lists, adult ones included (what the scan of the account reads first is not what the screens show), or null when there is no catalogue. */
+    fun knownAppIds(): Set<Int>? = catalog.value?.apps?.mapTo(HashSet()) { it.appid }?.takeIf { it.isNotEmpty() }
+
+    /** True when the catalog saw Steam stop listing the app: a game installed before then stays installed, and Steam may stop answering for it. Adult apps count too. */
+    fun isDelisted(appId: Int): Boolean = catalog.value?.apps?.firstOrNull { it.appid == appId }?.delisted != null
+
+    /** The apps with an Android build that can be installed now, as the screens may show them (the age rules apply), with their names; null when there is no catalogue. */
+    fun installableApps(): Map<Int, String>? = current?.apps?.filter { it.installable }?.associate { it.appid to it.name }?.takeIf { it.isNotEmpty() }
+
+    /** Every app with an Android build that can be installed now, adult ones included: what the alerts compare with, so a change of the age rules makes no app look new. Null when there is no catalogue. */
+    fun installableIds(): Set<Int>? = catalog.value?.apps?.filter { it.installable }?.mapTo(HashSet()) { it.appid }?.takeIf { it.isNotEmpty() }
 
     /** Asks for a newer file when the one kept is old. Safe to call whenever a screen that needs the catalog opens. */
     suspend fun refreshIfStale() {
         lock.withLock {
-            kept.refreshIfStale { AndroidCatalog.parse(it) != null }?.let { catalog.value = AndroidCatalog.parse(it) }
+            kept.refreshIfStale { AndroidCatalog.parse(it) != null }?.let { catalog.value = AndroidCatalog.parse(it); learnAdult(catalog.value) }
         }
     }
 

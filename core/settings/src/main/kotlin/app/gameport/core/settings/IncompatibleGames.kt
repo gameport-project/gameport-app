@@ -1,6 +1,7 @@
 package app.gameport.core.settings
 
 import android.content.Context
+import app.gameport.core.device.DeviceProfile
 import app.gameport.core.model.IncompatibleList
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
@@ -25,7 +26,7 @@ import kotlinx.coroutines.withContext
  * cannot be read never replaces the one in use.
  */
 @Singleton
-class IncompatibleGames @Inject constructor(@ApplicationContext private val context: Context) {
+class IncompatibleGames @Inject constructor(@ApplicationContext private val context: Context, private val device: DeviceProfile) {
     private val prefs = context.getSharedPreferences("gameport_incompatible", Context.MODE_PRIVATE)
     private val _showAnyway = MutableStateFlow(prefs.getBoolean(SHOW_ANYWAY, false))
     private val _acknowledged = MutableStateFlow(prefs.getStringSet(ACKNOWLEDGED, emptySet()).orEmpty().mapNotNull(String::toIntOrNull).toSet())
@@ -33,10 +34,16 @@ class IncompatibleGames @Inject constructor(@ApplicationContext private val cont
     private val debuggable = context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0
     private val kept = File(context.cacheDir, "incompatible-relay.json")
     private val lock = Mutex()
-    internal var fetch: suspend () -> String? = { download(if (debuggable) "$RELAY/test/incompatible" else "$RELAY/incompatible") }
+    internal var fetch: suspend () -> String? = { download(if (debuggable) "$RELAY/test/incompatible?v=2" else "$RELAY/incompatible?v=2") }
     internal var now: () -> Long = System::currentTimeMillis
 
-    private val _list = MutableStateFlow(runCatching { kept.readText() }.getOrNull()?.let(IncompatibleList::fromRelay) ?: IncompatibleList())
+    /** What this device is called, to tell the games limited to some devices from the others: its kind, what it calls itself and its codename. The relay says which codes a named device has. */
+    private val deviceNames: Set<String> by lazy { setOfNotNull(device.kind, device.model, device.codename) }
+
+    /** The list as it holds for this device: a game limited to other devices (a game that fails on a Quest only) is not in it. */
+    private fun mine(list: IncompatibleList): IncompatibleList = list.forDevice(deviceNames)
+
+    private val _list = MutableStateFlow(mine(runCatching { kept.readText() }.getOrNull()?.let(IncompatibleList::fromRelay) ?: IncompatibleList()))
 
     /** The list in use, and what it becomes when the relay says otherwise. */
     val lists: StateFlow<IncompatibleList> = _list.asStateFlow()
@@ -47,11 +54,11 @@ class IncompatibleGames @Inject constructor(@ApplicationContext private val cont
     /** Asks the relay again when what is kept is old (or was never read). Safe to call whenever a page opens. */
     suspend fun refreshIfStale() {
         lock.withLock {
-            if (kept.exists() && now() - kept.lastModified() < (if (debuggable) DEBUG_REFRESH_MS else REFRESH_MS)) return
+            if (!app.gameport.core.model.RelayRefresh.due(if (kept.exists()) now() - kept.lastModified() else null, if (debuggable) app.gameport.core.model.RelayRefresh.DEBUG_MS else app.gameport.core.model.RelayRefresh.INCOMPATIBLE_MS)) return
             val text = fetch() ?: return
             val read = IncompatibleList.fromRelay(text) ?: return
             runCatching { kept.writeText(text) }
-            _list.value = read
+            _list.value = mine(read)
         }
     }
 
@@ -91,9 +98,6 @@ class IncompatibleGames @Inject constructor(@ApplicationContext private val cont
     private companion object {
         const val RELAY = "https://gameport-relay.gameport.workers.dev"
         const val TIMEOUT_MS = 10_000
-        const val REFRESH_MS = 10 * 60 * 1000L
-        const val DEBUG_REFRESH_MS = 20 * 1000L
         const val SHOW_ANYWAY = "show_anyway"
-        const val ACKNOWLEDGED = "acknowledged"
-    }
+        const val ACKNOWLEDGED = "acknowledged"    }
 }

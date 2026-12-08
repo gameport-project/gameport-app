@@ -62,7 +62,7 @@ fun Modifier.pullUp(amount: Dp): Modifier = layout { measurable, constraints ->
  * game and the page of a port draw it the same way.
  */
 @Composable
-fun FadingArtwork(url: String, height: Dp, modifier: Modifier = Modifier) {
+fun FadingArtwork(art: app.gameport.core.model.Art, height: Dp, modifier: Modifier = Modifier) {
     Box(
         modifier
             .fillMaxWidth()
@@ -74,6 +74,6 @@ fun FadingArtwork(url: String, height: Dp, modifier: Modifier = Modifier) {
                 drawRect(Brush.verticalGradient(listOf(Color.Black, Color.Transparent)), blendMode = BlendMode.DstIn)
             },
     ) {
-        GameImage(url = url, contentDescription = null, modifier = Modifier.fillMaxSize())
+        GameImage(art = art, contentDescription = null, modifier = Modifier.fillMaxSize())
     }
 }

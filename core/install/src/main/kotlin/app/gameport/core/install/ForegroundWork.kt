@@ -21,7 +21,11 @@ class ForegroundWork @Inject constructor(@ApplicationContext private val context
     }
 
     fun end() {
-        if (running.updateAndGet { (it - 1).coerceAtLeast(0) } == 0) context.stopService(intent())
+        if (running.updateAndGet { (it - 1).coerceAtLeast(0) } != 0) return
+        // Not stopService: a job that ends at once (a download that fails to start) would stop the service before it announced itself as a foreground service, and
+        // Android ends the whole app for that. The service is asked to stop, and does it after announcing itself.
+        val stop = intent().setAction(InstallForegroundService.ACTION_STOP)
+        runCatching { ContextCompat.startForegroundService(context, stop) }.onFailure { context.stopService(stop) }
     }
 
     private fun intent() = Intent(context, InstallForegroundService::class.java)

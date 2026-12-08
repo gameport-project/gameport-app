@@ -34,7 +34,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 /** How a game's launch-time sync starts. */
 sealed interface BeginResult {
     /** Ready: the game should scan its save folders with [rules] and ask for a plan. */
-    data class Ready(val rules: List<SaveRule>) : BeginResult
+    data class Ready(val rules: List<SaveRule>, val more: Boolean = false) : BeginResult
 
     /** No Steam session (offline, signed out): the game runs without syncing. */
     data object Offline : BeginResult
@@ -74,6 +74,11 @@ class CloudSyncCoordinator @Inject constructor(
     private val gate: app.gameport.core.install.UpdateGate,
     private val decisions: PlayDecisions,
     private val events: app.gameport.core.install.GameEventLog,
+    private val ticketDenials: TicketDenials,
+    private val spaces: SaveSpaceStore,
+    private val pcBackups: PcSaveBackups,
+    private val packages: app.gameport.core.install.PackageGateway,
+    private val userSettings: app.gameport.core.settings.UserSettings,
 ) {
     private class Active(
         val packageName: String,
@@ -83,7 +88,11 @@ class CloudSyncCoordinator @Inject constructor(
         val paths: CloudPaths,
         var cloud: Map<String, CloudFile>,
         var changeNumber: Long,
+        /** Which place of Steam Cloud this pass looks at (see [SavePass]). */
+        val pass: SavePass = SavePass.ANDROID,
     ) {
+        /** The Windows saves have a record of their own: what was agreed with them says nothing about the Android saves, and the other way round. */
+        val baselineKey: Int get() = if (pass.isPc) -appId else appId
         var local: Map<String, LocalFile> = emptyMap()
         var plan: SyncAction = SyncAction.None
         val pushed = ConcurrentHashMap<String, File>()
@@ -91,6 +100,9 @@ class CloudSyncCoordinator @Inject constructor(
     }
 
     private val active = ConcurrentHashMap<String, Active>()
+
+    // Games for which it was said that Steam holds saves no rule covers (see [begin]).
+    private val unseen: MutableSet<Int> = ConcurrentHashMap.newKeySet()
 
     // Games whose process GamePort started itself, only to send their saves (see [SaveCatchUp]): the hook asks before it starts.
     private val catchUps = ConcurrentHashMap<String, Long>()
@@ -112,6 +124,12 @@ class CloudSyncCoordinator @Inject constructor(
     val conflicts: StateFlow<Map<String, PendingConflict>> = _conflicts.asStateFlow()
 
     /** Starts a sync for [packageName]: finds the session, the game's rules and the cloud files. */
+    /**
+     * How long the account stays declared in the game after a ticket, when nothing else holds it. The player turned off the counting of the time on Steam: the declaration a ticket needs
+     * is kept only as long as a service needs to check it, because Steam counts all the time the account is declared in the game, tickets included.
+     */
+    private fun ticketTailMs(): Long = app.gameport.core.steam.session.ticketTailMs(userSettings.countPlaytimeOnSteam.value)
+
     /** What a request for a ticket came to. */
     sealed interface TicketOutcome {
         class Given(val ticket: ByteArray) : TicketOutcome
@@ -125,9 +143,9 @@ class CloudSyncCoordinator @Inject constructor(
 
     /**
      * A Steam session ticket for the game, made with the signed-in account. The game's own servers verify it (login to their online services).
-     * With [takeOver] the playing session is first taken from the other device, as Steam's client does when the player chooses to play here.
+     * With [takeOver] the playing session is first taken from the other device, as Steam's client does when the player chooses to play here. With an [identity] the ticket is the one for a web service of that name.
      */
-    suspend fun authTicket(packageName: String, takeOver: Boolean = false): TicketOutcome {
+    suspend fun authTicket(packageName: String, takeOver: Boolean = false, identity: String? = null): TicketOutcome {
         val appId = installed.all().entries.firstOrNull { it.value == packageName }?.key ?: return TicketOutcome.None
         // Taking the playing session is the player's wish: the connection is opened even when the account was just taken by another device.
         runCatching { if (takeOver) auth.resume() else auth.restoreSession() }
@@ -138,7 +156,16 @@ class CloudSyncCoordinator @Inject constructor(
             events.note(appId, "the playing session was taken from the other device: ${if (taken) "done" else "Steam still says another one plays"}")
         }
         return try {
-            TicketOutcome.Given(session.authSessionTicket(appId)).also { events.note(appId, "Steam ticket given to the game") }
+            val asked = System.currentTimeMillis()
+            TicketOutcome.Given(session.authSessionTicket(appId, identity, tailMs = ticketTailMs())).also {
+                ticketDenials.given(appId)
+                events.note(appId, "Steam ticket given to the game (${identity?.let { "for the web service '$it'" } ?: "a session ticket"}, ${it.ticket.size} bytes, ${System.currentTimeMillis() - asked} ms)")
+            }
+        } catch (denied: app.gameport.core.steam.session.OwnershipTicketDeniedException) {
+            android.util.Log.w("GPSync", "no session ticket for $packageName", denied)
+            events.note(appId, "no Steam ticket: Steam refused the ownership ticket (${denied.resultName})")
+            if (denied.accessDenied) ticketDenials.refused(appId)
+            TicketOutcome.None
         } catch (blocked: app.gameport.core.steam.session.PlayingBlockedException) {
             events.note(appId, "no Steam ticket: Steam says another device plays (app ${blocked.other.appId})")
             TicketOutcome.Blocked(blocked.other.appId)
@@ -159,10 +186,41 @@ class CloudSyncCoordinator @Inject constructor(
         }
     }
 
+    /**
+     * The real encrypted app ticket of the game (`ISteamUser::RequestEncryptedAppTicket`), for the games whose own service verifies it: mod.io answers `STEAM_APP_TICKET_INVALID` to the placeholder
+     * the game's stand-in makes. [userdata] is what the game asked to have put in it. Null when there is none (offline, signed out, another device plays, Steam answers an error, no answer in time):
+     * the game then goes on with the placeholder, as before. The cause is written in the game's events, with no value of the ticket.
+     */
+    suspend fun encryptedTicket(packageName: String, userdata: ByteArray?): ByteArray? {
+        val appId = installed.all().entries.firstOrNull { it.value == packageName }?.key ?: return null
+        runCatching { auth.restoreSession() }
+        if (auth.offline.value) return null
+        val session = withTimeoutOrNull(SESSION_WAIT_MS) { sessions.current.filterNotNull().first() } ?: return null
+        return try {
+            val asked = System.currentTimeMillis()
+            session.encryptedAppTicket(appId, userdata, tailMs = ticketTailMs()).also {
+                events.note(appId, "Steam encrypted app ticket given to the game (${it.size} bytes, ${System.currentTimeMillis() - asked} ms)")
+            }
+        } catch (refused: app.gameport.core.steam.session.EncryptedTicketRefusedException) {
+            events.note(appId, "no encrypted app ticket: Steam answered ${refused.reason}")
+            null
+        } catch (blocked: app.gameport.core.steam.session.PlayingBlockedException) {
+            events.note(appId, "no encrypted app ticket: Steam says another device plays (app ${blocked.other.appId})")
+            null
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            events.note(appId, "no encrypted app ticket: Steam did not answer in time, or the connection fell")
+            null
+        } catch (e: Exception) {
+            android.util.Log.w("GPSync", "no encrypted app ticket for $packageName", e)
+            events.note(appId, "no encrypted app ticket (${e::class.simpleName})")
+            null
+        }
+    }
+
     /** The connection fell as the ticket was asked for: on the next one, Steam is asked whether the account may play, and says if it may not. */
     private suspend fun retryOnNextConnection(appId: Int, lost: SteamSession): TicketOutcome {
         val next = withTimeoutOrNull(RECONNECT_WAIT_MS) { sessions.current.filterNotNull().first { it !== lost && it.isAlive } }
-        val other = next?.probePlaying(appId, PROBE_WAIT_MS)
+        val other = next?.probePlaying(appId, PROBE_WAIT_MS, ticketTailMs())
         if (other != null) {
             events.note(appId, "no Steam ticket: Steam says another device plays (app ${other.appId})")
             return TicketOutcome.Blocked(other.appId)
@@ -190,6 +248,16 @@ class CloudSyncCoordinator @Inject constructor(
         cloudPrefix = "",
     )
 
+    /**
+     * The game's own rules as they apply on this device: Steam writes the package name of the game's APK in them (`Android/data/<package>/…`), which is not the
+     * one the game carries when GamePort installed it under a name of its own ([app.gameport.core.model.RenamedPackages]). The saves live in the folder of the
+     * name it has now, and both GamePort and the game's hook look there.
+     */
+    private fun publishedRulesOf(game: app.gameport.core.steam.cache.CachedGame, packageName: String): List<SaveRule> {
+        val original = packages.originalPackageOf(packageName)
+        return game.saveRules.map { SaveRule(it.localDir, it.pattern, it.recursive, it.cloudPrefix, it.pcCloudPrefix).forInstalledPackage(packageName, original) }
+    }
+
     /** Looks at Steam Cloud for the saves page, without touching the game. False when offline. */
     suspend fun refreshCloudSnapshot(appId: Int): Boolean {
         val packageName = installed.all()[appId] ?: return false
@@ -198,7 +266,8 @@ class CloudSyncCoordinator @Inject constructor(
         val session = withTimeoutOrNull(SESSION_WAIT_MS) { sessions.current.filterNotNull().first() } ?: return false
         val account = (auth.authState.value as? AuthState.SignedIn)?.account ?: return false
         val game = library.load(session.accountId)?.games?.firstOrNull { it.appId == appId } ?: return false
-        val paths = CloudPaths(rulesFor(packageName, appId, game.saveRules.map { SaveRule(it.localDir, it.pattern, it.recursive, it.cloudPrefix) }), account.steamId, session.accountId)
+        val published = publishedRulesOf(game, packageName)
+        val paths = CloudPaths(rulesFor(packageName, appId, published), account.steamId, session.accountId)
         val snapshot = runCatching { session.fetchCloud(appId) }.getOrNull() ?: return false
         snapshots.saveCloud(
             appId,
@@ -206,10 +275,25 @@ class CloudSyncCoordinator @Inject constructor(
                 paths.toLocal(file.name)?.let { rel -> SnapFile(rel, file.sizeBytes.toLong(), file.timestampMillis, file.sha1) }
             },
         )
+        // The Windows copy of the saves, when the game keeps one apart: shown on the saves page whatever the space in use.
+        val pcRules = published.filter { it.pcCloudPrefix != null }.map(::onPcSpace)
+        snapshots.savePc(
+            appId,
+            if (pcRules.isEmpty()) null else {
+                val pcPaths = CloudPaths(pcRules, account.steamId, session.accountId)
+                snapshot.files.filterNot { it.deleted || OwnFiles.isOwn(it.name) }.mapNotNull { file ->
+                    pcPaths.toLocal(file.name)?.let { rel -> SnapFile(rel, file.sizeBytes.toLong(), file.timestampMillis, file.sha1) }
+                }
+            },
+        )
         return true
     }
 
-    suspend fun begin(packageName: String): BeginResult {
+    /**
+     * [launch] is the sync before the game reads its saves; [pass] counts the looks at Steam Cloud of this one, [knowsPasses] says the hook asks for more
+     * when [BeginResult.Ready.more] says so (a hook from before only looks once, at the Android saves).
+     */
+    suspend fun begin(packageName: String, launch: Boolean = true, pass: Int = 0, knowsPasses: Boolean = false): BeginResult {
         val appId = installed.all().entries.firstOrNull { it.value == packageName }?.key ?: return BeginResult.Unsupported
         runCatching { auth.restoreSession() }
         if (auth.offline.value) return BeginResult.Offline.also { syncStatus.record(appId, SyncStatus.OFFLINE) }
@@ -217,8 +301,15 @@ class CloudSyncCoordinator @Inject constructor(
             ?: return BeginResult.Offline.also { syncStatus.record(appId, SyncStatus.OFFLINE) }
         val account = (auth.authState.value as? AuthState.SignedIn)?.account
             ?: return BeginResult.Offline.also { syncStatus.record(appId, SyncStatus.OFFLINE) }
-        val game = library.load(session.accountId)?.games?.firstOrNull { it.appId == appId } ?: return BeginResult.Unsupported
-        val rules = rulesFor(packageName, appId, game.saveRules.map { SaveRule(it.localDir, it.pattern, it.recursive, it.cloudPrefix) })
+        val cache = library.load(session.accountId)
+        val game = cache?.games?.firstOrNull { it.appId == appId } ?: return BeginResult.Unsupported
+        val published = publishedRulesOf(game, packageName)
+        // The places of Steam Cloud to look at, in order: the Android saves, and the Windows ones before them when the player chose to use them.
+        noticeSavesChange(appId, published, readDifferently = appId in cache.rulesChanged)
+        val passes = SavePasses.of(spaces.get(appId), published.any { it.pcCloudPrefix != null }, launch, knowsPasses)
+        val thisPass = passes.getOrNull(pass) ?: return BeginResult.Unsupported
+        if (thisPass.isPc && pass == 0) events.note(appId, if (thisPass == SavePass.PC_DOWNLOAD) "saves: the Windows saves are brought in" else "saves: synced with the Windows saves")
+        val rules = rulesFor(packageName, appId, if (thisPass.isPc) published.map(::onPcSpace) else published)
 
         val paths = CloudPaths(rules, account.steamId, session.accountId)
         val snapshot = try {
@@ -229,9 +320,14 @@ class CloudSyncCoordinator @Inject constructor(
             return BeginResult.Offline
         }
         val (stray, real) = snapshot.files.filterNot { it.deleted }.partition { OwnFiles.isOwn(it.name) }
-        val cloud = real.mapNotNull { file ->
-            paths.toLocal(file.name)?.let { rel -> rel to CloudFile(file.name, rel, file.sha1, file.sizeBytes.toLong(), file.timestampMillis) }
-        }.toMap()
+        val covered = real.mapNotNull { file ->
+            paths.toLocal(file.name)?.let { rel -> CloudFile(file.name, rel, file.sha1, file.sizeBytes.toLong(), file.timestampMillis) }
+        }
+        val cloud = paths.byLocalPath(covered)
+        // Steam holds saves that no rule of the game reaches: the sync is blind to them, which is how a game starts over without anyone knowing. Said once for each game.
+        if (covered.size < real.size && unseen.add(appId)) {
+            events.note(appId, "saves: ${real.size - covered.size} of the ${real.size} file(s) Steam holds are in a place no rule of the game covers: they are not synced")
+        }
         var changeNumber = snapshot.changeNumber
         if (stray.isNotEmpty()) {
             Log.i(TAG, "removing ${stray.size} stray GamePort file(s) from the cloud")
@@ -239,11 +335,11 @@ class CloudSyncCoordinator @Inject constructor(
                 .also { Log.i(TAG, "stray file cleanup returned change number $it") }
                 ?.let { changeNumber = it }
         }
-        active[packageName] = Active(packageName, appId, game.name, session, paths, cloud, changeNumber)
+        active[packageName] = Active(packageName, appId, game.name, session, paths, cloud, changeNumber, thisPass)
         gate.setSyncing(true)
-        snapshots.saveCloud(appId, cloud.values.map { SnapFile(it.rel, it.size, it.timestamp, it.sha1) })
+        showCloud(appId, thisPass, cloud.values.map { SnapFile(it.rel, it.size, it.timestamp, it.sha1) })
         syncStatus.record(appId, SyncStatus.OK)
-        return BeginResult.Ready(paths.expandedRules())
+        return BeginResult.Ready(paths.expandedRules(), more = pass < passes.size - 1)
     }
 
     /**
@@ -265,9 +361,13 @@ class CloudSyncCoordinator @Inject constructor(
         // A game patched by an early version still lists GamePort's own folders; they are not saves.
         sync.local = local.filterNot { OwnFiles.isOwn("/" + it.rel) }.associateBy { it.rel }
         snapshots.saveLocal(sync.appId, sync.local.values.map { SnapFile(it.rel, it.size, it.mtime, it.sha1) })
-        val baseline = baselines.load(sync.accountId, sync.appId)
+        val baseline = baselines.load(sync.accountId, sync.baselineKey)
         // The player's choice on the saves page counts as one made at the conflict screen.
-        val action = SyncPlanner.plan(sync.local, sync.cloud, sync.changeNumber, baseline, force ?: pending.take(sync.appId))
+        // The player's choice on the saves page is for the Android saves, which it shows.
+        val choice = force ?: if (sync.pass == SavePass.ANDROID) pending.take(sync.appId) else null
+        val planned = SyncPlanner.plan(sync.local, sync.cloud, sync.changeNumber, baseline, choice)
+        // The Windows saves are only read: sending what this device holds is not done, and is remembered as seen so it is not asked again.
+        val action = if (sync.pass == SavePass.PC_DOWNLOAD) readOnly(sync, planned) else planned
         sync.plan = action
         when (action) {
             is SyncAction.Conflict -> _conflicts.update {
@@ -319,10 +419,155 @@ class CloudSyncCoordinator @Inject constructor(
     fun acknowledgeDownload(packageName: String, local: List<LocalFile>) {
         val sync = active[packageName] ?: return
         sync.local = local.filterNot { OwnFiles.isOwn("/" + it.rel) }.associateBy { it.rel }
-        baselines.save(sync.accountId, sync.appId, Baseline(sync.changeNumber, sync.local.mapValues { it.value.sha1 }))
+        baselines.save(sync.accountId, sync.baselineKey, Baseline(sync.changeNumber, sync.local.mapValues { it.value.sha1 }))
         snapshots.saveLocal(sync.appId, sync.local.values.map { SnapFile(it.rel, it.size, it.mtime, it.sha1) })
         sync.plan = SyncAction.None
         clearConflict(packageName)
+    }
+
+    /**
+     * A pass that only reads the Windows saves: what this device holds that they do not is not sent. The Windows saves as they are now are
+     * remembered as seen, so the next start only asks again if they moved.
+     */
+    private fun readOnly(sync: Active, planned: SyncAction): SyncAction = when (planned) {
+        is SyncAction.Upload -> {
+            baselines.save(sync.accountId, sync.baselineKey, Baseline(sync.changeNumber, sync.cloud.mapValues { it.value.sha1 }))
+            SyncAction.None
+        }
+        else -> planned
+    }
+
+    /** Where the page of the saves shows the cloud: the Android saves, or the Windows copy while a pass reads that. */
+    private fun showCloud(appId: Int, pass: SavePass, files: List<SnapFile>) {
+        if (pass.isPc) snapshots.savePc(appId, files) else snapshots.saveCloud(appId, files)
+    }
+
+    /**
+     * Steam can change how it describes a game's saves (an update of the game, a root override added by the studio). When it does, what GamePort
+     * agreed on with the old places says nothing about the new ones, and would read as files that were deleted: the records are dropped, so the next
+     * sync compares afresh and asks if the two sides differ. A choice to use the PC saves goes when the studio now links them itself.
+     */
+    private fun noticeSavesChange(appId: Int, published: List<SaveRule>, readDifferently: Boolean) {
+        val signature = SaveRulesSignature.of(published)
+        val before = spaces.rulesSignature(appId)
+        if (before == signature) return
+        spaces.setRulesSignature(appId, signature)
+        // The first look, and the scan found nothing read differently: nothing to compare with.
+        if (!SaveRulesSignature.mustForgetAgreement(before, readDifferently)) return
+        baselines.forgetAndroid(appId)
+        baselines.forgetPc(appId)
+        val mode = spaces.get(appId)
+        val kept = SaveRulesSignature.modeAfterChange(mode, stillApart = published.any { it.pcCloudPrefix != null })
+        if (kept != mode) spaces.set(appId, kept)
+        val why = if (before == null) "GamePort reads this game's saves differently than before" else "Steam changed how this game's saves are described"
+        events.note(appId, "saves: $why" + if (kept != mode) ", the PC and Android saves are now linked by the studio: GamePort follows it" else ": the two sides are compared afresh, nothing is overwritten without asking")
+    }
+
+    // ---- The PC saves ----
+
+    /**
+     * The rules whose files are "this device's saves" of the game, as the hook looks at them. Known from what Steam published and GamePort kept, so
+     * it needs no connection. Empty when the game is not installed or its rules are not known.
+     */
+    fun localRulesOf(appId: Int): List<SaveRule> {
+        val packageName = installed.all()[appId] ?: return emptyList()
+        val account = (auth.authState.value as? AuthState.SignedIn)?.account ?: return emptyList()
+        val game = library.load(account.steamId and 0xFFFFFFFFL)?.games?.firstOrNull { it.appId == appId } ?: return emptyList()
+        return rulesFor(packageName, appId, publishedRulesOf(game, packageName))
+    }
+
+    /**
+     * The saves on this device were put aside by the hook, and nothing was removed from Steam. What the page shows of this device is emptied, and a
+     * choice waiting on the page to send this device's saves is dropped: with nothing on the device it could only mean "remove everything from Steam".
+     */
+    fun afterLocalCleared(appId: Int, moved: Int) {
+        pending.clear(appId)
+        snapshots.saveLocal(appId, emptyList())
+        events.note(appId, "saves: $moved file(s) on this device put aside in the backup folder, nothing removed from Steam")
+    }
+
+    /** Each start, the Windows saves feed this device; this device feeds the Android saves as usual. Nothing is written to the Windows saves. */
+    fun setUsePc(appId: Int, on: Boolean) {
+        pending.clear(appId)
+        baselines.forgetPc(appId)
+        spaces.set(appId, if (on) SaveSpaceMode.USE_PC else SaveSpaceMode.ANDROID)
+        events.note(appId, if (on) "saves: the Windows saves now feed this device" else "saves: back to the Android saves only")
+    }
+
+    /**
+     * Makes this device write to the Windows saves too, both ways. A clean copy of what they hold is made first and kept; if it cannot be made,
+     * nothing changes. False when it could not be made.
+     */
+    suspend fun linkPcSpace(appId: Int): Boolean {
+        if (!backupPcSpace(appId)) return false
+        spaces.set(appId, SaveSpaceMode.USE_PC_AND_SEND)
+        events.note(appId, "saves: this device now also writes to the Windows saves, after a clean copy of them")
+        return true
+    }
+
+    /** This device stops writing to the Windows saves; they still feed it. */
+    fun unlinkPcSpace(appId: Int) {
+        spaces.set(appId, SaveSpaceMode.USE_PC)
+        events.note(appId, "saves: this device no longer writes to the Windows saves")
+    }
+
+    /** What is needed to look at the Windows copy of a game's saves: the session, and the paths that name its files. Null offline or when there is none. */
+    private suspend fun pcSpaceOf(appId: Int): Triple<SteamSession, CloudPaths, String>? {
+        val packageName = installed.all()[appId] ?: return null
+        runCatching { auth.restoreSession() }
+        if (auth.offline.value) return null
+        val session = withTimeoutOrNull(SESSION_WAIT_MS) { sessions.current.filterNotNull().first() } ?: return null
+        val account = (auth.authState.value as? AuthState.SignedIn)?.account ?: return null
+        val game = library.load(session.accountId)?.games?.firstOrNull { it.appId == appId } ?: return null
+        val rules = publishedRulesOf(game, packageName)
+            .filter { it.pcCloudPrefix != null }.map(::onPcSpace)
+        if (rules.isEmpty()) return null
+        return Triple(session, CloudPaths(rules, account.steamId, session.accountId), packageName)
+    }
+
+    /** Copies the Windows saves of Steam Cloud, as they are now, aside. All of them or none: false (and nothing kept) if one cannot be fetched intact. */
+    suspend fun backupPcSpace(appId: Int): Boolean {
+        val (session, paths, _) = pcSpaceOf(appId) ?: return false
+        val snapshot = runCatching { session.fetchCloud(appId) }.getOrNull() ?: return false
+        val files = snapshot.files.filterNot { it.deleted || OwnFiles.isOwn(it.name) }.filter { paths.toLocal(it.name) != null }
+        val (stamp, dir) = pcBackups.begin(appId)
+        val kept = files.mapIndexed { index, file ->
+            val stored = "f$index"
+            val target = File(dir, stored)
+            if (!session.downloadCloudFile(appId, file.name, target) || target.sha1() != file.sha1) {
+                pcBackups.discard(dir)
+                Log.w(TAG, "could not copy a Windows save aside")
+                return false
+            }
+            PcBackupFile(file.name, stored, file.sha1, file.sizeBytes.toLong(), file.timestampMillis)
+        }
+        pcBackups.commit(appId, PcBackup(stamp, System.currentTimeMillis(), kept))
+        events.note(appId, "saves: clean copy of the Windows saves made (${kept.size} file(s))")
+        return true
+    }
+
+    /**
+     * Puts the Windows saves back as the last clean copy held them: the files are sent again, dated now so that Steam and the PC take them over
+     * whatever was written since, and what the copy does not hold is removed from the Windows space. This device goes back to the Android saves.
+     */
+    suspend fun restorePcSpace(appId: Int): Boolean {
+        val backup = pcBackups.latest(appId) ?: return false
+        val (session, paths, _) = pcSpaceOf(appId) ?: return false
+        val dir = pcBackups.directoryOf(appId, backup)
+        if (backup.files.any { file -> !File(dir, file.stored).isFile || File(dir, file.stored).sha1() != file.sha1 }) return false
+        val snapshot = runCatching { session.fetchCloud(appId) }.getOrNull() ?: return false
+        val now = System.currentTimeMillis()
+        val wanted = backup.files.map { it.cloudName }.toSet()
+        val extra = snapshot.files.filterNot { it.deleted || OwnFiles.isOwn(it.name) }
+            .filter { paths.toLocal(it.name) != null && it.name !in wanted }.map { it.name }
+        val uploads = backup.files.map { file -> CloudUpload(file.cloudName, File(dir, file.stored), file.sha1.hexToBytes(), now) }
+        session.uploadToCloud(appId, uploads, extra, "GamePort (${Build.MODEL})", clientId()) ?: return false
+        // The Windows saves changed under the record of the last sync with them: it is dropped, and this device stops writing to them.
+        baselines.forgetPc(appId)
+        unlinkPcSpace(appId)
+        events.note(appId, "saves: the Windows saves were put back from the clean copy")
+        runCatching { refreshCloudSnapshot(appId) }
+        return true
     }
 
     /** A file the game will write into, to be sent to Steam on [commitUpload]. */
@@ -341,31 +586,45 @@ class CloudSyncCoordinator @Inject constructor(
         val sync = active[packageName] ?: return false
         val plan = sync.plan as? SyncAction.Upload ?: return false
         val planned = plan.files
-        if (planned.any { file -> sync.pushed[file.rel]?.takeIf { it.isFile && it.sha1() == file.sha1 } == null }) return false
+        val missing = planned.filter { file -> sync.pushed[file.rel]?.takeIf { it.isFile && it.sha1() == file.sha1 } == null }
+        if (missing.isNotEmpty()) {
+            // What the game's hook sent is not what was planned (the file changed while it was read, or did not arrive): nothing is sent to Steam.
+            events.note(sync.appId, "saves: not sent to Steam, the copy that reached GamePort is not the planned one (${missing.size} of ${planned.size} file(s))")
+            return false
+        }
 
         backupCloudFiles(sync, planned.mapNotNull { sync.cloud[it.rel] } + plan.deleteCloud)
 
-        val uploads = planned.map { file ->
-            CloudUpload(
-                cloudName = sync.cloud[file.rel]?.name ?: sync.paths.toCloud(file.rel) ?: return false,
-                file = sync.pushed.getValue(file.rel),
-                sha1 = file.sha1.hexToBytes(),
-                timestampMillis = file.mtime,
+        // The name Steam describes for the game first, whatever name the file has in the cloud (it may be an older one that Steam no longer takes); the others only if Steam refuses.
+        val names = planned.map { file -> sync.paths.uploadNames(file.rel, sync.cloud[file.rel]?.name) }
+        if (names.any { it.isEmpty() }) return false
+        val sent = UploadFallback.run(names) { chosen ->
+            sync.session.uploadToCloud(
+                appId = sync.appId,
+                uploads = planned.mapIndexed { index, file ->
+                    CloudUpload(
+                        cloudName = chosen[index],
+                        file = sync.pushed.getValue(file.rel),
+                        sha1 = file.sha1.hexToBytes(),
+                        timestampMillis = file.mtime,
+                    )
+                },
+                deletes = plan.deleteCloud.map { it.name },
+                machineName = "GamePort (${Build.MODEL})",
+                clientId = clientId(),
             )
+        } ?: return false.also {
+            syncStatus.record(sync.appId, SyncStatus.FAILED)
+            events.note(sync.appId, "saves: Steam did not accept the upload of ${planned.size} file(s)")
         }
-        val newChange = sync.session.uploadToCloud(
-            appId = sync.appId,
-            uploads = uploads,
-            deletes = plan.deleteCloud.map { it.name },
-            machineName = "GamePort (${Build.MODEL})",
-            clientId = clientId(),
-        ) ?: return false.also { syncStatus.record(sync.appId, SyncStatus.FAILED) }
+        if (sent.round > 0) events.note(sync.appId, "saves: Steam took the saves under another name than the first one tried")
+        val newChange = sent.change
 
         syncStatus.record(sync.appId, SyncStatus.OK)
         // The cloud now holds what this device does.
-        snapshots.saveCloud(sync.appId, sync.local.values.map { SnapFile(it.rel, it.size, it.mtime, it.sha1) })
+        showCloud(sync.appId, sync.pass, sync.local.values.map { SnapFile(it.rel, it.size, it.mtime, it.sha1) })
         sync.changeNumber = newChange
-        baselines.save(sync.accountId, sync.appId, Baseline(newChange, sync.local.mapValues { it.value.sha1 }))
+        baselines.save(sync.accountId, sync.baselineKey, Baseline(newChange, sync.local.mapValues { it.value.sha1 }))
         sync.pushed.values.forEach { it.delete() }
         sync.pushed.clear()
         sync.plan = SyncAction.None
@@ -399,7 +658,7 @@ class CloudSyncCoordinator @Inject constructor(
     private fun recordAgreement(sync: Active) {
         if (sync.local.isEmpty() && sync.cloud.isEmpty()) return
         val identical = sync.local.keys == sync.cloud.keys && sync.local.all { (rel, file) -> sync.cloud.getValue(rel).sha1 == file.sha1 }
-        if (identical) baselines.save(sync.accountId, sync.appId, Baseline(sync.changeNumber, sync.local.mapValues { it.value.sha1 }))
+        if (identical) baselines.save(sync.accountId, sync.baselineKey, Baseline(sync.changeNumber, sync.local.mapValues { it.value.sha1 }))
     }
 
     private suspend fun backupCloudFiles(sync: Active, files: List<CloudFile>) {
@@ -429,6 +688,9 @@ class CloudSyncCoordinator @Inject constructor(
         const val CATCH_UP_WINDOW_MS = 60_000L
     }
 }
+
+/** The same rule, naming the Windows copy of the saves where the studio keeps one apart from the Android one. */
+private fun onPcSpace(rule: SaveRule): SaveRule = rule.pcCloudPrefix?.let { rule.copy(cloudPrefix = it) } ?: rule
 
 private fun File.sha1(): String = inputStream().use { input ->
     val digest = MessageDigest.getInstance("SHA-1")

@@ -8,9 +8,10 @@ sealed interface InstallState {
 
     /**
      * [progress] is 0..1 of the download. [verifying] is true while it moves on by checking files already on disk
-     * (a resumed download) rather than by fetching anything.
+     * (a resumed download) rather than by fetching anything. [etaSeconds] is the time left worked out from how the download is moving, or null
+     * when it cannot be told yet (the first moments, a check of files, a download that does not move).
      */
-    data class Downloading(val progress: Float, val bytesPerSecond: Long = 0L, val verifying: Boolean = false) : InstallState
+    data class Downloading(val progress: Float, val bytesPerSecond: Long = 0L, val verifying: Boolean = false, val etaSeconds: Long? = null) : InstallState
 
     /** A download was started earlier and left files behind; it can be resumed or discarded. */
     data object Interrupted : InstallState
@@ -28,17 +29,32 @@ sealed interface InstallState {
     /** The downloaded APK is being prepared: Steam shim, VR entry, signature. */
     data object Patching : InstallState
 
-    /** The APK is handed to Android; the user may have to confirm on screen. */
-    data object Installing : InstallState
+    /**
+     * The APK is handed to Android; a confirmation may be asked on screen. [step] says where this is, [progress] is 0..1 of the copy while [step] is [InstallStep.COPYING].
+     * The default is the step of the system working, which is also what a state without more to say stands for.
+     */
+    data class Installing(val step: InstallStep = InstallStep.WORKING, val progress: Float = 0f) : InstallState
 
     /** Android installed the game; GamePort now puts its expansion files in place and registers it. The game is not ready to play yet. */
     data object Finishing : InstallState
+
+    /**
+     * The game is installed and its extra content chosen with it is being fetched, one after the other: [name] is the one being fetched, [index] of [total] (from 1), and
+     * [progress] its download, 0..1. The game is not ready to play yet.
+     */
+    data class ExtraContent(val name: String, val index: Int, val total: Int, val progress: Float) : InstallState
 
     /** [otherGamePort]: the package name of another GamePort on the device that patched the game, which then is the one that starts and updates it. */
     data class Installed(val packageName: String, val otherGamePort: String? = null) : InstallState
 
     data class Failed(val error: InstallError) : InstallState
 }
+
+/**
+ * Where the install step is. Installs go one after the other, since Android shows one confirmation at a time and loses the others: [WAITING_TURN] is the wait behind another
+ * install, [COPYING] the handing of the files to Android, [AWAITING_CONFIRMATION] the confirmation Android asks for on screen, [WORKING] Android installing.
+ */
+enum class InstallStep { WAITING_TURN, COPYING, AWAITING_CONFIRMATION, WORKING }
 
 /** Why an install stopped; the UI turns these into messages in the user's language. */
 sealed interface InstallError {
@@ -60,6 +76,12 @@ sealed interface InstallError {
     /** Another version of the game, signed differently, is already installed. */
     data object VersionConflict : InstallError
 
+    /** The player has to give GamePort access to all files before it can place a game's expansion files. */
+    data object ExpansionStoragePermission : InstallError
+
+    /** Android accepted the APK, but GamePort could not place the expansion files: the game is incomplete, and its download is kept. */
+    data object ExpansionFiles : InstallError
+
     data class Other(val message: String?) : InstallError
 }
 
@@ -71,7 +93,8 @@ data class VersionOption(val id: String, val versionName: String?, val versionCo
  * space (the message says how much), no Steam sign-in, no connection, or GamePort updating itself.
  */
 val InstallError.reportable: Boolean
-    get() = this !is InstallError.NotEnoughSpace && this !is InstallError.NotSignedIn && this !is InstallError.Offline && this !is InstallError.AppUpdating
+    get() = this !is InstallError.NotEnoughSpace && this !is InstallError.NotSignedIn && this !is InstallError.Offline &&
+        this !is InstallError.AppUpdating && this !is InstallError.ExpansionStoragePermission
 
 /**
  * True while a game is on its way to being installed: waiting its turn, downloading, patching, installing, or waiting for the player's
@@ -105,7 +128,7 @@ val InstallState.stage: InstallStage?
     get() = when (this) {
         InstallState.Queued, is InstallState.Downloading -> InstallStage.DOWNLOAD
         InstallState.Patching -> InstallStage.PATCH
-        InstallState.Installing -> InstallStage.INSTALL
-        InstallState.Finishing -> InstallStage.FINISH
+        is InstallState.Installing -> InstallStage.INSTALL
+        InstallState.Finishing, is InstallState.ExtraContent -> InstallStage.FINISH
         else -> null
     }

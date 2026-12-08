@@ -26,12 +26,20 @@ Three pieces are native or generated and checked in as assets of `core/patch`; r
 
 `scripts/capture_logs.sh` dumps the device's logcat to a file for reading.
 
+## Debug tools on a headset
+
+The debug build has receivers that are driven by `adb shell am broadcast -n app.gameport.dev/app.gameport.debug.<Receiver> ...` (the app must be running: a Pico refuses to start it for a broadcast):
+
+- `PatchDebugReceiver --ei appId <id>` patches an installed game again with everything GamePort gives a game; `--es patches a,b` with only those patches, `--es without a,b` with everything except those (for example `--es without steam_frame_extensions` to tell what a game owes to that patch), `--ez disguise true` for the Pico store disguise.
+- `NotificationDebugReceiver --es package <installed game> --es names NAME1,NAME2` announces made-up achievements with the notification a game's hook would ask for (nothing goes to Steam), to see what a device does with a notification.
+- A game's folder `Android/data/<package>/files/gameport/` holds what the layer writes (`xr_profiles.txt`, `xr_controls.txt`, `xr_controller_tables.txt`, `xr_controller_usage.txt`) and a few test files it reads, such as `xr_system_name.txt` (`name|vendor id`, the headset name shown to the game).
+
 ## Patch versioning
 
 Games record which patch generation patched them, so GamePort can offer to patch again when its own is newer.
 
-- **Release builds** use `PatchVersioning.GENERATION` alone. It is raised when a release is prepared, and only if the patches or the binaries they inject (Steam shim, hook, OpenXR layer) changed since the previous release. It is the only number to touch for that.
-- **Debug builds** add a fingerprint of the injected binaries, so during development a rebuilt shim, hook or layer marks earlier games as outdated without raising anything. A change to the patches' own logic, which a fingerprint cannot see, raises `PatchVersioning.DEV_REVISION`; it goes back to 0 when `GENERATION` is raised.
+- **Release builds** use `PatchVersioning.GENERATION`, plus `PatchVersioning.DEV_REVISION` (0 in a release, above 0 in an alpha built before the next release). `GENERATION` is raised when a release is prepared, and only if the patches or the binaries they inject (Steam shim, hook, OpenXR layer) changed since the previous release. It is the only number to touch for that.
+- **Debug builds** add a fingerprint of the injected binaries, so during development a rebuilt shim, hook or layer marks earlier games as outdated without raising anything. A change to the patches' own logic, which a fingerprint cannot see, raises `PatchVersioning.DEV_REVISION` (an alpha then patches again the games a release patched); it goes back to 0 when `GENERATION` is raised.
 
 ### The debug key
 

@@ -19,5 +19,39 @@
       "docs/screenshots/game-incompatible.png"
     ],
     "intro": "Free games and demos can now be added to the library from the store, the store has more filters, and the games that cannot run are marked online."
+  },
+  "0.9.0": {
+    "images": [],
+    "intro": "Online play works: a game that signs in through Steam can log in to its own online services, and lobbies work in the games tested. Plus a real download progress with a time left, passthrough and VR choices for each game, and a smoother picture for games that stuttered."
+  },
+  "0.9.1": {
+    "images": [],
+    "intro": "Online play works: a game that signs in through Steam can log in to its own online services, and lobbies work in the games tested. Plus a real download progress with a time left, passthrough and VR choices for each game, a report that says what goes wrong, and a game that was just updated no longer asks for the same update."
+  },
+  "0.9.2": {
+    "images": [
+      "docs/screenshots/game-page.png",
+      "docs/screenshots/workshop.png",
+      "docs/screenshots/game-actions.png",
+      "docs/screenshots/store-dlc.png"
+    ],
+    "intro": "The Steam Workshop of a game opens inside GamePort, already signed in, and the page of every game is redone: its pictures and trailer, its actions in one menu with a link to its store page, a bell for what wants a look, and an install that shows its steps and extra content. The store lists the extra content of a game. A game can follow an update channel of Steam, the library updates itself while GamePort is open, and saves can be shared with the PC. Plus a better Pico, a store filter for games not tested yet, a setting that frees memory before a game, and a problem report that says more."
+  },
+  "0.9.3": {
+    "images": [],
+    "intro": "Each game's settings have a comfort option with a shortcut in its Menu, the copy of a family member can be picked for a game, the details behind the compatibility label are there, Deadly Delivery signs in online, and a Pico 4 on Android 10 can install more games."
+  },
+  "0.9.4": {
+    "images": [
+      "docs/screenshots/compatibility.png",
+      "docs/screenshots/game-compatibility-details.png"
+    ],
+    "intro": "Games that lack large files are told and offered the repair first, the label of a game gives the verdict for the exact model of the device, and reports say more about what goes wrong, with tickets and account numbers hidden. The details of a game and the compatibility page also tell how steadily a game runs, by model and frame rate (the pictures show example values)."
+  },
+  "0.9.5": {
+    "images": [
+      "docs/screenshots/performance.png"
+    ],
+    "intro": "Pico games are no longer closed by the license check window, installs are no longer lost when a Pico goes to sleep, and a new Performance page sets the image size, the frame rate and the processor and graphics levels of each game."
   }
 }

@@ -21,6 +21,8 @@ data class AndroidApp(
     /** `ready`: a build is published; `unreleased`: an Android depot exists but nothing can be installed yet. */
     val android: String = "unreleased",
     val installable: Boolean = false,
+    /** The day the catalog first saw Steam no longer list the app (it is then not installable), or null while it is listed. */
+    val delisted: String? = null,
     /** The day the catalog first saw the build installable, or null when that was before it kept track. */
     val androidSince: String? = null,
     val runtime: String? = null,
@@ -39,6 +41,8 @@ data class AndroidApp(
     val subtitles: List<String> = emptyList(),
     val platforms: List<String> = emptyList(),
     val tags: List<Int> = emptyList(),
+    /** The catalog says Steam files it as sexual content, from all its tags and its content descriptors (a demo that has no tags included). Absent means no. */
+    val adult: Boolean = false,
     val store: String? = null,
     val cover: String? = null,
     val banner: String? = null,
@@ -47,11 +51,21 @@ data class AndroidApp(
     val installBytes: Long = 0,
     val downloadBytes: Long = 0,
 ) {
+    /**
+     * The picture to show for this entry: the slots in [order] first, then the ones left, then Steam's standard names for the number, so that an
+     * entry with no picture of its own still has something to try (see [Art]).
+     */
+    fun art(vararg order: ArtSlot): Art {
+        val slots = mapOf(ArtSlot.COVER to cover, ArtSlot.BANNER to banner, ArtSlot.HEADER to header, ArtSlot.CAPSULE to capsule)
+        val chosen = (order.toList() + ArtSlot.entries).distinct().mapNotNull { slots[it] }
+        return Art.of(chosen + Covers.capsule(appid).candidates)
+    }
+
     /** The day [androidSince] names, when it is a date. */
     val arrival: LocalDate? get() = androidSince?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
 
-    /** The store says it holds nudity or sexual content: one of the tags that tell it is among the ones the catalog keeps for the app. */
-    val isAdult: Boolean get() = tags.any { it in ADULT_TAGS }
+    /** The catalog marks it adult, or one of the tags that tell it holds nudity or sexual content is among the ones it keeps (an older file has no mark). */
+    val isAdult: Boolean get() = adult || tags.any { it in ADULT_TAGS }
 
     companion object {
         /** The store tags of adult content: Nudity, Sexual Content, NSFW and Hentai. */

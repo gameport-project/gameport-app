@@ -27,9 +27,10 @@ import com.reandroid.json.JSONObject
  * the same game again never raises it twice, and a newer build from Steam, patched the same way,
  * always ends up higher than the one it replaces. A game never gets a lower code than it already has.
  *
- * A game with expansion files is left at the code it came with ([PatchContext.keepVersionCode]): the files are named after the code, an Unreal game writes
- * the name it asks for into its own code, and raising the code made the game and its files disagree, so nothing could be put right for both. The cost is that
- * Horizon may keep showing the name and icon it already knows for such a game until its code changes by an update of the game itself.
+ * A game with expansion files is left at the code it came with ([PatchContext.keepVersionCode], decided from the plan of the build, not from reading the folder):
+ * the engine of most games names some files after the code Android gives the package, so the depot's names then fit as they are. Whatever the code, the names are
+ * set by the shared naming rule (`app.gameport.hook.ObbRule`), from what the engine of the APK asks for. The cost is that Horizon may keep showing the name and icon
+ * it already knows for such a game until its code changes by an update of the game itself.
  */
 object VersionCodePatch : ApkPatch {
     override val id = "version_code"

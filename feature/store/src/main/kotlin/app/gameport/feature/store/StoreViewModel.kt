@@ -46,7 +46,10 @@ sealed interface StoreUiState {
         val apps: List<AndroidApp>,
         /** How many games the catalog lists for this device, whatever the search and the filters. */
         val total: Int,
+        /** The apps of the account's Steam library, listed in GamePort or not. */
         val ownedIds: Set<Int>,
+        /** Those GamePort lists in its library: only these have a page to open there. */
+        val libraryIds: Set<Int> = emptySet(),
         /** The games whose Android version arrived this week. */
         val newIds: Set<Int>,
         val query: String,
@@ -55,10 +58,14 @@ sealed interface StoreUiState {
         val kept: Boolean,
         /** False on a device without VR, which lists flat games only. */
         val vrDevice: Boolean,
+        /** False when the player did not say they are an adult: the adult filter is not offered, since no adult game is listed. */
+        val adultFilter: Boolean = true,
         /** The width of a cover, the one the player set for the home. */
         val coverWidth: Int = CoverSize.SMALL.dp,
         /** What the players of this kind of device say of the games they were enough to try. */
         val levels: Map<Int, CompatLevel> = emptyMap(),
+        /** The games a compatibility filter leaves out because nobody reported on them for this device (see [withoutReports]), also the count of the "not tested yet" entry. */
+        val withoutReports: Int = 0,
         val deviceKind: String = "",
         /** The picture of the game pointed at fills the page behind, as on the home, with the strength the player set for it. */
         val backdrop: Boolean = true,
@@ -91,6 +98,7 @@ class StoreViewModel @Inject constructor(
     private val priceRepository: PriceRepository,
     library: SteamLibraryRepository,
     device: DeviceProfile,
+    private val age: app.gameport.core.settings.AgeStore,
 ) : ViewModel() {
     private val language = CatalogLanguages.of(Locale.getDefault())
     private val query = MutableStateFlow("")
@@ -122,24 +130,29 @@ class StoreViewModel @Inject constructor(
     ) { listed, owned, nameOf, levelsAndPrices, shown ->
         val (levels, prices) = levelsAndPrices
         val text = shown[0] as String
-        val chosen = shown[1] as StoreFilters
+        // A filter on adult content kept from before is ignored while the player may not see adult games: there are none to filter.
+        val canSeeAdult = age.canSeeAdult.value
+        val chosen = (shown[1] as StoreFilters).let { picked -> if (canSeeAdult) picked else picked.copy(quick = picked.quick - StoreFilter.ADULT - StoreFilter.NOT_ADULT) }
         val keptNow = shown[2] as StoreFilters?
         val mode = shown[3] as StoreViewMode
         @Suppress("UNCHECKED_CAST")
         val (columns, order) = shown[4] as Pair<Int, StoreSort>
         if (listed == null) return@combine StoreUiState.Unavailable
         val today = LocalDate.now()
-        val ids = owned.games.map { it.appId }.toSet()
+        val libraryIds = owned.games.map { it.appId }.toSet()
+        val ids = libraryIds + owned.ownedAppIds
         val forDevice = listed.apps.filter { device.isHeadset || !it.vr }
         StoreUiState.Content(
             apps = storeList(listed.apps, text, chosen, ids, today, device.isHeadset, prices, order, levels),
             total = forDevice.size,
             ownedIds = ids,
+            libraryIds = libraryIds,
             newIds = AndroidCatalog(apps = listed.apps).arrivals(today).map { it.appid }.toSet(),
             query = text,
             filters = chosen,
             kept = keptNow != null && keptNow == chosen,
             vrDevice = device.isHeadset,
+            adultFilter = canSeeAdult,
             viewMode = mode,
             listColumns = columns,
             sort = order,
@@ -147,6 +160,7 @@ class StoreViewModel @Inject constructor(
             promos = forDevice.filter { (StoreFilter.VR !in chosen.quick || it.vr) && (StoreFilter.FLAT !in chosen.quick || !it.vr) }.filter { it.installable && it.appid !in ids && ((prices[it.appid] as? StorePrice.Paid)?.discountPercent ?: 0) > 0 }
                 .sortedByDescending { (prices[it.appid] as StorePrice.Paid).discountPercent }.take(PROMO_LIMIT),
             levels = levels,
+            withoutReports = withoutReports(listed.apps, text, chosen, ids, today, device.isHeadset, prices, levels),
             deviceKind = device.kind,
             backdrop = userSettings.display.value.backdrop,
             backdropStrength = userSettings.display.value.backdropStrength,
@@ -175,6 +189,9 @@ class StoreViewModel @Inject constructor(
 
     fun onFilterToggled(filter: StoreFilter) = filters.update { it.toggled(filter) }
 
+    /** The compatibility filter goes off, so the games nobody reported on are listed again. */
+    fun onCompatFilterRemoved() = filters.update { it.copy(quick = it.quick - COMPAT_FILTERS) }
+
     /** A choice among filters that exclude each other (a tab, a state): the ones of the group go off, then [chosen] goes on, or none for "all". */
     fun onGroupChosen(group: Set<StoreFilter>, chosen: StoreFilter?) = filters.update { it.copy(quick = it.quick - group + listOfNotNull(chosen)) }
 
@@ -191,6 +208,11 @@ class StoreViewModel @Inject constructor(
         val next = if (listColumns.value >= 4) 2 else listColumns.value + 1
         keptFilters.setListColumns(next)
         listColumns.value = next
+    }
+
+    fun onListColumnsChosen(columns: Int) {
+        keptFilters.setListColumns(columns)
+        listColumns.value = columns
     }
 
     fun onViewModeChosen(mode: StoreViewMode) {

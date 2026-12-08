@@ -11,9 +11,13 @@ class GamePortApplication : Application() {
     @Inject lateinit var saveCatchUp: app.gameport.core.sync.SaveCatchUp
     @Inject lateinit var connectionKeeper: app.gameport.core.sync.ConnectionKeeper
     @Inject lateinit var verdictSender: app.gameport.core.sync.VerdictSender
+    @Inject lateinit var controllerFeedbackSender: app.gameport.core.sync.ControllerFeedbackSender
     @Inject lateinit var reportSender: app.gameport.core.sync.ReportSender
     @Inject lateinit var compat: app.gameport.core.sync.CompatRepository
+    @Inject lateinit var gameDefaults: app.gameport.core.settings.GameDefaults
     @Inject lateinit var verdictAsker: app.gameport.core.sync.VerdictAsker
+    @Inject lateinit var expansionVerifier: app.gameport.core.sync.ExpansionVerifier
+    @Inject lateinit var library: app.gameport.core.steam.SteamLibraryRepository
 
     override fun onCreate() {
         super.onCreate()
@@ -27,17 +31,26 @@ class GamePortApplication : Application() {
         connectionKeeper.start()
         // The answers the player gave about games are sent to the relay of the project (if they chose to share them).
         verdictSender.start()
+        // What the player says about the controls of a game goes the same way.
+        controllerFeedbackSender.start()
         reportSender.start()
         // What the players say about the games is read when GamePort starts (and when a page opens, if what is kept is old).
         compat.start()
+        // What the developer's console says about the games (passthrough, launch arguments) is read when GamePort starts, and again when it comes back to the screen.
+        gameDefaults.start()
         // The end of a game is also seen from the follow-up of the time played, for a game the system kills without it saying so.
         verdictAsker.start()
         // A game killed while GamePort was not looking (a minute or a day ago) is found out now.
         verdictAsker.checkRuns()
+        // The games that may be missing their large files are asked whether they are, once Steam can be reached.
+        expansionVerifier.start()
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
             override fun onActivityStarted(activity: android.app.Activity) {
                 connectionKeeper.screenShown()
                 verdictAsker.checkRuns()
+                // Back in front: Steam is asked what changed in the library (new games, a game that got an Android build). At most once a minute.
+                library.refreshLibrary(manual = false)
+                gameDefaults.start()
             }
             override fun onActivityStopped(activity: android.app.Activity) {}
             override fun onActivityCreated(activity: android.app.Activity, savedInstanceState: android.os.Bundle?) = connectionKeeper.screenOpened(activity.javaClass.name)

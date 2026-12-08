@@ -53,13 +53,12 @@ internal fun PortCover(item: StoreItem, installed: Boolean, ready: Boolean, onOp
         if (game != null) {
             // One game of a port with several: the capsule of the game itself, and the port it is played with.
             GameImage(
-                url = SteamImages.asset(game.appId, "library_600x900.jpg"),
-                fallbackUrl = SteamImages.asset(game.appId, "header.jpg"),
+                art = app.gameport.core.model.Art(SteamImages.asset(game.appId, "library_600x900.jpg"), listOfNotNull(SteamImages.asset(game.appId, "header.jpg"))),
                 contentDescription = game.name.inLanguage(Locale.getDefault().language),
                 modifier = Modifier.fillMaxSize(),
             )
         } else {
-            entry.manifest.media.cover?.let { GameImage(url = it.url(), contentDescription = entry.manifest.name, modifier = Modifier.fillMaxSize()) }
+            entry.manifest.media.cover?.let { GameImage(art = app.gameport.core.model.Art(it.url()), contentDescription = entry.manifest.name, modifier = Modifier.fillMaxSize()) }
         }
         // Where the files come from, at the top: the name is at the bottom of the cover, and the two never meet.
         Box(

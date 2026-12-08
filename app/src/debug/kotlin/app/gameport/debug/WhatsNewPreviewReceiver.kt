@@ -15,8 +15,14 @@ import javax.inject.Inject
 @AndroidEntryPoint
 class WhatsNewPreviewReceiver : BroadcastReceiver() {
     @Inject lateinit var preview: WhatsNewPreview
+    @Inject lateinit var features: app.gameport.core.settings.NewFeaturesRequest
 
     override fun onReceive(context: Context, intent: Intent) {
+        // `--es features performance|controllers` opens the pictured window of the new pages on its own.
+        intent.getStringExtra("features")?.let { name ->
+            features.show(app.gameport.core.settings.FeaturePage.entries.firstOrNull { it.name.equals(name, ignoreCase = true) }?.takeIf { name != "off" })
+            return
+        }
         if (intent.getBooleanExtra("show", true)) preview.show(patchNeeded = intent.getBooleanExtra("patch", true), labelled = intent.getBooleanExtra("label", true)) else preview.hide()
     }
 }
