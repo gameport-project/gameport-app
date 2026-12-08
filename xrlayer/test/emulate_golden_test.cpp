@@ -1,7 +1,7 @@
 // Golden test of what the layer does, with the "automatic" choice, when the game attaches its actions (EmulateIfNeeded / EmulateFrom): the calls it makes to the runtime
 // (with a fingerprint of every table given) and the lines it logs, in order, for tables shaped like those of real games. The expected transcripts
 // (emulate_golden_expected.inc) were recorded from the code as it was before the player could choose the controllers presented to the game, and the four cases of a Pico whose game
-// has a Touch table were recorded again when a Pico began to read the Quest's controls of such a game by default (the others did not change): a change that alters them
+// has a Touch table were recorded again when a Pico began to read the Quest's controls of such a game by default (the others did not change): and four cases that translate the Steam Frame's table were recorded again when the view button stopped sharing the menu's control: a change that alters them
 // changes what a game gets in the automatic mode. The three cases of a Pico where a table is translated gained one call when the layer began to give the same translated
 // table for the Neo 3's controllers too (the same bindings, so the same fingerprint as the Pico 4's). Lines the layer adds for the profile summary ("controller profile") are
 // not part of what is compared.

@@ -19,7 +19,7 @@ object ControllerMappingCodec {
         if (mapping.noticeSeen) "1" else "0",
         mapping.source,
         VERSION,
-        if (mapping.useFrame) "1" else "0",
+        if (mapping.presented == PresentedControllers.FRAME) "1" else "0",
         if (mapping.both) "1" else "0",
         if (mapping.silent) "1" else "0",
         // Parts added after the nine of 0.9.3 and before: 9 what the player presented, 10 the profiles the game proposed, 11 what was used, 12 what became of the choice.
@@ -40,6 +40,8 @@ object ControllerMappingCodec {
         ControllerProfile.cleanTableControls(mapping.touchControls).joinToString(",") { it.key },
         ControllerProfile.cleanTableControls(mapping.nativeControls).joinToString(",") { it.key },
         mapping.family.takeIf { it in setOf("pico", "meta", "openxr") }.orEmpty(),
+        // 21 what the developer's list said when this was written: it tells which choice the reported fields above belong to.
+        mapping.listed.key,
     ).joinToString("|")
 
     private fun encodeRun(key: String, run: RunSnapshot) = listOf(
@@ -70,7 +72,17 @@ object ControllerMappingCodec {
     fun decode(text: String): ControllerMapping {
         val parts = text.split('|')
         val mapping = decodeParts(parts)
-        return if (parts.getOrNull(5) == VERSION) mapping else mapping.frozenAsBefore()
+        return if (parts.getOrNull(5) == VERSION) withoutViewOnTheMenu(mapping) else mapping.frozenAsBefore()
+    }
+
+    /**
+     * A ready-made preset wrote down, with the other links, the view button on the menu's control beside the right menu, as the rules then did. The menu button takes one thing only:
+     * the view's link is taken off such a mapping. A mapping made by hand is left as it is.
+     */
+    private fun withoutViewOnTheMenu(mapping: ControllerMapping): ControllerMapping {
+        if (mapping.preset.isEmpty() || mapping.overrides["left:view"] != "left:menu") return mapping
+        if (mapping.overrides["right:menu"] != "left:menu") return mapping
+        return mapping.copy(overrides = mapping.overrides + ("left:view" to "none"))
     }
 
     private fun decodeParts(parts: List<String>): ControllerMapping = ControllerMapping(
@@ -99,5 +111,6 @@ object ControllerMappingCodec {
         touchControls = ControllerProfile.cleanTableControls(parts.getOrNull(18).orEmpty().split(',').mapNotNull(ControlRef::parse)),
         nativeControls = ControllerProfile.cleanTableControls(parts.getOrNull(19).orEmpty().split(',').mapNotNull(ControlRef::parse)),
         family = parts.getOrNull(20).orEmpty().takeIf { it in setOf("pico", "meta", "openxr") }.orEmpty(),
+        listed = PresentedControllers.of(parts.getOrNull(21)),
     )
 }

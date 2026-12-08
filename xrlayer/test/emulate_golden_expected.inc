@@ -243,7 +243,7 @@ LOG touch action 'act1027' is bound to /user/hand/left/input/trigger/value
 LOG touch action 'act1028' is bound to /user/hand/left/input/trigger/touch
 LOG touch action 'act1029' is bound to /user/hand/left/input/squeeze/value
 LOG the Quest's controls could not be translated: the game's tables are given back to the runtime and the Steam Frame's are tried
-RT suggest /interaction_profiles/bytedance/pico4_controller n=29 h=c5194b16b2250177 -> -22
+RT suggest /interaction_profiles/bytedance/pico4_controller n=28 h=198b313186d5b043 -> -22
 RT suggest /interaction_profiles/bytedance/pico4_controller n=1 h=32658db24556ab48 -> -22
 RT suggest /interaction_profiles/bytedance/pico4_controller n=1 h=568157308964424e -> -22
 RT suggest /interaction_profiles/bytedance/pico4_controller n=1 h=33cbc59ffbb5f89a -> -22
@@ -270,11 +270,10 @@ RT suggest /interaction_profiles/bytedance/pico4_controller n=1 h=d2d2b0f36f2056
 RT suggest /interaction_profiles/bytedance/pico4_controller n=1 h=82a865f2fb775d24 -> -22
 RT suggest /interaction_profiles/bytedance/pico4_controller n=1 h=779d0b9f6f40b1e0 -> -22
 RT suggest /interaction_profiles/bytedance/pico4_controller n=1 h=a4bb073048797508 -> -22
-RT suggest /interaction_profiles/bytedance/pico4_controller n=1 h=d6e1f9d5dfc1da63 -> -22
 RT suggest /interaction_profiles/bytedance/pico4_controller n=1 h=1c4700633a0c5c90 -> -22
 RT suggest /interaction_profiles/bytedance/pico4_controller n=1 h=21367b7c6a595a0a -> -22
-LOG valve controls translated with the overrides: 29 binding(s) for the device (33 given, 4 without an equivalent: /user/hand/right/input/dpad_up/click /user/hand/right/input/dpad_down/click /user/hand/right/input/dpad_left/click /user/hand/right/input/dpad_right/click) -> -22
-RT suggest /interaction_profiles/bytedance/pico4_controller n=28 h=0bbb6c551710b5f4 -> -22
+LOG valve controls translated with the overrides: 28 binding(s) for the device (33 given, 5 without an equivalent: /user/hand/right/input/dpad_up/click /user/hand/right/input/dpad_down/click /user/hand/right/input/dpad_left/click /user/hand/right/input/dpad_right/click /user/hand/left/input/view/click) -> -22
+RT suggest /interaction_profiles/bytedance/pico4_controller n=27 h=53b09be474a8d830 -> -22
 RT suggest /interaction_profiles/bytedance/pico4_controller n=1 h=32658db24556ab48 -> -22
 RT suggest /interaction_profiles/bytedance/pico4_controller n=1 h=568157308964424e -> -22
 RT suggest /interaction_profiles/bytedance/pico4_controller n=1 h=33cbc59ffbb5f89a -> -22
@@ -301,10 +300,9 @@ RT suggest /interaction_profiles/bytedance/pico4_controller n=1 h=d2d2b0f36f2056
 RT suggest /interaction_profiles/bytedance/pico4_controller n=1 h=82a865f2fb775d24 -> -22
 RT suggest /interaction_profiles/bytedance/pico4_controller n=1 h=779d0b9f6f40b1e0 -> -22
 RT suggest /interaction_profiles/bytedance/pico4_controller n=1 h=a4bb073048797508 -> -22
-RT suggest /interaction_profiles/bytedance/pico4_controller n=1 h=d6e1f9d5dfc1da63 -> -22
 RT suggest /interaction_profiles/bytedance/pico4_controller n=1 h=21367b7c6a595a0a -> -22
-LOG valve controls translated without moves between hands: 28 binding(s) for the device (33 given, 4 without an equivalent: /user/hand/right/input/dpad_up/click /user/hand/right/input/dpad_down/click /user/hand/right/input/dpad_left/click /user/hand/right/input/dpad_right/click) -> -22
-RT suggest /interaction_profiles/bytedance/pico4_controller n=29 h=c5194b16b2250177 -> -22
+LOG valve controls translated without moves between hands: 27 binding(s) for the device (33 given, 5 without an equivalent: /user/hand/right/input/dpad_up/click /user/hand/right/input/dpad_down/click /user/hand/right/input/dpad_left/click /user/hand/right/input/dpad_right/click /user/hand/left/input/view/click) -> -22
+RT suggest /interaction_profiles/bytedance/pico4_controller n=28 h=198b313186d5b043 -> -22
 RT suggest /interaction_profiles/bytedance/pico4_controller n=1 h=32658db24556ab48 -> -22
 RT suggest /interaction_profiles/bytedance/pico4_controller n=1 h=568157308964424e -> -22
 RT suggest /interaction_profiles/bytedance/pico4_controller n=1 h=33cbc59ffbb5f89a -> -22
@@ -331,11 +329,10 @@ RT suggest /interaction_profiles/bytedance/pico4_controller n=1 h=d2d2b0f36f2056
 RT suggest /interaction_profiles/bytedance/pico4_controller n=1 h=82a865f2fb775d24 -> -22
 RT suggest /interaction_profiles/bytedance/pico4_controller n=1 h=779d0b9f6f40b1e0 -> -22
 RT suggest /interaction_profiles/bytedance/pico4_controller n=1 h=a4bb073048797508 -> -22
-RT suggest /interaction_profiles/bytedance/pico4_controller n=1 h=d6e1f9d5dfc1da63 -> -22
 RT suggest /interaction_profiles/bytedance/pico4_controller n=1 h=1c4700633a0c5c90 -> -22
 RT suggest /interaction_profiles/bytedance/pico4_controller n=1 h=21367b7c6a595a0a -> -22
-LOG valve controls translated with the defaults only: 29 binding(s) for the device (33 given, 4 without an equivalent: /user/hand/right/input/dpad_up/click /user/hand/right/input/dpad_down/click /user/hand/right/input/dpad_left/click /user/hand/right/input/dpad_right/click) -> -22
-LOG valve controls, where each went: left:bumper->left:squeeze left:dpad_down->left:x left:dpad_left->left:x left:dpad_right->left:y left:dpad_up->left:y left:squeeze->left:squeeze left:thumbstick->left:thumbstick left:trigger->left:trigger left:view->left:menu right:a->right:a right:bumper->right:squeeze right:dpad_down->nothing right:dpad_left->nothing right:dpad_right->nothing right:dpad_up->nothing right:menu->left:menu right:squeeze->right:squeeze right:thumbstick->right:thumbstick right:trigger->right:trigger
+LOG valve controls translated with the defaults only: 28 binding(s) for the device (33 given, 5 without an equivalent: /user/hand/right/input/dpad_up/click /user/hand/right/input/dpad_down/click /user/hand/right/input/dpad_left/click /user/hand/right/input/dpad_right/click /user/hand/left/input/view/click) -> -22
+LOG valve controls, where each went: left:bumper->left:squeeze left:dpad_down->left:x left:dpad_left->left:x left:dpad_right->left:y left:dpad_up->left:y left:squeeze->left:squeeze left:thumbstick->left:thumbstick left:trigger->left:trigger left:view->nothing right:a->right:a right:bumper->right:squeeze right:dpad_down->nothing right:dpad_left->nothing right:dpad_right->nothing right:dpad_up->nothing right:menu->left:menu right:squeeze->right:squeeze right:thumbstick->right:thumbstick right:trigger->right:trigger
 LOG valve action 'act2000' is bound to /user/hand/left/input/trigger/value
 LOG valve action 'act2001' is bound to /user/hand/left/input/trigger/click
 LOG valve action 'act2002' is bound to /user/hand/left/input/squeeze/value
@@ -369,12 +366,11 @@ LOG valve action 'act2029' is bound to /user/hand/right/output/haptic
 LOG valve action 'act2030' is bound to /user/hand/left/input/view/click
 LOG valve action 'act2031' is bound to /user/hand/right/input/menu/click
 LOG valve action 'act2032' is bound to /user/hand/right/input/a/click
-LOG the device's left:menu takes 2 controls of the game, so its actions fire together: left:view right:menu
 LOG the device's left:squeeze takes 2 controls of the game, so its actions fire together: left:bumper left:squeeze
 LOG the device's left:x takes 2 controls of the game, so its actions fire together: left:dpad_down left:dpad_left
 LOG the device's left:y takes 2 controls of the game, so its actions fire together: left:dpad_right left:dpad_up
 LOG the device's right:squeeze takes 2 controls of the game, so its actions fire together: right:bumper right:squeeze
-RT suggest /interaction_profiles/bytedance/pico4_controller n=29 h=c5194b16b2250177 -> -22
+RT suggest /interaction_profiles/bytedance/pico4_controller n=28 h=198b313186d5b043 -> -22
 RT suggest /interaction_profiles/bytedance/pico4_controller n=1 h=32658db24556ab48 -> -22
 RT suggest /interaction_profiles/bytedance/pico4_controller n=1 h=568157308964424e -> -22
 RT suggest /interaction_profiles/bytedance/pico4_controller n=1 h=33cbc59ffbb5f89a -> -22
@@ -401,11 +397,10 @@ RT suggest /interaction_profiles/bytedance/pico4_controller n=1 h=d2d2b0f36f2056
 RT suggest /interaction_profiles/bytedance/pico4_controller n=1 h=82a865f2fb775d24 -> -22
 RT suggest /interaction_profiles/bytedance/pico4_controller n=1 h=779d0b9f6f40b1e0 -> -22
 RT suggest /interaction_profiles/bytedance/pico4_controller n=1 h=a4bb073048797508 -> -22
-RT suggest /interaction_profiles/bytedance/pico4_controller n=1 h=d6e1f9d5dfc1da63 -> -22
 RT suggest /interaction_profiles/bytedance/pico4_controller n=1 h=1c4700633a0c5c90 -> -22
 RT suggest /interaction_profiles/bytedance/pico4_controller n=1 h=21367b7c6a595a0a -> -22
-LOG valve controls translated with the overrides: 29 binding(s) for the device (33 given, 4 without an equivalent: /user/hand/right/input/dpad_up/click /user/hand/right/input/dpad_down/click /user/hand/right/input/dpad_left/click /user/hand/right/input/dpad_right/click) -> -22
-RT suggest /interaction_profiles/bytedance/pico4_controller n=28 h=0bbb6c551710b5f4 -> -22
+LOG valve controls translated with the overrides: 28 binding(s) for the device (33 given, 5 without an equivalent: /user/hand/right/input/dpad_up/click /user/hand/right/input/dpad_down/click /user/hand/right/input/dpad_left/click /user/hand/right/input/dpad_right/click /user/hand/left/input/view/click) -> -22
+RT suggest /interaction_profiles/bytedance/pico4_controller n=27 h=53b09be474a8d830 -> -22
 RT suggest /interaction_profiles/bytedance/pico4_controller n=1 h=32658db24556ab48 -> -22
 RT suggest /interaction_profiles/bytedance/pico4_controller n=1 h=568157308964424e -> -22
 RT suggest /interaction_profiles/bytedance/pico4_controller n=1 h=33cbc59ffbb5f89a -> -22
@@ -432,10 +427,9 @@ RT suggest /interaction_profiles/bytedance/pico4_controller n=1 h=d2d2b0f36f2056
 RT suggest /interaction_profiles/bytedance/pico4_controller n=1 h=82a865f2fb775d24 -> -22
 RT suggest /interaction_profiles/bytedance/pico4_controller n=1 h=779d0b9f6f40b1e0 -> -22
 RT suggest /interaction_profiles/bytedance/pico4_controller n=1 h=a4bb073048797508 -> -22
-RT suggest /interaction_profiles/bytedance/pico4_controller n=1 h=d6e1f9d5dfc1da63 -> -22
 RT suggest /interaction_profiles/bytedance/pico4_controller n=1 h=21367b7c6a595a0a -> -22
-LOG valve controls translated without moves between hands: 28 binding(s) for the device (33 given, 4 without an equivalent: /user/hand/right/input/dpad_up/click /user/hand/right/input/dpad_down/click /user/hand/right/input/dpad_left/click /user/hand/right/input/dpad_right/click) -> -22
-RT suggest /interaction_profiles/bytedance/pico4_controller n=29 h=c5194b16b2250177 -> -22
+LOG valve controls translated without moves between hands: 27 binding(s) for the device (33 given, 5 without an equivalent: /user/hand/right/input/dpad_up/click /user/hand/right/input/dpad_down/click /user/hand/right/input/dpad_left/click /user/hand/right/input/dpad_right/click /user/hand/left/input/view/click) -> -22
+RT suggest /interaction_profiles/bytedance/pico4_controller n=28 h=198b313186d5b043 -> -22
 RT suggest /interaction_profiles/bytedance/pico4_controller n=1 h=32658db24556ab48 -> -22
 RT suggest /interaction_profiles/bytedance/pico4_controller n=1 h=568157308964424e -> -22
 RT suggest /interaction_profiles/bytedance/pico4_controller n=1 h=33cbc59ffbb5f89a -> -22
@@ -462,11 +456,10 @@ RT suggest /interaction_profiles/bytedance/pico4_controller n=1 h=d2d2b0f36f2056
 RT suggest /interaction_profiles/bytedance/pico4_controller n=1 h=82a865f2fb775d24 -> -22
 RT suggest /interaction_profiles/bytedance/pico4_controller n=1 h=779d0b9f6f40b1e0 -> -22
 RT suggest /interaction_profiles/bytedance/pico4_controller n=1 h=a4bb073048797508 -> -22
-RT suggest /interaction_profiles/bytedance/pico4_controller n=1 h=d6e1f9d5dfc1da63 -> -22
 RT suggest /interaction_profiles/bytedance/pico4_controller n=1 h=1c4700633a0c5c90 -> -22
 RT suggest /interaction_profiles/bytedance/pico4_controller n=1 h=21367b7c6a595a0a -> -22
-LOG valve controls translated with the defaults only: 29 binding(s) for the device (33 given, 4 without an equivalent: /user/hand/right/input/dpad_up/click /user/hand/right/input/dpad_down/click /user/hand/right/input/dpad_left/click /user/hand/right/input/dpad_right/click) -> -22
-LOG valve controls, where each went: left:bumper->left:squeeze left:dpad_down->left:x left:dpad_left->left:x left:dpad_right->left:y left:dpad_up->left:y left:squeeze->left:squeeze left:thumbstick->left:thumbstick left:trigger->left:trigger left:view->left:menu right:a->right:a right:bumper->right:squeeze right:dpad_down->nothing right:dpad_left->nothing right:dpad_right->nothing right:dpad_up->nothing right:menu->left:menu right:squeeze->right:squeeze right:thumbstick->right:thumbstick right:trigger->right:trigger
+LOG valve controls translated with the defaults only: 28 binding(s) for the device (33 given, 5 without an equivalent: /user/hand/right/input/dpad_up/click /user/hand/right/input/dpad_down/click /user/hand/right/input/dpad_left/click /user/hand/right/input/dpad_right/click /user/hand/left/input/view/click) -> -22
+LOG valve controls, where each went: left:bumper->left:squeeze left:dpad_down->left:x left:dpad_left->left:x left:dpad_right->left:y left:dpad_up->left:y left:squeeze->left:squeeze left:thumbstick->left:thumbstick left:trigger->left:trigger left:view->nothing right:a->right:a right:bumper->right:squeeze right:dpad_down->nothing right:dpad_left->nothing right:dpad_right->nothing right:dpad_up->nothing right:menu->left:menu right:squeeze->right:squeeze right:thumbstick->right:thumbstick right:trigger->right:trigger
 LOG valve action 'act2000' is bound to /user/hand/left/input/trigger/value
 LOG valve action 'act2001' is bound to /user/hand/left/input/trigger/click
 LOG valve action 'act2002' is bound to /user/hand/left/input/squeeze/value
@@ -500,7 +493,6 @@ LOG valve action 'act2029' is bound to /user/hand/right/output/haptic
 LOG valve action 'act2030' is bound to /user/hand/left/input/view/click
 LOG valve action 'act2031' is bound to /user/hand/right/input/menu/click
 LOG valve action 'act2032' is bound to /user/hand/right/input/a/click
-LOG the device's left:menu takes 2 controls of the game, so its actions fire together: left:view right:menu
 LOG the device's left:squeeze takes 2 controls of the game, so its actions fire together: left:bumper left:squeeze
 LOG the device's left:x takes 2 controls of the game, so its actions fire together: left:dpad_down left:dpad_left
 LOG the device's left:y takes 2 controls of the game, so its actions fire together: left:dpad_right left:dpad_up
@@ -516,9 +508,9 @@ STATE emulating=0 gameHasBoth=1 told=-
 {"AutoMetaTouchOnly", R"GOLD(LOG the game has its own bindings for this device's controllers (/interaction_profiles/oculus/touch_controller): nothing to translate
 STATE emulating=0 gameHasBoth=0 told=-
 )GOLD"},
-{"AutoMetaFrameOnlyTranslatesAtEnd", R"GOLD(RT suggest /interaction_profiles/oculus/touch_controller n=29 h=167ec6eb7ef324cd -> 0
-LOG valve controls translated with the overrides: 29 binding(s) for the device (33 given, 4 without an equivalent: /user/hand/right/input/dpad_up/click /user/hand/right/input/dpad_down/click /user/hand/right/input/dpad_left/click /user/hand/right/input/dpad_right/click) -> 0
-LOG valve controls, where each went: left:bumper->left:squeeze left:dpad_down->left:x left:dpad_left->left:x left:dpad_right->left:y left:dpad_up->left:y left:squeeze->left:squeeze left:thumbstick->left:thumbstick left:trigger->left:trigger left:view->left:menu right:a->right:a right:bumper->right:squeeze right:dpad_down->nothing right:dpad_left->nothing right:dpad_right->nothing right:dpad_up->nothing right:menu->left:menu right:squeeze->right:squeeze right:thumbstick->right:thumbstick right:trigger->right:trigger
+{"AutoMetaFrameOnlyTranslatesAtEnd", R"GOLD(RT suggest /interaction_profiles/oculus/touch_controller n=28 h=12bee555d23bf87d -> 0
+LOG valve controls translated with the overrides: 28 binding(s) for the device (33 given, 5 without an equivalent: /user/hand/right/input/dpad_up/click /user/hand/right/input/dpad_down/click /user/hand/right/input/dpad_left/click /user/hand/right/input/dpad_right/click /user/hand/left/input/view/click) -> 0
+LOG valve controls, where each went: left:bumper->left:squeeze left:dpad_down->left:x left:dpad_left->left:x left:dpad_right->left:y left:dpad_up->left:y left:squeeze->left:squeeze left:thumbstick->left:thumbstick left:trigger->left:trigger left:view->nothing right:a->right:a right:bumper->right:squeeze right:dpad_down->nothing right:dpad_left->nothing right:dpad_right->nothing right:dpad_up->nothing right:menu->left:menu right:squeeze->right:squeeze right:thumbstick->right:thumbstick right:trigger->right:trigger
 LOG valve action 'act2000' is bound to /user/hand/left/input/trigger/value
 LOG valve action 'act2001' is bound to /user/hand/left/input/trigger/click
 LOG valve action 'act2002' is bound to /user/hand/left/input/squeeze/value
@@ -552,7 +544,6 @@ LOG valve action 'act2029' is bound to /user/hand/right/output/haptic
 LOG valve action 'act2030' is bound to /user/hand/left/input/view/click
 LOG valve action 'act2031' is bound to /user/hand/right/input/menu/click
 LOG valve action 'act2032' is bound to /user/hand/right/input/a/click
-LOG the device's left:menu takes 2 controls of the game, so its actions fire together: left:view right:menu
 LOG the device's left:squeeze takes 2 controls of the game, so its actions fire together: left:bumper left:squeeze
 LOG the device's left:x takes 2 controls of the game, so its actions fire together: left:dpad_down left:dpad_left
 LOG the device's left:y takes 2 controls of the game, so its actions fire together: left:dpad_right left:dpad_up
@@ -565,9 +556,9 @@ STATE emulating=0 gameHasBoth=1 told=-
 {"AutoUnknownFamilyNothing", R"GOLD(STATE emulating=0 gameHasBoth=0 told=-
 )GOLD"},
 {"PreferFrameMetaBothTables", R"GOLD(LOG the game has bindings for 1 profile(s) of this device's controllers (the richest: /interaction_profiles/oculus/touch_controller) and for the Steam Frame's (/interaction_profiles/valve/frame_controller_valve: 33 actions): 0 actions in common, the others are its own to that profile: nothing to translate
-RT suggest /interaction_profiles/oculus/touch_controller n=29 h=167ec6eb7ef324cd -> 0
-LOG valve controls translated with the overrides: 29 binding(s) for the device (33 given, 4 without an equivalent: /user/hand/right/input/dpad_up/click /user/hand/right/input/dpad_down/click /user/hand/right/input/dpad_left/click /user/hand/right/input/dpad_right/click) -> 0
-LOG valve controls, where each went: left:bumper->left:squeeze left:dpad_down->left:x left:dpad_left->left:x left:dpad_right->left:y left:dpad_up->left:y left:squeeze->left:squeeze left:thumbstick->left:thumbstick left:trigger->left:trigger left:view->left:menu right:a->right:a right:bumper->right:squeeze right:dpad_down->nothing right:dpad_left->nothing right:dpad_right->nothing right:dpad_up->nothing right:menu->left:menu right:squeeze->right:squeeze right:thumbstick->right:thumbstick right:trigger->right:trigger
+RT suggest /interaction_profiles/oculus/touch_controller n=28 h=12bee555d23bf87d -> 0
+LOG valve controls translated with the overrides: 28 binding(s) for the device (33 given, 5 without an equivalent: /user/hand/right/input/dpad_up/click /user/hand/right/input/dpad_down/click /user/hand/right/input/dpad_left/click /user/hand/right/input/dpad_right/click /user/hand/left/input/view/click) -> 0
+LOG valve controls, where each went: left:bumper->left:squeeze left:dpad_down->left:x left:dpad_left->left:x left:dpad_right->left:y left:dpad_up->left:y left:squeeze->left:squeeze left:thumbstick->left:thumbstick left:trigger->left:trigger left:view->nothing right:a->right:a right:bumper->right:squeeze right:dpad_down->nothing right:dpad_left->nothing right:dpad_right->nothing right:dpad_up->nothing right:menu->left:menu right:squeeze->right:squeeze right:thumbstick->right:thumbstick right:trigger->right:trigger
 LOG valve action 'act2000' is bound to /user/hand/left/input/trigger/value
 LOG valve action 'act2001' is bound to /user/hand/left/input/trigger/click
 LOG valve action 'act2002' is bound to /user/hand/left/input/squeeze/value
@@ -601,7 +592,6 @@ LOG valve action 'act2029' is bound to /user/hand/right/output/haptic
 LOG valve action 'act2030' is bound to /user/hand/left/input/view/click
 LOG valve action 'act2031' is bound to /user/hand/right/input/menu/click
 LOG valve action 'act2032' is bound to /user/hand/right/input/a/click
-LOG the device's left:menu takes 2 controls of the game, so its actions fire together: left:view right:menu
 LOG the device's left:squeeze takes 2 controls of the game, so its actions fire together: left:bumper left:squeeze
 LOG the device's left:x takes 2 controls of the game, so its actions fire together: left:dpad_down left:dpad_left
 LOG the device's left:y takes 2 controls of the game, so its actions fire together: left:dpad_right left:dpad_up
@@ -610,7 +600,7 @@ LOG the game uses the Steam Frame's controls, as the player asked
 STATE emulating=1 gameHasBoth=1 told=/interaction_profiles/valve/frame_controller_valve
 )GOLD"},
 {"PreferFrameMetaFrameRefusedReplays", R"GOLD(LOG the game has bindings for 1 profile(s) of this device's controllers (the richest: /interaction_profiles/oculus/touch_controller) and for the Steam Frame's (/interaction_profiles/valve/frame_controller_valve: 33 actions): 0 actions in common, the others are its own to that profile: nothing to translate
-RT suggest /interaction_profiles/oculus/touch_controller n=29 h=167ec6eb7ef324cd -> -22
+RT suggest /interaction_profiles/oculus/touch_controller n=28 h=12bee555d23bf87d -> -22
 RT suggest /interaction_profiles/oculus/touch_controller n=1 h=32658db24556ab48 -> -22
 RT suggest /interaction_profiles/oculus/touch_controller n=1 h=0ddab4bc30adc85d -> -22
 RT suggest /interaction_profiles/oculus/touch_controller n=1 h=33cbc59ffbb5f89a -> -22
@@ -637,11 +627,10 @@ RT suggest /interaction_profiles/oculus/touch_controller n=1 h=aa4cec02782e3509 
 RT suggest /interaction_profiles/oculus/touch_controller n=1 h=82a865f2fb775d24 -> -22
 RT suggest /interaction_profiles/oculus/touch_controller n=1 h=779d0b9f6f40b1e0 -> -22
 RT suggest /interaction_profiles/oculus/touch_controller n=1 h=a4bb073048797508 -> -22
-RT suggest /interaction_profiles/oculus/touch_controller n=1 h=d6e1f9d5dfc1da63 -> -22
 RT suggest /interaction_profiles/oculus/touch_controller n=1 h=1c4700633a0c5c90 -> -22
 RT suggest /interaction_profiles/oculus/touch_controller n=1 h=21367b7c6a595a0a -> -22
-LOG valve controls translated with the overrides: 29 binding(s) for the device (33 given, 4 without an equivalent: /user/hand/right/input/dpad_up/click /user/hand/right/input/dpad_down/click /user/hand/right/input/dpad_left/click /user/hand/right/input/dpad_right/click) -> -22
-RT suggest /interaction_profiles/oculus/touch_controller n=28 h=8224ffe850ab45a6 -> -22
+LOG valve controls translated with the overrides: 28 binding(s) for the device (33 given, 5 without an equivalent: /user/hand/right/input/dpad_up/click /user/hand/right/input/dpad_down/click /user/hand/right/input/dpad_left/click /user/hand/right/input/dpad_right/click /user/hand/left/input/view/click) -> -22
+RT suggest /interaction_profiles/oculus/touch_controller n=27 h=aec20c4c6d9329d6 -> -22
 RT suggest /interaction_profiles/oculus/touch_controller n=1 h=32658db24556ab48 -> -22
 RT suggest /interaction_profiles/oculus/touch_controller n=1 h=0ddab4bc30adc85d -> -22
 RT suggest /interaction_profiles/oculus/touch_controller n=1 h=33cbc59ffbb5f89a -> -22
@@ -668,10 +657,9 @@ RT suggest /interaction_profiles/oculus/touch_controller n=1 h=aa4cec02782e3509 
 RT suggest /interaction_profiles/oculus/touch_controller n=1 h=82a865f2fb775d24 -> -22
 RT suggest /interaction_profiles/oculus/touch_controller n=1 h=779d0b9f6f40b1e0 -> -22
 RT suggest /interaction_profiles/oculus/touch_controller n=1 h=a4bb073048797508 -> -22
-RT suggest /interaction_profiles/oculus/touch_controller n=1 h=d6e1f9d5dfc1da63 -> -22
 RT suggest /interaction_profiles/oculus/touch_controller n=1 h=21367b7c6a595a0a -> -22
-LOG valve controls translated without moves between hands: 28 binding(s) for the device (33 given, 4 without an equivalent: /user/hand/right/input/dpad_up/click /user/hand/right/input/dpad_down/click /user/hand/right/input/dpad_left/click /user/hand/right/input/dpad_right/click) -> -22
-RT suggest /interaction_profiles/oculus/touch_controller n=29 h=167ec6eb7ef324cd -> -22
+LOG valve controls translated without moves between hands: 27 binding(s) for the device (33 given, 5 without an equivalent: /user/hand/right/input/dpad_up/click /user/hand/right/input/dpad_down/click /user/hand/right/input/dpad_left/click /user/hand/right/input/dpad_right/click /user/hand/left/input/view/click) -> -22
+RT suggest /interaction_profiles/oculus/touch_controller n=28 h=12bee555d23bf87d -> -22
 RT suggest /interaction_profiles/oculus/touch_controller n=1 h=32658db24556ab48 -> -22
 RT suggest /interaction_profiles/oculus/touch_controller n=1 h=0ddab4bc30adc85d -> -22
 RT suggest /interaction_profiles/oculus/touch_controller n=1 h=33cbc59ffbb5f89a -> -22
@@ -698,11 +686,10 @@ RT suggest /interaction_profiles/oculus/touch_controller n=1 h=aa4cec02782e3509 
 RT suggest /interaction_profiles/oculus/touch_controller n=1 h=82a865f2fb775d24 -> -22
 RT suggest /interaction_profiles/oculus/touch_controller n=1 h=779d0b9f6f40b1e0 -> -22
 RT suggest /interaction_profiles/oculus/touch_controller n=1 h=a4bb073048797508 -> -22
-RT suggest /interaction_profiles/oculus/touch_controller n=1 h=d6e1f9d5dfc1da63 -> -22
 RT suggest /interaction_profiles/oculus/touch_controller n=1 h=1c4700633a0c5c90 -> -22
 RT suggest /interaction_profiles/oculus/touch_controller n=1 h=21367b7c6a595a0a -> -22
-LOG valve controls translated with the defaults only: 29 binding(s) for the device (33 given, 4 without an equivalent: /user/hand/right/input/dpad_up/click /user/hand/right/input/dpad_down/click /user/hand/right/input/dpad_left/click /user/hand/right/input/dpad_right/click) -> -22
-LOG valve controls, where each went: left:bumper->left:squeeze left:dpad_down->left:x left:dpad_left->left:x left:dpad_right->left:y left:dpad_up->left:y left:squeeze->left:squeeze left:thumbstick->left:thumbstick left:trigger->left:trigger left:view->left:menu right:a->right:a right:bumper->right:squeeze right:dpad_down->nothing right:dpad_left->nothing right:dpad_right->nothing right:dpad_up->nothing right:menu->left:menu right:squeeze->right:squeeze right:thumbstick->right:thumbstick right:trigger->right:trigger
+LOG valve controls translated with the defaults only: 28 binding(s) for the device (33 given, 5 without an equivalent: /user/hand/right/input/dpad_up/click /user/hand/right/input/dpad_down/click /user/hand/right/input/dpad_left/click /user/hand/right/input/dpad_right/click /user/hand/left/input/view/click) -> -22
+LOG valve controls, where each went: left:bumper->left:squeeze left:dpad_down->left:x left:dpad_left->left:x left:dpad_right->left:y left:dpad_up->left:y left:squeeze->left:squeeze left:thumbstick->left:thumbstick left:trigger->left:trigger left:view->nothing right:a->right:a right:bumper->right:squeeze right:dpad_down->nothing right:dpad_left->nothing right:dpad_right->nothing right:dpad_up->nothing right:menu->left:menu right:squeeze->right:squeeze right:thumbstick->right:thumbstick right:trigger->right:trigger
 LOG valve action 'act2000' is bound to /user/hand/left/input/trigger/value
 LOG valve action 'act2001' is bound to /user/hand/left/input/trigger/click
 LOG valve action 'act2002' is bound to /user/hand/left/input/squeeze/value
@@ -736,7 +723,6 @@ LOG valve action 'act2029' is bound to /user/hand/right/output/haptic
 LOG valve action 'act2030' is bound to /user/hand/left/input/view/click
 LOG valve action 'act2031' is bound to /user/hand/right/input/menu/click
 LOG valve action 'act2032' is bound to /user/hand/right/input/a/click
-LOG the device's left:menu takes 2 controls of the game, so its actions fire together: left:view right:menu
 LOG the device's left:squeeze takes 2 controls of the game, so its actions fire together: left:bumper left:squeeze
 LOG the device's left:x takes 2 controls of the game, so its actions fire together: left:dpad_down left:dpad_left
 LOG the device's left:y takes 2 controls of the game, so its actions fire together: left:dpad_right left:dpad_up

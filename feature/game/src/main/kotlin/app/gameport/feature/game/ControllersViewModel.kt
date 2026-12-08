@@ -137,7 +137,7 @@ class ControllersViewModel @Inject constructor(
     fun onChoose(changes: Map<ControlRef, List<ControlRef>>) {
         if (changes.isEmpty()) return
         remember()
-        if (!store.get(appId).enabled) store.setEnabled(appId, true)
+        store.setEnabled(appId, true)
         changes.forEach { (source, targets) -> store.setOverride(appId, source, targets) }
     }
 

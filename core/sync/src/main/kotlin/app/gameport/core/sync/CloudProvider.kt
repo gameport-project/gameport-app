@@ -201,7 +201,8 @@ class CloudProvider : ContentProvider() {
                 // Valve's Unreal plugin for the Steam Frame, for a game that carries it and is offered its extensions: off makes the layer leave the Frame's d-pad out, at once, with no new patch.
                 putBoolean("xrFramePlugin", settings?.steamFramePlugin != false)
                 // Which controllers the player asked the game to be given: auto (the default, and what a hook that does not know the key assumes), frame or touch.
-                val presentation = ControllerPresentation.of(appId?.let { entryPoint.controllerMappings().get(it).presented })
+                // The player's choice, else what the developer's list names for this game.
+                val presentation = ControllerPresentation.of(appId?.let { entryPoint.controllerMappings().get(it).forLayer(entryPoint.deviceProfile().vrPlatform?.id) })
                 putString("xrPresent", presentation.present)
                 // Kept for the hooks that only know this one: the Steam Frame's controls for a game that also has its own (off by default).
                 putBoolean("xrPreferFrame", presentation.preferFrame)

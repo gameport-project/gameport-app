@@ -7,13 +7,14 @@ import app.gameport.core.model.ControllerMapping
 import app.gameport.core.model.ControllerMappingCodec
 import app.gameport.core.model.ControllerPreset
 import app.gameport.core.model.ControllerProfile
+import app.gameport.core.model.GameDefaultsList
 import app.gameport.core.model.PresentedControllers
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
 
 /**
  * The controller mapping of each game that only knows the Steam Frame's controllers: which controls
@@ -23,13 +24,22 @@ import kotlinx.coroutines.flow.map
 @Singleton
 class ControllerMappingStore @Inject constructor(
     @ApplicationContext context: Context,
+    private val defaults: GameDefaults,
+    private val device: app.gameport.core.device.DeviceProfile,
 ) {
     private val prefs = context.getSharedPreferences("gameport_controller_mapping", Context.MODE_PRIVATE)
     private val state = MutableStateFlow(readAll())
 
-    fun observe(appId: Int): Flow<ControllerMapping> = state.map { it[appId] ?: ControllerMapping() }
+    fun observe(appId: Int): Flow<ControllerMapping> = combine(state, defaults.lists) { all, list -> listed(appId, all[appId], list) }
 
-    fun get(appId: Int): ControllerMapping = state.value[appId] ?: ControllerMapping()
+    fun get(appId: Int): ControllerMapping = listed(appId, state.value[appId], defaults.list)
+
+    /** What is kept for the game, with what the developer's list says of it now. */
+    private fun listed(appId: Int, kept: ControllerMapping?, list: GameDefaultsList): ControllerMapping =
+        list.mappingFor(appId, device.vrPlatform?.id).let { mapping ->
+            // Mappings only exist on the Steam Frame's controls: naming one for this family asks for them here, whatever is said for the others.
+            (kept ?: ControllerMapping()).withListed(if (mapping.isEmpty()) list.controlsFor(appId) else PresentedControllers.FRAME).copy(listedMapping = mapping)
+        }
 
     /**
      * What the game's hook was told about the controls the game uses; a game seen for the first time gets the page. The profiles, [used] and [presentedResult]
@@ -54,7 +64,7 @@ class ControllerMappingStore @Inject constructor(
     ) = update(appId) { it.withDetected(controls, source, both, silent, profiles, used, presentedResult, present, table, tableControls, frameControls, touchControls, nativeControls, family) }
 
     /** Customising starts from what the game does now, so a later change of the defaults does not move a control the player did not touch. */
-    fun setEnabled(appId: Int, enabled: Boolean) = update(appId) { if (enabled && !it.enabled) it.frozenAsNow().copy(enabled = true) else it.copy(enabled = enabled) }
+    fun setEnabled(appId: Int, enabled: Boolean) = update(appId) { if (enabled && (!it.enabled || it.overrides.isEmpty())) it.frozenAsNow().copy(enabled = true) else it.copy(enabled = enabled) }
 
     /** The Steam Frame's controls for a game that also has its own: off by default. Turning it off leaves a choice of the Touch's controllers as it is. */
     fun setUseFrame(appId: Int, useFrame: Boolean) = update(appId) { it.withUseFrame(useFrame) }

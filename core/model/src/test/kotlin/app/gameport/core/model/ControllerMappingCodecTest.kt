@@ -104,7 +104,7 @@ class ControllerMappingCodecTest {
         assertEquals(ControllerProfile.MAX_PROFILES, ControllerProfile.cleanAll(many).size)
         val record = ControllerMappingCodec.encode(ControllerMapping(profiles = many + ControllerProfile("/bad|one", 1)))
         assertEquals(ControllerProfile.MAX_PROFILES, ControllerMappingCodec.decode(record).profiles.size)
-        assertEquals(21, record.split('|').size)
+        assertEquals(22, record.split('|').size)
     }
 
     @Test
@@ -186,5 +186,14 @@ class ControllerMappingCodecTest {
         val m = ControllerMapping(runs = mapOf("frame" to run, "touch" to RunSnapshot(used = "touch", table = "/interaction_profiles/oculus/touch_controller")))
         assertEquals(m.runs, ControllerMappingCodec.decode(ControllerMappingCodec.encode(m)).runs)
         assertEquals(emptyMap<String, RunSnapshot>(), ControllerMappingCodec.decode("left:x|0||0|touch|v2|0|0|0|auto").runs)
+    }
+
+    @Test
+    fun `a preset's mapping that put the view button on the menu beside the right menu loses that link, a mapping made by hand keeps it`() {
+        val links = mapOf("right:menu" to "left:menu", "left:view" to "left:menu")
+        val preset = ControllerMapping(enabled = true, preset = "faces", overrides = links)
+        assertEquals("none", ControllerMappingCodec.decode(ControllerMappingCodec.encode(preset)).overrides["left:view"])
+        val own = ControllerMapping(enabled = true, overrides = links)
+        assertEquals("left:menu", ControllerMappingCodec.decode(ControllerMappingCodec.encode(own)).overrides["left:view"])
     }
 }

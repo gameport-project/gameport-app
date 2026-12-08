@@ -315,12 +315,12 @@ internal fun ControllersContent(
                 }
                 // A game made for the Steam Frame may use controls (X and Y of the right hand, the d-pad) that its Quest controls do not bind: GamePort then adds them, and says it, and what can be done if
                 // they still do nothing. Said only when it really added some: a game read through its own Quest controls (Moss II, with its own X and Y) gets no such message.
-                if (tables.choosable && tables.offered.size > 1 && mapping.presented != app.gameport.core.model.PresentedControllers.FRAME && mapping.addedFrameControls) {
+                if (tables.choosable && tables.offered.size > 1 && mapping.effective != app.gameport.core.model.PresentedControllers.FRAME && mapping.addedFrameControls) {
                     PatchNotice(stringResource(R.string.controllers_xy_hint), Icons.Filled.Info)
                 }
                 // What the game reads, under the choice. With the Quest's controls chosen nothing of the Steam Frame's appears on the page: the game's own table is shown once it has run with them,
                 // and until then a line says what will happen at the next start.
-                val touchChosen = mapping.presented == app.gameport.core.model.PresentedControllers.TOUCH
+                val touchChosen = mapping.effective == app.gameport.core.model.PresentedControllers.TOUCH
                 if (mapping.showsRealTable) {
                     RealTableCard(mapping, canChoose = tables.choosable && tables.offered.size > 1)
                 } else if (mapping.presented != app.gameport.core.model.PresentedControllers.AUTO && (tables.fallback || tables.ignored)) {
@@ -337,7 +337,8 @@ internal fun ControllersContent(
                     PatchNotice(stringResource(R.string.controllers_real_waiting))
                 }
                 // Only what GamePort does by itself is told here; forcing the Steam Frame's controls adds no message above.
-                if (mapping.automatic) {
+                // Not when the developer's list is what puts them there: the game may well have controls for this device.
+                if (mapping.automatic && mapping.listed == app.gameport.core.model.PresentedControllers.AUTO) {
                     // Told in a card of information, like the other notices of the page, not as a bare line of text.
                     Row(
                         Modifier.fillMaxWidth().glass(RoundedCornerShape(16.dp)).padding(horizontal = 16.dp, vertical = 14.dp),
@@ -363,7 +364,7 @@ internal fun ControllersContent(
                         // The automatic mapping is in effect while nothing is customised, even when it happens to match a preset: the choice shows "Automatic", not that preset.
                         val onAutomatic = !mapping.enabled || mapping.overrides.isEmpty()
                         // "Automatic" says which of the presets its mapping is, when it is one: the player sees what is chosen for them.
-                        val autoPreset = remember(mapping.detected) { ControllerPreset.matching(ControllerLayout.allocate(mapping.detected.toSet())) }
+                        val autoPreset = remember(mapping.detected, mapping.listedMapping) { ControllerPreset.matching(mapping.copy(enabled = false, overrides = emptyMap()).allocation()) }
                         val autoLabel = autoPreset?.let { stringResource(R.string.controllers_preset_auto_named, presetName(it)) } ?: stringResource(R.string.controllers_preset_auto)
                         // The chosen preset is stored, not guessed: any hand-made retouch clears it, so a touched-up mapping shows "Custom".
                         val currentPreset = if (onAutomatic) null else mapping.chosenPreset
@@ -887,7 +888,7 @@ private fun RealTableCard(mapping: ControllerMapping, canChoose: Boolean) {
             )
         }
         // The way to the Steam Frame's controls is only mentioned when the menu that offers them is on the page.
-        Text(stringResource(if (mapping.presented == app.gameport.core.model.PresentedControllers.FRAME) R.string.controllers_real_hint_fallback else if (mapping.used == "touch") R.string.controllers_real_hint_touch else if (canChoose) R.string.controllers_real_hint else R.string.controllers_real_hint_alone), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+        Text(stringResource(if (mapping.effective == app.gameport.core.model.PresentedControllers.FRAME) R.string.controllers_real_hint_fallback else if (mapping.used == "touch") R.string.controllers_real_hint_touch else if (canChoose) R.string.controllers_real_hint else R.string.controllers_real_hint_alone), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
     }
 }
 

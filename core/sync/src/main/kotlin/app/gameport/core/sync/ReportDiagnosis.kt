@@ -21,7 +21,7 @@ object ReportDiagnosis {
      * What the player chose for the controllers, what became of it, and the table the last run really used (`frame`, `touch`, `native`, `none`, or empty when the run did not say):
      * with "auto" this is what shows which of the game's controller tables GamePort picked.
      */
-    data class ControllerChoice(val presented: String, val applied: String, val used: String = "")
+    data class ControllerChoice(val presented: String, val applied: String, val used: String = "", val listed: String = "")
 
     /** The manifest metadata a game installed under a name of GamePort's own carries, holding the package name its APK came with (see the patch `package_rename`). */
     private const val RENAMED_PACKAGE = "app.gameport.original_package"
@@ -336,6 +336,7 @@ object ReportDiagnosis {
         choice?.let {
             appendLine("controllers, what the player chose: presented=${it.presented}, applied=${it.applied.ifEmpty { "not reported" }}")
             // Whatever was chosen, the table the game was really read through at its last start: with "auto", the one GamePort picked for it.
+            if (it.presented == "auto" && it.listed.isNotEmpty() && it.listed != "auto") appendLine("controllers, named by the developer's list for this game: ${it.listed}")
             appendLine("controllers, table the last run used${if (it.presented == "auto") " (picked by GamePort)" else ""}: ${tableWords(it.used)}")
         }
         if (startLog.isBlank() || startLog.startsWith("(")) return

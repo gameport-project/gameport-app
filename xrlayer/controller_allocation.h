@@ -70,8 +70,8 @@ inline const Targets& Fallbacks(const std::string& source) {
         {"right:x", {"left:x", "left:y"}},
         {"right:y", {"left:y", "left:x"}},
         {"right:menu", {"left:menu"}},
-        // The view button is the game's pause for most games made for the Steam Frame: it only ever takes the menu's control (shared with the right menu when that one has it),
-        // never a face button, so that Y and X of the device keep the actions a player gave them and do not open the pause by surprise.
+        // The view button only ever takes the menu's control, and only when nothing else has it: the device's menu button is the right menu's (the Steam Frame's own), never two things at once.
+        // Never a face button, so that Y and X of the device keep the actions a player gave them and do not open the pause by surprise.
         {"left:view", {"left:menu"}},
         // Valve maps the Touch's top button onto the Frame's left, up and right and its bottom one onto down; the other way round, by what the game uses.
         {"left:dpad_up", {"left:y", "left:x"}},
@@ -98,7 +98,7 @@ inline const std::vector<std::string>& FallbackOrder() {
 
 // For each control in [used] (the controls the game binds), where it goes. A control the player chose for ([overrides], when [useOverrides]) goes
 // there. Else it keeps its name when the device has it; else it takes the first of its fallbacks that no other control has taken, and when they
-// are all taken it shares the first one. A control with no fallback (view, the extra ones) goes nowhere.
+// are all taken it shares the first one, except the view button, which then goes nowhere. A control with no fallback (the extra ones) goes nowhere.
 inline std::map<std::string, Targets> Allocate(const std::set<std::string>& used, const std::map<std::string, Targets>& overrides, bool useOverrides) {
     std::map<std::string, Targets> result;
     std::set<std::string> taken;
@@ -125,7 +125,7 @@ inline std::map<std::string, Targets> Allocate(const std::set<std::string>& used
         if (free != candidates.end()) {
             result[source] = {*free};
             taken.insert(*free);
-        } else {
+        } else if (source != "left:view") {
             result[source] = {candidates.front()};
         }
     }

@@ -46,6 +46,8 @@ object ControllerLayout {
 
     private val deviceControls: Set<ControlRef> = targets.toSet() + ControlRef(Hand.LEFT, "thumbrest") + ControlRef(Hand.RIGHT, "thumbrest")
 
+    private val VIEW = ControlRef(Hand.LEFT, "view")
+
     private fun ref(key: String): ControlRef = checkNotNull(ControlRef.parse(key)) { key }
 
     /** The controls a Steam Frame control falls back on, in order of preference, when the device has no control of that name. */
@@ -53,8 +55,8 @@ object ControllerLayout {
         "right:x" to listOf("left:x", "left:y"),
         "right:y" to listOf("left:y", "left:x"),
         "right:menu" to listOf("left:menu"),
-        // The view button is the game's pause for most games made for the Steam Frame: it only ever takes the menu's control (shared with the right menu when that one has it),
-        // never a face button, so that Y and X of the device keep the actions a player gave them and do not open the pause by surprise.
+        // The view button only ever takes the menu's control, and only when nothing else has it: the device's menu button is the right menu's (the Steam Frame's own), never two
+        // things at once. Never a face button, so that Y and X of the device keep the actions a player gave them.
         "left:view" to listOf("left:menu"),
         // Valve relates the Touch's top button to the Frame's left, up and right and its bottom one to down; the other way round, by what the game uses.
         "left:dpad_up" to listOf("left:y", "left:x"),
@@ -87,7 +89,7 @@ object ControllerLayout {
             if (source !in used || source in result) continue
             val candidates = fallbacks.getValue(source)
             val free = candidates.firstOrNull { it !in taken }
-            if (free != null) { result[source] = listOf(free); taken += free } else result[source] = listOf(candidates.first())
+            if (free != null) { result[source] = listOf(free); taken += free } else if (source != VIEW) result[source] = listOf(candidates.first())
         }
         for (source in used) result.getOrPut(source) { emptyList() }
         return result
@@ -155,6 +157,13 @@ data class ControllerMapping(
     val both: Boolean = false,
     /** Which of the game's controller tables the player asked to be put forward: automatic (GamePort decides, the default), the Steam Frame's, or the Touch's. */
     val presented: PresentedControllers = PresentedControllers.AUTO,
+    /** The table the developer's list names for this game (see [GameDefaultsList]): it is what Automatic gives. [PresentedControllers.AUTO] when the list says nothing. */
+    val listed: PresentedControllers = PresentedControllers.AUTO,
+    /**
+     * The mapping the developer's list names for this game on this family of device: a preset's key or the links themselves (see [ControllerFingerprint]); empty when it names none.
+     * It applies while the player chose no link of their own. Not kept with the record, the list says it again.
+     */
+    val listedMapping: String = "",
     /** The controller profiles the game proposed the last time it ran, with the number of controls of each (empty until it ran with a patch that reports them). */
     val profiles: List<ControllerProfile> = emptyList(),
     /** The table that was really translated or used the last run: `frame`, `touch`, `native` or `none` (empty when not reported). */
@@ -182,6 +191,13 @@ data class ControllerMapping(
     private fun snapshot() = RunSnapshot(detected, source, both, silent, used, presentedResult, table, tableControls)
 
     private fun withSnapshot(s: RunSnapshot) = copy(detected = s.detected, source = s.source, both = s.both, silent = s.silent, used = s.used, presentedResult = s.presentedResult, table = s.table, tableControls = s.tableControls)
+
+    /** The choice really in force: the player's own, else the one of the developer's list, else Automatic. What a start reports and what the page shows go by it. */
+    val effective: PresentedControllers get() = if (presented == PresentedControllers.AUTO) listed else presented
+
+    /** What the layer is asked for. A Quest has no table of the Touch to put forward, it is the device's own: asking for it there is asking for nothing. */
+    fun forLayer(deviceFamily: String? = family): PresentedControllers =
+        if (deviceFamily == "meta" && effective == PresentedControllers.TOUCH) PresentedControllers.AUTO else effective
 
     /** The ready-made preset the player chose, or empty (automatic, or a mix made by hand). It drives the menu's label; the overrides carry the real links. */
     val chosenPreset: ControllerPreset? get() = ControllerPreset.entries.firstOrNull { it.key == preset }
@@ -215,28 +231,49 @@ data class ControllerMapping(
 
     /** Where every control the game uses goes now: the player's choices when customising, else the defaults. */
     fun allocation(): Map<ControlRef, List<ControlRef>> {
-        val chosen = if (enabled) overrides.mapNotNull { (key, value) -> ControlRef.parse(key)?.let { it to ControllerLayout.parseTargets(value) } }.toMap() else emptyMap()
+        val chosen = if (hasOwnLinks) overrides.mapNotNull { (key, value) -> ControlRef.parse(key)?.let { it to ControllerLayout.parseTargets(value) } }.toMap() else listedLinks()
         return ControllerLayout.allocate(detected.toSet(), chosen)
     }
 
-    /** The player chose the Steam Frame's controls for a game that also has its own. Off by default; derived from [presented]. */
-    val useFrame: Boolean get() = presented == PresentedControllers.FRAME
+    /** The player customises and chose at least one link: their choice is above the developer's list. */
+    private val hasOwnLinks: Boolean get() = enabled && overrides.isNotEmpty()
+
+    /** The links [listedMapping] stands for with the controls this game uses; none when it names nothing this version knows. */
+    private fun listedLinks(): Map<ControlRef, List<ControlRef>> {
+        if (listedMapping.isEmpty()) return emptyMap()
+        val preset = ControllerPreset.entries.firstOrNull { it.key == listedMapping } ?: return ControllerFingerprint.parse(listedMapping).orEmpty()
+        return copy(listedMapping = "", enabled = false, overrides = emptyMap()).withPreset(preset).overrides
+            .mapNotNull { (key, value) -> ControlRef.parse(key)?.let { it to ControllerLayout.parseTargets(value) } }.toMap()
+    }
+
+    /** The Steam Frame's controls are asked for a game that also has its own, by the player or by the developer's list; derived from [effective]. */
+    val useFrame: Boolean get() = effective == PresentedControllers.FRAME
 
     /**
      * A new choice puts away what the last start of the previous one reported and takes the last start of the new one (nothing when there was none): what a start reports belongs to the
      * choice it was made with, so each choice always shows its own, and never what another one's start left.
      */
-    fun withPresented(choice: PresentedControllers): ControllerMapping {
-        if (presented == choice) return this
-        val kept = if (snapshot().isEmpty) runs else runs + (presented.key to snapshot())
-        return copy(presented = choice, runs = kept - choice.key).withSnapshot(kept[choice.key] ?: planFor(choice))
+    fun withPresented(choice: PresentedControllers): ControllerMapping = if (presented == choice) this else switchedTo(copy(presented = choice))
+
+    /** The developer's list says [choice] for this game, or stopped saying anything (Automatic). The player's own choice stays above it. */
+    fun withListed(choice: PresentedControllers): ControllerMapping = if (listed == choice) this else switchedTo(copy(listed = choice))
+
+    private fun switchedTo(next: ControllerMapping): ControllerMapping {
+        val to = next.effective
+        if (to == effective) return next
+        val kept = if (snapshot().isEmpty) runs else runs + (effective.key to snapshot())
+        return next.copy(runs = kept - to.key).withSnapshot(kept[to.key] ?: next.planFor(to))
     }
 
-    /** Turning the Steam Frame's controls on or off; turning them off leaves a choice of the Touch's controllers as it is. */
+    /**
+     * Turning the Steam Frame's controls on or off; turning them off leaves a choice of the Touch's controllers as it is. When the developer's list asks for them, Automatic would
+     * keep them: turning them off then takes the Touch's.
+     */
     fun withUseFrame(on: Boolean): ControllerMapping = when {
         on -> withPresented(PresentedControllers.FRAME)
-        presented == PresentedControllers.FRAME -> withPresented(PresentedControllers.AUTO)
-        else -> this
+        !useFrame -> this
+        listed == PresentedControllers.FRAME -> withPresented(PresentedControllers.TOUCH)
+        else -> withPresented(PresentedControllers.AUTO)
     }
 
     /**
@@ -260,8 +297,10 @@ data class ControllerMapping(
         nativeControls: List<ControlRef>? = null,
         family: String? = null,
     ): ControllerMapping {
-        val key = present?.takeIf { it in RAN_WITH } ?: presented.key
-        val base = if (key == presented.key) snapshot() else runs[key] ?: RunSnapshot()
+        // What the layer was asked for stands for the choice in force, which may be another word (see [forLayer]).
+        val given = forLayer(family?.takeIf { it.isNotEmpty() } ?: this.family).key
+        val key = present?.takeIf { it in RAN_WITH && it != given } ?: effective.key
+        val base = if (key == effective.key) snapshot() else runs[key] ?: RunSnapshot()
         val reported = base.copy(
             detected = controls.sortedBy { it.key },
             source = source,
@@ -282,9 +321,9 @@ data class ControllerMapping(
             nativeControls = nativeControls?.let(ControllerProfile::cleanTableControls)?.takeIf { it.isNotEmpty() } ?: this.nativeControls,
             family = family?.takeIf { it.isNotEmpty() } ?: this.family,
         )
-        val next = if (key == presented.key) common.withSnapshot(reported) else common.copy(runs = runs + (key to reported))
+        val next = if (key == effective.key) common.withSnapshot(reported) else common.copy(runs = runs + (key to reported))
         // The choice now chosen was never started with: what it reads is told from the game's tables, as the layer will pick it.
-        return if (next.snapshot().isEmpty) next.withSnapshot(next.planFor(next.presented)) else next
+        return if (next.snapshot().isEmpty) next.withSnapshot(next.planFor(next.effective)) else next
     }
 
     /**
@@ -320,12 +359,12 @@ data class ControllerMapping(
         return when (choice) {
             PresentedControllers.AUTO -> auto
             PresentedControllers.FRAME -> framePlan ?: auto.copy(presentedResult = "ignored")
-            PresentedControllers.TOUCH -> touchPlan ?: auto.copy(presentedResult = "ignored")
+            PresentedControllers.TOUCH -> touchPlan ?: nativePlan?.takeIf { family == "meta" } ?: auto.copy(presentedResult = "ignored")
         }
     }
 
     /** The Steam Frame's controls are put on this device's controllers because the player forced it. */
-    val forced: Boolean get() = useFrame && !noFrameControls
+    val forced: Boolean get() = presented == PresentedControllers.FRAME && !noFrameControls
 
     /** The game ran and has no controls for the Steam Frame's controllers at all: forcing them changes nothing. */
     val noFrameControls: Boolean get() = source == "none"
@@ -340,17 +379,18 @@ data class ControllerMapping(
      * Automatic is chosen, the game ran (its profiles are known) but never with Automatic: what the starts with other choices reported is not what Automatic will do, so nothing is shown
      * for it until a start with Automatic says it, and the page says so.
      */
-    val autoAwaitsLaunch: Boolean get() = presented == PresentedControllers.AUTO && profiles.isNotEmpty() && used.isEmpty() && detected.isEmpty()
+    val autoAwaitsLaunch: Boolean get() = effective == PresentedControllers.AUTO && profiles.isNotEmpty() && used.isEmpty() && detected.isEmpty()
 
 
     /**
      * The game was read through its own table at its last start and that table is known: what it binds can be shown. A choice of the Steam Frame's controls that the layer could
      * not follow (it fell back to the game's table) still shows it; a choice made since and not tried yet does not.
      */
-    val showsRealTable: Boolean get() = tableControls.isNotEmpty() && when (presented) {
+    val showsRealTable: Boolean get() = tableControls.isNotEmpty() && when (effective) {
         // Automatic: whichever of its own tables the game was read through. The Quest's: only if that is the table it was read through (a table read in another mode is not the choice).
         PresentedControllers.AUTO -> !autoAwaitsLaunch && (used == "native" || used == "touch")
-        PresentedControllers.TOUCH -> used == "touch"
+        // On a Quest the Touch's table is the device's own, which the layer calls native.
+        PresentedControllers.TOUCH -> used == "touch" || (family == "meta" && used == "native")
         // The Steam Frame's: only when the layer could not follow the choice and gave the game its own table; the page then says so instead of showing the mapping.
         PresentedControllers.FRAME -> presentedResult == "fallback" && (used == "native" || used == "touch")
     }
@@ -367,7 +407,11 @@ data class ControllerMapping(
      * Touch's table has controls of the same names (right:a, right:b) that mean other buttons, so a mapping kept from the Frame's table must not reach it: a game read through
      * its Touch table would have its A and B sent to the left X and Y, and the device's A and B would reach nothing. A mapping nobody customised sends nothing.
      */
-    fun layerConfig(): String = if (enabled && translated) ControllerLayout.encode(overrides) else ""
+    fun layerConfig(): String = when {
+        !translated -> ""
+        hasOwnLinks -> ControllerLayout.encode(overrides)
+        else -> ControllerLayout.encode(listedLinks().entries.associate { (source, targets) -> source.key to ControllerLayout.encodeTargets(targets) })
+    }
 
     /** Where [source] goes now. */
     fun targetsFor(source: ControlRef): List<ControlRef> = allocation()[source].orEmpty()

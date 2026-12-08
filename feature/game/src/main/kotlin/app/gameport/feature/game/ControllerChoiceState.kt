@@ -74,6 +74,8 @@ internal data class ControllerChoiceState(
                     add(PresentedControllers.FRAME)
                     // The Touch's table is put forward only where it is not already native: on a Pico, and not when the game has a Pico profile of its own (the layer ignores it then).
                     if (deviceFamily == "pico" && ControllerProfile.Kind.TOUCH in kinds && ControllerProfile.Kind.PICO !in kinds) add(PresentedControllers.TOUCH)
+                    // On a Quest too when Automatic gives the Steam Frame's controls, so the game's own can still be taken.
+                    if (deviceFamily == "meta" && mapping.listed == PresentedControllers.FRAME) add(PresentedControllers.TOUCH)
                 }
                 // A choice made before, or kept from an older version, stays visible so it can be taken back.
                 if (mapping.presented !in this) add(mapping.presented)

@@ -69,7 +69,7 @@ data class ControllerFingerprint(
         fun of(mapping: ControllerMapping): ControllerFingerprint {
             val allocation = mapping.allocation()
             val text = canonical(allocation)
-            val customised = mapping.enabled && text != canonical(ControllerLayout.allocate(mapping.detected.toSet()))
+            val customised = (mapping.enabled || mapping.listedMapping.isNotEmpty()) && text != canonical(ControllerLayout.allocate(mapping.detected.toSet()))
             return ControllerFingerprint(text, if (customised) presetFor(allocation, ControllerLayout.allocate(mapping.detected.toSet())) else null, customised)
         }
 

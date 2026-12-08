@@ -103,7 +103,8 @@ void RedMatterUnnamedTakenForFrame() {
     CHECK(g_tablesText.find("set|s1|gameplay|prio=0|label=Gameplay\n") != std::string::npos);
     CHECK(g_tablesText.find("|left/view/click|bool@click\n") != std::string::npos);
     CHECK(g_tablesText.find("|right/trigger/value|float@value\n") != std::string::npos);
-    CHECK(g_tablesText.find("|from=left:view|to=/interaction_profiles/bytedance/pico4_controller\n") != std::string::npos);
+    // The game binds the right menu too: the device's menu button is that one's alone, and the view button is not translated.
+    CHECK(g_tablesText.find("|from=left:view|to=/interaction_profiles/bytedance/pico4_controller\n") == std::string::npos);
     CHECK(g_tablesText.find("target|/interaction_profiles/bytedance/pico4_controller|result=0\n") != std::string::npos);
     CHECK(g_tablesText.find("target|/interaction_profiles/bytedance/pico_neo3_controller|result=0\n") != std::string::npos);
     // The game asks which controllers are in use: it is told the table really served, by its name.

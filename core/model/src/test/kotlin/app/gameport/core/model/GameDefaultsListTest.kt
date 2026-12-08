@@ -56,4 +56,13 @@ class GameDefaultsListTest {
         // Steam's arguments and the ones reported keep the wider rule.
         assertTrue(LaunchOptions.isLine("-dataFolder a/b"))
     }
+
+    @Test
+    fun `the controls of a game are read, a word this version does not know being left out`() {
+        val list = GameDefaultsList.fromRelay("""{"v":1,"games":{"1":{"controls":"frame"},"2":{"controls":"touch"},"3":{"controls":"banana"}}}""")!!
+        assertEquals(PresentedControllers.FRAME, list.controlsFor(1))
+        assertEquals(PresentedControllers.TOUCH, list.controlsFor(2))
+        assertEquals(PresentedControllers.AUTO, list.controlsFor(3))
+        assertEquals(PresentedControllers.AUTO, list.controlsFor(4))
+    }
 }
