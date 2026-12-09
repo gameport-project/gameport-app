@@ -256,6 +256,13 @@ class ReportStore @Inject constructor(
     fun lastDataMillis(packageName: String): Long? =
         File(directory, safe(packageName)).listFiles()?.filter { it.isFile && it.name != CALLS }?.maxOfOrNull { it.lastModified() }
 
+    /** When the game last called GamePort (its hook asks for tickets and the like), in milliseconds, or null. */
+    fun lastCallMillis(packageName: String): Long? =
+        File(File(directory, safe(packageName)), CALLS).takeIf { it.isFile }?.lastModified()
+
+    /** When the game last showed any sign of life: something handed over, or a call to GamePort. */
+    fun lastSignOfLifeMillis(packageName: String): Long? = listOfNotNull(lastDataMillis(packageName), lastCallMillis(packageName)).maxOrNull()
+
     private fun gunzip(bytes: ByteArray, limit: Int = MAX_CHARS * 4): ByteArray? = runCatching {
         GZIPInputStream(bytes.inputStream()).use { input ->
             val out = java.io.ByteArrayOutputStream()

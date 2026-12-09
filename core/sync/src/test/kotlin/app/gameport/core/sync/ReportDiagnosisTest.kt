@@ -101,7 +101,7 @@ class ReportDiagnosisTest {
         assertTrue(checks.toString(), checks.size == 3 && checks.all { it.startsWith("Pico") })
         val text = ReportDiagnosis.of("", "", "", null, launch = ReportDiagnosis.Launch(launchedAtMillis = 1_000_000, dataAtMillis = null, nowMillis = 1_060_000), vendorChecks = checks)
         assertTrue(text, text.contains("last launch from GamePort: 60 s before this report"))
-        assertTrue(text, text.contains("its hook handed something over): no"))
+        assertTrue(text, text.contains("or called GamePort): no"))
         assertTrue(text, text.contains("The checks below may explain it"))
         assertTrue(text, text.contains("pvr.app.id"))
     }
@@ -109,8 +109,8 @@ class ReportDiagnosisTest {
     @Test
     fun `data older than the launch is not an answer, newer data is`() {
         fun say(data: Long?) = ReportDiagnosis.of("", "", "", null, launch = ReportDiagnosis.Launch(launchedAtMillis = 5_000, dataAtMillis = data, nowMillis = 9_000))
-        assertTrue(say(1_000).contains("handed something over): no"))
-        assertTrue(say(6_000).contains("handed something over): yes"))
+        assertTrue(say(1_000).contains("called GamePort): no"))
+        assertTrue(say(6_000).contains("called GamePort): yes"))
         assertTrue(!say(6_000).contains("nothing came back"))
     }
 
