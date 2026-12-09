@@ -69,6 +69,7 @@
     <string name="alerts_bell">Alerts</string>
     <string name="alerts_title">Notifications</string>
     <string name="alerts_line">%1$s has an Android version · %2$s</string>
+    <string name="alerts_low_storage">Storage almost full on this device: only %1$s left. A game can fail to start or to save without room.</string>
     <string name="alerts_empty">No alerts for now.</string>
     <string name="alerts_reason_wishlist">On the wishlist</string>
     <string name="alerts_reason_library">In the library</string>

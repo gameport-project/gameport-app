@@ -67,6 +67,7 @@
     <string name="alerts_bell">Alertes</string>
     <string name="alerts_title">Notifications</string>
     <string name="alerts_line">%1$s a une version Android · %2$s</string>
+    <string name="alerts_low_storage">Stockage presque plein sur cet appareil : il ne reste que %1$s. Un jeu peut ne plus démarrer ou ne plus sauvegarder faute de place.</string>
     <string name="alerts_empty">Aucune alerte pour le moment.</string>
     <string name="alerts_reason_wishlist">Dans la liste de souhaits</string>
     <string name="alerts_reason_library">Dans la bibliothèque</string>

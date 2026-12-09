@@ -542,7 +542,7 @@ private fun Header(
             // The invitation to the project's Discord, small and round, next to the logo.
             app.gameport.core.designsystem.DiscordRoundButton()
             // The bell of the games that got an Android version, right after it.
-            AlertBell(onOpenGame = onOpenAlertGame)
+            AlertBell(onOpenGame = onOpenAlertGame, onOpenStorage = onOpenSettings)
             GlassSearchField(
                 value = state.query,
                 onValueChange = onQueryChanged,
