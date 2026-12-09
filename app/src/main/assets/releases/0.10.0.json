@@ -1,0 +1,175 @@
+{
+  "version": "0.10.0",
+  "previous": "0.9.6",
+  "code": 1000,
+  "patchNeeded": true,
+  "window": {
+    "items": [
+      {
+        "id": "sharpening",
+        "icon": "sharpness",
+        "text": {
+          "en": "A sharpness setting is added on a Quest and a Pico, per game or for every game, from the Performance page.",
+          "fr": "Ajout d'un réglage de netteté sur Quest et Pico, par jeu ou pour tous les jeux, depuis la page Performance."
+        }
+      },
+      {
+        "id": "language",
+        "icon": "tune",
+        "text": {
+          "en": "Games are now in the language of the device, with another one to choose per game.",
+          "fr": "Les jeux sont maintenant dans la langue de l'appareil, avec une autre au choix pour chaque jeu."
+        }
+      },
+      {
+        "id": "steadier",
+        "icon": "speed",
+        "text": {
+          "en": "After an uneven game, GamePort suggests a lower frame rate or a smaller image size that the game can hold.",
+          "fr": "Après une partie irrégulière, GamePort propose une fréquence plus basse ou une taille d'image plus petite que le jeu peut tenir."
+        }
+      },
+      {
+        "id": "community-controls",
+        "icon": "tune",
+        "text": {
+          "en": "Added controls and button mappings from the community, which reach a game without anything to set.",
+          "fr": "Ajout de commandes et de mappings de boutons issus de la communauté, qui arrivent dans un jeu sans rien à régler."
+        }
+      },
+      {
+        "id": "storage-alert",
+        "icon": "bell",
+        "text": {
+          "en": "The bell of the home warns when the free space of the device gets low.",
+          "fr": "La cloche de l'accueil prévient quand l'espace libre de l'appareil devient faible."
+        }
+      }
+    ]
+  },
+  "notes": [
+    {
+      "id": "section-0",
+      "title": {
+        "en": "New features",
+        "fr": "Nouvelles fonctionnalités"
+      },
+      "items": [
+        {
+          "id": "item-0-0",
+          "text": {
+            "en": "**Sharpness setting.** Added on a Quest and a Pico, per game or for every game, from the Performance page. On a Quest, it uses the system's own sharpening, at next to no cost. On a Pico, GamePort sharpens the centre of the view, with three strengths and a size of the sharpened area to choose, at a cost of a few frames per second: a smaller area costs less. If a game loses too much, the sharpening turns itself off in it, unless it is forced.",
+            "fr": "**Réglage de netteté.** Ajouté sur Quest et Pico, par jeu ou pour tous les jeux, depuis la page Performance. Sur Quest, il utilise la netteté du système, pour un coût quasi nul. Sur Pico, GamePort accentue le centre de la vue, avec trois forces et une taille de zone au choix, pour un coût de quelques images par seconde : une zone plus petite en coûte moins. Si un jeu y perd trop, la netteté s'y coupe automatiquement, sauf si elle est forcée."
+          }
+        },
+        {
+          "id": "item-0-1",
+          "text": {
+            "en": "**Frame rate and size suggestions.** When a game stayed under its frame rate most of the time, a short notification and a card on its page suggest a lower rate it already reaches, or a smaller image.",
+            "fr": "**Suggestions de fréquence et de taille d'image.** Quand un jeu est resté sous sa fréquence la plupart du temps, une courte notification et une carte sur sa page proposent une fréquence plus basse qu'il atteint déjà, ou une image plus petite."
+          }
+        },
+        {
+          "id": "item-0-2",
+          "text": {
+            "en": "**Launch arguments.** The arguments some games need can be set from GamePort's own list, for VR games, and a choice made by hand always wins. Reports and answers say which arguments a game was started with.",
+            "fr": "**Arguments de lancement.** Les arguments dont certains jeux ont besoin peuvent venir d'une liste tenue par GamePort, pour les jeux VR, et un choix fait à la main reste prioritaire. Les rapports et les réponses indiquent avec quels arguments un jeu a été lancé."
+          }
+        },
+        {
+          "id": "item-0-3",
+          "text": {
+            "en": "**Game language.** A game is told the language of the device instead of English. Another one can be chosen for it on its Compatibility page, English included.",
+            "fr": "**Langue des jeux.** Un jeu reçoit la langue de l'appareil au lieu de l'anglais. Une autre peut être choisie sur sa page Compatibilité, l'anglais compris."
+          }
+        },
+        {
+          "id": "item-0-4",
+          "text": {
+            "en": "**Community controls.** The controls and button mappings from a list kept for games, built with the community's work, can reach a game without anything to set. A choice made by hand always wins.",
+            "fr": "**Commandes de la communauté.** Les commandes et les mappings de boutons issus d'une liste tenue pour les jeux, avec le travail de la communauté, peuvent arriver à un jeu sans rien à régler. Un choix fait à la main reste prioritaire."
+          }
+        },
+        {
+          "id": "item-0-5",
+          "text": {
+            "en": "**Clearer reports.** In a problem report, missing or wrong controls can be detailed: nothing responds, one button, or badly placed hands.",
+            "fr": "**Rapports plus précis.** Dans un rapport de problème, des commandes absentes ou fausses peuvent être précisées : rien ne répond, un bouton, ou des mains mal placées."
+          }
+        },
+        {
+          "id": "item-0-6",
+          "text": {
+            "en": "**Storage warning.** When the free space of the device gets low, the bell of the home says so, with a tap leading to the settings. A game can fail to start or to save without room.",
+            "fr": "**Alerte de stockage.** Quand l'espace libre de l'appareil devient faible, la cloche de l'accueil le signale, et un tap mène aux réglages. Un jeu peut ne plus démarrer ou ne plus sauvegarder faute de place."
+          }
+        }
+      ]
+    },
+    {
+      "id": "section-1",
+      "title": {
+        "en": "Fixes",
+        "fr": "Corrections"
+      },
+      "items": [
+        {
+          "id": "item-1-0",
+          "text": {
+            "en": "On Android 12 and earlier, problem reports give the engine of the game and its settings again.",
+            "fr": "Sur Android 12 et les versions précédentes, les rapports de problème donnent de nouveau le moteur du jeu et ses réglages."
+          }
+        },
+        {
+          "id": "item-1-1",
+          "text": {
+            "en": "Two launch options that contradict each other can no longer be picked together.",
+            "fr": "Deux options de lancement qui se contredisent ne peuvent plus être cochées ensemble."
+          }
+        },
+        {
+          "id": "item-1-2",
+          "text": {
+            "en": "A refunded game still installed keeps its page, with a card to uninstall it, and gets no more update offers.",
+            "fr": "Un jeu remboursé encore installé garde sa fiche, avec une carte pour le désinstaller, et ne reçoit plus de proposition de mise à jour."
+          }
+        },
+        {
+          "id": "item-1-3",
+          "text": {
+            "en": "No update is offered anymore for a game that is not installed.",
+            "fr": "Une mise à jour n'est plus proposée pour un jeu qui n'est pas installé."
+          }
+        },
+        {
+          "id": "item-1-4",
+          "text": {
+            "en": "In the default mappings, Start only reaches the Steam Frame's Start, and no longer View too.",
+            "fr": "Dans les mappings par défaut, Start n'atteint plus que le Start du Steam Frame, et plus View en même temps."
+          }
+        },
+        {
+          "id": "item-1-5",
+          "text": {
+            "en": "The system version of a Quest and a Pico is given in a readable form in reports and answers.",
+            "fr": "La version du système d'un Quest et d'un Pico est donnée sous une forme lisible dans les rapports et les réponses."
+          }
+        },
+        {
+          "id": "item-1-6",
+          "text": {
+            "en": "On a Pico, the hands that stayed frozen in some games, such as RUMBLE, move again. Their angle can be adjusted on the game's page.",
+            "fr": "Sur Pico, les mains qui restaient figées dans certains jeux, comme RUMBLE, bougent de nouveau. Leur angle peut être réglé sur la fiche du jeu."
+          }
+        },
+        {
+          "id": "item-1-7",
+          "text": {
+            "en": "Textures of Gorilla Tag and other Unity games are no longer streaked on a Pico. Thanks to ThundaSkidsStuff for the fix.",
+            "fr": "Les textures de Gorilla Tag et d'autres jeux Unity ne sont plus étirées en bandes sur Pico. Merci à ThundaSkidsStuff pour le correctif."
+          }
+        }
+      ]
+    }
+  ]
+}

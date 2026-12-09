@@ -53,5 +53,9 @@
       "docs/screenshots/performance.png"
     ],
     "intro": "Pico games are no longer closed by the license check window, installs are no longer lost when a Pico goes to sleep, and a new Performance page sets the image size, the frame rate and the processor and graphics levels of each game."
+  },
+  "0.10.0": {
+    "images": [],
+    "intro": "A sharpness setting is added for a Quest and a Pico, GamePort suggests a lower frame rate or a smaller image size for an uneven game, games are in the language of the device, and the controls and button mappings from the community's list, like the launch arguments a game needs, can reach it without anything to set."
   }
 }
