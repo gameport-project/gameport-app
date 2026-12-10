@@ -41,7 +41,9 @@ final class SessionLog {
     private static final int MAX_TRACE_BYTES = 1_500_000;
     /** The first minutes are the ones that explain a game that closes at once: send often, then rarely. */
     // Close together at first: an engine writes its log in bursts, and a game that fails does so within seconds of its start.
-    private static final long[] EARLY_FLUSHES_MS = {2_000, 4_000, 6_000, 8_000, 10_000, 14_000, 20_000, 30_000, 40_000};
+    // The first ones are very early: a game that dies within a few seconds of its start (seen on a Pico 4) left nothing behind when the first one was at two seconds.
+    // A send costs nothing when nothing changed since the last one.
+    private static final long[] EARLY_FLUSHES_MS = {500, 1_000, 1_500, 2_000, 3_000, 4_000, 6_000, 8_000, 10_000, 14_000, 20_000, 30_000, 40_000};
     private static final long LATER_FLUSH_MS = 30_000;
 
     private final Context context;
@@ -118,6 +120,7 @@ final class SessionLog {
 
     void start() {
         box.start();
+        noteUncaughtExceptions();
         // The layer's files about the controllers that the run before left are set apart before this run's layer writes its own (see ControllerFiles).
         File files = context.getExternalFilesDir(null);
         ControllerFiles.setPreviousApart(files == null ? null : new File(files, "gameport"));
@@ -146,6 +149,37 @@ final class SessionLog {
         snapshots.setDaemon(true);
         snapshots.start();
         scheduleNext();
+    }
+
+    /**
+     * A Java exception nobody catches ends the game with nothing said: its stack is kept in the black box and handed over at once (for at most a second and a half, the process
+     * is about to end), then the handler that was there goes on as it would have. A game that sets its own handler later simply replaces this one. Never disturbs the game.
+     */
+    private void noteUncaughtExceptions() {
+        try {
+            final Thread.UncaughtExceptionHandler before = Thread.getDefaultUncaughtExceptionHandler();
+            Thread.setDefaultUncaughtExceptionHandler(new Thread.UncaughtExceptionHandler() {
+                @Override public void uncaughtException(Thread thread, Throwable error) {
+                    try {
+                        String stack = Log.getStackTraceString(error);
+                        if (stack.length() > 6_000) stack = stack.substring(0, 6_000);
+                        box.note("uncaught exception in thread " + thread.getName() + ": " + stack.replace('\n', '|'));
+                        putDiagnostic("uncaught-exception", "thread " + thread.getName() + "\n" + stack);
+                        Thread sender = new Thread(new Runnable() {
+                            @Override public void run() { try { flush(); } catch (Throwable ignored) { } }
+                        }, "gameport-last-send");
+                        sender.setDaemon(true);
+                        sender.start();
+                        sender.join(1_500);
+                    } catch (Throwable ignored) {
+                        // The game's own end goes on.
+                    }
+                    if (before != null) before.uncaughtException(thread, error);
+                }
+            });
+        } catch (Throwable t) {
+            Log.w(TAG, "the uncaught exceptions cannot be followed", t);
+        }
     }
 
     /** Keeps a diagnostic file (replacing the one of the same name); it goes to GamePort with the next hand-over. */
