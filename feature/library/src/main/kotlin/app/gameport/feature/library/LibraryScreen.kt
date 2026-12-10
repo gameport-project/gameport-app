@@ -57,6 +57,8 @@ import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.automirrored.filled.ListAlt
 import androidx.compose.material.icons.filled.Storefront
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -292,7 +294,10 @@ private fun Shelf(
                             onGameClick = onGameClick,
                             onPlay = onPlay,
                             onMenu = { menuGame = it },
-                            trailing = { SortPill(display.sort, onSortSelected) },
+                            trailing = {
+                                SortPill(display.sort, onSortSelected)
+                                InstallFilterPill(state.filters.install) { onFiltersChanged(state.filters.copy(install = it)) }
+                            },
                             onHighlight = { highlightedId = it },
                         ) }
                     }
@@ -484,6 +489,38 @@ private enum class RowKind(val title: Int) {
     CONTINUE(R.string.library_row_continue),
     FAVORITES(R.string.library_row_favorites),
     ALL(R.string.library_row_all),
+}
+
+/** The filter of the "all games" row: an icon as thick as the sort pill, opening a small menu to show all games, the installed ones or the others. Filled while it narrows the row. */
+@Composable
+private fun InstallFilterPill(install: InstallFilter, onSelect: (InstallFilter) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(50)
+    Box {
+        Row(
+            Modifier
+                .glass(shape)
+                .then(if (install != InstallFilter.ALL) Modifier.background(MaterialTheme.colorScheme.primary.copy(alpha = 0.55f), shape) else Modifier)
+                .clickable { open = true }
+                .padding(horizontal = 8.dp, vertical = 1.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Filled.FilterList, contentDescription = stringResource(R.string.library_filters), tint = Color.White, modifier = Modifier.size(20.dp))
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            listOf(
+                InstallFilter.ALL to R.string.filter_all,
+                InstallFilter.INSTALLED to R.string.filter_installed,
+                InstallFilter.NOT_INSTALLED to R.string.filter_not_installed,
+            ).forEach { (option, label) ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(label)) },
+                    leadingIcon = { if (option == install) Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(18.dp)) else Spacer(Modifier.size(18.dp)) },
+                    onClick = { open = false; onSelect(option) },
+                )
+            }
+        }
+    }
 }
 
 /** The order of the "all games" row, chosen in a small menu. */

@@ -75,7 +75,7 @@ data class DisplaySettings(
     /** The pill above the highlighted cover: the game's name and a play icon. */
     val heroBanner: Boolean = true,
     val pillSize: PillSize = PillSize.MEDIUM,
-    val newRailSize: NewRailSize = NewRailSize.COMPACT,
+    val newRailSize: NewRailSize = NewRailSize.MEDIUM,
     val continueScope: ContinueScope = ContinueScope.ALL,
     val showContinue: Boolean = true,
     val showFavorites: Boolean = true,
