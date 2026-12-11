@@ -127,7 +127,14 @@ class VerdictAsker @Inject constructor(
             return
         }
         if (incompatible.list.game(appId) != null) {
-            Log.i(TAG, "$packageName: a game known as incompatible, nothing to ask")
+            // Nothing is expected from this game: no report, no question about its controllers. The only thing worth hearing is that it worked, so a window
+            // says it is known as incompatible and asks only that; closing it ends the matter for this version.
+            val version = context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
+            val testBuild = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+            verdicts.update { it.closed(appId, version, LocalDate.now().toString(), always = testBuild, incompatible = true) }
+            val waits = appId in verdicts.book.value.pending
+            Log.i(TAG, "$packageName: a game known as incompatible, only 'it worked' is asked; the question waits: $waits")
+            if (waits) bringGamePortBack()
             return
         }
         // A run of this game ended: the card about its controllers is only asked once one has ended since the mapping last changed.

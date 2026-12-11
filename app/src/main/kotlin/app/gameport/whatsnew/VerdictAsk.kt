@@ -16,9 +16,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -78,7 +80,17 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** The game the player is asked about, and whether the answer will be sent to the project. */
-data class VerdictQuestion(val appId: Int, val name: String, val shared: Boolean, val cover: app.gameport.core.model.Art)
+data class VerdictQuestion(val appId: Int, val name: String, val shared: Boolean, val cover: app.gameport.core.model.Art, val incompatible: Boolean = false)
+
+/** Why a negative answer is not counted: GamePort is not up to date ([UPDATE_APP], the game is then patched again after the update), the game is being patched again ([PATCHING]), or it is behind and could not be patched now ([PATCH_LATER]: it is running, or something else is going on). */
+enum class StaleKind { UPDATE_APP, PATCHING, PATCH_LATER }
+
+data class StaleNotice(val appId: Int, val name: String, val kind: StaleKind, val failed: Boolean = false)
+
+/** Where the notice sends the player: the page of a game (its patch is shown there), or the page of the updates of GamePort. Set by the app that holds the navigation. */
+class VerdictNavigation(val openGame: (Int) -> Unit, val openUpdates: () -> Unit)
+
+val LocalVerdictNavigation = androidx.compose.runtime.staticCompositionLocalOf<VerdictNavigation?> { null }
 
 /** A run shorter than this says little in its files: the report asks what was seen. */
 private const val SHORT_RUN_SECONDS = 60L
@@ -120,6 +132,9 @@ class VerdictAskViewModel @Inject constructor(
     private val reports: ReportSender,
     private val reporter: ProblemReporter,
     private val expansionVerifier: app.gameport.core.sync.ExpansionVerifier,
+    private val incompatibleGames: app.gameport.core.settings.IncompatibleGames,
+    private val installer: app.gameport.core.install.GameInstallRepository,
+    private val updater: app.gameport.core.install.AppUpdater,
     device: app.gameport.core.device.DeviceProfile,
 ) : ViewModel() {
     /** "The game works, but not the controls" only makes sense where there are controllers to map (a device with VR). */
@@ -130,7 +145,7 @@ class VerdictAskViewModel @Inject constructor(
 
     val question: StateFlow<VerdictQuestion?> = combine(auth.authState, library.observeLibrary(), verdicts.book, verdicts.share) { authState, loaded, book, share ->
         if (authState !is AuthState.SignedIn) null
-        else loaded.games.filter { it.appId in book.pending }.minByOrNull { it.name.lowercase() }?.let { VerdictQuestion(it.appId, it.name, share, it.capsuleArt) }
+        else loaded.games.filter { it.appId in book.pending }.minByOrNull { it.name.lowercase() }?.let { VerdictQuestion(it.appId, it.name, share, it.capsuleArt, incompatible = incompatibleGames.list.game(it.appId) != null) }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     private val _followUp = MutableStateFlow<ReportFollowUp?>(null)
@@ -150,10 +165,94 @@ class VerdictAskViewModel @Inject constructor(
     /** Whether the libraries go: the box is ticked and a Discord name is there, which the project needs to talk about them. */
     private fun librariesGo(current: ReportFollowUp) = current.withLibraries && app.gameport.core.model.DiscordName.clean(verdicts.discordName.value).isNotEmpty()
 
+    /**
+     * What stands in the way of a negative answer meaning something: GamePort itself is behind (a newer version fixes much of what goes wrong), or the game was patched by an older one.
+     * The answer is then not counted and no report goes: the player is told, and the question comes back at the end of the next run.
+     */
+    private val _stale = MutableStateFlow<StaleNotice?>(null)
+    val stale: StateFlow<StaleNotice?> = _stale.asStateFlow()
+
+    /** Games patched again on purpose after a negative answer in this session: a patch that did not take must not keep their answers from ever counting. */
+    private val patchedOnPurpose = mutableSetOf<Int>()
+
+    fun onStaleClosed() { _stale.value = null }
+
+    /** The button of the notice of a game that could not be patched at once: patches it now. True when the patch started; false keeps the notice, which then says it did not. */
+    fun onPatchNow(appId: Int): Boolean {
+        val started = installer.repatchStarted(appId)
+        if (started) {
+            patchedOnPurpose += appId
+            _stale.value = null
+        } else {
+            _stale.update { it?.copy(failed = true) }
+        }
+        return started
+    }
+
+    fun onUpdateApp() {
+        updater.update()
+        _stale.value = null
+    }
+
     /** [noControls]: the game worked but its controls did not (the verdict is "it worked", and the answer carries that one code). */
     fun onAnswer(verdict: Verdict, noControls: Boolean = false) {
         val asked = question.value ?: return
         val noControlsAnswer = noControls && verdict == Verdict.WORKS
+        if (verdict != Verdict.WORKS || noControlsAnswer) {
+            // A second press while the first is being looked at does nothing.
+            if (checkingStale) return
+            checkingStale = true
+            viewModelScope.launch {
+                try {
+                    val notice = staleNotice(asked.appId, asked.name)
+                    if (notice != null) {
+                        // Nothing is counted nor sent: the game is tried again once GamePort is up to date and the game patched.
+                        verdicts.update { it.setAside(asked.appId) }
+                        _stale.value = notice
+                    } else {
+                        answer(asked, verdict, noControlsAnswer)
+                    }
+                } finally {
+                    checkingStale = false
+                }
+            }
+            return
+        }
+        answer(asked, verdict, noControlsAnswer)
+    }
+
+    @Volatile private var checkingStale = false
+
+    /**
+     * The notice to give instead of counting a negative answer, or null when it can be counted. GamePort behind comes first (the patch of a newer one is the one to have), and only where it can
+     * update itself (a development build cannot, so it never holds an answer back for that). A game behind is patched again at once when that can start; otherwise the notice says it is to be done.
+     */
+    private suspend fun staleNotice(appId: Int, name: String): StaleNotice? {
+        val state = updater.state.value
+        val newer = when (state) {
+            is app.gameport.core.model.AppUpdateState.Available, is app.gameport.core.model.AppUpdateState.Downloading, is app.gameport.core.model.AppUpdateState.Installing -> true
+            is app.gameport.core.model.AppUpdateState.Failed -> state.release != null
+            else -> false
+        }
+        if (newer && updater.canUpdateInPlace) return StaleNotice(appId, name, StaleKind.UPDATE_APP)
+        val behind = try {
+            installer.observePatchOutdated(appId).first()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            false
+        }
+        // A game already patched again on purpose and still behind: the patch did not take, its answer counts.
+        if (!behind || appId in patchedOnPurpose) return null
+        // A game that is being played again is not touched.
+        if (appId in verdicts.book.value.openRuns) return StaleNotice(appId, name, StaleKind.PATCH_LATER)
+        return if (installer.repatchStarted(appId)) {
+            patchedOnPurpose += appId
+            StaleNotice(appId, name, StaleKind.PATCHING)
+        } else StaleNotice(appId, name, StaleKind.PATCH_LATER)
+    }
+
+    private fun answer(asked: VerdictQuestion, verdict: Verdict, noControlsAnswer: Boolean) {
         // A game that did not work, whose online part does not, or whose controls do not, leaves something to look at in the report: the report goes first, and the answer waits to say what became of it.
         val withReport = verdict == Verdict.FAILS || verdict == Verdict.OFFLINE_ONLY || noControlsAnswer
         // How steadily the run went and what it measured, read when the player answers (counted by the hook of GamePort in the game, see `Steadiness`): sent only when they share, and nothing in it says who played.
@@ -268,8 +367,23 @@ fun VerdictAskHost(viewModel: VerdictAskViewModel = hiltViewModel()) {
     val plan by androidx.compose.runtime.produceState<app.gameport.core.model.LibraryChoice.Pick?>(null, followUp?.appId) { value = followUp?.appId?.let { viewModel.librariesPlan(it) } }
     followUp?.let { ReportFollowUpDialog(it, discordName, viewModel::onDiscordName, plan, viewModel::onLibraries, viewModel::onDownloadReport, viewModel::onSendReport, viewModel::onCloseReport) }
     // The question waits behind the window that follows an answer: only one of the two is on screen.
-    if (followUp != null) return
+    val stale by viewModel.stale.collectAsStateWithLifecycle()
+    val navigation = LocalVerdictNavigation.current
+    stale?.let {
+        StaleNoticeDialog(
+            it,
+            onUpdate = { viewModel.onUpdateApp(); navigation?.openUpdates?.invoke() },
+            onPatch = { id -> if (viewModel.onPatchNow(id)) navigation?.openGame?.invoke(id) },
+            onProgress = { id -> viewModel.onStaleClosed(); navigation?.openGame?.invoke(id) },
+            onClose = viewModel::onStaleClosed,
+        )
+    }
+    if (followUp != null || stale != null) return
     val question = asked ?: return
+    if (question.incompatible) {
+        IncompatibleAskDialog(question, onWorked = { viewModel.onAnswer(Verdict.WORKS) }, onClose = viewModel::onLater)
+        return
+    }
     BackdropDialog(
         onDismissRequest = {},
         maxHeight = dialogMaxHeight(),
@@ -309,6 +423,106 @@ fun VerdictAskHost(viewModel: VerdictAskViewModel = hiltViewModel()) {
                     Answer(R.string.verdict_offline_only, glyph = Glyph.NO_NETWORK, tint = OfflineOrange) { viewModel.onAnswer(Verdict.OFFLINE_ONLY) }
                     Answer(R.string.verdict_failed, glyph = Glyph.CROSS, tint = FailsRed) { viewModel.onAnswer(Verdict.FAILS) }
                     NotNow(viewModel::onLater)
+                }
+            }
+        },
+    )
+}
+
+/**
+ * Said instead of counting a negative answer when GamePort is behind or the game was patched by an older version: much of what goes wrong is fixed there, and a report about a
+ * stale game only costs a look for nothing. Nothing is sent. With a newer GamePort the button starts the update; otherwise the game is already being patched.
+ */
+@Composable
+private fun StaleNoticeDialog(notice: StaleNotice, onUpdate: () -> Unit, onPatch: (Int) -> Unit, onProgress: (Int) -> Unit, onClose: () -> Unit) {
+    BackdropDialog(
+        onDismissRequest = {},
+        maxHeight = dialogMaxHeight(),
+        title = {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Icon(Icons.Filled.Warning, contentDescription = null, tint = OfflineOrange, modifier = Modifier.size(36.dp))
+                Text(stringResource(if (notice.kind == StaleKind.UPDATE_APP) R.string.stale_update_title else R.string.stale_patch_title, notice.name), color = OfflineOrange)
+            }
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    stringResource(when (notice.kind) {
+                        StaleKind.UPDATE_APP -> R.string.stale_update_body
+                        StaleKind.PATCHING -> R.string.stale_patch_body
+                        StaleKind.PATCH_LATER -> R.string.stale_later_body
+                    }),
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+                if (notice.failed) Text(stringResource(R.string.stale_patch_failed), color = OfflineOrange, style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(R.string.stale_not_counted), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+            }
+        },
+        confirmButton = {
+            CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // The one thing to press is in orange, filled, so it cannot be missed.
+                    val action: Triple<Int, androidx.compose.ui.graphics.vector.ImageVector, () -> Unit>? = when (notice.kind) {
+                        StaleKind.UPDATE_APP -> Triple(R.string.stale_update_action, Icons.Filled.Download, onUpdate)
+                        StaleKind.PATCH_LATER -> Triple(R.string.stale_patch_action, Icons.Filled.Build, { onPatch(notice.appId) })
+                        StaleKind.PATCHING -> Triple(R.string.stale_progress_action, Icons.Filled.Build, { onProgress(notice.appId) })
+                    }
+                    action?.let { (label, icon, click) ->
+                        Button(
+                            onClick = click,
+                            modifier = Modifier.fillMaxWidth(),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = OfflineOrange, contentColor = Color.Black),
+                        ) {
+                            Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text(stringResource(label), maxLines = 1, style = MaterialTheme.typography.titleMedium)
+                        }
+                    }
+                    NotNow(onClose, R.string.verdict_close, Icons.Filled.Close)
+                }
+            }
+        },
+    )
+}
+
+/**
+ * The question for a game known as incompatible, which was launched all the same: it is not expected to work, so the only thing asked is whether it did. Closing the window
+ * sends nothing, and the question is not asked again for this version of GamePort.
+ */
+@Composable
+private fun IncompatibleAskDialog(question: VerdictQuestion, onWorked: () -> Unit, onClose: () -> Unit) {
+    BackdropDialog(
+        onDismissRequest = {},
+        maxHeight = dialogMaxHeight(),
+        title = {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Icon(Icons.Filled.Info, contentDescription = null, tint = KindBlue, modifier = Modifier.size(24.dp))
+                Text(stringResource(R.string.verdict_incompatible_title, question.name))
+            }
+        },
+        text = {
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                GameImage(
+                    art = question.cover,
+                    contentDescription = null,
+                    modifier = Modifier.width(64.dp).aspectRatio(2f / 3f).clip(RoundedCornerShape(8.dp)),
+                )
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.verdict_incompatible_body))
+                    Text(
+                        stringResource(if (question.shared) R.string.verdict_incompatible_sent else R.string.verdict_kept),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Answer(R.string.verdict_worked, glyph = Glyph.CHECK, tint = WorksGreen, onClick = onWorked)
+                    NotNow(onClose, R.string.verdict_close, Icons.Filled.Close)
                 }
             }
         },
@@ -471,16 +685,16 @@ private fun Answer(text: Int, glyph: Glyph, tint: Color, onClick: () -> Unit) {
 
 /** The way out, in white: a plain filled button, so it stands apart from the three answers. */
 @Composable
-private fun NotNow(onClick: () -> Unit) {
+private fun NotNow(onClick: () -> Unit, label: Int = R.string.verdict_later, icon: androidx.compose.ui.graphics.vector.ImageVector = Icons.Filled.Schedule) {
     Button(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
         colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
     ) {
-        Icon(Icons.Filled.Schedule, contentDescription = null, modifier = Modifier.size(18.dp))
+        Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))
-        Text(stringResource(R.string.verdict_later), maxLines = 1)
+        Text(stringResource(label), maxLines = 1)
     }
 }
 

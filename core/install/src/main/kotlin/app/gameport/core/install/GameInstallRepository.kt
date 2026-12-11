@@ -1019,6 +1019,12 @@ class GameInstallRepository @Inject constructor(
      */
     fun repatch(appId: Int, disguise: Boolean = false) = reinstall(appId, PatchCatalog.recommended, disguise = disguise)
 
+    /** Patches [appId] again, and says whether a patch really started (a game already being worked on, an update of GamePort, no account, no room: none does). */
+    fun repatchStarted(appId: Int): Boolean {
+        repatch(appId)
+        return synchronized(jobs) { jobs[appId]?.isActive == true }
+    }
+
     private fun repatchInRun(appId: Int) = reinstall(appId, PatchCatalog.recommended, confirmTimeoutMs = RUN_CONFIRM_TIMEOUT_MS)
 
     /**

@@ -573,4 +573,26 @@ class VoteTest {
         assertEquals(emptySet<Symptom>(), Symptom.toggled(setOf(Symptom.NO_CONTROLS, Symptom.CONTROLS_BUTTON), Symptom.NO_CONTROLS))
     }
 
+    @Test
+    fun `a game known as incompatible is asked once for a version, and closing the window ends it`() {
+        val first = VerdictBook().closed(7, "1.0", day1, incompatible = true)
+        assertTrue(7 in first.pending)
+        val closed = first.dismissed(7, "1.0", day1)
+        // The ordinary question would come back the next day; this one does not, for the same version.
+        assertTrue(closed.shouldAsk(7, "1.0", day2))
+        assertFalse(closed.shouldAsk(7, "1.0", day2, incompatible = true))
+        assertFalse(7 in closed.closed(7, "1.0", day2, incompatible = true).pending)
+        // A new version of GamePort asks again.
+        assertTrue(7 in closed.closed(7, "1.1", day2, incompatible = true).pending)
+    }
+
+    @Test
+    fun `a question put aside is asked again at the end of the next run, even the same day`() {
+        val asked = VerdictBook().closed(5, "1.0", day1)
+        assertTrue(5 in asked.pending)
+        val aside = asked.setAside(5)
+        assertFalse(5 in aside.pending)
+        assertNull(aside.games[5])
+        assertTrue(5 in aside.closed(5, "1.0", day1).pending)
+    }
 }

@@ -154,7 +154,15 @@ private fun GamePortContent(viewModel: AppViewModel, openWorkshop: Int?, onWorks
         storeGameDemoScreen(onBack = navController::goBack)
     }
     // What a new version changes, and the games to patch again when it needs it.
-    if (signedIn) app.gameport.whatsnew.WhatsNewHost()
+    // The windows of the chain can send the player to a page: the game being patched, or the page of the updates of GamePort.
+    CompositionLocalProvider(
+        app.gameport.whatsnew.LocalVerdictNavigation provides app.gameport.whatsnew.VerdictNavigation(
+            openGame = { navController.navigateToGame(it) },
+            openUpdates = { navController.navigate(SettingsRoute(updates = true)) },
+        ),
+    ) {
+        if (signedIn) app.gameport.whatsnew.WhatsNewHost()
+    }
     if (signedIn) app.gameport.whatsnew.ExpansionNoticeHost()
     if (signedIn) TourHost(navController, viewModel)
     }

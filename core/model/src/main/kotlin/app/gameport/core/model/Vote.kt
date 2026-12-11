@@ -168,19 +168,24 @@ data class VerdictBook(
     fun staleRuns(now: Long): List<Int> =
         openRuns.filter { (_, run) -> now - run.at > if (run.paused) PAUSED_STALE_MS else ALIVE_STALE_MS }.keys.toList()
 
-    fun shouldAsk(appId: Int, appVersion: String, today: String): Boolean {
+    /**
+     * [incompatible]: the game is known not to work, so the question is only whether it did anyway. It is asked once for each version of GamePort, whatever became of
+     * it: closing the window, like answering, is the end of it (no daily return).
+     */
+    fun shouldAsk(appId: Int, appVersion: String, today: String, incompatible: Boolean = false): Boolean {
         val known = games[appId] ?: return true
         if (known.askedFor != appVersion) return true
+        if (incompatible) return false
         // After "it did not work", and after "not now" (no answer yet), the question comes back once a day; after an answer that is not a failure, no more for this version.
         val unsettled = known.verdict == null || known.verdict == Verdict.FAILS.wire
         return unsettled && known.askedDay != today
     }
 
     /** A game closed: it waits to be asked about if the rules say so. [offlineRun] is whether this run proves the offline mode (see [OfflineEvidence]). */
-    fun closed(appId: Int, appVersion: String, today: String, offlineRun: Boolean = false, always: Boolean = false): VerdictBook {
+    fun closed(appId: Int, appVersion: String, today: String, offlineRun: Boolean = false, always: Boolean = false, incompatible: Boolean = false): VerdictBook {
         val runs = if (offlineRun) offlineRuns + appId else offlineRuns - appId
         // [always]: a test build asks at every end of a run, whatever was answered before, so that a run can be tried again and again.
-        return if (always || shouldAsk(appId, appVersion, today)) copy(pending = pending + appId, offlineRuns = runs) else copy(offlineRuns = runs)
+        return if (always || shouldAsk(appId, appVersion, today, incompatible)) copy(pending = pending + appId, offlineRuns = runs) else copy(offlineRuns = runs)
     }
 
     /** The game is back on screen: the run it was left from goes on, so the question about it no longer waits. */
@@ -201,6 +206,12 @@ data class VerdictBook(
 
     /** The code of the controls, with what the player said more about them. */
     private fun controlCodes(said: Set<Symptom>): List<String> = listOf(Symptom.NO_CONTROLS.code) + said.filter { it.parent == Symptom.NO_CONTROLS }.map { it.code }
+
+    /**
+     * The question is put aside without being counted or remembered as asked: the game is to be tried again (it was patched, or GamePort was to be updated, before the answer could mean
+     * anything), and the end of its next run asks as if this one had not happened.
+     */
+    fun setAside(appId: Int): VerdictBook = if (appId in pending) copy(pending = pending - appId) else this
 
     /** The player closed the question without answering: it is not asked again for this version. */
     fun dismissed(appId: Int, appVersion: String, today: String): VerdictBook =
