@@ -22,11 +22,14 @@ class LogRetention @Inject constructor(
     suspend fun run() {
         val cutoff = System.currentTimeMillis() - RETENTION_MS
         events.purgeOlderThan(cutoff)
-        reports.purge(cutoff, installed.all().values.toSet())
+        reports.purge(cutoff, installed.all().values.toSet(), logCutoffMillis = System.currentTimeMillis() - LOGCAT_RETENTION_MS)
         installer.uninstalled.collect { reports.forget(it) }
     }
 
     private companion object {
         const val RETENTION_MS = 7L * 24 * 60 * 60 * 1000
+
+        /** The complete log of the run before, the heaviest file, goes after three days. */
+        const val LOGCAT_RETENTION_MS = 3L * 24 * 60 * 60 * 1000
     }
 }

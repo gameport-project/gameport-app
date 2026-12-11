@@ -122,6 +122,8 @@ class ReportStore @Inject constructor(
         )
         // The record the hook kept in the game's own folder, which the run before left: it says what the run did while GamePort could not be reached. Kept apart, never replaced by this run's files.
         extras.getByteArray("blackBoxGz")?.let { gunzip(it, 400_000)?.let { text -> File(folder, PREVIOUS_BLACKBOX).writeBytes(text) } }
+        // The game's own system log of the run before, kept on disk by the hook (the start in full and the end of the run): it explains a game the system ended before it could say anything.
+        extras.getByteArray("prevLogcatGz")?.let { gunzip(it, 3_000_000)?.let { text -> File(folder, PREVIOUS_LOGCAT).writeBytes(text) } }
         extras.getByteArray("headGz")?.let { gunzip(it)?.let { text -> File(folder, LOG_START).writeBytes(text) } }
         extras.getByteArray("logGz")?.let { gunzip(it)?.let { text -> File(folder, HOOK_LOG).writeBytes(text) } }
         extras.getByteArray("performanceGz")?.let { gunzip(it)?.let { text -> File(folder, PERFORMANCE).writeBytes(text) } }
@@ -216,14 +218,18 @@ class ReportStore @Inject constructor(
     /** What the run before the last one left in its own record in the game's folder, handed over by the last run, or empty. */
     fun previousBlackBox(packageName: String): String = text(packageName, PREVIOUS_BLACKBOX)
 
+    /** The game's own system log of the run before the last one, as the hook kept it on disk, or empty. */
+    fun previousLogcat(packageName: String): String = text(packageName, PREVIOUS_LOGCAT)
+
     /** Deletes what the games handed over more than [cutoffMillis] ago, and the folders of games no longer installed. */
-    fun purge(cutoffMillis: Long, installedPackages: Set<String>) {
+    fun purge(cutoffMillis: Long, installedPackages: Set<String>, logCutoffMillis: Long = cutoffMillis) {
         directory.listFiles()?.forEach { folder ->
             if (folder.name !in installedPackages) {
                 folder.deleteRecursively()
                 return@forEach
             }
-            folder.listFiles()?.forEach { file -> if (file.lastModified() < cutoffMillis) file.delete() }
+            // The big log of the run before goes sooner than the rest.
+            folder.listFiles()?.forEach { file -> if (file.lastModified() < (if (file.name == PREVIOUS_LOGCAT) logCutoffMillis else cutoffMillis)) file.delete() }
             if (folder.list().isNullOrEmpty()) folder.delete()
         }
     }
@@ -356,6 +362,7 @@ class ReportStore @Inject constructor(
         const val MAX_CONTROLLER_BYTES = 400_000
         const val CALLS = "hook-calls.txt"
         const val PREVIOUS_BLACKBOX = "previous-run-blackbox.txt"
+        const val PREVIOUS_LOGCAT = "previous-run-logcat.txt"
         const val PREVIOUS_DIGEST = "previous-log-digest.txt"
         const val PREVIOUS_PERFORMANCE = "previous-performance.txt"
         const val MAX_CALLS_BYTES = 60_000L

@@ -75,6 +75,7 @@ final class SessionLog {
     private int diagnosticsVersion;
     private int sentDiagnosticsVersion = -1;
     private Handler handler;
+    private final LogKeeper keeper;
     private int version;
     private int sentVersion = -1;
     private boolean exitSent;
@@ -111,6 +112,7 @@ final class SessionLog {
     SessionLog(Context context) {
         this.context = context.getApplicationContext();
         this.box = new BlackBox(this.context);
+        this.keeper = new LogKeeper(this.context);
     }
 
     /** How the game was started (action, categories, flags, extra names), recorded when its first screen is created. */
@@ -120,6 +122,7 @@ final class SessionLog {
 
     void start() {
         box.start();
+        noteStartContext();
         noteUncaughtExceptions();
         // The layer's files about the controllers that the run before left are set apart before this run's layer writes its own (see ControllerFiles).
         File files = context.getExternalFilesDir(null);
@@ -149,6 +152,19 @@ final class SessionLog {
         snapshots.setDaemon(true);
         snapshots.start();
         scheduleNext();
+    }
+
+    /** What the device had at the start of the run, written in the record that is handed over after it: free space of the game's storage and the memory. */
+    private void noteStartContext() {
+        try {
+            File files = context.getExternalFilesDir(null);
+            long free = files == null ? -1 : files.getUsableSpace() / (1024 * 1024);
+            ActivityManager.MemoryInfo memory = new ActivityManager.MemoryInfo();
+            ((ActivityManager) context.getSystemService(Context.ACTIVITY_SERVICE)).getMemoryInfo(memory);
+            box.note("start: storage free " + free + " MiB, memory available " + memory.availMem / (1024 * 1024) + " of " + memory.totalMem / (1024 * 1024) + " MiB, low memory " + memory.lowMemory);
+        } catch (Throwable ignored) {
+            // The record simply lacks the line.
+        }
     }
 
     /**
@@ -367,6 +383,7 @@ final class SessionLog {
                 noteObbSignal(line);
                 // A line that came again and again is counted by the digest and not kept: it filled the kept lines in seconds and hid the rest of the run.
                 if (!digest.scan(line)) continue;
+                keeper.add(line);
                 synchronized (head) {
                     if (head.size() < HEAD_LINES) head.add(line);
                     else {
@@ -508,6 +525,9 @@ final class SessionLog {
         // What the run before left in its record, handed over once (it is kept until GamePort has taken it).
         String boxBefore = box.previous();
         if (!boxBefore.isEmpty()) extras.putByteArray("blackBoxGz", gzip(boxBefore));
+        // The game's own log of the run before, kept on disk (see LogKeeper): handed over once, with the same care.
+        String logBefore = keeper.previous();
+        if (!logBefore.isEmpty()) extras.putByteArray("prevLogcatGz", gzip(logBefore));
         // One hand-over at a time: while the one before still waits for GamePort, this one is not made (the next flush tries again), except at a crash, which must go at once.
         java.util.concurrent.Future<Bundle> inFlight = sending;
         if (!crashFlushed && inFlight != null && !inFlight.isDone()) {
@@ -522,6 +542,7 @@ final class SessionLog {
             else box.sendResult(true, took, "");
             if (result != null) {
                 if (!boxBefore.isEmpty()) box.previousHandedOver();
+                if (!logBefore.isEmpty()) keeper.previousHandedOver();
                 if (extras.containsKey("previousControllerTablesGz") || extras.containsKey("previousControllerUsageGz")) previousControllersHandedOver = true;
                 sentVersion = at;
                 sentPerformanceVersion = performanceAt;

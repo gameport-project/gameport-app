@@ -151,6 +151,7 @@ class ProblemReporter @Inject constructor(
                 entry("hook-calls.txt", clean(store.calls(packageName).ifBlank { "(no call of the game was recorded)" }))
                 // The run before, as the hook kept it in the game's own folder (it does not depend on GamePort being there), and the files of the run before that are kept apart.
                 store.previousBlackBox(packageName).takeIf { it.isNotBlank() }?.let { entry("previous-run-blackbox.txt", clean(it)) }
+                store.previousLogcat(packageName).takeIf { it.isNotBlank() }?.let { entry("previous-run-logcat.txt", clean(it)) }
                 store.text(packageName, "previous-log-digest.txt").takeIf { it.isNotBlank() }?.let { entry("previous-run-log-digest.txt", clean(it)) }
                 store.text(packageName, "previous-performance.txt").takeIf { it.isNotBlank() }?.let { entry("previous-run-performance.txt", clean(it)) }
                 entry("files.txt", clean(files(packageName)))
@@ -649,6 +650,8 @@ class ProblemReporter @Inject constructor(
             game-log-start.txt    the first lines of the game's system log (its start); a line repeated many times is kept 40 times, the others are only counted in log-digest.txt
             game-log.txt          the latest lines of the game's system log (same rule)
             previous-run-log-*.txt the same for the run before the last one, when there was one
+            previous-run-logcat.txt  the game's own system log of the run before the last one, kept on disk by the hook: the start in full, then the end of the run (a long run lacks its middle).
+                                  It explains a game the system ended before it could say anything. Handed over by the last run, so it exists from the second launch of a game
             previous-run-blackbox.txt  what the run before the last one kept in the game's own folder, which does not depend on GamePort being there: a line every two seconds
                                   (the hand-overs to GamePort that worked or failed, the lines of the system log read, the threads and what they wait in) and a line "GAP" for each
                                   stretch where the process did not run. Handed over by the last run, so it exists from the second launch of a game
