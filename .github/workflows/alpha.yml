@@ -6,11 +6,17 @@ name: Alpha
 # The tag starts with "alpha-", never "v", so the Release workflow (tags "v*") does not react to it either.
 # An alpha touches no file of the repository: no version, no notes, no patch generation, no announcement.
 #
-# Actions > Alpha > Run workflow, choosing the branch. The link of the APK is printed at the end of the run.
+# Actions > Alpha > Run workflow, choosing the branch and, if wanted, a label shown in parentheses in the title of the pre-release. The link of the APK is printed at the end of the run.
 # Delete the pre-release (and its tag) from the Releases page when the test is over.
 
 on:
   workflow_dispatch:
+    inputs:
+      label:
+        description: "Optional text added in parentheses to the title, e.g. DO NOT DOWNLOAD - ONLY FOR PORT TESTS"
+        required: false
+        default: ""
+        type: string
 
 permissions:
   contents: write
@@ -53,13 +59,16 @@ jobs:
       - name: Publish as a pre-release
         env:
           GH_TOKEN: ${{ github.token }}
+          LABEL: ${{ inputs.label }}
         run: |
           apk="GamePort-${TAG}.apk"
+          title="GamePort alpha ${{ github.run_number }}"
+          if [ -n "$LABEL" ]; then title="$title ($LABEL)"; fi
           {
             echo "Test build of the branch \`${GITHUB_REF_NAME}\` (commit \`${GITHUB_SHA::7}\`). Not a release."
             echo
             echo "**SHA-256 of the APK:** \`$(sha256sum "$apk" | cut -d' ' -f1)\`"
           } > "$RUNNER_TEMP/notes.md"
           gh release create "$TAG" "$apk" --target "$GITHUB_SHA" --prerelease --latest=false \
-            --title "GamePort alpha ${{ github.run_number }}" --notes-file "$RUNNER_TEMP/notes.md"
+            --title "$title" --notes-file "$RUNNER_TEMP/notes.md"
           echo "APK: https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/${apk}" | tee -a "$GITHUB_STEP_SUMMARY"
