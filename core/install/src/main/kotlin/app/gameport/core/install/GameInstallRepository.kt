@@ -970,6 +970,14 @@ class GameInstallRepository @Inject constructor(
         return !isPatchOutdated(appId)
     }
 
+    /** The patch number the installed game carries and whether it is the one this GamePort writes; null when the game is not installed, was never patched or had its patch taken off. */
+    fun patchStateOf(appId: Int): Pair<Int, Boolean>? {
+        val packageName = installed.all()[appId]?.takeIf(packages::isInstalled) ?: return null
+        val version = packages.metaDataInt(packageName, PatchVersionPatch.META_KEY) ?: return null
+        if (version <= 0 || version == PatchVersionPatch.REMOVED) return null
+        return version to !PatchVersioning.isOutdated(version, context)
+    }
+
     private fun isPatchOutdated(appId: Int): Boolean {
         val packageName = installed.all()[appId]?.takeIf(packages::isInstalled) ?: return false
         val version = packages.metaDataInt(packageName, PatchVersionPatch.META_KEY) ?: 0

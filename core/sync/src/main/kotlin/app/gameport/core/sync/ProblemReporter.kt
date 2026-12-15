@@ -261,13 +261,7 @@ class ProblemReporter @Inject constructor(
     }
 
     /** The version of the system as a player knows it; the build where the version cannot be told. */
-    private fun systemLabel(): String {
-        val platform = device.vrPlatform
-        val version = platform?.osVersionProperty?.let { property ->
-            runCatching { ProcessBuilder("getprop", property).redirectErrorStream(true).start().inputStream.bufferedReader().use { it.readText().trim() } }.getOrNull()
-        }
-        return platform?.osVersionName(version, Build.DISPLAY.orEmpty()) ?: Build.VERSION.INCREMENTAL.orEmpty()
-    }
+    private fun systemLabel(): String = systemLabelOf(device)
 
     /** What the last run measured, with the chip, the memory and the system build of the device and the size the player chose (0 for the default): sent with the steadiness, under the same agreement. */
     private fun runFiguresOf(appId: Int, packageName: String, runSeconds: Int): app.gameport.core.model.RunFigures? {

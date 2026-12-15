@@ -577,6 +577,7 @@
     <string name="game_run_seconds">%1$d s</string>
     <string name="game_run_image_plain">%1$d × %2$d</string>
     <string name="game_run_rate_value">%1$d / %2$d Hz</string>
+    <string name="game_run_space_warp">Space Warp, the game hands over half of the frames</string>
     <string name="game_run_end_crash">The game crashed</string>
     <string name="game_run_end_silent">The game stopped answering after %1$d s</string>
     <string name="issue_resolution_slow">The game could not keep up with an image of %1$d × %2$d for one eye, %3$d %% of the screen. A lower resolution often helps.</string>

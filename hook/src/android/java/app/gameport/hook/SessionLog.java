@@ -502,14 +502,15 @@ final class SessionLog {
         // the run had lasted when this was handed over (a game that stops answering leaves the last of these behind while the run goes on).
         int[] recommended = digest.recommendedImage();
         int[] image = digest.frameImage();
-        // Last, so the first thirteen keep their places (a run of an older hook hands over those only): the image the layer gave the game for the player's choice ({0, 0} when nothing was chosen).
+        // Last, so the first thirteen keep their places (a run of an older hook hands over those only): the image the layer gave the game for the player's choice ({0, 0} when nothing was chosen),
+        // then whether the game uses space warp (1 or 0).
         int[] given = digest.givenImage();
         extras.putIntArray("runStats", new int[] {
             recommended[0], recommended[1], image[0], image[1],
             digest.fpsMedian(), digest.fpsLowTenth(), digest.fpsSamples(), digest.stabilityTarget(), digest.longestSlowStretch(),
             digest.peakResidentMb(), digest.minAvailableMb(), digest.startupSeconds(),
             (int) ((System.currentTimeMillis() - processStartMs) / 1000),
-            given[0], given[1],
+            given[0], given[1], digest.spaceWarp() ? 1 : 0,
         });
         extras.putString("steamCalls", steamCalls);
         extras.putString("libraries", libraries);

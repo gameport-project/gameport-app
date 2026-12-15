@@ -576,6 +576,7 @@
     <string name="game_run_seconds">%1$d s</string>
     <string name="game_run_image_plain">%1$d × %2$d</string>
     <string name="game_run_rate_value">%1$d / %2$d Hz</string>
+    <string name="game_run_space_warp">Space Warp, le jeu fournit une image sur deux</string>
     <string name="game_run_end_crash">Le jeu a planté</string>
     <string name="game_run_end_silent">Le jeu a cessé de répondre après %1$d s</string>
     <string name="issue_resolution_slow">Le jeu n\'a pas pu suivre avec une image de %1$d × %2$d pour un œil, %3$d %% de l\'écran. Une résolution plus basse aide souvent.</string>

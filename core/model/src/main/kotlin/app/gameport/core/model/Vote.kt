@@ -38,6 +38,43 @@ object VoteDevice {
 /** The largest answer an earlier relay takes: what is optional is left out rather than losing the answer. */
 private const val SMALLEST_RELAY_BODY = 1024
 
+/**
+ * What the device and the game were like when the player answered, as the relay takes it (its `cleanContext`): the version of Android and of the system of the maker, the patch the game
+ * carried, the free space and the memory of the device (rounded), the settings the player changed for the game and how long the last run lasted. Only whole numbers and short plain names.
+ * Nothing that tells one device from another.
+ */
+data class VoteContext(
+    val android: String = "",
+    val sdk: Int = 0,
+    val systemBuild: String = "",
+    /** The patch number the game carries, 0 when it carries none. */
+    val patch: Int = 0,
+    val patchUpToDate: Boolean? = null,
+    val freeMb: Int = -1,
+    val ramMb: Int = 0,
+    /** The refresh rate, the CPU level and the GPU level the player chose for the game: 0, -1 and -1 for none. */
+    val refreshRate: Int = 0,
+    val cpuLevel: Int = -1,
+    val gpuLevel: Int = -1,
+    val runSeconds: Int = 0,
+) {
+    internal fun toJson() = buildJsonObject {
+        android.trim().takeIf { Regex("[0-9][0-9.]{0,11}").matches(it) }?.let { put("os", it) }
+        if (sdk > 0) put("sdk", sdk)
+        systemBuild.trim().takeIf { Regex("[0-9A-Za-z][0-9A-Za-z ._+\\-/()]{0,39}").matches(it) }?.let { put("osb", it) }
+        if (patch > 0) {
+            put("pat", patch)
+            patchUpToDate?.let { put("cur", it) }
+        }
+        if (freeMb >= 0) put("free", freeMb)
+        if (ramMb > 0) put("ram", ramMb)
+        if (refreshRate > 0) put("hz", refreshRate)
+        if (cpuLevel >= 0) put("cpu", cpuLevel)
+        if (gpuLevel >= 0) put("gpu", gpuLevel)
+        if (runSeconds > 0) put("run", runSeconds)
+    }
+}
+
 /** The message sent to the relay: only these fields, never a name, a path or a serial number. See the relay's README. */
 data class VoteMessage(
     val appId: Int,
@@ -72,13 +109,20 @@ data class VoteMessage(
     val framePlugin: Boolean? = null,
     /** The arguments the game was started with when the player answered. Null when they are not known (a run GamePort did not start): nothing is said. */
     val launch: LaunchChoice? = null,
+    /** What the device and the game were like at the answer (see [VoteContext]). Null says nothing. */
+    val context: VoteContext? = null,
 ) {
+    /** The answer with all it can say, then without the arguments, then without the context too: what is optional goes first, never the answer. */
     fun toJson(): String {
-        val said = launch?.takeIf { it.sendable } ?: return write(null)
-        return write(said).takeIf { it.toByteArray().size <= SMALLEST_RELAY_BODY } ?: write(null)
+        val said = launch?.takeIf { it.sendable }
+        val info = context?.takeIf { it.toJson().isNotEmpty() }
+        for ((arguments, details) in listOf(said to info, null to info)) {
+            write(arguments, details).takeIf { it.toByteArray().size <= SMALLEST_RELAY_BODY }?.let { return it }
+        }
+        return write(null, null)
     }
 
-    private fun write(said: LaunchChoice?): String = buildJsonObject {
+    private fun write(said: LaunchChoice?, details: VoteContext?): String = buildJsonObject {
         put("v", 1)
         put("appId", appId)
         put("verdict", verdict.wire)
@@ -97,6 +141,7 @@ data class VoteMessage(
         discord?.let { put("discord", DiscordName.clean(it)) }
         framePlugin?.let { put("framePlugin", it) }
         said?.let { put("launch", buildJsonObject { put("args", it.args); put("source", it.source.wire) }) }
+        details?.toJson()?.takeIf { it.isNotEmpty() }?.let { put("ctx", it) }
     }.toString()
 }
 
@@ -139,7 +184,7 @@ data class Answer(val appId: Int, val verdict: Verdict, val offline: Boolean, va
 
 /** The last sign of life of a game that is being played: when, and whether it was "the game left the screen". Kept on disk, so it outlives GamePort. */
 @Serializable
-data class OpenRun(val at: Long, val paused: Boolean = false)
+data class OpenRun(val at: Long, val paused: Boolean = false, val since: Long = at)
 
 /**
  * The answers a player gave, and the games that are waiting to be asked about, as plain data so the rules are tested without a device. A game is
@@ -157,12 +202,18 @@ data class VerdictBook(
      * day later), a run whose last sign is old enough is a run that ended, and its question is asked.
      */
     val openRuns: Map<Int, OpenRun> = emptyMap(),
+    /** How long the last run of each game lasted, in seconds, from its first sign of life to its last: what an answer says of the run it is about. */
+    val lastRunSeconds: Map<Int, Int> = emptyMap(),
 ) {
     /** The game gave a sign of life at [at] ([paused]: it said it left the screen). */
-    fun seen(appId: Int, at: Long, paused: Boolean = false): VerdictBook = copy(openRuns = openRuns + (appId to OpenRun(at, paused)))
+    fun seen(appId: Int, at: Long, paused: Boolean = false): VerdictBook = copy(openRuns = openRuns + (appId to OpenRun(at, paused, openRuns[appId]?.since ?: at)))
 
-    /** The run of the game is over, or is dealt with: it is no longer followed. */
-    fun runEnded(appId: Int): VerdictBook = if (appId in openRuns) copy(openRuns = openRuns - appId) else this
+    /** The run of the game is over, or is dealt with: it is no longer followed, and its length is kept for the answer. */
+    fun runEnded(appId: Int): VerdictBook {
+        val run = openRuns[appId] ?: return this
+        val seconds = ((run.at - run.since) / 1000).coerceIn(0, 86_400).toInt()
+        return copy(openRuns = openRuns - appId, lastRunSeconds = if (seconds > 0) lastRunSeconds + (appId to seconds) else lastRunSeconds - appId)
+    }
 
     /** The games whose last sign of life is old enough, at [now], for their run to be over. */
     fun staleRuns(now: Long): List<Int> =
@@ -331,6 +382,7 @@ internal fun RunFigures.toJson() = buildJsonObject {
     put("sizeMode", sizeMode)
     if (sharpening.isNotEmpty()) put("sharpening", sharpening)
     number("sharpenArea", sharpenArea)
+    if (spaceWarp) put("spaceWarp", 1)
     number("ramMb", ramMb); number("sizePercent", sizePercent)
     number("drawnW", drawnWidth); number("drawnH", drawnHeight)
     number("givenW", givenWidth); number("givenH", givenHeight)

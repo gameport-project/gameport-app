@@ -63,6 +63,8 @@ data class RunFigures(
     val sharpening: String = "",
     /** The part of the view GamePort's own sharpening covered, as a percentage; 0 where it did not sharpen. */
     val sharpenArea: Int = 0,
+    /** Whether the game uses space warp: it hands over half of the frames the screen shows, so its frame rate is read against half of the rate asked for. */
+    val spaceWarp: Boolean = false,
 ) {
     companion object {
         /** The figures of a run, with what the device and the player's choice add to it. [chosenPercent] is 0 for the default. [optimized]: a tool of the device forced the image, so the choice did not apply. */
@@ -74,7 +76,7 @@ data class RunFigures(
             recommendedWidth = stats.recommendedWidth, recommendedHeight = stats.recommendedHeight,
             fpsMedian = stats.fpsMedian, fpsLow = stats.fpsLowTenth, fpsTarget = stats.fpsTarget, fpsSamples = stats.fpsSamples,
             slowestStretch = stats.slowestStretch, peakMb = stats.peakMemoryMb, minFreeMb = stats.minFreeMb,
-            startupSeconds = stats.startupSeconds, runSeconds = runSeconds, sharpening = sharpening, sharpenArea = sharpenArea,
+            startupSeconds = stats.startupSeconds, runSeconds = runSeconds, sharpening = sharpening, sharpenArea = sharpenArea, spaceWarp = stats.usesSpaceWarp,
         )
     }
 }

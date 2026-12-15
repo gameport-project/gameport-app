@@ -80,6 +80,8 @@ final class StreamDigest {
     private int imageHeight;
     private int givenWidth;
     private int givenHeight;
+    /** Whether the layer said the game uses space warp (the frames it hands over are then half of the rate shown). */
+    private boolean spaceWarp;
     private long firstFrameMillis = -1;
     private long peakResidentKb;
     private long minAvailableKb = -1;
@@ -145,12 +147,14 @@ final class StreamDigest {
         fpsHistogram[fps]++;
         fpsSamples++;
         fpsTarget = Integer.parseInt(m.group(2));
-        if (fpsTarget > 0 && fps * SLOW_DENOMINATOR < fpsTarget * SLOW_NUMERATOR) {
+        // A game with space warp hands over half of the frames the screen shows: its seconds are read at twice the rate handed over (the histogram keeps what was handed over).
+        int shown = spaceWarp ? fps * 2 : fps;
+        if (fpsTarget > 0 && shown * SLOW_DENOMINATOR < fpsTarget * SLOW_NUMERATOR) {
             if (++slowRun > longestSlowRun) longestSlowRun = slowRun;
         } else {
             slowRun = 0;
         }
-        countStability(fps, line);
+        countStability(shown, line);
     }
 
     /**
@@ -217,6 +221,11 @@ final class StreamDigest {
         return new int[] {givenWidth, givenHeight};
     }
 
+    /** Whether the layer said the game uses space warp: it hands over half of the frames the screen shows. */
+    synchronized boolean spaceWarp() {
+        return spaceWarp;
+    }
+
     /** Seconds from the first line of the log to the first frame handed to the runtime, -1 when none was. */
     synchronized int startupSeconds() {
         return firstFrameMillis < 0 || firstMillis < 0 ? -1 : (int) ((firstFrameMillis - firstMillis) / 1000);
@@ -262,6 +271,8 @@ final class StreamDigest {
                     recommendedWidth = Integer.parseInt(size.group(1));
                     recommendedHeight = Integer.parseInt(size.group(2));
                 }
+            } else if (line.contains("the game uses space warp")) {
+                spaceWarp = true;
             } else if (givenWidth == 0 && line.contains("the size given to the game is")) {
                 Matcher size = GIVEN.matcher(line);
                 if (size.find()) {

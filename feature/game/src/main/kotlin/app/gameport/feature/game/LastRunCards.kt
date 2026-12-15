@@ -115,10 +115,10 @@ private val RunGreen = Color(0xFF66BB6A)
 private val RunOrange = Color(0xFFFFB74D)
 private val RunRed = Color(0xFFE57373)
 
-/** Green when the frames asked for were nearly all handed over, orange from half, red under. */
+/** Green when the frames asked for were nearly all handed over (nothing to notice), orange from four fifths, red under (it judders). The console colours the frame rate the same way. */
 private fun rateColor(share: Float) = when {
-    share >= 0.9f -> RunGreen
-    share >= 0.5f -> RunOrange
+    share >= 0.95f -> RunGreen
+    share >= 0.8f -> RunOrange
     else -> RunRed
 }
 
@@ -185,8 +185,11 @@ private fun PerformanceLines(run: LastRun, line: @Composable (@Composable (Modif
         }
     }
     if (stats.hasFrameRate) {
-        val share = stats.fpsMedian.toFloat() / stats.fpsTarget
-        line { m -> RunLine(Icons.Filled.Speed, stringResource(R.string.game_run_tip_rate), stringResource(R.string.game_run_rate_value, stats.fpsMedian, stats.fpsTarget), rateColor(share), share, modifier = m) }
+        // A game with space warp hands over half of the frames the screen shows: what the player sees is the rate shown, which is what is read here.
+        val shown = stats.shownMedian.coerceAtMost(stats.fpsTarget)
+        val share = shown.toFloat() / stats.fpsTarget
+        val spaceWarp = if (stats.usesSpaceWarp) stringResource(R.string.game_run_space_warp) else null
+        line { m -> RunLine(Icons.Filled.Speed, stringResource(R.string.game_run_tip_rate), stringResource(R.string.game_run_rate_value, shown, stats.fpsTarget), rateColor(share), share, detail = spaceWarp, modifier = m) }
     }
     if (stats.peakMemoryMb > 0) {
         // What the game held at most, then what the device still had free at the lowest. The bar is the game's share of the two together: the fuller, the nearer to being killed.

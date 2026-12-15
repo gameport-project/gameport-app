@@ -5,6 +5,7 @@ import android.content.pm.ApplicationInfo
 import app.gameport.core.device.DeviceProfile
 import app.gameport.core.install.GameInstallRepository
 import app.gameport.core.model.Answer
+import app.gameport.core.model.VoteContext
 import app.gameport.core.model.VoteMessage
 import app.gameport.core.settings.GameVerdicts
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -101,6 +102,23 @@ class VerdictSender @Inject constructor(
     /** The version name of the game as installed, when it is (the real version of the game, not a number of GamePort's): it tells the project whether a game changed between two answers. */
     private fun gameBuildOf(appId: Int): String? = installer.installedPackage(appId)?.let { name -> runCatching { context.packageManager.getPackageInfo(name, 0).versionName }.getOrNull() }
 
+    /** What the device and the game are like now, for the answer about [appId]: the system, the patch the game carries, the space and the memory, the settings changed for it and the length of its last run. */
+    private fun contextOf(appId: Int): VoteContext = runCatching {
+        val memory = android.app.ActivityManager.MemoryInfo()
+        (context.getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager)?.getMemoryInfo(memory)
+        val free = android.os.StatFs(android.os.Environment.getDataDirectory().path).availableBytes / MIB
+        val settings = gameSettings.get(appId)
+        val patch = installer.patchStateOf(appId)
+        VoteContext(
+            android = android.os.Build.VERSION.RELEASE.orEmpty(), sdk = android.os.Build.VERSION.SDK_INT, systemBuild = systemLabelOf(device),
+            patch = patch?.first ?: 0, patchUpToDate = patch?.second,
+            // Rounded, so the figure says what kind of room the device has and not more.
+            freeMb = (free / SPACE_STEP_MB * SPACE_STEP_MB).toInt(), ramMb = (memory.totalMem / MIB / SPACE_STEP_MB * SPACE_STEP_MB).toInt(),
+            refreshRate = settings.refreshRate, cpuLevel = settings.cpuLevel, gpuLevel = settings.gpuLevel,
+            runSeconds = verdicts.book.value.lastRunSeconds[appId] ?: 0,
+        )
+    }.getOrDefault(VoteContext())
+
     /** Sends what is waiting. Safe to call at any time: one run at a time, and what fails stays for the next run. */
     suspend fun flush() {
         lock.withLock {
@@ -110,7 +128,7 @@ class VerdictSender @Inject constructor(
             val codename = device.codename
             sendAnswers(
                 verdicts.book.value.unsent(),
-                { answer -> VoteMessage(answer.appId, answer.verdict, appVersion, kind, verdicts.voterId, offline = answer.offline, issues = answer.issues, model = model, codename = codename, report = answer.report, discord = verdicts.discordName.value, gameBuild = gameBuildOf(answer.appId), steadiness = answer.steadiness, framePlugin = installer.steamFramePluginOf(answer.appId).vote?.let { it && gameSettings.get(answer.appId).steamFramePlugin }, launch = answer.launch) },
+                { answer -> VoteMessage(answer.appId, answer.verdict, appVersion, kind, verdicts.voterId, offline = answer.offline, issues = answer.issues, model = model, codename = codename, report = answer.report, discord = verdicts.discordName.value, gameBuild = gameBuildOf(answer.appId), steadiness = answer.steadiness, framePlugin = installer.steamFramePluginOf(answer.appId).vote?.let { it && gameSettings.get(answer.appId).steamFramePlugin }, launch = answer.launch, context = contextOf(answer.appId)) },
                 transport,
             ) { answer -> verdicts.update { it.sent(answer.appId, answer.verdict) } }
         }
@@ -135,3 +153,8 @@ internal suspend fun sendAnswers(
         }
     }
 }
+
+private const val MIB = 1024L * 1024L
+
+/** The free space and the memory are told in steps of this many megabytes. */
+private const val SPACE_STEP_MB = 256L

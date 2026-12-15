@@ -92,6 +92,19 @@ public class StreamDigestTest {
     }
 
     @Test
+    public void a_game_with_space_warp_that_hands_over_half_the_rate_holds_it() {
+        StreamDigest digest = new StreamDigest();
+        focus(digest);
+        digest.scan(line("13:41:30.100", "I", "GPXR", "the game uses space warp (a projection view carries its motion and depth)"));
+        seconds(digest, StreamDigest.STABILITY_WARMUP_SECONDS, 36, 0);
+        seconds(digest, 100, 36, 0);
+        // 36 frames handed over of the 72 asked for is the whole rate once the system fills in the others; the median keeps what was handed over.
+        assertEquals(100, digest.stabilityHeldSeconds());
+        assertEquals(0, digest.longestSlowStretch());
+        assertEquals(36, digest.fpsMedian());
+    }
+
+    @Test
     public void the_stability_counts_only_seconds_in_focus_and_after_the_first_minute() {
         StreamDigest digest = new StreamDigest();
         seconds(digest, 40, 1, 0);
@@ -181,6 +194,20 @@ public class StreamDigestTest {
         assertEquals(2160, digest.givenImage()[1]);
         assertEquals(1920, digest.recommendedImage()[0]);
         assertEquals(2700, digest.frameImage()[0]);
+    }
+
+    @Test
+    public void aGameThatUsesSpaceWarpIsKnownOnlyWhenItSendsItsMotion() {
+        StreamDigest used = new StreamDigest();
+        used.scan(line("16:57:20.000", "I", "GPHook", "first"));
+        assertEquals(false, used.spaceWarp());
+        used.scan(line("16:57:24.200", "I", "GPXR", "the game uses space warp (a projection view carries its motion and depth)"));
+        assertEquals(true, used.spaceWarp());
+        StreamDigest enabled = new StreamDigest();
+        enabled.scan(line("16:57:20.000", "I", "GPHook", "first"));
+        enabled.scan(line("16:57:21.100", "I", "GPXR", "the game enables space warp (extension XR_FB_space_warp)"));
+        // Enabling the extension is not using it: the rate is doubled only for a game that sends its motion.
+        assertEquals(false, enabled.spaceWarp());
     }
 
     @Test
