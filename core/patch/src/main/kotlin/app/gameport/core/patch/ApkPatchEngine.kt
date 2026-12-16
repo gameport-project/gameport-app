@@ -88,20 +88,16 @@ class ApkPatchEngine internal constructor(
      * replaces it instead of adding a second copy of the same classes.
      */
     private fun findHookDex(input: File): String? =
-        org.apache.commons.compress.archivers.zip.ZipFile.builder().setFile(input).get().use { zip ->
+        // Only the few dex files are read: the local headers of the thousands of other entries are not.
+        org.apache.commons.compress.archivers.zip.ZipFile.builder().setFile(input).setIgnoreLocalFileHeader(true).get().use { zip ->
             zip.entries.toList()
                 .filter { DEX_ENTRY.matches(it.name) && it.size in 1..MAX_HOOK_DEX_BYTES }
                 .firstOrNull { entry -> zip.getInputStream(entry).use { it.readBytes() }.contains(HOOK_MARKER) }
                 ?.name
         }
 
-    private fun ByteArray.contains(needle: ByteArray): Boolean {
-        outer@ for (start in 0..size - needle.size) {
-            for (i in needle.indices) if (this[start + i] != needle[i]) continue@outer
-            return true
-        }
-        return false
-    }
+    /** Searched as text of one character per byte: the string search is compiled to vector code, a loop over the bytes of every dex is not. */
+    private fun ByteArray.contains(needle: ByteArray): Boolean = String(this, Charsets.ISO_8859_1).contains(String(needle, Charsets.ISO_8859_1))
 
     private companion object {
         val DEX_ENTRY = Regex("classes\\d*\\.dex")
