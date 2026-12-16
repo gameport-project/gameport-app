@@ -4,6 +4,8 @@
     scripts/discord_announce.py 0.8.0        shows what would be posted (nothing is sent)
     DISCORD_WEBHOOK_URL=... scripts/discord_announce.py 0.8.0     posts it
 
+With DISCORD_ROLE_ID set to the id of a role of the server, the announcement pings that role and nobody else.
+
 The text comes from the news of the version (app/src/main/assets/releases/<version>.json). The pictures are chosen by hand, in docs/releases/discord.json:
 
     {"0.8.0": {"images": ["docs/screenshots/store.png", "docs/screenshots/store-game.png"], "intro": "An optional sentence to open with."}}
@@ -73,6 +75,16 @@ def payload(version, lang="en", chosen=None, release=None, exists=lambda path: (
     return {"username": "GamePort", "embeds": embeds}
 
 
+def mentioning(body, role):
+    """[body] pinging the role whose id is [role], and nobody else. A mention only rings from the message itself, not from an embed. Without a role id, nothing is pinged."""
+    role = (role or "").strip()
+    if not role:
+        return {**body, "allowed_mentions": {"parse": []}}
+    if not role.isdigit():
+        raise ValueError("DISCORD_ROLE_ID is the id of the role, digits only")
+    return {**body, "content": f"<@&{role}>", "allowed_mentions": {"parse": [], "roles": [role]}}
+
+
 def send(url, body):
     request = urllib.request.Request(url, data=json.dumps(body).encode(), headers={"Content-Type": "application/json", "User-Agent": "gameport-release"})
     with urllib.request.urlopen(request, timeout=30) as answer:
@@ -85,7 +97,7 @@ def main():
         sys.exit(__doc__)
     version = args[0].lstrip("v")
     lang = "fr" if "--fr" in sys.argv else "en"
-    body = payload(version, lang)
+    body = mentioning(payload(version, lang), os.environ.get("DISCORD_ROLE_ID"))
     print(f"{body['embeds'][0]['title']}\n")
     print(body["embeds"][0]["description"])
     print(f"\npictures: {[e['image']['url'].split('/', 6)[-1] for e in body['embeds'] if 'image' in e] or 'none chosen (docs/releases/discord.json)'}")
