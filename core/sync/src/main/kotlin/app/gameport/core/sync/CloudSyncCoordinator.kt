@@ -149,8 +149,14 @@ class CloudSyncCoordinator @Inject constructor(
         val appId = installed.all().entries.firstOrNull { it.value == packageName }?.key ?: return TicketOutcome.None
         // Taking the playing session is the player's wish: the connection is opened even when the account was just taken by another device.
         runCatching { if (takeOver) auth.resume() else auth.restoreSession() }
-        if (auth.offline.value) return TicketOutcome.None
-        val session = withTimeoutOrNull(SESSION_WAIT_MS) { sessions.current.filterNotNull().first() } ?: return TicketOutcome.None
+        if (auth.offline.value) {
+            events.note(appId, "no Steam ticket: GamePort is offline or signed out")
+            return TicketOutcome.None
+        }
+        val session = withTimeoutOrNull(SESSION_WAIT_MS) { sessions.current.filterNotNull().first() } ?: run {
+            events.note(appId, "no Steam ticket: GamePort has no connection to Steam after ${SESSION_WAIT_MS / 1000} s")
+            return TicketOutcome.None
+        }
         if (takeOver) {
             val taken = runCatching { session.takePlaying(appId) }.getOrDefault(false)
             events.note(appId, "the playing session was taken from the other device: ${if (taken) "done" else "Steam still says another one plays"}")
