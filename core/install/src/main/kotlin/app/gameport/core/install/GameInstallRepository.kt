@@ -516,6 +516,8 @@ class GameInstallRepository @Inject constructor(
                     }
                     val account = (auth.authState.value as? AuthState.SignedIn)?.account
                         ?: return@launch fail(game.appId, InstallError.NotSignedIn)
+                    // What an earlier try left goes before the room is measured, or it would be counted against this one.
+                    patchedDirectory(directory).deleteRecursively()
                     notEnoughSpaceToPatch(directory, downloaded)?.let { return@launch fail(game.appId, it) }
                     setState(game.appId, InstallState.Patching)
                     events.note(game.appId, "patching ${downloaded.size} file(s)")
@@ -526,7 +528,6 @@ class GameInstallRepository @Inject constructor(
                     // A version that holds no VR code is a flat game whatever Steam lists it as: none of the VR patches apply, and it starts in a normal window.
                     val flatByFiles = detectFlat(game.appId, downloaded)
                     // Patching rewrites multi-gigabyte files, so one game at a time.
-                    patchedDirectory(directory).deleteRecursively()
                     apks = patchLock.withLock { downloaded.map { original ->
                         val patched = File(patchedDirectory(directory), original.name)
                         patched.parentFile?.mkdirs()

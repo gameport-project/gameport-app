@@ -10,5 +10,5 @@ while IFS= read -r file; do
     echo "$hits" >&2
     found=1
   fi
-done < <(find "$root/core/patch/src/main/assets" -type f \( -name '*.so' -o -name '*.dex' \))
+done < <(find "$root/core/patch/src/main/assets" "$root/core/patch/src/main/jniLibs" -type f \( -name '*.so' -o -name '*.dex' \))
 exit $found

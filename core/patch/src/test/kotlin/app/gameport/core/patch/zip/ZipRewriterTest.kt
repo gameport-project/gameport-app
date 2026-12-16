@@ -1,4 +1,4 @@
-package app.gameport.core.patch
+package app.gameport.core.patch.zip
 
 import java.io.File
 import java.io.RandomAccessFile

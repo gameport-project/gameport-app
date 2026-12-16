@@ -1,6 +1,9 @@
 package app.gameport.core.patch
 
-import com.android.apksig.ApkSigner
+import app.gameport.core.patch.signing.ApkSigning
+import app.gameport.core.patch.signing.ContentDigester
+import app.gameport.core.patch.signing.NativeContentDigest
+import app.gameport.core.patch.zip.ApkRewriter
 import com.reandroid.apk.ApkModule
 import com.reandroid.archive.ArchiveFile
 import com.reandroid.archive.io.ZipFileInput
@@ -11,7 +14,13 @@ import java.io.File
  * entry (game data, dex, native libraries) is copied through untouched, which keeps multi-gigabyte
  * games manageable.
  */
-class ApkPatchEngine(private val signingKeys: SigningKeyStore) {
+class ApkPatchEngine internal constructor(
+    private val signingKeys: SigningKeyStore,
+    /** The native digest where it can be used, asked for with a directory it may write its check in. */
+    private val nativeDigester: (File) -> ContentDigester?,
+) {
+    constructor(signingKeys: SigningKeyStore) : this(signingKeys, NativeContentDigest::orNull)
+
     fun patch(
         input: File,
         output: File,
@@ -20,48 +29,54 @@ class ApkPatchEngine(private val signingKeys: SigningKeyStore) {
         assets: PatchAssets,
         onStep: (String) -> Unit = {},
     ) {
+        // How long each phase takes, written once the patch is done (tag GPPatchTime): what the time of a patch goes to.
+        val clock = System.nanoTime()
+        var phaseStart = clock
+        val phases = mutableListOf<Pair<String, Long>>()
+        fun phase(name: String) { val now = System.nanoTime(); phases += name to (now - phaseStart) / 1_000_000; phaseStart = now }
         val unsigned = File(output.parentFile, output.name + ".unsigned")
         // Where a patch keeps the temporary file of a game's data too large to hold in memory; emptied below, whatever happens.
         val work = File(output.parentFile, output.name + ".work")
         try {
             val archive = ArchiveFile(ZipFileInput(input))
             val apk = ApkModule("base", archive.createZipEntryMap()).apply { setCloseable(archive) }
+            phase("open")
             val session = PatchSession(apk, findHookDex(input), work)
+            phase("find-hook-dex")
             val manifest: ByteArray?
             try {
                 patches.forEach { patch ->
                     onStep(patch.id)
                     patch.apply(session, context, assets)
+                    phase("patch:" + patch.id)
                 }
                 manifest = session.manifestBytes()
+                phase("manifest")
             } finally {
                 apk.close()
             }
 
+            val replaced = manifest?.let { mapOf(MANIFEST to it) }.orEmpty()
+            // The old signature is void once anything changed; the new one replaces it.
+            val dropIf = { name: String -> (name.startsWith("META-INF/") && SIGNATURE_FILE.matches(name)) || name in session.removals }
+            val signing = ApkSigning.create(signingKeys, nativeDigester(output.absoluteFile.parentFile!!))
             onStep("write")
-            ZipRewriter.rewrite(
-                input = input,
-                output = unsigned,
-                replaced = manifest?.let { mapOf(MANIFEST to it) }.orEmpty(),
-                stored = session.additions,
-                // The old signature is void once anything changed; the new one replaces it.
-                dropIf = { (it.startsWith("META-INF/") && SIGNATURE_FILE.matches(it)) || it in session.removals },
-                streamed = session.streamed,
+            signing.writeSigned(
+                output = output,
+                unsigned = unsigned,
+                write = { target -> ApkRewriter.rewrite(input, target, replaced, session.additions, dropIf, session.streamed) },
+                onWritten = {
+                    phase("write")
+                    onStep("sign")
+                },
             )
             session.cleanUp()
-
-            onStep("sign")
-            ApkSigner.Builder(listOf(signingKeys.signerConfig()))
-                .setInputApk(unsigned)
-                .setOutputApk(output)
-                .setMinSdkVersion(MIN_SDK)
-                // v2/v3 are enough from Android 7; the entries were aligned by ZipRewriter and
-                // must stay where they are, or native libraries stop being mappable.
-                .setV1SigningEnabled(false)
-                .setAlignmentPreserved(true)
-                .setLibraryPageAlignmentBytes(LIBRARY_PAGE_ALIGNMENT)
-                .build()
-                .sign()
+            phase("sign")
+            patchLog(android.util.Log.INFO, "${input.name} ${input.length() / (1024 * 1024)} MB -> total ${(System.nanoTime() - clock) / 1_000_000} ms: " + phases.filter { it.second >= 20 }.joinToString(", ") { "${it.first} ${it.second}" })
+        } catch (failure: Throwable) {
+            // The game is written straight into the output: what a patch that failed left there is gigabytes of nothing, and would count against the space of the next try.
+            output.delete()
+            throw failure
         } finally {
             unsigned.delete()
             work.deleteRecursively()
@@ -92,8 +107,6 @@ class ApkPatchEngine(private val signingKeys: SigningKeyStore) {
         val DEX_ENTRY = Regex("classes\\d*\\.dex")
         const val MAX_HOOK_DEX_BYTES = 2L * 1024 * 1024
         val HOOK_MARKER = "Lapp/gameport/hook/GamePortHookProvider;".toByteArray()
-        const val MIN_SDK = 29
-        const val LIBRARY_PAGE_ALIGNMENT = 16 * 1024
         const val MANIFEST = "AndroidManifest.xml"
         val SIGNATURE_FILE = Regex("META-INF/[^/]+\\.(SF|RSA|DSA|EC|MF)")
     }
