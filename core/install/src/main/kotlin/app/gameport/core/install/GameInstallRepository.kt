@@ -363,6 +363,37 @@ class GameInstallRepository @Inject constructor(
         synchronized(jobs) { installUnlocked(game, builds.get(game.appId)?.dlc.orEmpty(), realign) }
     }
 
+    /** What a patch of [game], downloaded in [directory], is told. */
+    private fun patchContext(game: Game, account: app.gameport.core.model.SteamAccount, directory: File, realign: ApkRealign?, shimFiles: Pair<String?, String?>, ownedDlc: List<Int>?, flat: Boolean): PatchContext =
+        PatchContext(game.appId, account.steamId, account.displayName, if (flat) false else game.androidBuild?.isVr?.let { it && packages.isHeadset }, gameName = game.name, installedVersionCode = installed.all()[game.appId]?.let(packages::versionCodeOf), keepVersionCode = downloadHasExpansion(directory) || installed.all()[game.appId]?.let { planHasExpansion(game.appId, it) } == true, vrGameActivity = gameSettings.get(game.appId).openInVr, ovrPluginStandIn = gameSettings.get(game.appId).ovrPluginStandIn, allowPassthrough = app.gameport.core.model.PassthroughGames.declared(gameSettings.get(game.appId).passthrough, game.appId, packages.vrFamily, gameDefaults.list.passthrough), achievementDefinitions = shimFiles.first, achievementsEarned = shimFiles.second, ownedDlc = ownedDlc, missingDlc = missingDlcOf(game), familyShared = familySharedOf(game), hasExpansionFiles = downloadHasExpansion(directory) || realign != null, deviceFamily = packages.vrFamily, deviceSdk = packages.deviceSdk, metaHighRefresh = gameSettings.get(game.appId).refreshRate != 0, renamedPackage = renamedPackageFor(game.appId), restorePackageName = restorePackageNameFor(game.appId), owner = context.packageName, storeDisguise = packages.storeDisguise && gameSettings.get(game.appId).picoDisguise, allFilesAccess = gameSettings.get(game.appId).allFilesAccess)
+
+    /** The head start of [game]'s patch: its APK, patched while the files beside it are still downloading (see [EarlyPatch]). Ends with [job]. */
+    private fun earlyPatchFor(game: Game, directory: File, realign: ApkRealign?, installBytes: Long, job: kotlinx.coroutines.Job): EarlyPatch<PatchContext> {
+        val prefix = "$EARLY_PREFIX${game.appId}-"
+        // What a run that was killed left behind.
+        downloadsRoot().listFiles { file -> file.isDirectory && file.name.startsWith(prefix) }?.forEach { it.deleteRecursively() }
+        val early = EarlyPatch(
+            scope,
+            File(downloadsRoot(), prefix + System.nanoTime()),
+            keyFor = key@{ apk ->
+                if (realign != null || installBytes - apk.length() < MIN_BYTES_BESIDE_FOR_AN_EARLY_PATCH) return@key null
+                if (findApks(directory).singleOrNull()?.canonicalFile != apk.canonicalFile) return@key null
+                val account = (auth.authState.value as? AuthState.SignedIn)?.account ?: return@key null
+                runCatching { gameDefaults.refreshIfStale(GameDefaults.FOR_A_PATCH_MS) }
+                patchContext(game, account, directory, realign, shimAchievements(game.appId), ownedDlcOf(game), detectFlat(game.appId, listOf(apk)))
+            },
+            patch = { input, output, told ->
+                // The files still coming down have their size but not their room yet: what they will take is not to be spent on the patch.
+                val stillToCome = (installBytes - DownloadFigure.allocatedBytes(directory, setOf(PATCHED_DIR, ".DepotDownloader"))).coerceAtLeast(0)
+                check(stillToCome + SpaceNeeds.toPatch(input.length()) <= directory.usableSpace) { "no room to patch early" }
+                events.note(game.appId, "patching ${input.name} while the rest of the game downloads")
+                patchLock.withLock { patcher.patch(input, output, told) }
+            },
+        )
+        job.invokeOnCompletion { scope.launch { early.close() } }
+        return early
+    }
+
     // Looking whether a job runs and registering the new one must not be separated: two callers at once (the resume at start and the one when a
     // window is shown again) would both find none and download the same game twice into the same folder.
     private fun installUnlocked(game: Game, dlc: Set<Int>?, realign: ApkRealign?) {
@@ -397,6 +428,7 @@ class GameInstallRepository @Inject constructor(
                 // A previous run may have got as far as the patched APK; then nothing is left to fetch.
                 var apks = patchedApks(directory).let { patched -> if (patched.isEmpty()) patched else chooseBuild(game.appId, patched) ?: return@launch clearState(game.appId) }
                 if (apks.isEmpty()) {
+                    val early = earlyPatchFor(game, directory, realign, depots.sumOf { it.installBytes }, coroutineContext[kotlinx.coroutines.Job]!!)
                     // Only a couple of games download at once, the rest wait their turn: several
                     // at a time would each keep buffers in memory and starve the app.
                     setState(game.appId, InstallState.Queued)
@@ -435,7 +467,7 @@ class GameInstallRepository @Inject constructor(
                         // The channel the player picked for this game (the normal one unless said otherwise): its Android build is the one fetched.
                         val channel = gameSettings.get(game.appId).channelName
                         if (channel != UpdateChannels.NORMAL) events.note(game.appId, "downloading from the channel $channel")
-                        downloader.download(game.appId, depots.map { it.id }, directory, depots.associate { it.id to it.downloadBytes }, branch = channel) { progress, received ->
+                        downloader.download(game.appId, depots.map { it.id }, directory, depots.associate { it.id to it.downloadBytes }, branch = channel, onFileReady = early::offer) { progress, received ->
                             val verifying = check.update(received)
                             if (verifying) {
                                 // Checking what is on the device: the figure is how far the check has read, not the download.
@@ -518,8 +550,10 @@ class GameInstallRepository @Inject constructor(
                         ?: return@launch fail(game.appId, InstallError.NotSignedIn)
                     // What an earlier try left goes before the room is measured, or it would be counted against this one.
                     patchedDirectory(directory).deleteRecursively()
-                    notEnoughSpaceToPatch(directory, downloaded)?.let { return@launch fail(game.appId, it) }
                     setState(game.appId, InstallState.Patching)
+                    // Asked before the room is measured and before the patch lock is taken: a patch made during the download needs neither.
+                    val patchedEarly = early.settle(downloaded.singleOrNull())
+                    if (!patchedEarly) notEnoughSpaceToPatch(directory, downloaded)?.let { return@launch fail(game.appId, it) }
                     events.note(game.appId, "patching ${downloaded.size} file(s)")
                     // Read before waiting for the lock, so the network is never asked while another game is being patched.
                     val shimFiles = shimAchievements(game.appId)
@@ -534,7 +568,8 @@ class GameInstallRepository @Inject constructor(
                         // Written under another name and renamed when complete, so an interrupted
                         // patch is never mistaken for a finished one.
                         val partial = File(patched.parentFile, original.name + ".part")
-                        patcher.patch(original, partial, PatchContext(game.appId, account.steamId, account.displayName, if (flatByFiles) false else game.androidBuild?.isVr?.let { it && packages.isHeadset }, gameName = game.name, installedVersionCode = installed.all()[game.appId]?.let(packages::versionCodeOf), keepVersionCode = downloadHasExpansion(directory) || installed.all()[game.appId]?.let { planHasExpansion(game.appId, it) } == true, vrGameActivity = gameSettings.get(game.appId).openInVr, ovrPluginStandIn = gameSettings.get(game.appId).ovrPluginStandIn, allowPassthrough = app.gameport.core.model.PassthroughGames.declared(gameSettings.get(game.appId).passthrough, game.appId, packages.vrFamily, gameDefaults.list.passthrough), achievementDefinitions = shimFiles.first, achievementsEarned = shimFiles.second, ownedDlc = ownedDlc, missingDlc = missingDlcOf(game), familyShared = familySharedOf(game), hasExpansionFiles = downloadHasExpansion(directory) || realign != null, deviceFamily = packages.vrFamily, deviceSdk = packages.deviceSdk, metaHighRefresh = gameSettings.get(game.appId).refreshRate != 0, renamedPackage = renamedPackageFor(game.appId), restorePackageName = restorePackageNameFor(game.appId), owner = context.packageName, storeDisguise = packages.storeDisguise && gameSettings.get(game.appId).picoDisguise, allFilesAccess = gameSettings.get(game.appId).allFilesAccess))
+                        if (patchedEarly && early.moveTo(original, partial)) events.note(game.appId, "${original.name} was patched while the game was downloading")
+                        else patcher.patch(original, partial, patchContext(game, account, directory, realign, shimFiles, ownedDlc, flatByFiles))
                         check(partial.renameTo(patched)) { "Could not finish the patched APK." }
                         // Keep only one copy of a multi-gigabyte game on disk.
                         original.delete()
@@ -1698,6 +1733,11 @@ class GameInstallRepository @Inject constructor(
      * download would otherwise be tried again at every start), and not a game that is installed (what is left there is something else).
      */
     private suspend fun resumeInterrupted() {
+        // A patch started during a download that a kill of the app cut short.
+        downloadsRoot().listFiles { file -> file.isDirectory && file.name.startsWith(EARLY_PREFIX) }?.forEach { left ->
+            val appId = left.name.removePrefix(EARLY_PREFIX).substringBefore('-').toIntOrNull()
+            if (appId == null || jobs[appId]?.isActive != true) left.deleteRecursively()
+        }
         if (auth.offline.value || gate.updating.value) return
         for (appId in leftoverIds()) {
             val directory = downloadDirectory(appId)
@@ -2160,6 +2200,12 @@ private const val CHOICE_FILE = ".gameport-dlc"
 private const val BACKWARDS_TOLERANCE = 0.002f
 
 /** The figure shown while a game downloads never reaches 100 %: that is for when it is done. */
+/** How the folder of a patch made during a download is named, beside the downloads and never inside one. */
+private const val EARLY_PREFIX = "early-"
+
+/** Below this much to download beside the APK, the download ends before a patch would: there is nothing to gain by starting early. */
+private const val MIN_BYTES_BESIDE_FOR_AN_EARLY_PATCH = 200L * 1024 * 1024
+
 private const val MAX_WHILE_DOWNLOADING = 0.99f
 
 /** How often the space the files take on the device is looked at to hold the downloader's figure against it. */
