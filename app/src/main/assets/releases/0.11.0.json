@@ -1,0 +1,125 @@
+{
+  "version": "0.11.0",
+  "previous": "0.10.0",
+  "code": 1100,
+  "patchNeeded": true,
+  "window": {
+    "items": [
+      {
+        "id": "faster-download",
+        "icon": "download",
+        "text": {
+          "en": "Downloads up to 3 times faster. Tested on a Quest with RUMBLE and V-Racer Hoverbike.",
+          "fr": "Téléchargements jusqu'à 3 fois plus rapides. Testé sur Quest avec RUMBLE et V-Racer Hoverbike."
+        }
+      },
+      {
+        "id": "faster-install",
+        "icon": "speed",
+        "text": {
+          "en": "Installs 2 to 3 times faster. RUMBLE goes from 1 min 15 to 35 s, V-Racer Hoverbike from 4 min 45 to 1 min 20.",
+          "fr": "Installations 2 à 3 fois plus rapides. RUMBLE passe de 1 min 15 à 35 s, V-Racer Hoverbike de 4 min 45 à 1 min 20."
+        }
+      },
+      {
+        "id": "no-vr-window",
+        "icon": "play",
+        "text": {
+          "en": "A game whose Android version has no VR opens in a window, instead of staying stuck at launch. Tested with NEAR DEADline.",
+          "fr": "Un jeu dont la version Android n'a pas de VR s'ouvre dans une fenêtre, au lieu de rester bloqué au lancement. Testé avec NEAR DEADline."
+        }
+      },
+      {
+        "id": "controllers",
+        "icon": "tune",
+        "text": {
+          "en": "Buttons and d-pad that were missing in some games: the fix now also applies beyond Pico devices.",
+          "fr": "Boutons et croix directionnelle qui manquaient dans certains jeux : la correction s'applique maintenant aussi en dehors des Pico."
+        }
+      }
+    ]
+  },
+  "notes": [
+    {
+      "id": "section-0",
+      "title": {
+        "en": "New features",
+        "fr": "Nouveautés"
+      },
+      "items": [
+        {
+          "id": "item-0-0",
+          "text": {
+            "en": "Downloads up to 3 times faster.",
+            "fr": "Téléchargements jusqu'à 3 fois plus rapides."
+          }
+        },
+        {
+          "id": "item-0-1",
+          "text": {
+            "en": "Games are patched up to 2 times faster, and while they download for games with large data files.",
+            "fr": "Patch des jeux jusqu'à 2 fois plus rapide, et fait pendant le téléchargement pour les jeux avec de gros fichiers de données."
+          }
+        },
+        {
+          "id": "item-0-2",
+          "text": {
+            "en": "Tested on a Quest 3: RUMBLE installs in 35 s instead of 1 min 15, V-Racer Hoverbike in 1 min 20 instead of 4 min 45. Other brands should benefit too.",
+            "fr": "Testé sur Quest 3 : RUMBLE s'installe en 35 s au lieu de 1 min 15, V-Racer Hoverbike en 1 min 20 au lieu de 4 min 45. Devrait profiter aux autres marques."
+          }
+        },
+        {
+          "id": "item-0-3",
+          "text": {
+            "en": "The home can show only the games that are installed, or only those that are not.",
+            "fr": "L'accueil peut n'afficher que les jeux installés, ou ceux qui ne le sont pas."
+          }
+        },
+        {
+          "id": "item-0-4",
+          "text": {
+            "en": "No more \"did not work\" reports on an out-of-date version: GamePort first suggests updating the app or patching the game again.",
+            "fr": "Plus de signalement « ça ne marche pas » sur une version dépassée : GamePort propose d'abord de mettre à jour l'app ou de repatcher le jeu."
+          }
+        },
+        {
+          "id": "item-0-5",
+          "text": {
+            "en": "A game listed as incompatible is no longer asked about as a game that did not work, since that is already known. Only if it worked anyway, that can be said.",
+            "fr": "Pour un jeu déclaré incompatible, GamePort ne demande plus de signaler qu'il ne marche pas, puisque c'est déjà connu. S'il marche quand même, ça peut être signalé."
+          }
+        }
+      ]
+    },
+    {
+      "id": "section-1",
+      "title": {
+        "en": "Fixes",
+        "fr": "Corrections"
+      },
+      "items": [
+        {
+          "id": "item-1-0",
+          "text": {
+            "en": "A game whose Android version has no VR opens in a window, with an explanation on its page. Tested with NEAR DEADline.",
+            "fr": "Un jeu dont la version Android n'a pas de VR s'ouvre dans une fenêtre, avec une explication sur sa fiche. Testé avec NEAR DEADline."
+          }
+        },
+        {
+          "id": "item-1-1",
+          "text": {
+            "en": "Missing buttons and d-pad in some games made for the Steam Frame, now fixed beyond Pico devices too.",
+            "fr": "Boutons et croix directionnelle manquants dans certains jeux faits pour le Steam Frame, corrigés aussi en dehors des Pico."
+          }
+        },
+        {
+          "id": "item-1-2",
+          "text": {
+            "en": "Problem reports keep the log of the last run, including when the game closes right at launch.",
+            "fr": "Les rapports de problème gardent le log de la dernière partie, y compris quand le jeu se ferme dès le lancement."
+          }
+        }
+      ]
+    }
+  ]
+}
