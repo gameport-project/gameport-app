@@ -9,8 +9,8 @@ android {
 
     defaultConfig {
         applicationId = "app.gameport"
-        versionCode = 1000
-        versionName = "0.10.0"
+        versionCode = 1100
+        versionName = "0.11.0"
         // The CI names an alpha build "<version>-alpha.<n>": the number stays the release's, the name tells the build apart in a report.
         (findProperty("versionNameSuffix") as String?)?.let { versionName += it }
     }
