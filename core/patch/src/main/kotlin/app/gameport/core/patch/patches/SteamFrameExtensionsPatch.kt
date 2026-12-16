@@ -34,7 +34,7 @@ import com.reandroid.json.JSONObject
  * A runtime that already offers a name gets it passed on as it is. A second patch of an already patched game starts again from [XrLayerPatch]'s manifest, so the result is the same.
  * The patch can be left out of a patch list (the debug receiver's `--es without steam_frame_extensions`), to tell what a game owes to it.
  *
- * The engine library is the only one scanned (its name starts with libUE or libUnreal): the plugin's module name is written there, and a library of 200 MB is read once, in blocks.
+ * The engine library is the only one scanned (its name starts with libUE or libUnreal): the plugin's names are written there (see [STEAM_FRAME_PLUGIN_MARKS]), and a library of 200 MB is read once, in blocks.
  */
 object SteamFrameExtensionsPatch : ApkPatch {
     override val id = "steam_frame_extensions"
@@ -44,35 +44,64 @@ object SteamFrameExtensionsPatch : ApkPatch {
     /** What a game's libraries say about Valve's Unreal plugin for the Steam Frame: its module's name, written in the engine library that carries it. */
     internal val STEAM_FRAME_PLUGIN_MARK: ByteArray = "SteamFrameOpenXRExtension".toByteArray(Charsets.US_ASCII)
 
+    /**
+     * The names only Valve's plugin writes. A build of the plugin may not carry its module's name (STARVAULT VR did not), but its log category, the name of the extension it asks for and the
+     * prefix of the keys it registers are there. Each is looked for as ASCII and as UTF-16 (Unreal's own strings are wide on Android). `XR_EXT_dpad_binding` is not among them: the engine's
+     * own input plugin names it too, so every Unreal game would match. A false match costs nothing anyway: the two names are offered, and the layer drops them before a runtime that lacks them.
+     */
+    private val STEAM_FRAME_PLUGIN_NAMES = listOf("SteamFrameOpenXRExtension", "LogSteamFrame", "XR_VALVE_frame_controller_interaction", "FrameController_")
+    internal val STEAM_FRAME_PLUGIN_MARKS: List<ByteArray> =
+        STEAM_FRAME_PLUGIN_NAMES.flatMap { listOf(it.toByteArray(Charsets.US_ASCII), it.toByteArray(Charsets.UTF_16LE)) }
+
     private const val SCAN_BLOCK = 1 shl 20
 
     /** True when [input] holds [needle] anywhere, read once in blocks so that a library of hundreds of megabytes is never held in memory. */
-    internal fun streamContains(input: java.io.InputStream, needle: ByteArray): Boolean {
-        if (needle.isEmpty()) return true
+    internal fun streamContains(input: java.io.InputStream, needle: ByteArray): Boolean = streamContainsAny(input, listOf(needle))
+
+    /** True when [input] holds at least one of [needles], in the same single pass. */
+    internal fun streamContainsAny(input: java.io.InputStream, needles: List<ByteArray>): Boolean {
+        if (needles.any { it.isEmpty() }) return true
+        if (needles.isEmpty()) return false
         val block = ByteArray(SCAN_BLOCK)
+        val longest = needles.maxOf { it.size }
+        // The first byte of each needle: most of a library is skipped with one comparison.
+        val firsts = BooleanArray(256).also { f -> needles.forEach { f[it[0].toInt() and 0xff] = true } }
         var kept = 0
         while (true) {
             val read = input.read(block, kept, block.size - kept)
             if (read < 0) return false
             val length = kept + read
-            for (start in 0..length - needle.size) {
-                var i = 0
-                while (i < needle.size && block[start + i] == needle[i]) i++
-                if (i == needle.size) return true
+            for (start in 0 until length) {
+                if (!firsts[block[start].toInt() and 0xff]) continue
+                for (needle in needles) {
+                    if (start + needle.size > length) continue
+                    var i = 0
+                    while (i < needle.size && block[start + i] == needle[i]) i++
+                    if (i == needle.size) return true
+                }
             }
-            // Keep the end of the block, which may hold the start of the needle, in front of the next one.
-            kept = minOf(needle.size - 1, length)
+            // Keep the end of the block, which may hold the start of a needle, in front of the next one.
+            kept = minOf(longest - 1, length)
             System.arraycopy(block, length - kept, block, 0, kept)
         }
     }
 
-    /** True when one of the game's native libraries carries Valve's Unreal plugin for the Steam Frame. */
+    /**
+     * True when one of the game's native libraries carries Valve's Unreal plugin for the Steam Frame. A library that cannot be read (the device is short of memory while several games are
+     * being worked on, an entry that fails to open) counts as carrying it: a false match costs nothing, the layer drops the two names before a runtime that lacks them, whereas a miss would
+     * leave the game without them for good, since nothing patches it again until the patch changes.
+     */
     internal fun carriesSteamFramePlugin(session: PatchSession): Boolean =
         session.paths("lib/arm64-v8a/").filter { path ->
             val name = path.substringAfterLast('/')
             name.endsWith(".so") && (name.startsWith("libUE") || name.startsWith("libUnreal"))
         }.any { path ->
-            runCatching { session.openFile(path)?.use { streamContains(it, STEAM_FRAME_PLUGIN_MARK) } == true }.getOrDefault(false)
+            try {
+                session.openFile(path)?.use { streamContainsAny(it, STEAM_FRAME_PLUGIN_MARKS) } == true
+            } catch (e: Throwable) {
+                android.util.Log.w("GPPatch", "the engine library $path could not be read (${e.javaClass.simpleName}): taken as carrying the Steam Frame plugin")
+                true
+            }
         }
 
 

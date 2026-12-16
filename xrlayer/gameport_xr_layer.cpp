@@ -896,6 +896,28 @@ uint32_t LayerFilterFlags() {
     return flags;
 }
 
+// A game that uses Application SpaceWarp hands over half of the frames the screen asks for and lets the system make the ones between, so the frames it hands over say less than the rate it
+// shows. The layer says it once when it sees it: in a projection layer a view that chains the structure of the extension XR_FB_space_warp (its type is 1000171000, kept as a number because
+// the headers of the layer do not hold the extension), the surest sign the game really uses it; the hook reads the line and the run says it with its figures.
+constexpr int kSpaceWarpInfoType = 1000171000;
+std::atomic<bool> g_spaceWarpSaid{false};
+void NoteSpaceWarp(const XrFrameEndInfo* endInfo) {
+    if (g_spaceWarpSaid.load() || !endInfo) return;
+    for (uint32_t i = 0; i < endInfo->layerCount; i++) {
+        const XrCompositionLayerBaseHeader* layer = endInfo->layers[i];
+        if (!layer || layer->type != XR_TYPE_COMPOSITION_LAYER_PROJECTION) continue;
+        const auto* projection = reinterpret_cast<const XrCompositionLayerProjection*>(layer);
+        for (uint32_t v = 0; v < projection->viewCount && projection->views; v++) {
+            for (const XrBaseInStructure* next = reinterpret_cast<const XrBaseInStructure*>(projection->views[v].next); next; next = next->next) {
+                if ((int)next->type == kSpaceWarpInfoType) {
+                    if (!g_spaceWarpSaid.exchange(true)) LOGI("the game uses space warp (a projection view carries its motion and depth)");
+                    return;
+                }
+            }
+        }
+    }
+}
+
 XrResult XRAPI_CALL Layer_xrEndFrame(XrSession session, const XrFrameEndInfo* endInfo) {
     if (g_fsr.Attached() && endInfo) {
         NoteShownAreas(endInfo);
@@ -915,6 +937,7 @@ XrResult XRAPI_CALL Layer_xrEndFrame(XrSession session, const XrFrameEndInfo* en
         }
     }
     FrameCheck(endInfo);
+    NoteSpaceWarp(endInfo);
     if (!endInfo || endInfo->layerCount == 0) return g_endFrame(session, endInfo);
     const bool shifting = g_offset.load() != 0.0f;
 
@@ -2754,6 +2777,101 @@ bool PresentedFirst(XrInstance instance, const std::unordered_map<std::string, s
     return false;
 }
 
+// A game read through the table of this device's own controllers (nothing to translate: a Quest, or a Pico with a game made for it) can still lack the Steam Frame's controls that table
+// leaves out, when its Steam Frame table binds them (the d-pad of Red Matter 2 and of STARVAULT VR, which its tutorial and its actions wait for). The same completion as the one made on the
+// translated Quest table (TouchWithFrameOnly): each control of the Frame's table that the device's table lacks is given to the device's X or Y by the usual allocation, and only when that
+// table binds nothing on the device's X and Y (Moss II is left as it is). The table is given again to the runtime, which keeps the last one a profile is given; nothing is done for a device
+// whose runtime refuses it: the game's own table is then given back as it was. No brand is looked at: any profile IsNativeProfile calls the device's own is completed.
+void CompleteNativeTables(XrInstance instance, const std::unordered_map<std::string, std::vector<XrActionSuggestedBinding>>& stash) {
+    if (!g_stringToPath || !g_pathToString || !g_suggestBindings) return;
+    const auto overrides = gp::ParseOverrides(getenv("GAMEPORT_XR_MAP"));
+    for (const auto& [profile, original] : stash) {
+        if (!IsNativeProfile(profile) || original.empty()) continue;
+        XrPath profilePath = XR_NULL_PATH;
+        {
+            std::lock_guard<std::mutex> lock(g_mutex);
+            auto known = g_profileHandles.find(profile);
+            if (known != g_profileHandles.end()) profilePath = known->second;
+        }
+        if (profilePath == XR_NULL_PATH && XR_FAILED(g_stringToPath(instance, profile.c_str(), &profilePath))) continue;
+        const std::vector<XrActionSuggestedBinding> completed = TouchWithFrameOnly(instance, stash, profile);
+        if (completed.size() <= original.size()) continue;
+        std::set<std::string> used;
+        std::map<std::string, std::set<unsigned long long>> actionsOf;
+        for (const XrActionSuggestedBinding& binding : completed) {
+            Control control;
+            if (!ParseInput(PathText(instance, binding.binding), control) || control.group == "grip" || control.group == "aim") continue;
+            used.insert(control.hand + ":" + control.group);
+            actionsOf[control.hand + ":" + control.group].insert((unsigned long long)binding.action);
+        }
+        auto allocation = gp::Allocate(used, overrides, true);
+        gp::DropCopies(allocation, actionsOf, overrides, true);
+        struct Added { XrActionSuggestedBinding binding; bool crossHand; std::string fromHand; };
+        std::vector<Added> added;
+        for (size_t i = original.size(); i < completed.size(); i++) {
+            Control control;
+            if (!ParseInput(PathText(instance, completed[i].binding), control)) continue;
+            auto it = allocation.find(control.hand + ":" + control.group);
+            if (it == allocation.end()) continue;
+            for (const std::string& target : it->second) {
+                std::string thand, tgroup, tsub;
+                if (!gp::SplitKey(target, thand, tgroup) || !DeviceHasGroup(thand, tgroup) || !DeviceSub(tgroup, control.sub, tsub)) continue;
+                XrPath path = XR_NULL_PATH;
+                if (XR_FAILED(g_stringToPath(instance, ("/user/hand/" + thand + "/input/" + tgroup + (tsub.empty() ? "" : "/" + tsub)).c_str(), &path))) continue;
+                bool duplicate = false;
+                for (const XrActionSuggestedBinding& have : original) duplicate = duplicate || (have.action == completed[i].action && have.binding == path);
+                for (const Added& have : added) duplicate = duplicate || (have.binding.action == completed[i].action && have.binding.binding == path);
+                if (!duplicate) added.push_back({{completed[i].action, path}, thand != control.hand, control.hand});
+            }
+        }
+        if (added.empty()) continue;
+        // With the moves between hands (the right X on the left X), then without them if the runtime refuses (an action limited to one hand), then the game's own table as it was.
+        XrResult result = XR_ERROR_VALIDATION_FAILURE;
+        bool crossKept = true;
+        for (int attempt = 0; attempt < 2 && XR_FAILED(result); attempt++) {
+            crossKept = attempt == 0;
+            std::vector<XrActionSuggestedBinding> table = original;
+            for (const Added& item : added) if (crossKept || !item.crossHand) table.push_back(item.binding);
+            if (table.size() == original.size()) break;
+            XrInteractionProfileSuggestedBinding suggestion{XR_TYPE_INTERACTION_PROFILE_SUGGESTED_BINDING};
+            suggestion.interactionProfile = profilePath;
+            suggestion.countSuggestedBindings = (uint32_t)table.size();
+            suggestion.suggestedBindings = table.data();
+            result = SuggestTolerant(instance, &suggestion, profile.c_str());
+            LOGI("the game's table for %s lacks controls the Steam Frame's has; %zu binding(s) added to it%s -> %d", profile.c_str(), table.size() - original.size(),
+                 crossKept ? "" : " (without moves between hands)", (int)result);
+        }
+        if (XR_FAILED(result)) {
+            XrInteractionProfileSuggestedBinding back{XR_TYPE_INTERACTION_PROFILE_SUGGESTED_BINDING};
+            back.interactionProfile = profilePath;
+            back.countSuggestedBindings = (uint32_t)original.size();
+            back.suggestedBindings = original.data();
+            LOGI("the completed table of %s was refused: the game's own is given back: %d", profile.c_str(), (int)SuggestTolerant(instance, &back, profile.c_str()));
+            continue;
+        }
+        std::string told;
+        for (const Added& item : added) {
+            if (!crossKept && item.crossHand) continue;
+            g_actionTrace.Bind((uint64_t)item.binding.action, PathText(instance, item.binding.binding), false);
+            told += " " + gp::ShortControlName(PathText(instance, item.binding.binding));
+            if (!item.crossHand) continue;
+            const std::string toText = PathText(instance, item.binding.binding);
+            const size_t input = toText.find("/input/");
+            if (input == std::string::npos) continue;
+            CrossMove move{XR_NULL_PATH, XR_NULL_PATH};
+            if (XR_FAILED(g_stringToPath(instance, ("/user/hand/" + item.fromHand).c_str(), &move.from)) || XR_FAILED(g_stringToPath(instance, toText.substr(0, input).c_str(), &move.to))) continue;
+            std::lock_guard<std::mutex> lock(g_crossMutex);
+            auto& list = g_crossHand[(uint64_t)item.binding.action];
+            bool known = false;
+            for (const CrossMove& have : list) known = known || (have.from == move.from && have.to == move.to);
+            if (!known) list.push_back(move);
+            g_anyCross.store(true);
+        }
+        g_tablesDirty.store(true);
+        LogOnce("the game's table for " + profile + " was completed with the Steam Frame's controls it lacks, now on:" + told);
+    }
+}
+
 // Runs once the game has said everything it knows, right before it attaches its action sets.
 void EmulateCore(XrInstance instance) {
     if (g_family == Family::Unknown || !g_stringToPath || !g_pathToString) return;
@@ -2806,6 +2924,8 @@ void EmulateCore(XrInstance instance) {
             LOGI("the game uses the Steam Frame's controls, as the player asked");
             return;
         }
+        // The game's own table, completed with the Steam Frame's controls it leaves out (any device; the player's choice of the Steam Frame's controls above comes first).
+        if (!valve.empty() && !g_preferFrame.load()) CompleteNativeTables(instance, stash);
         if (valve.empty()) {
             static bool reported = false;
             if (!reported) {
@@ -3922,6 +4042,11 @@ XrResult XRAPI_CALL Layer_xrCreateApiLayerInstance(const XrInstanceCreateInfo* i
         for (uint32_t i = 0; i < info->enabledExtensionCount; i++) if (strcmp(info->enabledExtensionNames[i], kPicoControllers) == 0) hasPicoControllers = true;
         const bool addPicoControllers = family && Lower(family).find("pico") != std::string::npos && !hasPicoControllers && RuntimeOffers(next, kPicoControllers);
         const char* chosen = getenv("GAMEPORT_XR_ALPHA_BLEND");
+        // A game that enables an extension of space warp (Meta's, or another maker's with the same word in its name): said once, the line is what the hook reads. Nothing is changed for it.
+        for (uint32_t i = 0; i < info->enabledExtensionCount; i++) {
+            const std::string extension = Lower(info->enabledExtensionNames[i]);
+            if (extension.find("space_warp") != std::string::npos || extension.find("spacewarp") != std::string::npos) LOGI("the game enables space warp (extension %s)", info->enabledExtensionNames[i]);
+        }
         bool hasPassthrough = false;
         for (uint32_t i = 0; i < info->enabledExtensionCount; i++) if (strcmp(info->enabledExtensionNames[i], kFbPassthrough) == 0) hasPassthrough = true;
         // Added only to a game that enables XR_FB_swapchain_update_state, like the one the headset refused the alpha blend mode to: for any other game the instance is not touched.
