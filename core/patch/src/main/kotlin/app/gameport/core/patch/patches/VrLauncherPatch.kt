@@ -32,9 +32,34 @@ object VrLauncherPatch : ApkPatch {
     private val LAUNCHER_CATEGORIES = VrPlatforms.allImmersiveLauncherCategories.toSet() + LAUNCHER
 
     override fun apply(session: PatchSession, context: PatchContext, assets: PatchAssets) {
-        // A flat game is not a VR app: its launcher entry stays as it is.
-        if (context.isVr == false) return
+        // A flat game is not a VR app: its launcher entry gets none of the VR categories, and loses the ones an earlier patch gave it (a game found to be flat after it was patched,
+        // which the system would keep opening as an immersive app with nothing to show).
+        if (context.isVr == false) return unmarkManifest(session.manifest)
         patchManifest(session.manifest)
+    }
+
+    /** Takes the immersive categories out of every intent filter: what GamePort added goes, the rest of the filter stays. */
+    internal fun unmarkManifest(manifest: JSONObject) {
+        val immersive = VrPlatforms.allImmersiveLauncherCategories.toSet()
+        manifest.takeNodesEach({ named("manifest") }) {
+            takeNodesEach({ named("application") }) {
+                // An alias of an activity is a launcher entry too, and the system counts it.
+                takeNodesEach({ named("activity") || named("activity-alias") }) {
+                    takeNodesEach({ named("intent-filter") }) {
+                        takeNodes {
+                            val source = this
+                            if (source == null) null else JSONArray().also { kept ->
+                                for (index in 0 until source.length()) {
+                                    val node = source.get(index)
+                                    val isImmersive = node is JSONObject && node.named("category") && node.nameAttribute() in immersive
+                                    if (!isImmersive) kept.put(node)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 
     internal fun patchManifest(manifest: JSONObject) {

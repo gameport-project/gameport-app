@@ -50,6 +50,7 @@ class JavaSteamLibraryRepository @Inject constructor(
     private val age: app.gameport.core.settings.AgeStore,
     private val adult: app.gameport.core.settings.AdultApps,
     private val known: KnownAndroidApps,
+    private val flatByContent: app.gameport.core.settings.FlatByContent,
 ) : SteamLibraryRepository {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -84,8 +85,14 @@ class JavaSteamLibraryRepository @Inject constructor(
         }
         .shareIn(scope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), replay = 1)
 
+    /** A game whose files hold no VR code (see [app.gameport.core.settings.FlatByContent]) is a flat game here, whatever Steam lists it as. */
+    private fun Library.flatWhereFound(flat: Set<Int>): Library =
+        if (flat.isEmpty()) this else copy(games = games.map { it.asFlat(flat) }, gone = gone.map { it.asFlat(flat) })
+
+    private fun Game.asFlat(flat: Set<Int>): Game = if (appId in flat && androidBuild?.isVr != false) androidBuild?.let { copy(androidBuild = it.copy(isVr = false, flatByFiles = it.isVr == true)) } ?: this else this
+
     /** What the player may see: adult games are left out unless the date of birth says 18 or more (see AgePolicy). */
-    private val visible: Flow<Library> = combine(library, age.canSeeAdult) { lib, canSeeAdult -> lib.visibleTo(canSeeAdult) }
+    private val visible: Flow<Library> = combine(library, age.canSeeAdult, flatByContent.games) { lib, canSeeAdult, flat -> lib.visibleTo(canSeeAdult).flatWhereFound(flat) }
 
     override fun observeLibrary(): Flow<Library> = visible
 

@@ -101,6 +101,8 @@
     <string name="game_media_title">Pictures and trailer</string>
     <string name="game_notifications_title">Notifications</string>
     <string name="game_attention_saves">Saves not up to date with Steam</string>
+    <string name="game_flat_title">The Android version has no VR mode</string>
+    <string name="game_flat_text">Steam lists this game as VR compatible, but its Android version does not include VR. It therefore opens in a normal window, like any regular app.</string>
     <string name="game_attention_compat">Game adapted by GamePort</string>
     <string name="game_actions_close">Close</string>
     <string name="game_group_content">Content</string>

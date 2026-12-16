@@ -95,6 +95,7 @@ class GameInstallRepository @Inject constructor(
     private val userSettings: app.gameport.core.settings.UserSettings,
     private val memoryNotice: MemoryNotice,
     private val savesBeforeRemoval: SavesBeforeRemoval,
+    private val flatByContent: app.gameport.core.settings.FlatByContent,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val operations = MutableStateFlow<Map<Int, InstallState>>(emptyMap())
@@ -126,7 +127,9 @@ class GameInstallRepository @Inject constructor(
         InstallForegroundService.onClosed = ::cancelPatchAll
         // A game patched again gets a higher version code and its expansion files must follow, even when it is started from the
         // library of the device and not from here. This is done when the install ends, and again at every change of packages.
-        scope.launch { packages.packageChanges().collect { alignAllObbVersions() } }
+        scope.launch { packages.packageChanges().collect { alignAllObbVersions(); runCatching { detectFlatInstalled() } } }
+        // The games already installed are looked at too, once for each version: the ones found to be flat are listed and started as such without any move from the player.
+        scope.launch { kotlinx.coroutines.delay(RESUME_DELAY_MS); runCatching { detectFlatInstalled() } }
         // Downloads that were cut short (GamePort closed, the system stopped it, the connection lost) go on by themselves once signed in.
         scope.launch {
             auth.authState.first { it is AuthState.SignedIn }
@@ -140,6 +143,27 @@ class GameInstallRepository @Inject constructor(
             runCatching { realignApksWithFiles() }
             // Then the expansion files of every installed game are named by the rule with the plan of their build, and only the files still missing are downloaded.
             runCatching { repairExpansionFiles() }
+        }
+    }
+
+    /**
+     * Looks at the files of a game for VR code (see [app.gameport.core.patch.NoVrCode]) and keeps what it found for the library, the game's page and the way it starts. A version
+     * without any is flat whatever Steam lists it as; a later version that brings some makes it a VR game again.
+     */
+    private fun detectFlat(appId: Int, files: List<File>, versionCode: Long = 0L): Boolean {
+        // A file that cannot be read now (an APK being replaced) tells nothing: what was known stays, and the game is looked at again.
+        val flat = app.gameport.core.patch.NoVrCode.verdict(files.filter { it.isFile }) ?: return flatByContent.isFlat(appId)
+        if (flat != flatByContent.isFlat(appId)) events.note(appId, if (flat) "no native code and nothing that asks for VR in the files of the game: it is a flat game, listed with them and started in a normal window" else "the files of the game hold VR code: it is a VR game")
+        flatByContent.record(appId, flat, versionCode)
+        return flat
+    }
+
+    private fun detectFlatInstalled() {
+        for ((appId, packageName) in installed.all()) {
+            val code = packages.versionCodeOf(packageName) ?: continue
+            if (flatByContent.checkedVersion(appId) == code) continue
+            val files = packages.apkFilesOf(packageName).filter { it.isFile }
+            if (files.isNotEmpty()) detectFlat(appId, files, code)
         }
     }
 
@@ -499,6 +523,8 @@ class GameInstallRepository @Inject constructor(
                     val shimFiles = shimAchievements(game.appId)
                     val ownedDlc = ownedDlcOf(game)
                     runCatching { gameDefaults.refreshIfStale(GameDefaults.FOR_A_PATCH_MS) }
+                    // A version that holds no VR code is a flat game whatever Steam lists it as: none of the VR patches apply, and it starts in a normal window.
+                    val flatByFiles = detectFlat(game.appId, downloaded)
                     // Patching rewrites multi-gigabyte files, so one game at a time.
                     patchedDirectory(directory).deleteRecursively()
                     apks = patchLock.withLock { downloaded.map { original ->
@@ -507,7 +533,7 @@ class GameInstallRepository @Inject constructor(
                         // Written under another name and renamed when complete, so an interrupted
                         // patch is never mistaken for a finished one.
                         val partial = File(patched.parentFile, original.name + ".part")
-                        patcher.patch(original, partial, PatchContext(game.appId, account.steamId, account.displayName, game.androidBuild?.isVr?.let { it && packages.isHeadset }, gameName = game.name, installedVersionCode = installed.all()[game.appId]?.let(packages::versionCodeOf), keepVersionCode = downloadHasExpansion(directory) || installed.all()[game.appId]?.let { planHasExpansion(game.appId, it) } == true, vrGameActivity = gameSettings.get(game.appId).openInVr, ovrPluginStandIn = gameSettings.get(game.appId).ovrPluginStandIn, allowPassthrough = app.gameport.core.model.PassthroughGames.declared(gameSettings.get(game.appId).passthrough, game.appId, packages.vrFamily, gameDefaults.list.passthrough), achievementDefinitions = shimFiles.first, achievementsEarned = shimFiles.second, ownedDlc = ownedDlc, missingDlc = missingDlcOf(game), familyShared = familySharedOf(game), hasExpansionFiles = downloadHasExpansion(directory) || realign != null, deviceFamily = packages.vrFamily, deviceSdk = packages.deviceSdk, metaHighRefresh = gameSettings.get(game.appId).refreshRate != 0, renamedPackage = renamedPackageFor(game.appId), restorePackageName = restorePackageNameFor(game.appId), owner = context.packageName, storeDisguise = packages.storeDisguise && gameSettings.get(game.appId).picoDisguise, allFilesAccess = gameSettings.get(game.appId).allFilesAccess))
+                        patcher.patch(original, partial, PatchContext(game.appId, account.steamId, account.displayName, if (flatByFiles) false else game.androidBuild?.isVr?.let { it && packages.isHeadset }, gameName = game.name, installedVersionCode = installed.all()[game.appId]?.let(packages::versionCodeOf), keepVersionCode = downloadHasExpansion(directory) || installed.all()[game.appId]?.let { planHasExpansion(game.appId, it) } == true, vrGameActivity = gameSettings.get(game.appId).openInVr, ovrPluginStandIn = gameSettings.get(game.appId).ovrPluginStandIn, allowPassthrough = app.gameport.core.model.PassthroughGames.declared(gameSettings.get(game.appId).passthrough, game.appId, packages.vrFamily, gameDefaults.list.passthrough), achievementDefinitions = shimFiles.first, achievementsEarned = shimFiles.second, ownedDlc = ownedDlc, missingDlc = missingDlcOf(game), familyShared = familySharedOf(game), hasExpansionFiles = downloadHasExpansion(directory) || realign != null, deviceFamily = packages.vrFamily, deviceSdk = packages.deviceSdk, metaHighRefresh = gameSettings.get(game.appId).refreshRate != 0, renamedPackage = renamedPackageFor(game.appId), restorePackageName = restorePackageNameFor(game.appId), owner = context.packageName, storeDisguise = packages.storeDisguise && gameSettings.get(game.appId).picoDisguise, allFilesAccess = gameSettings.get(game.appId).allFilesAccess))
                         check(partial.renameTo(patched)) { "Could not finish the patched APK." }
                         // Keep only one copy of a multi-gigabyte game on disk.
                         original.delete()
@@ -975,14 +1001,17 @@ class GameInstallRepository @Inject constructor(
         val packageName = installed.all()[appId]?.takeIf(packages::isInstalled) ?: return null
         val version = packages.metaDataInt(packageName, PatchVersionPatch.META_KEY) ?: return null
         if (version <= 0 || version == PatchVersionPatch.REMOVED) return null
-        return version to !PatchVersioning.isOutdated(version, context)
+        return version to (!PatchVersioning.isOutdated(version, context) && !keepsImmersiveEntry(appId, packageName))
     }
+
+    /** A game found to be flat (see [detectFlat]) that still carries the VR entry an earlier patch gave it: the system opens it as an immersive app, so it is patched again. */
+    private fun keepsImmersiveEntry(appId: Int, packageName: String) = flatByContent.isFlat(appId) && packages.declaresImmersiveLauncher(packageName)
 
     private fun isPatchOutdated(appId: Int): Boolean {
         val packageName = installed.all()[appId]?.takeIf(packages::isInstalled) ?: return false
         val version = packages.metaDataInt(packageName, PatchVersionPatch.META_KEY) ?: 0
         // A player who took the patch off did so on purpose: nothing to update.
-        return version != PatchVersionPatch.REMOVED && PatchVersioning.isOutdated(version, context)
+        return version != PatchVersionPatch.REMOVED && (PatchVersioning.isOutdated(version, context) || keepsImmersiveEntry(appId, packageName))
     }
 
     /** True while the installed game holds the VR entry [app.gameport.core.patch.patches.VrGameActivityPatch] gives its own activity. */
@@ -1083,7 +1112,8 @@ class GameInstallRepository @Inject constructor(
                 setState(appId, InstallState.Patching)
                 // Whether the game is VR decides which patches apply (a flat game gets none of the VR ones).
                 val game = kotlinx.coroutines.withTimeoutOrNull(3_000) { library.observeGame(appId).first() }
-                val isVr = game?.androidBuild?.isVr?.let { it && packages.isHeadset }
+                val flatByFiles = detectFlat(appId, sources, packages.versionCodeOf(packageName) ?: 0L)
+                val isVr = if (flatByFiles) false else game?.androidBuild?.isVr?.let { it && packages.isHeadset }
                 val shimFiles = shimAchievements(appId)
                 val ownedDlc = game?.let { ownedDlcOf(it) }
                 runCatching { gameDefaults.refreshIfStale(GameDefaults.FOR_A_PATCH_MS) }

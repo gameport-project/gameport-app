@@ -92,6 +92,8 @@ data class AndroidBuild(
     val channels: List<UpdateChannel> = emptyList(),
     /** Steam files the game under "Steam Workshop": its Workshop can be browsed from the game's page. */
     val hasWorkshop: Boolean = false,
+    /** Steam lists the game as VR but the files of its Android version hold no VR code (see FlatByContent): it is shown and started as a flat game, and the page says why. */
+    val flatByFiles: Boolean = false,
 ) {
     /**
      * True when no Android build is published on the normal channel and the Android version of the game is only on other channels (a test version): the game is listed with what

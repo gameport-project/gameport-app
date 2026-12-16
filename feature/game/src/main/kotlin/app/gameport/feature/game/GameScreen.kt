@@ -462,6 +462,7 @@ internal fun GameContent(
                     controllerFrame = uiState.controllerFrame,
                     controllerAutomatic = uiState.controllerAutomatic,
                     compatNotice = uiState.compatNotice,
+                    flatByFiles = uiState.flatByFiles,
                     family = uiState.family,
                     onFamilyChosen = onFamilyChosen,
                     savesNotSynced = uiState.savesNotSynced,
@@ -554,6 +555,8 @@ private fun GameDetails(
     controllerAutomatic: Boolean,
     /** The layer adapted the game by itself: a small mark on the compatibility button. */
     compatNotice: Boolean,
+    /** The game holds no VR code: it opens in a normal window, which a line of the notifications says. */
+    flatByFiles: Boolean = false,
     savesNotSynced: Boolean,
     compat: app.gameport.core.model.Compat?,
     incompatible: app.gameport.core.model.IncompatibleReason?,
@@ -1015,8 +1018,16 @@ private fun GameDetails(
                 // A game on the list of incompatible games that is installed anyway has its button in the red card, "Play anyway"; the orange card holds it only when there is no red one.
                 val playInRed = incompatible != null && canPlayHere
                 // The messages of the game are cards too: when the game can be played, the button is in the last of them (else in the orange card of the warning, if there is one).
-                val noticesHoldPlay = notices.isNotEmpty() && incompatible == null && canPlayHere
-                val playInCaution = (caution != null || notices.isNotEmpty()) && incompatible == null && canPlayHere
+                // A game Steam lists as VR whose Android version holds none says so first, in a card of its own (see FlatByContent).
+                val language = LocalConfiguration.current.locales[0].language
+                val flatNotice = if (flatByFiles) app.gameport.core.model.GameNotice(
+                    appId = 0, id = "flat-by-files",
+                    title = mapOf(language to stringResource(R.string.game_flat_title)),
+                    text = mapOf(language to stringResource(R.string.game_flat_text)),
+                ) else null
+                val shownNotices = listOfNotNull(flatNotice) + notices
+                val noticesHoldPlay = shownNotices.isNotEmpty() && incompatible == null && canPlayHere
+                val playInCaution = (caution != null || shownNotices.isNotEmpty()) && incompatible == null && canPlayHere
                 val playInCard = expansionMissing != null || refused || playInCaution || playInRed
                 // Play is in a card and nothing else is drawn here: the row is left out, an empty one would still add its own gap between the two cards around it.
                 // The step of the tour about the buttons then points at the card that holds Play.
@@ -1029,7 +1040,7 @@ private fun GameDetails(
                         playEnabled = repatch !is Repatch.Running,
                     )
                     NoticeCards(
-                        notices,
+                        shownNotices,
                         onPlay = if (noticesHoldPlay) ({ if (updatePending || patchPending) choosingPlay = true else onPlay() }) else null,
                         playLabel = if (playChannel != null) stringResource(R.string.game_play_channel, playChannel) else stringResource(R.string.game_play),
                         playEnabled = repatch !is Repatch.Running,
