@@ -62,6 +62,8 @@ jobs:
         run: ANDROID_NDK="$ANDROID_NDK_LATEST_HOME" scripts/build_xr_layer.sh --syntax-only
       - name: Native APK digest (tests)
         run: cargo test --locked --release --manifest-path core/patch/native/apkdigest/Cargo.toml
+      - name: Native chunk downloader (tests)
+        run: cargo test --locked --release --manifest-path steamchunk/Cargo.toml
       - name: The shipped digest library exports what the app calls
         run: grep -a -q Java_app_gameport_core_patch_signing_NativeContentDigest_compute core/patch/src/main/jniLibs/arm64-v8a/libgameport_apkdigest.so
 

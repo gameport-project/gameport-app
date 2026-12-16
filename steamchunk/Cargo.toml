@@ -1,0 +1,25 @@
+[package]
+name = "steam_chunk"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+name = "steamchunk"
+crate-type = ["cdylib"]
+
+[dependencies]
+jni = { version = "0.21", default-features = false }
+aes = "0.8"
+cbc = "0.1"
+zstd = { version = "0.13", default-features = false }
+xz2 = { version = "0.1", features = ["static"] }
+miniz_oxide = "0.8"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+webpki-roots = "1"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true

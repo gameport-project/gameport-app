@@ -15,10 +15,11 @@ The two sit side by side in one folder. Scripts find each other from their own l
 
 The app builds with Gradle (JDK 17, Android SDK): `./gradlew assembleDebug testDebugUnitTest`.
 
-Three pieces are native or generated and checked in as assets of `core/patch`; rebuild them when their sources change:
+Four pieces are native or generated and checked in (assets of `core/patch`, or the native library of `core/steam`); rebuild them when their sources change:
 
 - **In-game hook** (Java, compiled to a dex): `ANDROID_HOME=<sdk> scripts/build_hook.sh`
 - **OpenXR layer** (C++): `ANDROID_NDK=<ndk> scripts/build_xr_layer.sh` (add `--syntax-only` to just check it)
+- **Native chunk download** (Rust, `steamchunk/`, checked in as `core/steam/src/main/jniLibs/arm64-v8a/libsteamchunk.so`): `ANDROID_NDK=<ndk> scripts/build_steam_chunk.sh` (needs `rustup target add aarch64-linux-android`)
 - **Steamworks shim** (C++, in the other repository), then copy it into this app:
   `ANDROID_NDK=<ndk> GP_PROTOBUF_SRC=<protobuf v35.1 sources> ../gameport-steamworks-shim/android/build_shim.sh && ANDROID_NDK=<ndk> scripts/stage_shim.sh`
 
