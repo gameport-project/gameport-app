@@ -121,6 +121,14 @@ class VoteTest {
     }
 
     @Test
+    fun `the product is sent with any answer when the device has one`() {
+        for (verdict in Verdict.entries) {
+            val json = Json.parseToJsonElement(VoteMessage(1, verdict, "0.11.1", "pico", "0123456789abcdef0123456789abcdef", model = "A8E40", product = " PICO 4 Enterprise ").toJson()).jsonObject
+            assertEquals("PICO 4 Enterprise", json.getValue("product").jsonPrimitive.content)
+        }
+    }
+
+    @Test
     fun `the game build is sent only when there is one`() {
         val with = VoteMessage(1, Verdict.FAILS, "0.7.2", "pico", "0123456789abcdef0123456789abcdef", "b-1.2")
         assertEquals("b-1.2", Json.parseToJsonElement(with.toJson()).jsonObject.getValue("game").jsonPrimitive.content)

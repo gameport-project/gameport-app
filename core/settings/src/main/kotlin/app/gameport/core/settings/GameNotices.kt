@@ -35,7 +35,7 @@ class GameNotices @Inject constructor(@ApplicationContext private val context: C
     internal var now: () -> Long = System::currentTimeMillis
 
     /** What this device is called, to tell the messages limited to some devices from the others: its kind, what it calls itself and its codename. */
-    private val deviceNames: Set<String> by lazy { setOfNotNull(device.kind, device.model, device.codename) }
+    private val deviceNames: Set<String> by lazy { setOfNotNull(device.kind, device.countedModel, device.codename) }
 
     private fun mine(list: GameNoticeList): GameNoticeList = list.forDevice(deviceNames)
 

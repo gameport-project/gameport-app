@@ -126,9 +126,10 @@ class VerdictSender @Inject constructor(
             val kind = device.kind
             val model = device.model
             val codename = device.codename
+            val product = device.product
             sendAnswers(
                 verdicts.book.value.unsent(),
-                { answer -> VoteMessage(answer.appId, answer.verdict, appVersion, kind, verdicts.voterId, offline = answer.offline, issues = answer.issues, model = model, codename = codename, report = answer.report, discord = verdicts.discordName.value, gameBuild = gameBuildOf(answer.appId), steadiness = answer.steadiness, framePlugin = installer.steamFramePluginOf(answer.appId).vote?.let { it && gameSettings.get(answer.appId).steamFramePlugin }, launch = answer.launch, context = contextOf(answer.appId)) },
+                { answer -> VoteMessage(answer.appId, answer.verdict, appVersion, kind, verdicts.voterId, offline = answer.offline, issues = answer.issues, model = model, codename = codename, product = product, report = answer.report, discord = verdicts.discordName.value, gameBuild = gameBuildOf(answer.appId), steadiness = answer.steadiness, framePlugin = installer.steamFramePluginOf(answer.appId).vote?.let { it && gameSettings.get(answer.appId).steamFramePlugin }, launch = answer.launch, context = contextOf(answer.appId)) },
                 transport,
             ) { answer -> verdicts.update { it.sent(answer.appId, answer.verdict) } }
         }

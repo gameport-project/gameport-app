@@ -255,7 +255,7 @@ class GameViewModel @Inject constructor(
     private val opinion: Flow<Opinion> = combine(compat.observe(appId), compat.observeCounts(appId), incompatibleGames.lists) { community, counts, confirmed -> Opinion(community, counts, confirmed.reasonOf(appId), confirmed.warningReasonOf(appId)) }
 
     private val deviceKind = device.kind
-    private val deviceModel = device.model
+    private val deviceModel = device.countedModel
     private val devicePlatform = app.gameport.core.model.vr.VrPlatforms.byId(device.vrPlatform?.id)
     private val appVersion = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty() }.getOrDefault("")
 

@@ -90,6 +90,8 @@ data class VoteMessage(
     /** What the device calls itself (`Build.MODEL`, `Build.DEVICE`), so the project can name the exact device behind [device]. Left out when empty. */
     val model: String = "",
     val codename: String = "",
+    /** The name of the product as the device gives it (`Build.PRODUCT`): a Pico says its commercial name there, which names a model code nobody listed yet. Left out when empty. */
+    val product: String = "",
     /**
      * What became of the technical report that went just before this answer (see [ReportStates]): sent, waiting on the device, refused, or none. Only said for an answer that
      * says something went wrong, and only when it is known.
@@ -137,6 +139,7 @@ data class VoteMessage(
         if (issues.isNotEmpty()) put("issues", JsonArray(issues.map { JsonPrimitive(it) }))
         if (model.isNotBlank()) put("model", model.trim())
         if (codename.isNotBlank()) put("codename", codename.trim())
+        if (product.isNotBlank()) put("product", product.trim())
         report?.takeIf { it in ReportStates.ALL }?.let { put("report", it) }
         discord?.let { put("discord", DiscordName.clean(it)) }
         framePlugin?.let { put("framePlugin", it) }
