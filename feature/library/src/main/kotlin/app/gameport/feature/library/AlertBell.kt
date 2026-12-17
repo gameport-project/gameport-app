@@ -11,6 +11,8 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntOffset
+import android.text.format.Formatter
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.filled.Check
@@ -69,20 +71,22 @@ import kotlinx.coroutines.delay
  * the alerts off.
  */
 @Composable
-fun AlertBell(onOpenGame: (Int) -> Unit, modifier: Modifier = Modifier, viewModel: AlertsViewModel = hiltViewModel()) {
+fun AlertBell(onOpenGame: (Int) -> Unit, onOpenStorage: () -> Unit, modifier: Modifier = Modifier, viewModel: AlertsViewModel = hiltViewModel()) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
-    if (ui.display == AlertDisplay.OFF) return
+    LaunchedEffect(Unit) { viewModel.refreshStorage() }
+    // The alerts about games can be turned off; a device that is nearly full is told anyway, it is not about a game.
+    if (ui.display == AlertDisplay.OFF && ui.lowStorageBytes == null) return
     var open by remember { mutableStateOf(false) }
     val unread = ui.unread
     Box(modifier) {
         NotificationBell(count = unread, onClick = { open = true }, contentDescription = stringResource(R.string.alerts_bell), size = BELL_SIZE)
-        if (open) AlertsCard(ui, onClose = { open = false }, onOpenGame = { id -> viewModel.onRead(id); open = false; onOpenGame(id) }, onRead = viewModel::onRead, onReadAll = viewModel::onReadAll)
+        if (open) AlertsCard(ui, onClose = { open = false }, onOpenStorage = { open = false; onOpenStorage() }, onOpenGame = { id -> viewModel.onRead(id); open = false; onOpenGame(id) }, onRead = viewModel::onRead, onReadAll = viewModel::onReadAll)
     }
 }
 
 /** The card under the bell, the same one as the game page's: a line for each game, tapping it opens the game; a button marks them all as read. */
 @Composable
-private fun AlertsCard(ui: AlertsUi, onClose: () -> Unit, onOpenGame: (Int) -> Unit, onRead: (Int) -> Unit, onReadAll: () -> Unit) {
+private fun AlertsCard(ui: AlertsUi, onClose: () -> Unit, onOpenStorage: () -> Unit, onOpenGame: (Int) -> Unit, onRead: (Int) -> Unit, onReadAll: () -> Unit) {
     // The arrow stands on the straight part of the card's top edge, never on its rounded corner: so it is 32 dp from the left edge, and the card starts that much, less the bell's own half, before the bell.
     val arrow = with(LocalDensity.current) { ARROW_FROM_LEFT.toPx() }
     val shift = with(LocalDensity.current) { (ARROW_FROM_LEFT - BELL_SIZE / 2).roundToPx() }
@@ -103,11 +107,21 @@ private fun AlertsCard(ui: AlertsUi, onClose: () -> Unit, onOpenGame: (Int) -> U
             minWidth = 300.dp,
             maxHeight = dialogMaxHeight(),
         ) {
-            if (ui.items.isEmpty()) {
+            val games = if (ui.display == AlertDisplay.OFF) emptyList() else ui.items
+            ui.lowStorageBytes?.let { free ->
+                BellLine(
+                    text = stringResource(R.string.alerts_low_storage, Formatter.formatFileSize(LocalContext.current, free)),
+                    new = true,
+                    onClick = onOpenStorage,
+                    readLabel = stringResource(R.string.alerts_read_all),
+                    onRead = null,
+                )
+            }
+            if (games.isEmpty() && ui.lowStorageBytes == null) {
                 Text(stringResource(R.string.alerts_empty), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 6.dp, horizontal = 4.dp))
             } else {
-                ui.items.forEach { item -> AlertLine(item, onOpenGame, onRead) }
-                if (ui.unread > 0) {
+                games.forEach { item -> AlertLine(item, onOpenGame, onRead) }
+                if (ui.unreadGames > 0) {
                     OutlinedButton(onClick = onReadAll, modifier = Modifier.align(Alignment.End).height(32.dp), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)) {
                         Icon(Icons.Filled.DoneAll, contentDescription = null, modifier = Modifier.size(16.dp))
                         Text(stringResource(R.string.alerts_read_all), style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(start = 8.dp))
@@ -140,7 +154,7 @@ private fun AlertLine(item: AlertItem, onOpenGame: (Int) -> Unit, onRead: (Int) 
 @Composable
 fun AlertCard(onOpenGame: (Int) -> Unit, modifier: Modifier = Modifier, viewModel: AlertsViewModel = hiltViewModel()) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
-    if (ui.display != AlertDisplay.BELL_AND_CARD || ui.folded || ui.unread == 0) return
+    if (ui.display != AlertDisplay.BELL_AND_CARD || ui.folded || ui.unreadGames == 0) return
     val first = ui.items.first { it.unread }
     Row(
         modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 8.dp).glass(RoundedCornerShape(20.dp)).padding(16.dp),
@@ -149,12 +163,12 @@ fun AlertCard(onOpenGame: (Int) -> Unit, modifier: Modifier = Modifier, viewMode
     ) {
         Icon(Icons.Filled.Notifications, contentDescription = null, tint = NotificationOrange, modifier = Modifier.size(26.dp))
         Text(
-            if (ui.unread == 1) stringResource(R.string.alerts_card_one, first.name) else pluralStringResource(R.plurals.alerts_card_many, ui.unread, ui.unread),
+            if (ui.unreadGames == 1) stringResource(R.string.alerts_card_one, first.name) else pluralStringResource(R.plurals.alerts_card_many, ui.unreadGames, ui.unreadGames),
             style = MaterialTheme.typography.bodyMedium,
             color = Color.White,
             modifier = Modifier.weight(1f),
         )
-        if (ui.unread == 1) {
+        if (ui.unreadGames == 1) {
             OutlinedButton(onClick = { viewModel.onRead(first.appId); onOpenGame(first.appId) }) {
                 Icon(Icons.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
                 Text(stringResource(R.string.alerts_view), modifier = Modifier.padding(start = 8.dp))

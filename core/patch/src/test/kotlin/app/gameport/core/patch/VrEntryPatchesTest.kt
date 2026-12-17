@@ -155,4 +155,38 @@ class VrEntryPatchesTest {
         VrGameActivityPatch.patchManifest(root)
         assertFalse(root.toString().contains("app.gameport.vr_game_activity"))
     }
+
+    @Test
+    fun `a flat game loses the immersive categories and keeps the rest of its launcher entry`() {
+        val root = manifest(activity("com.example.Main", filter(launcher, *vr.toTypedArray())))
+        VrLauncherPatch.unmarkManifest(root)
+        assertEquals(listOf(listOf(launcher)), filtersOf(root, "com.example.Main"))
+    }
+
+    @Test
+    fun `unmarking leaves the activities with no immersive category as they are`() {
+        val root = manifest(activity("com.example.Main", filter(launcher)), activity("com.example.Other", filter("android.intent.category.DEFAULT")), activity("com.example.None"))
+        VrLauncherPatch.unmarkManifest(root)
+        assertEquals(listOf(listOf(launcher)), filtersOf(root, "com.example.Main"))
+        assertEquals(listOf(listOf("android.intent.category.DEFAULT")), filtersOf(root, "com.example.Other"))
+        assertEquals(emptyList<List<String>>(), filtersOf(root, "com.example.None"))
+    }
+
+    @Test
+    fun `unmarking takes the VR-only entry of a game activity down to a plain one`() {
+        val root = splashThenGame()
+        VrLauncherPatch.patchManifest(root)
+        VrGameActivityPatch.patchManifest(root)
+        VrLauncherPatch.unmarkManifest(root)
+        assertEquals(listOf(listOf(launcher)), filtersOf(root, "com.epicgames.unreal.SplashActivity"))
+        assertTrue(filtersOf(root, game).flatten().none { it in vr })
+    }
+
+    @Test
+    fun `a game marked again after being unmarked gets its VR entry back`() {
+        val root = manifest(activity("com.example.Main", filter(launcher, *vr.toTypedArray())))
+        VrLauncherPatch.unmarkManifest(root)
+        VrLauncherPatch.patchManifest(root)
+        assertEquals(listOf(listOf(launcher) + vr), filtersOf(root, "com.example.Main"))
+    }
 }

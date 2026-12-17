@@ -21,7 +21,8 @@ class RunStatsTest {
         startup: Int = 4,
         handedOver: Int = 60,
         given: Pair<Int, Int> = 0 to 0,
-    ) = RunStats(recommended.first, recommended.second, image.first, image.second, median, low, samples, target, slowest, peak, free, startup, handedOver, given.first, given.second)
+        spaceWarp: Int = RunStats.UNKNOWN,
+    ) = RunStats(recommended.first, recommended.second, image.first, image.second, median, low, samples, target, slowest, peak, free, startup, handedOver, given.first, given.second, spaceWarp)
 
     /**
      * The report that began it: the image of an optimiser's "HD+" mode on a Quest 3, one image a second, and a hook that went quiet at 6 s of a run that lasted 41. The layer of that
@@ -35,6 +36,29 @@ class RunStatsTest {
         assertEquals(original, RunStats.parse(original.write()))
         val unknown = original.copy(givenWidth = RunStats.UNKNOWN, givenHeight = RunStats.UNKNOWN)
         assertEquals(unknown, RunStats.parse(unknown.write()))
+        val warped = original.copy(spaceWarp = 1)
+        assertEquals(warped, RunStats.parse(warped.write()))
+        assertTrue(RunStats.parse(warped.write())!!.usesSpaceWarp)
+    }
+
+    @Test
+    fun `a record written before space warp was kept is still read, with it unknown`() {
+        val old = RunStats.parse("2 2064 2208 1800 1900 71 55 90 72 3 900 2100 12 95 1800 1904")!!
+        assertEquals(1800 to 1904, old.givenImage)
+        assertEquals(RunStats.UNKNOWN, old.spaceWarp)
+        assertFalse(old.usesSpaceWarp)
+    }
+
+    @Test
+    fun `a game with space warp is read at the rate the screen shows, not the half it hands over`() {
+        val warped = stats(median = 45, low = 38, target = 90, samples = 200, slowest = 0, spaceWarp = 1)
+        assertEquals(90, warped.shownMedian)
+        assertFalse(RunRules.slow(warped))
+        // The same figures without space warp are a game at half of its rate.
+        val plain = warped.copy(spaceWarp = 0)
+        assertEquals(45, plain.shownMedian)
+        assertNull(RunRules.adviseSteadier(warped, listOf(72, 90), crashed = false))
+        assertNotNull(RunRules.adviseSteadier(plain, listOf(72, 90), crashed = false))
     }
 
     @Test
@@ -51,10 +75,11 @@ class RunStatsTest {
         val good = stats().write()
         assertNull(RunStats.parse(null))
         assertNull(RunStats.parse(""))
-        assertNull(RunStats.parse("3 " + good.removePrefix("2 ")))
+        assertNull(RunStats.parse("4 " + good.removePrefix("3 ")))
         // An old version's mark with the new number of values, and the reverse.
-        assertNull(RunStats.parse("1 " + good.removePrefix("2 ")))
+        assertNull(RunStats.parse("1 " + good.removePrefix("3 ")))
         assertNull(RunStats.parse("2 1 2 3 4 5 6 7 8 9 10 11 12 13"))
+        assertNull(RunStats.parse("2 " + good.removePrefix("3 ")))
         assertNull(RunStats.parse("$good 5"))
         assertNull(RunStats.parse(good.substringBeforeLast(' ')))
         assertNull(RunStats.parse(good.replace("72", "seventy")))
@@ -66,12 +91,15 @@ class RunStatsTest {
         assertEquals(1, RunStats.fromHandOver(values)?.recommendedWidth)
         assertEquals(13, RunStats.fromHandOver(values)?.handedOverSeconds)
         assertEquals(14 to 15, RunStats.fromHandOver(values)?.givenImage)
+        assertEquals(16, RunStats.fromHandOver(values)?.spaceWarp)
+        // A hook from before space warp was kept hands over fifteen: it is then unknown.
+        assertEquals(RunStats.UNKNOWN, RunStats.fromHandOver(IntArray(RunStats.MID_FIELDS) { it + 1 })?.spaceWarp)
         // An older hook hands over thirteen: the given size is then unknown.
         val older = RunStats.fromHandOver(IntArray(RunStats.OLD_FIELDS) { it + 1 })
         assertEquals(13, older?.handedOverSeconds)
         assertEquals(RunStats.UNKNOWN, older?.givenWidth)
         assertNull(RunStats.fromHandOver(null))
-        assertNull(RunStats.fromHandOver(IntArray(RunStats.FIELDS - 1)))
+        assertNull(RunStats.fromHandOver(IntArray(RunStats.FIELDS - 2)))
         assertNull(RunStats.fromHandOver(IntArray(RunStats.FIELDS + 1)))
     }
 

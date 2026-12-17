@@ -41,7 +41,9 @@ final class SessionLog {
     private static final int MAX_TRACE_BYTES = 1_500_000;
     /** The first minutes are the ones that explain a game that closes at once: send often, then rarely. */
     // Close together at first: an engine writes its log in bursts, and a game that fails does so within seconds of its start.
-    private static final long[] EARLY_FLUSHES_MS = {2_000, 4_000, 6_000, 8_000, 10_000, 14_000, 20_000, 30_000, 40_000};
+    // The first ones are very early: a game that dies within a few seconds of its start (seen on a Pico 4) left nothing behind when the first one was at two seconds.
+    // A send costs nothing when nothing changed since the last one.
+    private static final long[] EARLY_FLUSHES_MS = {500, 1_000, 1_500, 2_000, 3_000, 4_000, 6_000, 8_000, 10_000, 14_000, 20_000, 30_000, 40_000};
     private static final long LATER_FLUSH_MS = 30_000;
 
     private final Context context;
@@ -73,6 +75,7 @@ final class SessionLog {
     private int diagnosticsVersion;
     private int sentDiagnosticsVersion = -1;
     private Handler handler;
+    private final LogKeeper keeper;
     private int version;
     private int sentVersion = -1;
     private boolean exitSent;
@@ -109,6 +112,7 @@ final class SessionLog {
     SessionLog(Context context) {
         this.context = context.getApplicationContext();
         this.box = new BlackBox(this.context);
+        this.keeper = new LogKeeper(this.context);
     }
 
     /** How the game was started (action, categories, flags, extra names), recorded when its first screen is created. */
@@ -118,6 +122,8 @@ final class SessionLog {
 
     void start() {
         box.start();
+        noteStartContext();
+        noteUncaughtExceptions();
         // The layer's files about the controllers that the run before left are set apart before this run's layer writes its own (see ControllerFiles).
         File files = context.getExternalFilesDir(null);
         ControllerFiles.setPreviousApart(files == null ? null : new File(files, "gameport"));
@@ -146,6 +152,50 @@ final class SessionLog {
         snapshots.setDaemon(true);
         snapshots.start();
         scheduleNext();
+    }
+
+    /** What the device had at the start of the run, written in the record that is handed over after it: free space of the game's storage and the memory. */
+    private void noteStartContext() {
+        try {
+            File files = context.getExternalFilesDir(null);
+            long free = files == null ? -1 : files.getUsableSpace() / (1024 * 1024);
+            ActivityManager.MemoryInfo memory = new ActivityManager.MemoryInfo();
+            ((ActivityManager) context.getSystemService(Context.ACTIVITY_SERVICE)).getMemoryInfo(memory);
+            box.note("start: storage free " + free + " MiB, memory available " + memory.availMem / (1024 * 1024) + " of " + memory.totalMem / (1024 * 1024) + " MiB, low memory " + memory.lowMemory);
+        } catch (Throwable ignored) {
+            // The record simply lacks the line.
+        }
+    }
+
+    /**
+     * A Java exception nobody catches ends the game with nothing said: its stack is kept in the black box and handed over at once (for at most a second and a half, the process
+     * is about to end), then the handler that was there goes on as it would have. A game that sets its own handler later simply replaces this one. Never disturbs the game.
+     */
+    private void noteUncaughtExceptions() {
+        try {
+            final Thread.UncaughtExceptionHandler before = Thread.getDefaultUncaughtExceptionHandler();
+            Thread.setDefaultUncaughtExceptionHandler(new Thread.UncaughtExceptionHandler() {
+                @Override public void uncaughtException(Thread thread, Throwable error) {
+                    try {
+                        String stack = Log.getStackTraceString(error);
+                        if (stack.length() > 6_000) stack = stack.substring(0, 6_000);
+                        box.note("uncaught exception in thread " + thread.getName() + ": " + stack.replace('\n', '|'));
+                        putDiagnostic("uncaught-exception", "thread " + thread.getName() + "\n" + stack);
+                        Thread sender = new Thread(new Runnable() {
+                            @Override public void run() { try { flush(); } catch (Throwable ignored) { } }
+                        }, "gameport-last-send");
+                        sender.setDaemon(true);
+                        sender.start();
+                        sender.join(1_500);
+                    } catch (Throwable ignored) {
+                        // The game's own end goes on.
+                    }
+                    if (before != null) before.uncaughtException(thread, error);
+                }
+            });
+        } catch (Throwable t) {
+            Log.w(TAG, "the uncaught exceptions cannot be followed", t);
+        }
     }
 
     /** Keeps a diagnostic file (replacing the one of the same name); it goes to GamePort with the next hand-over. */
@@ -333,6 +383,7 @@ final class SessionLog {
                 noteObbSignal(line);
                 // A line that came again and again is counted by the digest and not kept: it filled the kept lines in seconds and hid the rest of the run.
                 if (!digest.scan(line)) continue;
+                keeper.add(line);
                 synchronized (head) {
                     if (head.size() < HEAD_LINES) head.add(line);
                     else {
@@ -451,14 +502,15 @@ final class SessionLog {
         // the run had lasted when this was handed over (a game that stops answering leaves the last of these behind while the run goes on).
         int[] recommended = digest.recommendedImage();
         int[] image = digest.frameImage();
-        // Last, so the first thirteen keep their places (a run of an older hook hands over those only): the image the layer gave the game for the player's choice ({0, 0} when nothing was chosen).
+        // Last, so the first thirteen keep their places (a run of an older hook hands over those only): the image the layer gave the game for the player's choice ({0, 0} when nothing was chosen),
+        // then whether the game uses space warp (1 or 0).
         int[] given = digest.givenImage();
         extras.putIntArray("runStats", new int[] {
             recommended[0], recommended[1], image[0], image[1],
             digest.fpsMedian(), digest.fpsLowTenth(), digest.fpsSamples(), digest.stabilityTarget(), digest.longestSlowStretch(),
             digest.peakResidentMb(), digest.minAvailableMb(), digest.startupSeconds(),
             (int) ((System.currentTimeMillis() - processStartMs) / 1000),
-            given[0], given[1],
+            given[0], given[1], digest.spaceWarp() ? 1 : 0,
         });
         extras.putString("steamCalls", steamCalls);
         extras.putString("libraries", libraries);
@@ -474,6 +526,9 @@ final class SessionLog {
         // What the run before left in its record, handed over once (it is kept until GamePort has taken it).
         String boxBefore = box.previous();
         if (!boxBefore.isEmpty()) extras.putByteArray("blackBoxGz", gzip(boxBefore));
+        // The game's own log of the run before, kept on disk (see LogKeeper): handed over once, with the same care.
+        String logBefore = keeper.previous();
+        if (!logBefore.isEmpty()) extras.putByteArray("prevLogcatGz", gzip(logBefore));
         // One hand-over at a time: while the one before still waits for GamePort, this one is not made (the next flush tries again), except at a crash, which must go at once.
         java.util.concurrent.Future<Bundle> inFlight = sending;
         if (!crashFlushed && inFlight != null && !inFlight.isDone()) {
@@ -488,6 +543,7 @@ final class SessionLog {
             else box.sendResult(true, took, "");
             if (result != null) {
                 if (!boxBefore.isEmpty()) box.previousHandedOver();
+                if (!logBefore.isEmpty()) keeper.previousHandedOver();
                 if (extras.containsKey("previousControllerTablesGz") || extras.containsKey("previousControllerUsageGz")) previousControllersHandedOver = true;
                 sentVersion = at;
                 sentPerformanceVersion = performanceAt;

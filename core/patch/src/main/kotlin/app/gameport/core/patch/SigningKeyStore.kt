@@ -1,6 +1,7 @@
 package app.gameport.core.patch
 
 import com.android.apksig.ApkSigner
+import com.android.apksig.DefaultApkSignerEngine
 import java.io.File
 import java.math.BigInteger
 import java.security.KeyPairGenerator
@@ -17,12 +18,21 @@ import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder
  * The key patched games are signed with. It is created on first use, on this device only, and
  * lives in the app's private storage; nothing about it is shared with other apps or the repository.
  */
-class SigningKeyStore(private val file: File) {
+open class SigningKeyStore(private val file: File) {
     fun signerConfig(): ApkSigner.SignerConfig {
-        val store = loadOrCreate()
-        val key = store.getKey(ALIAS, PASSWORD) as PrivateKey
-        val certificate = store.getCertificate(ALIAS) as X509Certificate
+        val (key, certificate) = credentials()
         return ApkSigner.SignerConfig.Builder("gameport", key, listOf(certificate)).build()
+    }
+
+    /** The same key for the signing engine used by the in-place signers: a game signed either way carries the same certificate, so it updates over the other. */
+    open fun engineConfig(): DefaultApkSignerEngine.SignerConfig {
+        val (key, certificate) = credentials()
+        return DefaultApkSignerEngine.SignerConfig.Builder("gameport", key, listOf(certificate)).build()
+    }
+
+    internal fun credentials(): Pair<PrivateKey, X509Certificate> {
+        val store = loadOrCreate()
+        return (store.getKey(ALIAS, PASSWORD) as PrivateKey) to (store.getCertificate(ALIAS) as X509Certificate)
     }
 
     private fun loadOrCreate(): KeyStore {

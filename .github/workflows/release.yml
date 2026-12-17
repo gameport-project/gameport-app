@@ -118,6 +118,7 @@ jobs:
         continue-on-error: true
         env:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          DISCORD_ROLE_ID: ${{ vars.DISCORD_ROLE_ID }}
         run: |
           if [[ -z "$DISCORD_WEBHOOK_URL" ]]; then echo "DISCORD_WEBHOOK_URL is not set: nothing announced"; exit 0; fi
           python3 scripts/discord_announce.py "${TAG#v}"

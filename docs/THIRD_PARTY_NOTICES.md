@@ -14,6 +14,8 @@ GamePort is open source. Everything below is used under its own licence; keep th
 | Project | Licence | What we copy |
 |---|---|---|
 | [GameNative](https://github.com/utkarshdalal/GameNative) (kept outside this repository) | GPLv3 | Nothing yet. Files copied later are listed here with their path and origin. |
+| [JavaSteam](https://github.com/Longi94/JavaSteam) depot downloader 1.8.0 | MIT | `core/steam/src/main/kotlin/in/dragonbra/javasteam/depotdownloader/`: the module's sources, built in instead of the published jar, with the native chunk path added to `DepotDownloader.kt` (it fetches, decrypts, decompresses and writes a chunk in native code) and `NativeChunk.kt`. |
+| [WinlatorXR](https://github.com/WinlatorXR/WinlatorXR) native chunk path | GPLv3 (its additions to the MIT upstream) | `steamchunk/` (Rust, built into `libsteamchunk.so`) and the idea of the native chunk path of the depot downloader. |
 
 ## AMD FidelityFX Super Resolution 1 (RCAS)
 - The sharpening pass of GamePort's OpenXR layer (`scripts/fsr/rcas.frag`, compiled into `xrlayer/fsr_shaders.h`) follows the RCAS of [FidelityFX-FSR](https://github.com/GPUOpen-Effects/FidelityFX-FSR) — MIT.

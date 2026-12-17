@@ -1,6 +1,7 @@
 package app.gameport.core.steam.session
 
 import `in`.dragonbra.javasteam.depotdownloader.DepotDownloader
+import `in`.dragonbra.javasteam.depotdownloader.NativeChunk
 import `in`.dragonbra.javasteam.protobufs.steamclient.SteammessagesClientserver.CMsgClientGamesPlayed
 import `in`.dragonbra.javasteam.enums.EResult
 import `in`.dragonbra.javasteam.steam.authentication.AuthSessionDetails
@@ -386,7 +387,15 @@ class SteamSession(private val cellId: Int = 0, private val onAccountRegion: (cu
     fun newDepotDownloader(): DepotDownloader =
         // More parallel chunks than before: a slow cache server held a slot until it timed out, and four slots
         // left the link idle (measured on device: 2.8 MB/s on a connection above 400 Mbit/s, CPU mostly idle).
-        DepotDownloader(client, _licenses.value.orEmpty(), maxDownloads = MAX_PARALLEL_DOWNLOADS, maxDecompress = MAX_PARALLEL_DECOMPRESS)
+        // With the native chunk path a slot costs almost no memory or processor time, so more of them fill a fast link.
+        DepotDownloader(
+            client,
+            _licenses.value.orEmpty(),
+            maxDownloads = if (NativeChunk.available) MAX_PARALLEL_DOWNLOADS_NATIVE else MAX_PARALLEL_DOWNLOADS,
+            maxDecompress = MAX_PARALLEL_DECOMPRESS,
+            // The native path does not go through the HTTP client that counts the traffic: its chunks are counted here.
+            onNativeBytes = { depotId, bytes -> traffic.getOrPut(depotId) { AtomicLong() }.addAndGet(bytes) },
+        )
 
     suspend fun connect() {
         if (client.isConnected) return
@@ -477,6 +486,7 @@ class SteamSession(private val cellId: Int = 0, private val onAccountRegion: (cu
         private const val TAKE_WAIT_MS = 3_000L
         private const val PLAYING_TIMEOUT_MS = DEFAULT_TICKET_TAIL_MS
         private const val MAX_PARALLEL_DOWNLOADS = 12
+        private const val MAX_PARALLEL_DOWNLOADS_NATIVE = 32
         private const val MAX_PARALLEL_DECOMPRESS = 3
         private const val CONNECT_TIMEOUT_MS = 30_000L
         private const val ACCOUNT_INFO_TIMEOUT_MS = 5_000L

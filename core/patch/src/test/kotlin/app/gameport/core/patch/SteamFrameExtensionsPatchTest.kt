@@ -69,4 +69,19 @@ class SteamFrameExtensionsPatchTest {
         assertTrue(SteamFrameExtensionsPatch.streamContains(java.io.ByteArrayInputStream(mark), mark))
         assertTrue(SteamFrameExtensionsPatch.streamContains(java.io.ByteArrayInputStream(ByteArray(10) + mark), mark))
     }
+
+    @Test
+    fun `the plugin is known from any of its names, written as ASCII or as UTF-16, and not from the engine's own`() {
+        val marks = SteamFrameExtensionsPatch.STEAM_FRAME_PLUGIN_MARKS
+        fun found(data: ByteArray) = SteamFrameExtensionsPatch.streamContainsAny(java.io.ByteArrayInputStream(data), marks)
+        assertTrue(found(ByteArray(100) + "LogSteamFrame".toByteArray(Charsets.US_ASCII)))
+        assertTrue(found(ByteArray(100) + "LogSteamFrame".toByteArray(Charsets.UTF_16LE)))
+        assertTrue(found("xx XR_VALVE_frame_controller_interaction yy".toByteArray()))
+        assertTrue(found("FrameController_Left_DPadUp_Click".toByteArray(Charsets.UTF_16LE)))
+        assertTrue(found(ByteArray((1 shl 20) - 5) + "LogSteamFrame".toByteArray()))
+        // What every Unreal game carries is not a mark.
+        assertFalse(found("XR_EXT_dpad_binding LogOpenXR FrameRate LogSteam".toByteArray()))
+        assertFalse(found(ByteArray(3_000_000)))
+        assertFalse(SteamFrameExtensionsPatch.streamContainsAny(java.io.ByteArrayInputStream(ByteArray(5)), emptyList()))
+    }
 }

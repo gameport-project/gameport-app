@@ -50,5 +50,25 @@ class PayloadTest(unittest.TestCase):
         self.assertLessEqual(len(body["embeds"][0]["description"]), 4096)
 
 
+class Mention(unittest.TestCase):
+    def test_a_role_is_pinged_and_nobody_else(self):
+        import discord_announce
+        body = discord_announce.mentioning({"embeds": []}, "123456789")
+        self.assertEqual("<@&123456789>", body["content"])
+        self.assertEqual({"parse": [], "roles": ["123456789"]}, body["allowed_mentions"])
+
+    def test_without_a_role_nothing_is_pinged(self):
+        import discord_announce
+        for role in (None, "", "  "):
+            body = discord_announce.mentioning({"embeds": []}, role)
+            self.assertNotIn("content", body)
+            self.assertEqual({"parse": []}, body["allowed_mentions"])
+
+    def test_a_name_instead_of_an_id_is_refused(self):
+        import discord_announce
+        with self.assertRaises(ValueError):
+            discord_announce.mentioning({"embeds": []}, "@gameport")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -195,6 +195,13 @@ class PackageGateway @Inject constructor(
             if (immersive) device.vrPlatform?.immersiveLauncherCategories?.forEach(::addCategory)
         }
 
+    /** True when the installed game declares itself as a VR app (one of the immersive categories on its launcher entry): the system then opens it as an immersive app. */
+    fun declaresImmersiveLauncher(packageName: String): Boolean = runCatching {
+        app.gameport.core.model.vr.VrPlatforms.allImmersiveLauncherCategories.any { category ->
+            packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(category).setPackage(packageName), 0).isNotEmpty()
+        }
+    }.getOrDefault(false)
+
     /** The memory the system can still give out, in bytes. */
     fun availableMemory(): Long {
         val manager = context.getSystemService(ActivityManager::class.java) ?: return 0

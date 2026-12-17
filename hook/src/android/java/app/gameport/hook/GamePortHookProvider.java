@@ -1290,6 +1290,8 @@ public final class GamePortHookProvider extends ContentProvider {
         String framePlugin = "1";
         String systemName = "";
         String imageFilter = "0";
+        // The ids of the workarounds on for this game (the 18th line of the cache, so that a start without GamePort keeps them).
+        String workarounds = "";
         String localFloor = "auto";
         String eyeFov = "auto";
         String haptics = "100";
@@ -1337,6 +1339,9 @@ public final class GamePortHookProvider extends ContentProvider {
             if (chosenTilt != null && !chosenTilt.isEmpty() && !chosenTilt.equals("0,0,0")) {
                 try { android.system.Os.setenv("GAMEPORT_XR_HAND_TILT", chosenTilt, true); } catch (Throwable ignored) { }
             }
+            // The workarounds on for this game, by id: only well formed ids reach the environment, the layer does nothing for one it does not know.
+            String asked = config.getString("xrWorkarounds");
+            workarounds = asked == null ? "" : asked;
             resolution = String.valueOf(config.getInt("xrResolution", 0));
             resolutionHeight = String.valueOf(config.getInt("xrResolutionHeight", 0));
             refresh = String.valueOf(config.getInt("xrRefreshRate", 0));
@@ -1346,7 +1351,7 @@ public final class GamePortHookProvider extends ContentProvider {
             // A GamePort from before the choice only says whether to come back for a game it started.
             returnMode = mode != null ? mode : (config.getBoolean("returnToGamePort") ? "app" : "never");
             java.io.FileWriter out = new java.io.FileWriter(cache);
-            out.write(seated + "\n" + eyeCm + "\n" + controls + "\n" + family + "\n" + preferFrame + "\n" + localFloor + "\n" + eyeFov + "\n" + haptics + "\n" + resolution + "\n" + refresh + "\n" + cpuLevel + "\n" + gpuLevel + "\n" + resolutionHeight + "\n" + present + "\n" + framePlugin + "\n" + systemName + "\n" + imageFilter + "\n");
+            out.write(seated + "\n" + eyeCm + "\n" + controls + "\n" + family + "\n" + preferFrame + "\n" + localFloor + "\n" + eyeFov + "\n" + haptics + "\n" + resolution + "\n" + refresh + "\n" + cpuLevel + "\n" + gpuLevel + "\n" + resolutionHeight + "\n" + present + "\n" + framePlugin + "\n" + systemName + "\n" + imageFilter + "\n" + workarounds + "\n");
             out.close();
         } catch (Throwable t) {
             try {
@@ -1382,6 +1387,8 @@ public final class GamePortHookProvider extends ContentProvider {
                 systemName = name == null ? "" : name;
                 String filter = in.readLine();
                 imageFilter = filter == null || filter.isEmpty() ? "0" : filter;
+                String kept = in.readLine();
+                workarounds = kept == null ? "" : kept;
                 in.close();
             } catch (Throwable ignored) {
                 // No earlier answer either: seated mode stays off.
@@ -1390,6 +1397,8 @@ public final class GamePortHookProvider extends ContentProvider {
         try {
             android.system.Os.setenv("GAMEPORT_XR_SEATED", seated, true);
             android.system.Os.setenv("GAMEPORT_XR_EYE_CM", eyeCm, true);
+            // Only well formed ids reach the environment, the layer does nothing for one it does not know.
+            if (workarounds.matches("[a-z][a-z0-9_]{0,31}(,[a-z][a-z0-9_]{0,31}){0,15}")) android.system.Os.setenv("GAMEPORT_XR_WORKAROUNDS", workarounds, true);
             // The player's controller mapping for this game (empty: the layer's defaults).
             android.system.Os.setenv("GAMEPORT_XR_MAP", controls, true);
             // The kind of controllers this device has, from GamePort's own platform detection.

@@ -232,6 +232,9 @@ object PackageRenamePatch : ApkPatch {
      * cannot be handled (whatever goes wrong) is left as it is, so the game is patched without this fix, as it was before it existed.
      */
     private fun rewriteCode(session: PatchSession, path: String, wide: Boolean, names: Set<String>, renamed: String) {
+        // Most games hold no such path: the file is only read to find out, and not written again to be thrown away.
+        val found = runCatching { session.openFile(path)?.use { input -> PackagePaths.rewriteStream(input, java.io.OutputStream.nullOutputStream(), names, renamed, wide) } }.getOrNull()
+        if (found == null || found.rewritten == 0) return
         val file = session.tempFile("code")
         try {
             val counter = CrcCounter(file.outputStream().buffered(CODE_BUFFER))

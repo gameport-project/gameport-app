@@ -22,6 +22,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
+/** One workaround of the page: its id, its words and whether the developer's list switches it on for this game. */
+data class WorkaroundRow(val id: String, val text: app.gameport.core.model.WorkaroundText, val listed: Boolean)
+
 /** What can be turned on for one game that does not work as it should: each switch is off until the player chooses it. */
 @HiltViewModel
 class GameCompatViewModel @Inject constructor(
@@ -98,6 +101,18 @@ class GameCompatViewModel @Inject constructor(
 
     /** None is the default; a game that is running takes the change within a second, with no new patch. */
     fun onHandTiltChosen(tilt: app.gameport.core.model.HandTilt) = settings.set(appId, gameSettings.value.copy(handTilt = tilt))
+
+    fun onWorkaroundChosen(id: String, mode: app.gameport.core.model.WorkaroundMode) =
+        settings.set(appId, gameSettings.value.copy(workarounds = gameSettings.value.workarounds + (id to mode)))
+
+    /** The workarounds this version can do and the developer's console describes, each with whether the list switches it on for this game here. */
+    val workarounds: List<WorkaroundRow>
+        get() {
+            if (deviceFamily != "meta" && deviceFamily != "pico") return emptyList()
+            val list = gameDefaults.list
+            val listed = list.workaroundsFor(appId, deviceFamily)
+            return app.gameport.core.model.Workarounds.KNOWN.filter { it in app.gameport.core.model.Workarounds.PLAYER_CHOICE }.mapNotNull { id -> list.workarounds[id]?.let { WorkaroundRow(id, it, id in listed) } }
+        }
 
     fun onLanguageChosen(key: String) = settings.set(appId, gameSettings.value.copy(language = key))
 

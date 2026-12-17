@@ -7,6 +7,35 @@ import org.junit.Test
 
 class GameDefaultsListTest {
     @Test
+    fun `workarounds are read with their words and by family`() {
+        val list = GameDefaultsList.fromRelay("""{"v":1,"workarounds":{"presence":{"name_en":"A","name_fr":"B","text_en":"C","text_fr":"D"},"Bad id":{"name_en":"x","name_fr":"y"}},"games":{"10":{"workarounds_meta":"presence,steam_frame_gpu","workarounds_pico":"steam_frame_gpu"}}}""")!!
+        assertEquals(setOf("presence"), list.workarounds.keys)
+        assertEquals("B", list.workarounds.getValue("presence").name(french = true))
+        assertEquals(setOf("presence", "steam_frame_gpu"), list.workaroundsFor(10, "meta"))
+        assertEquals(setOf("steam_frame_gpu"), list.workaroundsFor(10, "pico"))
+        assertEquals(emptySet<String>(), list.workaroundsFor(10, null))
+        assertEquals(listOf("steam_frame_gpu"), Workarounds.active(10, mapOf("presence" to WorkaroundMode.OFF), list.workaroundsFor(10, "meta")))
+        assertEquals(listOf("presence"), Workarounds.active(10, mapOf("presence" to WorkaroundMode.ON), emptySet()))
+        // Built in: without any list, and no choice of the player turns it off.
+        assertEquals(listOf("steam_frame_gpu"), Workarounds.active(3743090, mapOf("steam_frame_gpu" to WorkaroundMode.OFF), emptySet()))
+        assertEquals(emptyList<String>(), Workarounds.active(10, emptyMap(), emptySet()))
+    }
+
+    @Test
+    fun `a malformed block of workarounds leaves the rest of the list`() {
+        val list = GameDefaultsList.fromRelay("""{"v":1,"workarounds":"no","games":{"10":{"passthrough":"on"}}}""")!!
+        assertEquals(setOf(10), list.passthrough)
+        assertEquals(emptyMap<String, WorkaroundText>(), list.workarounds)
+    }
+
+    @Test
+    fun `the ids the app knows are the ones of the layer`() {
+        val header = generateSequence(java.io.File("").absoluteFile) { it.parentFile }.map { java.io.File(it, "xrlayer/workarounds.h") }.first { it.exists() }.readText()
+        val declared = Regex("""kWorkarounds\[\] = \{(.*?)\n\};""", RegexOption.DOT_MATCHES_ALL).find(header)!!.groupValues[1]
+        assertEquals(Workarounds.KNOWN, declared.lines().mapNotNull { Regex("""^\s*"([a-z0-9_]+)",""").find(it)?.groupValues?.get(1) })
+    }
+
+    @Test
     fun `the games the console says declare the passthrough are read`() {
         val list = GameDefaultsList.fromRelay("""{"v":1,"games":{"804530":{"passthrough":"on"},"3748900":{"passthrough":"on"}}}""")
         assertEquals(setOf(804530, 3748900), list?.passthrough)

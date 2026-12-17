@@ -1,5 +1,7 @@
 package app.gameport.core.patch
 
+import app.gameport.core.patch.zip.ZipRewriter
+
 import app.gameport.core.patch.json.element
 import app.gameport.core.patch.patches.PackageRenamePatch
 import app.gameport.core.patch.unity.TestArchive

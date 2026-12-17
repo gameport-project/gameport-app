@@ -17,7 +17,12 @@ dependencies {
     implementation(libs.okhttp)
     // The cloud file states come from JavaSteam's generated protobuf types.
     implementation(libs.protobuf.java)
-    implementation(libs.javasteam.depotdownloader)
+    // The depot downloader of JavaSteam 1.8.0 is built into this module (package in.dragonbra.javasteam.depotdownloader), with one change:
+    // chunks are fetched, decrypted, decompressed and written by native code (see NativeChunk). Its dependencies:
+    implementation(libs.ktor.client.core)
+    implementation(libs.ktor.client.cio)
+    implementation(libs.okio)
+    implementation(libs.commons.lang3)
     // JavaSteam looks this crypto provider up by name on Android.
     implementation(libs.spongycastle)
     // Depot chunks are zstd- or LZMA-compressed; JavaSteam leaves both decoders to the app.

@@ -35,6 +35,43 @@ class VoteTest {
     }
 
     @Test
+    fun `the context of the answer is said as the relay takes it, only what is known, and stays small`() {
+        val voter = "0123456789abcdef0123456789abcdef"
+        fun fields(context: VoteContext?) = Json.parseToJsonElement(VoteMessage(1, Verdict.WORKS, "0.9.6", "pico", voter, context = context).toJson()).jsonObject
+        assertFalse(fields(null).containsKey("ctx"))
+        assertFalse(fields(VoteContext()).containsKey("ctx"))
+        val said = fields(VoteContext("10", 29, "5.13.8", 15012, true, 43264, 7936, 90, 3, -1, 312)).getValue("ctx").jsonObject
+        assertEquals("10", said.getValue("os").jsonPrimitive.content)
+        assertEquals(29, said.getValue("sdk").jsonPrimitive.int)
+        assertEquals("5.13.8", said.getValue("osb").jsonPrimitive.content)
+        assertEquals(15012, said.getValue("pat").jsonPrimitive.int)
+        assertEquals("true", said.getValue("cur").jsonPrimitive.content)
+        assertEquals(setOf("os", "sdk", "osb", "pat", "cur", "free", "ram", "hz", "cpu", "run"), said.keys)
+        // A flag about a patch the game does not carry, and a value the relay would not take, are left out.
+        val bare = fields(VoteContext("not a number", 0, "<b>", 0, true, -1)).keys
+        assertTrue(bare.isEmpty() || !bare.contains("ctx"))
+        // The arguments go first when the answer grows past what an earlier relay takes, then the context, never the answer.
+        val long = LaunchChoice("-" + "a".repeat(800), LaunchSource.PLAYER)
+        val full = VoteMessage(1, Verdict.WORKS, "0.9.6", "pico", voter, launch = long, context = VoteContext("10", 29, "5.13.8", 15012, true, 43264, 7936, 90, 3, 3, 312)).toJson()
+        assertTrue(full.toByteArray().size <= 1024)
+        assertFalse(full.contains("launch"))
+        assertTrue(full.contains("\"ctx\""))
+    }
+
+    @Test
+    fun `the length of a run is kept when it ends, from its first sign of life to its last`() {
+        val seen = VerdictBook().seen(7, 1_000_000).seen(7, 1_000_000 + 312_000, paused = true)
+        assertEquals(1_000_000L, seen.openRuns.getValue(7).since)
+        val ended = seen.runEnded(7)
+        assertEquals(312, ended.lastRunSeconds[7])
+        assertTrue(7 !in ended.openRuns)
+        // Ended twice, or without a sign of life, changes nothing; a run too short to count forgets the earlier length.
+        assertEquals(ended, ended.runEnded(7))
+        assertEquals(ended, ended.runEnded(8))
+        assertNull(ended.seen(7, 5_000_000).runEnded(7).lastRunSeconds[7])
+    }
+
+    @Test
     fun `the arguments of the run are said when known, even empty, and left out when not known or not fit to send`() {
         fun fields(launch: LaunchChoice?) = Json.parseToJsonElement(VoteMessage(1, Verdict.WORKS, "0.9.6", "quest", "0123456789abcdef0123456789abcdef", launch = launch).toJson()).jsonObject
         val sent = fields(LaunchChoice("-vrmode oculus", LaunchSource.LIST)).getValue("launch").jsonObject
@@ -135,6 +172,11 @@ class VoteTest {
         assertEquals("optimizer", forced.sizeMode)
         assertEquals(0, forced.sizePercent)
         for (key in listOf("sizePercent", "givenW", "givenH", "soc", "osBuild", "ramMb", "slowestStretch")) assertFalse(key, plain.containsKey(key))
+        // Space warp is said only when the game uses it, and the frame rate stays the one handed over.
+        assertFalse(run.containsKey("spaceWarp"))
+        val warped = sent(Steadiness(400, 380, 72, RunFigures.of(stats.copy(spaceWarp = 1), chosenPercent = 0, soc = "", ramMb = 0, osBuild = "", runSeconds = 400))).getValue("run").jsonObject
+        assertEquals(1, warped.getValue("spaceWarp").jsonPrimitive.content.toInt())
+        assertEquals(72, warped.getValue("fpsMedian").jsonPrimitive.content.toInt())
         // No figures, or a steadiness too short to be sent: no block.
         assertFalse(sent(Steadiness(400, 380, 72)).containsKey("run"))
         assertFalse(sent(Steadiness(100, 90, 72, figures)).containsKey("run"))
@@ -573,4 +615,26 @@ class VoteTest {
         assertEquals(emptySet<Symptom>(), Symptom.toggled(setOf(Symptom.NO_CONTROLS, Symptom.CONTROLS_BUTTON), Symptom.NO_CONTROLS))
     }
 
+    @Test
+    fun `a game known as incompatible is asked once for a version, and closing the window ends it`() {
+        val first = VerdictBook().closed(7, "1.0", day1, incompatible = true)
+        assertTrue(7 in first.pending)
+        val closed = first.dismissed(7, "1.0", day1)
+        // The ordinary question would come back the next day; this one does not, for the same version.
+        assertTrue(closed.shouldAsk(7, "1.0", day2))
+        assertFalse(closed.shouldAsk(7, "1.0", day2, incompatible = true))
+        assertFalse(7 in closed.closed(7, "1.0", day2, incompatible = true).pending)
+        // A new version of GamePort asks again.
+        assertTrue(7 in closed.closed(7, "1.1", day2, incompatible = true).pending)
+    }
+
+    @Test
+    fun `a question put aside is asked again at the end of the next run, even the same day`() {
+        val asked = VerdictBook().closed(5, "1.0", day1)
+        assertTrue(5 in asked.pending)
+        val aside = asked.setAside(5)
+        assertFalse(5 in aside.pending)
+        assertNull(aside.games[5])
+        assertTrue(5 in aside.closed(5, "1.0", day1).pending)
+    }
 }

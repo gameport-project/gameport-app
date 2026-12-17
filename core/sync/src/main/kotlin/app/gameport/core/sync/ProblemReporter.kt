@@ -43,6 +43,7 @@ class ProblemReporter @Inject constructor(
     private val installer: app.gameport.core.install.GameInstallRepository,
     private val packages: PackageGateway,
     private val device: DeviceProfile,
+    private val gameDefaults: app.gameport.core.settings.GameDefaults,
     private val auth: SteamAuthRepository,
     private val store: ReportStore,
     private val events: app.gameport.core.install.GameEventLog,
@@ -150,6 +151,7 @@ class ProblemReporter @Inject constructor(
                 entry("hook-calls.txt", clean(store.calls(packageName).ifBlank { "(no call of the game was recorded)" }))
                 // The run before, as the hook kept it in the game's own folder (it does not depend on GamePort being there), and the files of the run before that are kept apart.
                 store.previousBlackBox(packageName).takeIf { it.isNotBlank() }?.let { entry("previous-run-blackbox.txt", clean(it)) }
+                store.previousLogcat(packageName).takeIf { it.isNotBlank() }?.let { entry("previous-run-logcat.txt", clean(it)) }
                 store.text(packageName, "previous-log-digest.txt").takeIf { it.isNotBlank() }?.let { entry("previous-run-log-digest.txt", clean(it)) }
                 store.text(packageName, "previous-performance.txt").takeIf { it.isNotBlank() }?.let { entry("previous-run-performance.txt", clean(it)) }
                 entry("files.txt", clean(files(packageName)))
@@ -182,7 +184,7 @@ class ProblemReporter @Inject constructor(
                 // Left out when the game's engine wrote no log file of its own: a line saying so in every report was noise.
                 if (!lean) store.text(packageName, "engine.log").takeIf { it.isNotBlank() }?.let { entry("engine-logs.txt", clean(it)) }
                 entry("last-exits.txt", clean(ExitReasons.withTimes(store.previousExit(packageName)).ifBlank { "(not available)" }))
-                entry("diagnosis.txt", ReportDiagnosis.of(store.text(packageName, "libraries.txt"), store.text(packageName, "log-start.txt"), store.previousExit(packageName), store.lastDataMillis(packageName)?.let { (System.currentTimeMillis() - it) / 1000 }, expansionFacts(packageName), ReportDiagnosis.Launch(events.lastTimeOf(game.appId, app.gameport.core.install.LAUNCH_NOTE), store.lastDataMillis(packageName), System.currentTimeMillis(), onPico = device.vrPlatform?.id == "pico"), vendorChecks(packageName), store.text(packageName, "log-digest.txt"), store.text(packageName, "steam-calls.txt"), sessionMillis = store.lastSessionMillis(packageName), calls = store.calls(packageName), events = events.read(game.appId), blackBox = store.previousBlackBox(packageName), controllerChoice = controllers.get(game.appId).let { ReportDiagnosis.ControllerChoice(it.presented.key, it.presentedResult, it.used, it.listed.key) }, actions = store.text(packageName, "actions.txt"), controllerTables = store.text(packageName, "controller-tables.txt"), controllerUsage = store.text(packageName, "controller-usage.txt"), thermalStatus = (context.getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager)?.currentThermalStatus))
+                entry("diagnosis.txt", ReportDiagnosis.of(store.text(packageName, "libraries.txt"), store.text(packageName, "log-start.txt"), store.previousExit(packageName), store.lastDataMillis(packageName)?.let { (System.currentTimeMillis() - it) / 1000 }, expansionFacts(packageName), ReportDiagnosis.Launch(events.lastTimeOf(game.appId, app.gameport.core.install.LAUNCH_NOTE), store.lastSignOfLifeMillis(packageName), System.currentTimeMillis(), onPico = device.vrPlatform?.id == "pico"), vendorChecks(packageName), store.text(packageName, "log-digest.txt"), store.text(packageName, "steam-calls.txt"), sessionMillis = store.lastSessionMillis(packageName), calls = store.calls(packageName), events = events.read(game.appId), blackBox = store.previousBlackBox(packageName), controllerChoice = controllers.get(game.appId).let { ReportDiagnosis.ControllerChoice(it.presented.key, it.presentedResult, it.used, it.listed.key) }, actions = store.text(packageName, "actions.txt"), controllerTables = store.text(packageName, "controller-tables.txt"), controllerUsage = store.text(packageName, "controller-usage.txt"), thermalStatus = (context.getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager)?.currentThermalStatus))
                 // The crash in words, in every report (it is a few lines). The raw trace is not attached: it holds a copy of the memory of the stack, which no filter can clean.
                 store.bytes(packageName, "tombstone.pb")?.let { trace ->
                     CrashSummary.of(trace)?.let { summary -> entry("crash-summary.txt", clean(staleNote(store.text(packageName, "tombstone-info.txt"), events.lastTimeOf(game.appId, app.gameport.core.install.LAUNCH_NOTE)) + summary)) }
@@ -259,13 +261,7 @@ class ProblemReporter @Inject constructor(
     }
 
     /** The version of the system as a player knows it; the build where the version cannot be told. */
-    private fun systemLabel(): String {
-        val platform = device.vrPlatform
-        val version = platform?.osVersionProperty?.let { property ->
-            runCatching { ProcessBuilder("getprop", property).redirectErrorStream(true).start().inputStream.bufferedReader().use { it.readText().trim() } }.getOrNull()
-        }
-        return platform?.osVersionName(version, Build.DISPLAY.orEmpty()) ?: Build.VERSION.INCREMENTAL.orEmpty()
-    }
+    private fun systemLabel(): String = systemLabelOf(device)
 
     /** What the last run measured, with the chip, the memory and the system build of the device and the size the player chose (0 for the default): sent with the steadiness, under the same agreement. */
     private fun runFiguresOf(appId: Int, packageName: String, runSeconds: Int): app.gameport.core.model.RunFigures? {
@@ -383,7 +379,8 @@ class ProblemReporter @Inject constructor(
             "image size: " + (if (performance.resolutionPercent == app.gameport.core.model.PerformanceTuning.DEFAULT_RESOLUTION) "default (the game decides, GamePort's size choice is not used)"
             else "chosen ${performance.resolutionPercent}% (GamePort's size choice is in use)") +
                 " refreshRate=${if (performance.refreshRate == 0) "default" else performance.refreshRate} cpuLevel=${if (performance.cpuLevel < 0) "default" else performance.cpuLevel} gpuLevel=${if (performance.gpuLevel < 0) "default" else performance.gpuLevel}" +
-                " sharpening=${sharpeningOf(appId).ifEmpty { "not offered" }}" + (sharpenAreaOf(appId).takeIf { it > 0 }?.let { " sharpenArea=$it%" } ?: "")
+                " sharpening=${sharpeningOf(appId).ifEmpty { "not offered" }}" + (sharpenAreaOf(appId).takeIf { it > 0 }?.let { " sharpenArea=$it%" } ?: "") +
+                " workarounds=${app.gameport.core.model.Workarounds.active(appId, gameSettings.get(appId).workarounds, gameDefaults.list.workaroundsFor(appId, device.vrPlatform?.id)).joinToString(",").ifEmpty { "none" }}"
         )
         val mapping = controllers.get(appId)
         appendLine("launch arguments of the last run: ${describe(launchRecords.inUse(appId))}")
@@ -647,6 +644,8 @@ class ProblemReporter @Inject constructor(
             game-log-start.txt    the first lines of the game's system log (its start); a line repeated many times is kept 40 times, the others are only counted in log-digest.txt
             game-log.txt          the latest lines of the game's system log (same rule)
             previous-run-log-*.txt the same for the run before the last one, when there was one
+            previous-run-logcat.txt  the game's own system log of the run before the last one, kept on disk by the hook: the start in full, then the end of the run (a long run lacks its middle).
+                                  It explains a game the system ended before it could say anything. Handed over by the last run, so it exists from the second launch of a game
             previous-run-blackbox.txt  what the run before the last one kept in the game's own folder, which does not depend on GamePort being there: a line every two seconds
                                   (the hand-overs to GamePort that worked or failed, the lines of the system log read, the threads and what they wait in) and a line "GAP" for each
                                   stretch where the process did not run. Handed over by the last run, so it exists from the second launch of a game

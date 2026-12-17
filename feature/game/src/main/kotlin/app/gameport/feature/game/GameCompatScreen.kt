@@ -67,7 +67,8 @@ fun GameCompatScreen(onBack: () -> Unit, viewModel: GameCompatViewModel = hiltVi
     val renameNeeded by viewModel.renameNeeded.collectAsStateWithLifecycle()
     val showHandTilt by viewModel.showHandTilt.collectAsStateWithLifecycle()
     GameCompatContent(mapping, settings, stageFallback, gameName, onBack, viewModel::onUseFrameChanged, viewModel::onRecenterChosen, showOpenInVr, viewModel::onOpenInVrChosen, showOvrPluginStandIn, viewModel::onOvrPluginStandInChosen, viewModel::onPassthroughChosen, viewModel.passthroughListed, viewModel.showEyeFoveation, viewModel::onEyeFoveationChosen, viewModel.showHaptics, viewModel::onHapticsChosen, viewModel::onPackageNameChosen, viewModel.refusesReSignedGames, renameNeeded, viewModel.controllerDeviceFamily, showPicoDisguise = viewModel.showPicoDisguise, onPicoDisguiseChosen = viewModel::onPicoDisguiseChosen, onAllFilesAccessChosen = viewModel::onAllFilesAccessChosen,
-        showHandTilt = showHandTilt, onHandTiltChosen = viewModel::onHandTiltChosen, onLanguageChosen = viewModel::onLanguageChosen)
+        showHandTilt = showHandTilt, onHandTiltChosen = viewModel::onHandTiltChosen, onLanguageChosen = viewModel::onLanguageChosen,
+        onWorkaroundChosen = viewModel::onWorkaroundChosen, workarounds = viewModel.workarounds)
 }
 
 /** The page of the options, from what it shows: the screen feeds it from the game, the tour of the page feeds it made-up values. */
@@ -100,6 +101,8 @@ internal fun GameCompatContent(
     showHandTilt: Boolean = false,
     onHandTiltChosen: (app.gameport.core.model.HandTilt) -> Unit = {},
     onLanguageChosen: (String) -> Unit = {},
+    onWorkaroundChosen: (String, app.gameport.core.model.WorkaroundMode) -> Unit = { _, _ -> },
+    workarounds: List<WorkaroundRow> = emptyList(),
 ) {
     val choice = ControllerChoiceState.of(mapping, deviceFamily)
     Scaffold { padding ->
@@ -153,6 +156,18 @@ internal fun GameCompatContent(
                     selected = app.gameport.core.model.HapticsStrength.CHOICES.indexOf(settings.hapticsPercent).coerceAtLeast(0),
                     onSelect = { onHapticsChosen(app.gameport.core.model.HapticsStrength.CHOICES[it]) },
                 )
+                // The words come from the developer's console, in French or in English.
+                val french = androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language == "fr"
+                workarounds.forEach { row ->
+                    ChoiceBox(
+                        title = row.text.name(french),
+                        legend = row.text.text(french),
+                        labels = listOf(R.string.gamecompat_mode_auto, R.string.gamecompat_mode_on, R.string.gamecompat_mode_off).map { stringResource(it) },
+                        selected = (settings.workarounds[row.id] ?: app.gameport.core.model.WorkaroundMode.AUTO).ordinal,
+                        onSelect = { onWorkaroundChosen(row.id, app.gameport.core.model.WorkaroundMode.entries[it]) },
+                        note = stringResource(R.string.gamecompat_workaround_auto).takeIf { row.listed && (settings.workarounds[row.id] ?: app.gameport.core.model.WorkaroundMode.AUTO) == app.gameport.core.model.WorkaroundMode.AUTO },
+                    )
+                }
                 LanguageBox(settings.language, onLanguageChosen)
                 if (showHandTilt) HandTiltBox(settings.handTilt, onHandTiltChosen)
                 if (showOpenInVr) ChoiceBox(

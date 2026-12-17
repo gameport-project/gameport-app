@@ -27,6 +27,8 @@ interface GameDownloader {
         depotBytes: Map<Int, Long> = emptyMap(),
         /** The channel (branch) of Steam the build comes from: `public` is the normal one. A channel that asks a password is not downloadable. */
         branch: String = "public",
+        /** Called with each file this run finished writing, as soon as it is whole, while the others go on downloading. Not called for a file that was already there. */
+        onFileReady: (File) -> Unit = {},
         onProgress: (fraction: Float, bytesReceived: Long) -> Unit,
     )
 

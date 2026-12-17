@@ -101,6 +101,8 @@
     <string name="game_media_title">Pictures and trailer</string>
     <string name="game_notifications_title">Notifications</string>
     <string name="game_attention_saves">Saves not up to date with Steam</string>
+    <string name="game_flat_title">The Android version has no VR mode</string>
+    <string name="game_flat_text">Steam lists this game as VR compatible, but its Android version does not include VR. It therefore opens in a normal window, like any regular app.</string>
     <string name="game_attention_compat">Game adapted by GamePort</string>
     <string name="game_actions_close">Close</string>
     <string name="game_group_content">Content</string>
@@ -419,6 +421,7 @@
     <string name="achievements_empty">This game has no achievements.</string>
     <string name="achievements_source">Read from the Steam account. Nothing is changed on Steam from here.</string>
     <string name="gamecompat_title">Compatibility</string>
+    <string name="gamecompat_workaround_auto">Done automatically for this game.</string>
     <string name="gamecompat_language">Language</string>
     <string name="gamecompat_language_legend">The language the game is told to use. Automatic takes the one of this device. A game without text in it usually keeps its own. If texts are missing, English is the safe choice. It applies at the next start of the game.</string>
     <string name="gamecompat_button">Compatibility options</string>
@@ -576,6 +579,7 @@
     <string name="game_run_seconds">%1$d s</string>
     <string name="game_run_image_plain">%1$d × %2$d</string>
     <string name="game_run_rate_value">%1$d / %2$d Hz</string>
+    <string name="game_run_space_warp">Space Warp, the game hands over half of the frames</string>
     <string name="game_run_end_crash">The game crashed</string>
     <string name="game_run_end_silent">The game stopped answering after %1$d s</string>
     <string name="issue_resolution_slow">The game could not keep up with an image of %1$d × %2$d for one eye, %3$d %% of the screen. A lower resolution often helps.</string>

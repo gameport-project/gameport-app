@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fails if a binary shipped in the app's assets still carries a home-folder path (see sanitize_paths.sh).
+# Fails if a binary shipped in the app (assets, native libraries) still carries a home-folder path (see sanitize_paths.sh).
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 found=0
@@ -10,5 +10,5 @@ while IFS= read -r file; do
     echo "$hits" >&2
     found=1
   fi
-done < <(find "$root/core/patch/src/main/assets" -type f \( -name '*.so' -o -name '*.dex' \))
+done < <(find "$root/core/patch/src/main/assets" "$root/core/patch/src/main/jniLibs" "$root/core/steam/src/main/jniLibs" -type f \( -name '*.so' -o -name '*.dex' \))
 exit $found

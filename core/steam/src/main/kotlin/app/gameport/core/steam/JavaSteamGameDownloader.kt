@@ -32,7 +32,7 @@ class JavaSteamGameDownloader @Inject constructor(
         app.gameport.core.steam.session.SteamInspector.manifestEntries(session, appId, depotId, manifestId)
     }
 
-    override suspend fun download(appId: Int, depotIds: List<Int>, directory: File, depotBytes: Map<Int, Long>, branch: String, onProgress: (Float, Long) -> Unit) {
+    override suspend fun download(appId: Int, depotIds: List<Int>, directory: File, depotBytes: Map<Int, Long>, branch: String, onFileReady: (File) -> Unit, onProgress: (Float, Long) -> Unit) {
         withContext(Dispatchers.IO) {
             // Right after GamePort starts, the connection to Steam may not be made yet (a download that goes on by itself starts as soon as the account is known): it is waited for.
             val session = sessions.current.value
@@ -70,6 +70,10 @@ class JavaSteamGameDownloader @Inject constructor(
                         // What came over the network, so files checked on disk (a resumed download) do not count. Told by the ticker below, twice a second: telling it at every chunk
                         // (dozens a second on a fast link) made the screens redraw as often, and the app lagged while a game downloaded.
                         latest.set(DownloadProgress.overall(depotIds, fractionByDepot, depotBytes))
+                    }
+
+                    override fun onFileCompleted(depotId: Int, fileName: String, depotPercentComplete: Float) {
+                        onFileReady(File(fileName))
                     }
 
                     override fun onDownloadFailed(item: DownloadItem, error: Throwable) {

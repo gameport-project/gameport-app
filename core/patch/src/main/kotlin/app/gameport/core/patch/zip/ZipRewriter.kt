@@ -1,4 +1,6 @@
-package app.gameport.core.patch
+package app.gameport.core.patch.zip
+
+import app.gameport.core.patch.PatchSession
 
 import java.io.File
 import java.util.zip.ZipEntry

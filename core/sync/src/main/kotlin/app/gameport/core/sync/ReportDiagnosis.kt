@@ -11,7 +11,7 @@ object ReportDiagnosis {
     }
 
     /**
-     * When GamePort last started the game ([launchedAtMillis], null when it never recorded one) and when the game last handed something over ([dataAtMillis]):
+     * When GamePort last started the game ([launchedAtMillis], null when it never recorded one) and when the game last showed a sign of life ([dataAtMillis]: something its hook handed over, or a call it made to GamePort):
      * a game that was started and handed nothing over after that closed, or was refused, before its hook ran.
      */
     data class Launch(val launchedAtMillis: Long?, val dataAtMillis: Long?, val nowMillis: Long, val onPico: Boolean = false)
@@ -289,7 +289,7 @@ object ReportDiagnosis {
         }
         appendLine("last launch from GamePort: ${(launch.nowMillis - at) / 1000} s before this report")
         val answered = launch.dataAtMillis != null && launch.dataAtMillis >= at
-        appendLine("the game answered after that launch (its hook handed something over): " + if (answered) "yes" else "no")
+        appendLine("the game answered after that launch (its hook handed something over, or called GamePort): " + if (answered) "yes" else "no")
         if (!answered) {
             appendLine("  The game was started and nothing came back from it: it was closed, or refused by the system, before its hook ran.")
             appendLine("  A dialog of the system leaves no line in any log; ask the player what appeared on screen." + if (hasVendorChecks) " The checks below may explain it." else "")

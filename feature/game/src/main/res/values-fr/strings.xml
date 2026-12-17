@@ -100,6 +100,8 @@
     <string name="game_media_title">Images et bande-annonce</string>
     <string name="game_notifications_title">Notifications</string>
     <string name="game_attention_saves">Sauvegardes pas à jour avec Steam</string>
+    <string name="game_flat_title">La version Android n\'a pas de mode VR</string>
+    <string name="game_flat_text">Steam annonce ce jeu comme compatible VR, mais sa version Android ne contient pas de VR. Il s\'ouvre donc dans une fenêtre normale, comme une application classique.</string>
     <string name="game_attention_compat">Jeu adapté par GamePort</string>
     <string name="game_actions_close">Fermer</string>
     <string name="game_group_content">Contenu</string>
@@ -418,6 +420,7 @@
     <string name="achievements_empty">Ce jeu n\'a pas de succès.</string>
     <string name="achievements_source">Lu depuis le compte Steam. Rien n\'est modifié sur Steam depuis ici.</string>
     <string name="gamecompat_title">Compatibilité</string>
+    <string name="gamecompat_workaround_auto">Fait automatiquement pour ce jeu.</string>
     <string name="gamecompat_language">Langue</string>
     <string name="gamecompat_language_legend">La langue que le jeu est invité à utiliser. Automatique prend celle de cet appareil. Un jeu qui n\'a pas de texte dans cette langue garde en général la sienne. Si des textes manquent, English est le choix sûr. S\'applique au prochain lancement du jeu.</string>
     <string name="gamecompat_button">Options de compatibilité</string>
@@ -575,6 +578,7 @@
     <string name="game_run_seconds">%1$d s</string>
     <string name="game_run_image_plain">%1$d × %2$d</string>
     <string name="game_run_rate_value">%1$d / %2$d Hz</string>
+    <string name="game_run_space_warp">Space Warp, le jeu fournit une image sur deux</string>
     <string name="game_run_end_crash">Le jeu a planté</string>
     <string name="game_run_end_silent">Le jeu a cessé de répondre après %1$d s</string>
     <string name="issue_resolution_slow">Le jeu n\'a pas pu suivre avec une image de %1$d × %2$d pour un œil, %3$d %% de l\'écran. Une résolution plus basse aide souvent.</string>
