@@ -104,6 +104,66 @@ class AndroidAlertsTest {
         assertEquals(AlertDisplay.OFF, AlertDisplay.of("off"))
     }
 
+    private val day = AlertBook.GRACE_MS
+
+    @Test
+    fun aGameBoughtLongAfterItGotItsAndroidVersionIsNotNews() {
+        val arrived = start.checked(setOf(1, 2, 9), owned = setOf(1), wished = setOf(2), now = 20)
+        val bought = arrived.checked(setOf(1, 2, 9), owned = setOf(1, 9), wished = setOf(2), now = 90 * day)
+        assertTrue(bought.alerts.isEmpty())
+        assertTrue(9 in bought.known)
+        assertTrue(bought.seenAt.isEmpty())
+    }
+
+    @Test
+    fun aGameWishedForLongAfterItGotItsAndroidVersionIsNotNews() {
+        val arrived = start.checked(setOf(1, 2, 9), owned = setOf(1), wished = null, now = 20)
+        val wished = arrived.checked(setOf(1, 2, 9), owned = setOf(1), wished = setOf(9), now = 90 * day)
+        assertTrue(wished.alerts.isEmpty())
+        assertTrue(9 in wished.known)
+    }
+
+    @Test
+    fun withAWishlistThatIsEmptyOrPrivateAnUnwantedAppIsStillSettled() {
+        val arrived = start.checked(setOf(1, 2, 9), owned = setOf(1), wished = null, now = 20)
+        assertTrue(9 !in arrived.known)
+        val settled = arrived.checked(setOf(1, 2, 9), owned = setOf(1), wished = null, now = 21 + day)
+        assertTrue(9 in settled.known)
+        assertTrue(settled.checked(setOf(1, 2, 9), owned = setOf(1, 9), wished = null, now = 22 + day).alerts.isEmpty())
+    }
+
+    @Test
+    fun aGameOwnedBeforeItGetsItsAndroidVersionIsNewsEvenMonthsLater() {
+        val book = start.checked(setOf(1, 2, 9), owned = setOf(1, 9), wished = null, now = 90 * day)
+        assertEquals(listOf(9), book.alerts.map { it.appId })
+    }
+
+    @Test
+    fun timeWithoutTheLibraryReadDoesNotCount() {
+        val blind = start.checked(setOf(1, 2, 9), owned = null, wished = null, now = 20)
+        val read = blind.checked(setOf(1, 2, 9), owned = setOf(1, 9), wished = null, now = 90 * day)
+        assertEquals(listOf(9), read.alerts.map { it.appId })
+    }
+
+    @Test
+    fun aBookFromBeforeSettlesWhatItLeftNewAndKeepsTheRest() {
+        val old = AlertBook.fromJson("""{"known":[1,2],"maybe":[7]}""")
+        assertEquals(1, old.rules)
+        val updated = old.checked(setOf(1, 2, 7, 8, 9), owned = setOf(1, 9), wished = null, now = 20)
+        assertTrue(updated.known.containsAll(setOf(7, 8)))
+        assertEquals(listOf(9), updated.alerts.map { it.appId })
+        assertEquals(AlertBook.RULES, updated.rules)
+        assertTrue(updated.checked(setOf(1, 2, 7, 8, 9), owned = setOf(1, 7, 8, 9), wished = null, now = 30).alerts.map { it.appId } == listOf(9))
+    }
+
+    @Test
+    fun aBookFromBeforeIsNotSettledUntilTheLibraryIsRead() {
+        val old = AlertBook.fromJson("""{"known":[1,2]}""")
+        val blind = old.checked(setOf(1, 2, 7), owned = null, wished = null, now = 20)
+        assertEquals(1, blind.rules)
+        assertTrue(7 !in blind.known)
+    }
+
     @Test
     fun aDoubtfulAppIsKeptWhileAListIsMissingAndForgottenWhenItLeavesTheCatalog() {
         val doubtful = start.checked(setOf(1, 2, 8), owned = setOf(1), wished = setOf(2), now = 20)
