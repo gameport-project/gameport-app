@@ -45,22 +45,22 @@ class GameNoticeTest {
     }
 
     @Test
-    fun `a message is told when the game starts until it is acknowledged, then the next one`() {
-        assertEquals("post-processing", list.pending(1215950, emptySet())?.id)
+    fun `every message not yet acknowledged is told at once when the game starts`() {
+        assertEquals(listOf("post-processing", "tip"), list.pending(1215950, emptySet()).map { it.id })
         val told = setOf(GameNoticeList.toldKey(1215950, "post-processing"))
-        assertEquals("tip", list.pending(1215950, told)?.id)
-        assertNull(list.pending(1215950, told + GameNoticeList.toldKey(1215950, "tip")))
+        assertEquals(listOf("tip"), list.pending(1215950, told).map { it.id })
+        assertTrue(list.pending(1215950, told + GameNoticeList.toldKey(1215950, "tip")).isEmpty())
         // A game with no message has nothing to tell.
-        assertNull(list.pending(1, emptySet()))
+        assertTrue(list.pending(1, emptySet()).isEmpty())
     }
 
     @Test
     fun `another id is another message, told again, and the same id with other words is not`() {
         val told = setOf(list.forGame(1215950)[0].toldKey)
         val reworded = GameNoticeList(list.notices.map { if (it.id == "post-processing") it.copy(text = mapOf("en" to "changed.", "fr" to "changé.")) else it })
-        assertEquals("tip", reworded.pending(1215950, told)?.id)
+        assertEquals(listOf("tip"), reworded.pending(1215950, told).map { it.id })
         val renamed = GameNoticeList(list.notices.map { if (it.id == "post-processing") it.copy(id = "turn-it-off") else it })
-        assertEquals("turn-it-off", renamed.pending(1215950, told)?.id)
+        assertEquals(listOf("turn-it-off", "tip"), renamed.pending(1215950, told).map { it.id })
     }
 
     @Test

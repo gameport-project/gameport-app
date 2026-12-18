@@ -100,7 +100,7 @@ internal class InstallerLibraryActions @Inject constructor(
 
     // The game's page explains first what it must: a missing permission, or a message of this game (kept in the relay) that the player has not been told yet.
     override fun playIntent(game: Game): Intent? =
-        if (installer.storagePermissionBlocksPlay(game.appId) || notices.pending(game.appId) != null) null else installer.launchIntent(game.appId, game.androidBuild?.isVr)
+        if (installer.storagePermissionBlocksPlay(game.appId) || notices.pending(game.appId).isNotEmpty()) null else installer.launchIntent(game.appId, game.androidBuild?.isVr)
 }
 
 @Module

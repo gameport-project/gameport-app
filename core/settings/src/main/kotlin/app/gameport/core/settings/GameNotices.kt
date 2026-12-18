@@ -50,11 +50,11 @@ class GameNotices @Inject constructor(@ApplicationContext private val context: C
     /** The messages the player pressed "Understood" on, each as [GameNotice.toldKey]. */
     val told: StateFlow<Set<String>> = _told.asStateFlow()
 
-    /** The message of [appId] still to tell when the game starts, or null. */
-    fun pending(appId: Int): GameNotice? = list.pending(appId, _told.value)
+    /** The messages of [appId] still to tell when the game starts, all of them. */
+    fun pending(appId: Int): List<GameNotice> = list.pending(appId, _told.value)
 
-    fun acknowledge(notice: GameNotice) {
-        val updated = _told.value + notice.toldKey
+    fun acknowledge(notices: List<GameNotice>) {
+        val updated = _told.value + notices.map { it.toldKey }
         prefs.edit().putStringSet(TOLD, updated).apply()
         _told.value = updated
     }

@@ -574,12 +574,12 @@ class GameViewModel @Inject constructor(
     val notices: StateFlow<List<app.gameport.core.model.GameNotice>> = gameNotices.lists.map { it.forGame(appId) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, gameNotices.list.forGame(appId))
 
-    /** The first message of this game the player has not been told yet: said when the game is started, until they press "Understood". Null when there is none. */
-    val pendingNotice: StateFlow<app.gameport.core.model.GameNotice?> = combine(gameNotices.lists, gameNotices.told) { list, told -> list.pending(appId, told) }
+    /** The messages of this game the player has not been told yet: said all together when the game is started, until they press "Understood". Empty when there is none. */
+    val pendingNotices: StateFlow<List<app.gameport.core.model.GameNotice>> = combine(gameNotices.lists, gameNotices.told) { list, told -> list.pending(appId, told) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, gameNotices.pending(appId))
 
-    /** The player pressed "Understood": that message is not said again when the game starts; it stays on the page of the game. */
-    fun onNoticeAcknowledged() { pendingNotice.value?.let(gameNotices::acknowledge) }
+    /** The player pressed "Understood": those messages are not said again when the game starts; they stay on the page of the game. */
+    fun onNoticeAcknowledged() = gameNotices.acknowledge(pendingNotices.value)
 
     private companion object {
         const val STOP_TIMEOUT_MS = 5_000L

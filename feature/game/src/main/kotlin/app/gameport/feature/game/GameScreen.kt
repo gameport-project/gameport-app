@@ -210,31 +210,41 @@ fun GameScreen(onBack: () -> Unit, onOpenSettings: () -> Unit, onOpenSaves: () -
     // The message of this game (kept in the relay, apart from its compatibility) that the player has not been told yet comes first: the game starts when they say they understood it.
     // It stays on the page after, as a card.
     val notices by viewModel.notices.collectAsStateWithLifecycle()
-    val pendingNotice by viewModel.pendingNotice.collectAsStateWithLifecycle()
+    val pendingNotices by viewModel.pendingNotices.collectAsStateWithLifecycle()
     var showingNotice by remember { mutableStateOf(false) }
     val noticeLanguage = LocalConfiguration.current.locales[0].language
-    val play = { if (pendingNotice != null) showingNotice = true else launch() }
-    pendingNotice?.takeIf { showingNotice }?.let { notice ->
+    val play = { if (pendingNotices.isNotEmpty()) showingNotice = true else launch() }
+    pendingNotices.takeIf { showingNotice && it.isNotEmpty() }?.let { notices ->
+        // One message is the header of the window; several are one block each, so the player reads every one before playing.
+        val single = notices.singleOrNull()
         BackdropDialog(
             onDismissRequest = { showingNotice = false },
-            // In the colour of the card of the message: orange for a warning, the accent of the app for an information.
-            title = {
-                val tint = if (notice.isInfo) MaterialTheme.colorScheme.primary else CompatOrange
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Icon(if (notice.isInfo) Icons.Filled.Info else Icons.Filled.Warning, contentDescription = null, tint = tint, modifier = Modifier.size(26.dp))
-                    Text(notice.title.pick(noticeLanguage), color = tint, fontWeight = FontWeight.Bold)
+            title = single?.let { n -> @Composable { NoticeHeader(n, noticeLanguage) } },
+            text = {
+                if (single != null) {
+                    Text(single.text.pick(noticeLanguage).replaceFirstChar { it.uppercase() })
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                        notices.forEach { notice ->
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                NoticeHeader(notice, noticeLanguage)
+                                Text(notice.text.pick(noticeLanguage).replaceFirstChar { it.uppercase() })
+                            }
+                        }
+                    }
                 }
             },
-            text = { Text(notice.text.pick(noticeLanguage).replaceFirstChar { it.uppercase() }) },
             confirmButton = {
-                val tint = if (notice.isInfo) MaterialTheme.colorScheme.primary else CompatOrange
+                // Orange as soon as one of the messages is a warning, the accent of the app when they are all information.
+                val allInfo = notices.all { it.isInfo }
+                val tint = if (allInfo) MaterialTheme.colorScheme.primary else CompatOrange
                 Button(
                     onClick = {
                         showingNotice = false
                         viewModel.onNoticeAcknowledged()
                         launch()
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = tint, contentColor = if (notice.isInfo) MaterialTheme.colorScheme.onPrimary else Color(0xFF1A1206)),
+                    colors = ButtonDefaults.buttonColors(containerColor = tint, contentColor = if (allInfo) MaterialTheme.colorScheme.onPrimary else Color(0xFF1A1206)),
                 ) {
                     Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
@@ -2179,6 +2189,16 @@ private fun CompatDetails(
     }
     // A warning is told whatever else the page says, and stays: nothing to open, switch or close.
     warning?.let { WarningNote(it.title.pick(language), it.text.pick(language), onPlay.takeIf { incompatible == null }, playLabel, playEnabled) }
+}
+
+/** The title of a message in the colour of its card: orange with a warning sign, the accent of the app with an information sign. */
+@Composable
+private fun NoticeHeader(notice: app.gameport.core.model.GameNotice, language: String) {
+    val tint = if (notice.isInfo) MaterialTheme.colorScheme.primary else CompatOrange
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Icon(if (notice.isInfo) Icons.Filled.Info else Icons.Filled.Warning, contentDescription = null, tint = tint, modifier = Modifier.size(26.dp))
+        Text(notice.title.pick(language), color = tint, fontWeight = FontWeight.Bold)
+    }
 }
 
 /** The messages of the game, apart from its compatibility: a card each, always on the page of the game they are about. */
