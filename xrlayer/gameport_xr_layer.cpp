@@ -61,6 +61,7 @@
 #include "controller_allocation.h"
 #include "controller_tables.h"
 #include "controller_usage.h"
+#include "frame_counters.h"
 #include "profile_signature.h"
 #include "haptic_scale.h"
 #include "image_size.h"
@@ -100,6 +101,24 @@ PFN_xrLocateSpace g_locateSpace = nullptr;
 PFN_xrLocateSpaces g_locateSpaces = nullptr;
 PFN_xrLocateViews g_locateViews = nullptr;
 PFN_xrEndFrame g_endFrame = nullptr;
+PFN_xrBeginFrame g_beginFrame = nullptr;
+// Counts of the frame calls, for the report (frame_counters.h): written to xr_frame_counters.txt in the game's folder every 10 seconds and when the session ends. They only describe.
+gp::FrameCounters g_frameCounters;
+std::string GamePortFolder();
+bool WriteFileAtomically(const std::string& path, const std::string& text);
+void CountFrameCall() {
+    const int64_t now = NowMs();
+    if (!g_frameCounters.Due(now)) return;
+    const std::string text = g_frameCounters.Roll(now);
+    if (text.empty()) return;
+    static const std::string folder = GamePortFolder();
+    if (!folder.empty()) WriteFileAtomically(folder + "xr_frame_counters.txt", text);
+}
+void WriteFrameCountersFinal() {
+    const std::string text = g_frameCounters.Final(NowMs());
+    const std::string folder = GamePortFolder();
+    if (!text.empty() && !folder.empty()) WriteFileAtomically(folder + "xr_frame_counters.txt", text);
+}
 PFN_xrEnumerateEnvironmentBlendModes g_enumerateBlendModes = nullptr;
 // The player chose passthrough for this game: the alpha blend mode is offered to it when the runtime does not (see Layer_xrEnumerateEnvironmentBlendModes).
 std::atomic<bool> g_offerAlphaBlend{false};
@@ -919,6 +938,8 @@ void NoteSpaceWarp(const XrFrameEndInfo* endInfo) {
 }
 
 XrResult XRAPI_CALL Layer_xrEndFrame(XrSession session, const XrFrameEndInfo* endInfo) {
+    g_frameCounters.End(NowMs(), endInfo ? endInfo->layerCount : 0);
+    CountFrameCall();
     if (g_fsr.Attached() && endInfo) {
         NoteShownAreas(endInfo);
     }
@@ -1191,7 +1212,16 @@ void LogRecenterPoses(XrTime time) {
     }
 }
 
+XrResult XRAPI_CALL Layer_xrBeginFrame(XrSession session, const XrFrameBeginInfo* info) {
+    if (!g_beginFrame) return XR_ERROR_FUNCTION_UNSUPPORTED;
+    g_frameCounters.Begin(NowMs());
+    CountFrameCall();
+    return g_beginFrame(session, info);
+}
+
 XrResult XRAPI_CALL Layer_xrWaitFrame(XrSession session, const XrFrameWaitInfo* info, XrFrameState* state) {
+    g_frameCounters.Wait(NowMs());
+    CountFrameCall();
     XrResult result = g_waitFrame(session, info, state);
     if (XR_SUCCEEDED(result) && state) LogRecenterPoses(state->predictedDisplayTime);
     // The rate the frames come at is read some seconds after the session began, then once more: it says whether what was asked for held.
@@ -1547,6 +1577,7 @@ XrResult XRAPI_CALL Layer_xrCreateSwapchain(XrSession session, const XrSwapchain
         g_swapchainSize[*swapchain] = {info->width, info->height};
     }
     if (XR_SUCCEEDED(result) && info && swapchain) g_fsr.NoteSwapchain(*swapchain, *info);
+    if (XR_SUCCEEDED(result) && info && swapchain) g_frameCounters.Swapchain(NowMs(), info->width, info->height, (int64_t)info->format, info->arraySize, info->sampleCount);
     if (XR_SUCCEEDED(result) && info && info->arraySize == 2 && info->width > 64 && info->height > 64) {
         g_lastEyeWidth = info->width;
         g_lastEyeHeight = info->height;
@@ -1604,6 +1635,8 @@ XrResult XRAPI_CALL Layer_xrEnumerateSwapchainImages(XrSwapchain swapchain, uint
 }
 
 XrResult XRAPI_CALL Layer_xrAcquireSwapchainImage(XrSwapchain swapchain, const XrSwapchainImageAcquireInfo* info, uint32_t* index) {
+    g_frameCounters.Acquire(NowMs());
+    CountFrameCall();
     // An image still held back goes to the runtime before the game takes another: the order the runtime knows.
     FlushPendingReleases(swapchain, true);
     const XrResult result = g_acquireSwapchainImage(swapchain, info, index);
@@ -1619,6 +1652,7 @@ XrResult XRAPI_CALL Layer_xrWaitSwapchainImage(XrSwapchain swapchain, const XrSw
 
 // The game is done with the image: it is sharpened here, before the runtime takes it, or its release waits for the end of the frame (the guard decides which).
 XrResult XRAPI_CALL Layer_xrReleaseSwapchainImage(XrSwapchain swapchain, const XrSwapchainImageReleaseInfo* info) {
+    g_frameCounters.Release(NowMs());
     if (g_fsr.Attached()) {
         const float strength = FsrStrength();
         bool apply, atEnd;
@@ -3219,6 +3253,7 @@ void ForgetPresence() {
 
 XrResult XRAPI_CALL Layer_xrDestroySession(XrSession session) {
     LOGI("xrDestroySession");
+    WriteFrameCountersFinal();
     ForgetPresence();
     g_fsr.Detach();
     {
@@ -3248,6 +3283,7 @@ int g_unnamedCount = 0;
 
 XrResult XRAPI_CALL Layer_xrDestroyInstance(XrInstance instance) {
     LOGI("xrDestroyInstance");
+    WriteFrameCountersFinal();
     ForgetPresence();
     // An instance may be destroyed with its session still there: the sharpening pass and what waits for it go first.
     g_fsr.Detach();
@@ -3841,6 +3877,20 @@ XrResult XRAPI_CALL Layer_xrGetInstanceProperties(XrInstance instance, XrInstanc
     return result;
 }
 
+// The foveation that follows the eyes (Meta): a device without eye tracking, every Quest but the Pro, does not give the function, and the layer leaves the extension out on a Pico. A game made for
+// the Steam Frame that reads it on every frame, to wait for the centre of the gaze, then logs a failure on each frame and may never go past that wait (Dawn of the Robot Empire). The answer is
+// the honest one of a device that does not track the eyes: success, the state not valid, the centre in the middle of the view. A device that does have the function is never answered by this.
+XrResult XRAPI_CALL Layer_xrGetFoveationEyeTrackedStateMETA(XrSession, XrFoveationEyeTrackedStateMETA* foveationState) {
+    static std::atomic<long> answers{0};
+    const long count = ++answers;
+    if (count == 1) LOGI("eye-tracked foveation: the device has no such function, the game is answered 'eyes not tracked'");
+    else if (count == 1000) LOGI("eye-tracked foveation: answered 'eyes not tracked' 1000 times");
+    if (!foveationState) return XR_ERROR_VALIDATION_FAILURE;
+    for (XrVector2f& center : foveationState->foveationCenter) center = XrVector2f{0.0f, 0.0f};
+    foveationState->flags = 0;
+    return XR_SUCCESS;
+}
+
 XrResult XRAPI_CALL Layer_xrGetInstanceProcAddr(XrInstance instance, const char* name, PFN_xrVoidFunction* function) {
     // The loader can ask before the instance exists, or after the chain was rebuilt: nothing below us yet.
     if (!g_nextGetInstanceProcAddr) {
@@ -3855,6 +3905,7 @@ XrResult XRAPI_CALL Layer_xrGetInstanceProcAddr(XrInstance instance, const char*
         {"xrLocateSpaces", reinterpret_cast<PFN_xrVoidFunction>(Layer_xrLocateSpaces)},
         {"xrLocateViews", reinterpret_cast<PFN_xrVoidFunction>(Layer_xrLocateViews)},
         {"xrEndFrame", reinterpret_cast<PFN_xrVoidFunction>(Layer_xrEndFrame)},
+        {"xrBeginFrame", reinterpret_cast<PFN_xrVoidFunction>(Layer_xrBeginFrame)},
         {"xrEnumerateEnvironmentBlendModes", reinterpret_cast<PFN_xrVoidFunction>(Layer_xrEnumerateEnvironmentBlendModes)},
         {"xrGetInstanceProperties", reinterpret_cast<PFN_xrVoidFunction>(Layer_xrGetInstanceProperties)},
         {"xrGetSystemProperties", reinterpret_cast<PFN_xrVoidFunction>(Layer_xrGetSystemProperties)},
@@ -3902,7 +3953,12 @@ XrResult XRAPI_CALL Layer_xrGetInstanceProcAddr(XrInstance instance, const char*
             }
         }
     }
-    return g_nextGetInstanceProcAddr(instance, name, function);
+    const XrResult below = g_nextGetInstanceProcAddr(instance, name, function);
+    if (name && function && strcmp(name, "xrGetFoveationEyeTrackedStateMETA") == 0 && (XR_FAILED(below) || !*function)) {
+        *function = reinterpret_cast<PFN_xrVoidFunction>(Layer_xrGetFoveationEyeTrackedStateMETA);
+        return XR_SUCCESS;
+    }
+    return below;
 }
 
 template <typename T>
@@ -4153,6 +4209,7 @@ XrResult XRAPI_CALL Layer_xrCreateApiLayerInstance(const XrInstanceCreateInfo* i
     Load("xrLocateSpaces", g_locateSpaces);
     Load("xrLocateViews", g_locateViews);
     Load("xrEndFrame", g_endFrame);
+    Load("xrBeginFrame", g_beginFrame);
     Load("xrEnumerateEnvironmentBlendModes", g_enumerateBlendModes);
     Load("xrWaitFrame", g_waitFrame);
     Load("xrBeginSession", g_beginSession);
@@ -4192,6 +4249,14 @@ XrResult XRAPI_CALL Layer_xrCreateApiLayerInstance(const XrInstanceCreateInfo* i
     remove((GamePortFolder() + "xr_actions.txt").c_str());
     remove((GamePortFolder() + "xr_controller_tables.txt").c_str());
     remove((GamePortFolder() + "xr_controller_usage.txt").c_str());
+    // The counts of the run before are kept apart (a game that was killed leaves the ones that explain how it ended), and this run starts a file of its own.
+    {
+        static bool kept = false;  // once per process: a game that makes a second instance must not push its own counts into the previous run
+        if (!kept) {
+            kept = true;
+            rename((GamePortFolder() + "xr_frame_counters.txt").c_str(), (GamePortFolder() + "xr_frame_counters.previous.txt").c_str());
+        }
+    }
     Load("xrGetInstanceProperties", g_getInstanceProperties);
     Load("xrGetSystemProperties", g_getSystemProperties);
     Load("xrCreateVulkanDeviceKHR", g_createVulkanDevice);

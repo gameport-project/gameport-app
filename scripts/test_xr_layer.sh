@@ -75,3 +75,7 @@ if [[ -d "$headers" ]]; then
 else
   echo "suggest_tolerant_test skipped: the OpenXR headers are not in $headers (run scripts/build_xr_layer.sh --syntax-only once)"
 fi
+
+# The counts of the frame calls a game makes, for the report (xrlayer/frame_counters.h).
+"${CXX:-c++}" -std=c++17 -Wall -Wextra -o "$out/frame_counters_test" "$root/xrlayer/test/frame_counters_test.cpp"
+"$out/frame_counters_test"
