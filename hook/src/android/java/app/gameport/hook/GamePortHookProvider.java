@@ -479,7 +479,19 @@ public final class GamePortHookProvider extends ContentProvider {
         return "PLAY";
     }
 
+    /** One line in the log for each ticket the game asked for (never the ticket): the report reads them (see TicketEvents). */
+    private static final TicketEvents ticketEvents = new TicketEvents();
+
+    private static void noteTicket(String kind, String id, String identity, long begunMs, String answer, byte[] ticket) {
+        try {
+            long took = SystemClock.elapsedRealtime() - begunMs;
+            Log.i(TAG, ticketEvents.line(kind, id, identity, System.currentTimeMillis(), took, answer, ticket));
+        } catch (Throwable ignored) {
+        }
+    }
+
     private boolean prepareSteamTicket(Context context) {
+        long startedAt = SystemClock.elapsedRealtime();
         File files = context.getExternalFilesDir(null);
         File dir = new File(files != null ? files : context.getFilesDir(), "gameport");
         File target = new File(dir, "steam_ticket.bin");
@@ -487,6 +499,7 @@ public final class GamePortHookProvider extends ContentProvider {
         try {
             Bundle result = Calls.call(context, Owner.cloud(context), "ticket", context.getPackageName(), null);
             if (result != null && "BLOCKED".equals(result.getString("status"))) {
+                noteTicket("session", "start", "", startedAt, "blocked", null);
                 // Steam says another device plays with the account: the player decides, in front of the game, before it goes on.
                 String choice = askAboutOtherDevice(context);
                 if ("QUIT".equals(choice)) {
@@ -505,6 +518,7 @@ public final class GamePortHookProvider extends ContentProvider {
             byte[] ticket = result == null ? null : result.getByteArray("ticket");
             if (ticket == null || ticket.length == 0) {
                 Log.i(TAG, "no Steam ticket (GamePort offline, or Steam gave none)");
+                noteTicket("session", "start", "", startedAt, result == null ? "no-answer" : "none", null);
                 return false;
             }
             dir.mkdirs();
@@ -512,6 +526,7 @@ public final class GamePortHookProvider extends ContentProvider {
             out.write(ticket);
             out.close();
             Log.i(TAG, "Steam session ticket ready (" + ticket.length + " bytes)");
+            noteTicket("session", "start", "", startedAt, "ok", ticket);
         } catch (Throwable t) {
             Log.w(TAG, "could not get a Steam ticket", t);
         }
@@ -717,9 +732,11 @@ public final class GamePortHookProvider extends ContentProvider {
                             if (ticket != null && ticket.length > 0) {
                                 writeAll(ticketFile, ticket);
                                 Log.i(TAG, "fresh Steam session ticket for request " + id + " (" + ticket.length + " bytes, " + (SystemClock.elapsedRealtime() - begun) + " ms)");
+                                noteTicket(identity != null && !identity.isEmpty() ? "web" : "session", id, identity, begun, "ok", ticket);
                             } else {
                                 ticketFile.delete();
                                 Log.i(TAG, "no fresh Steam ticket for request " + id);
+                                noteTicket(identity != null && !identity.isEmpty() ? "web" : "session", id, identity, begun, result == null ? "no-answer" : "none", null);
                             }
                             writeAll(ready, (id == null ? "" : id).getBytes("UTF-8"));
                         }
@@ -739,9 +756,11 @@ public final class GamePortHookProvider extends ContentProvider {
                             if (ticket != null && ticket.length > 0) {
                                 writeAll(encryptedFile, ticket);
                                 Log.i(TAG, "real encrypted app ticket for request " + lines[0] + " (" + ticket.length + " bytes, " + (SystemClock.elapsedRealtime() - begun) + " ms)");
+                                noteTicket("encrypted", lines[0], "", begun, "ok", ticket);
                             } else {
                                 encryptedFile.delete();
                                 Log.i(TAG, "no real encrypted app ticket for request " + lines[0]);
+                                noteTicket("encrypted", lines[0], "", begun, asked == null ? "bad-request" : "none", null);
                             }
                             writeAll(encryptedReady, (lines[0] == null ? "" : lines[0].trim()).getBytes("UTF-8"));
                         }

@@ -38,7 +38,6 @@ final class Diagnostics {
     private final Context context;
     private final SessionLog sink;
     private final long started = System.currentTimeMillis();
-    private final ArrayDeque<String> lifecycle = new ArrayDeque<>();
 
     Diagnostics(Context context, SessionLog sink) {
         this.context = context.getApplicationContext();
@@ -71,27 +70,113 @@ final class Diagnostics {
         return String.format(java.util.Locale.US, "%6.2f s", (System.currentTimeMillis() - started) / 1000.0);
     }
 
-    /** When each screen of the game was created, shown, paused and ended: a game that never reaches the screen is told from one that does and then stops. */
+    private final Timeline timeline = new Timeline(started, 150);
+    private String lastNetwork = "";
+
+    /** Adds one event to the timeline and hands the whole timeline over (it replaces the earlier one). */
+    private void event(String event, String detail) {
+        try {
+            sink.putDiagnostic("timeline", timeline.add(System.currentTimeMillis(), event, detail));
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /**
+     * One timeline of what can end or break a game: its screens (created, resumed, paused, ended), the focus of its window, the screen of the device turning off and on, the network
+     * (available, lost, validated, which kind, never a network name or an address), the heat, the battery saver, and the system asking for memory back.
+     */
     private void watchScreens() {
         if (!(context instanceof Application)) return;
+        final java.util.Set<Integer> watched = new java.util.HashSet<>();
         ((Application) context).registerActivityLifecycleCallbacks(new Application.ActivityLifecycleCallbacks() {
-            private void note(Activity activity, String event) {
-                synchronized (lifecycle) {
-                    lifecycle.addLast(since() + "  " + activity.getClass().getSimpleName() + "  " + event);
-                    if (lifecycle.size() > 200) lifecycle.removeFirst();
-                    StringBuilder text = new StringBuilder();
-                    for (String line : lifecycle) text.append(line).append('\n');
-                    sink.putDiagnostic("lifecycle", text.toString());
-                }
-            }
+            private void note(Activity activity, String event) { event("activity-" + event, activity.getClass().getSimpleName()); }
             @Override public void onActivityCreated(Activity a, Bundle b) { note(a, "created"); }
             @Override public void onActivityStarted(Activity a) { note(a, "started"); }
-            @Override public void onActivityResumed(Activity a) { note(a, "resumed"); }
+            @Override public void onActivityResumed(Activity a) {
+                note(a, "resumed");
+                try {
+                    if (watched.add(System.identityHashCode(a))) {
+                        final String name = a.getClass().getSimpleName();
+                        a.getWindow().getDecorView().getViewTreeObserver().addOnWindowFocusChangeListener(new android.view.ViewTreeObserver.OnWindowFocusChangeListener() {
+                            @Override public void onWindowFocusChanged(boolean hasFocus) { event("focus", name + " " + (hasFocus ? "gained" : "lost")); }
+                        });
+                    }
+                } catch (Throwable ignored) {
+                }
+            }
             @Override public void onActivityPaused(Activity a) { note(a, "paused"); }
             @Override public void onActivityStopped(Activity a) { note(a, "stopped"); }
             @Override public void onActivitySaveInstanceState(Activity a, Bundle b) { }
             @Override public void onActivityDestroyed(Activity a) { note(a, "destroyed" + (a.isFinishing() ? " (finishing)" : "")); }
         });
+        watchSystem();
+    }
+
+    private void watchSystem() {
+        try {
+            android.content.IntentFilter filter = new android.content.IntentFilter();
+            filter.addAction(android.content.Intent.ACTION_SCREEN_OFF);
+            filter.addAction(android.content.Intent.ACTION_SCREEN_ON);
+            filter.addAction(android.content.Intent.ACTION_USER_PRESENT);
+            filter.addAction(android.os.PowerManager.ACTION_POWER_SAVE_MODE_CHANGED);
+            filter.addAction(android.content.Intent.ACTION_BATTERY_LOW);
+            filter.addAction(android.content.Intent.ACTION_BATTERY_OKAY);
+            android.content.BroadcastReceiver receiver = new android.content.BroadcastReceiver() {
+                @Override public void onReceive(Context c, android.content.Intent intent) {
+                    String action = intent.getAction() == null ? "?" : intent.getAction();
+                    String detail = "";
+                    if (android.os.PowerManager.ACTION_POWER_SAVE_MODE_CHANGED.equals(action)) {
+                        android.os.PowerManager power = (android.os.PowerManager) context.getSystemService(Context.POWER_SERVICE);
+                        detail = power != null && power.isPowerSaveMode() ? "on" : "off";
+                    }
+                    event("system", action.substring(action.lastIndexOf('.') + 1).toLowerCase(java.util.Locale.ROOT) + (detail.isEmpty() ? "" : " " + detail));
+                }
+            };
+            if (Build.VERSION.SDK_INT >= 33) context.registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED);
+            else context.registerReceiver(receiver, filter);
+        } catch (Throwable t) {
+            Log.w(TAG, "the screen and power events cannot be followed", t);
+        }
+        try {
+            ConnectivityManager manager = (ConnectivityManager) context.getSystemService(Context.CONNECTIVITY_SERVICE);
+            manager.registerDefaultNetworkCallback(new ConnectivityManager.NetworkCallback() {
+                @Override public void onAvailable(android.net.Network network) { event("network", "available"); }
+                @Override public void onLost(android.net.Network network) { lastNetwork = ""; event("network", "lost"); }
+                @Override public void onCapabilitiesChanged(android.net.Network network, NetworkCapabilities caps) {
+                    String now = (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ? "wifi" : caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) ? "cellular"
+                            : caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) ? "ethernet" : "other")
+                            + (caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN) ? "+vpn" : "")
+                            + (caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) ? " validated" : " not-validated");
+                    if (!now.equals(lastNetwork)) {
+                        lastNetwork = now;
+                        event("network", "changed " + now);
+                    }
+                }
+            });
+        } catch (Throwable t) {
+            Log.w(TAG, "the network changes cannot be followed", t);
+        }
+        try {
+            if (Build.VERSION.SDK_INT >= 29) {
+                android.os.PowerManager power = (android.os.PowerManager) context.getSystemService(Context.POWER_SERVICE);
+                power.addThermalStatusListener(new java.util.concurrent.Executor() {
+                    @Override public void execute(Runnable r) { r.run(); }
+                }, new android.os.PowerManager.OnThermalStatusChangedListener() {
+                    @Override public void onThermalStatusChanged(int status) { event("thermal", "status " + status); }
+                });
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "the heat cannot be followed", t);
+        }
+        try {
+            ((Application) context).registerComponentCallbacks(new android.content.ComponentCallbacks2() {
+                @Override public void onTrimMemory(int level) { event("memory", "trim level " + level); }
+                @Override public void onLowMemory() { event("memory", "low memory"); }
+                @Override public void onConfigurationChanged(android.content.res.Configuration newConfig) { }
+            });
+        } catch (Throwable t) {
+            Log.w(TAG, "the memory warnings cannot be followed", t);
+        }
     }
 
     private String granted(String permission) {

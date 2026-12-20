@@ -362,6 +362,19 @@ final class SessionLog {
         }
     }
 
+    private static final int MAX_TICKET_EVENTS = 250;
+    /** The lines of this run in which the hook said what each Steam ticket request came to (see TicketEvents): the report keeps them as they are. */
+    private final java.util.ArrayDeque<String> ticketEvents = new java.util.ArrayDeque<>();
+
+    private void noteTicketEvent(String line) {
+        int at = line.indexOf(TicketEvents.MARKER + " ");
+        if (at < 0 || !line.contains(TAG)) return;
+        synchronized (ticketEvents) {
+            ticketEvents.addLast((line.length() >= 18 ? line.substring(0, 18) + " " : "") + line.substring(at + TicketEvents.MARKER.length() + 1));
+            if (ticketEvents.size() > MAX_TICKET_EVENTS) ticketEvents.removeFirst();
+        }
+    }
+
     private void follow() {
         try {
             // Everything from information up, minus the tags that only repeat themselves every second.
@@ -381,6 +394,7 @@ final class SessionLog {
                 if ((line.contains(" GPXR") && line.contains("FPS=")) || (line.contains("PxrPerformanceParams") && line.contains("package_name " + context.getPackageName()))) digest.frameRate(line);
                 nativeGaps.scan(line);
                 noteObbSignal(line);
+                noteTicketEvent(line);
                 // A line that came again and again is counted by the digest and not kept: it filled the kept lines in seconds and hid the rest of the run.
                 if (!digest.scan(line)) continue;
                 keeper.add(line);
@@ -454,9 +468,10 @@ final class SessionLog {
         int diagnosticsAt;
         synchronized (diagnostics) { diagnosticsAt = diagnosticsVersion; }
         String steamCalls = steamCalls();
+        String ownSignature = ownLogSignature();
         synchronized (head) {
             at = version;
-            if (at == sentVersion && performanceAt == sentPerformanceVersion && networkAt == sentNetworkVersion && threadsAt == sentThreadsVersion && diagnosticsAt == sentDiagnosticsVersion && librariesSignature.equals(sentLibraries) && steamCallsKinds(steamCalls) == sentSteamKinds && System.currentTimeMillis() - sentSteamCallsAt < STEAM_CALLS_REFRESH_MS && exitSent) return;
+            if (at == sentVersion && performanceAt == sentPerformanceVersion && networkAt == sentNetworkVersion && threadsAt == sentThreadsVersion && diagnosticsAt == sentDiagnosticsVersion && librariesSignature.equals(sentLibraries) && ownSignature.equals(sentOwnLogSignature) && steamCallsKinds(steamCalls) == sentSteamKinds && System.currentTimeMillis() - sentSteamCallsAt < STEAM_CALLS_REFRESH_MS && exitSent) return;
             StringBuilder h = new StringBuilder();
             for (String line : head) h.append(line).append('\n');
             StringBuilder t = new StringBuilder();
@@ -487,12 +502,20 @@ final class SessionLog {
         StringBuilder obb = new StringBuilder();
         synchronized (obbSignals) { for (String line : obbSignals) obb.append(line).append('\n'); }
         extras.putString("obbSignals", obb.toString());
+        StringBuilder tickets = new StringBuilder();
+        synchronized (ticketEvents) { for (String line : ticketEvents) tickets.append(line).append('\n'); }
+        extras.putString("ticketEvents", tickets.toString());
         // What the OpenXR layer left of the frame rate (asked, answered, accepted, observed): GamePort tells the player when a rate was refused or not kept.
         extras.putString("refreshReport", refreshReport());
         // What each action of the game answered (the layer's table, see xrlayer/action_trace.h): the report says which control does what.
         extras.putString("actions", actionsReport());
         // Every controller table of the game and what its controls did (xrlayer/controller_tables.h, controller_usage.h), and once the ones the run before left.
         addControllerFiles(extras);
+        // What the Steam stand-in and the OpenXR layer wrote about the run and the one before (small key=value files of the game's gameport folder).
+        addNativeFile(extras, "ticket-trace.txt", "ticketTrace");
+        addNativeFile(extras, "ticket-trace.previous.txt", "ticketTracePrev");
+        addNativeFile(extras, "xr_frame_counters.txt", "frameCounters");
+        addNativeFile(extras, "xr_frame_counters.previous.txt", "frameCountersPrev");
         extras.putString("digest", digest.report());
         // How steady the run was, counted by the digest: the app shows it when the game closes, and sends it with the answer if the player agrees.
         extras.putInt("steadinessSeconds", digest.stabilitySeconds());
@@ -522,6 +545,8 @@ final class SessionLog {
             extras.putByteArray("engineGz", gzip(engine));
             lastEngineDigest = engineDigest;
         }
+        // The game's own log files (Unity's Player.log, Unreal's newest log): the system's log buffer is small and loses what these keep.
+        addOwnLogs(extras);
         if (!exitSent) addPreviousExit(extras);
         // What the run before left in its record, handed over once (it is kept until GamePort has taken it).
         String boxBefore = box.previous();
@@ -551,6 +576,7 @@ final class SessionLog {
                 sentThreadsVersion = threadsAt;
                 sentDiagnosticsVersion = diagnosticsAt;
                 sentLibraries = librariesSignature;
+                sentOwnLogSignature = ownSignature;
                 sentSteamKinds = steamCallsKinds(steamCalls);
                 sentSteamCallsAt = System.currentTimeMillis();
                 exitSent = true;
@@ -597,6 +623,21 @@ final class SessionLog {
     private volatile boolean previousControllersHandedOver;
 
     /** The layer's controller files, gzip-compressed (they can reach a few hundred kilobytes), this run's at every hand-over and the run before's until handed over once. */
+    private static final int MAX_NATIVE_FILE_BYTES = 40_000;
+
+    /** A small text file that native code left in the game's gameport folder, handed over as it is (at most 40 KB); nothing when there is none. */
+    private void addNativeFile(Bundle extras, String name, String key) {
+        try {
+            File folder = new File(context.getExternalFilesDir(null), "gameport");
+            byte[] file = readAll(new File(folder, name));
+            if (file == null || file.length == 0) return;
+            String text = new String(file, 0, Math.min(file.length, MAX_NATIVE_FILE_BYTES), "UTF-8");
+            extras.putString(key, text);
+        } catch (Throwable ignored) {
+            // The report goes without it.
+        }
+    }
+
     private void addControllerFiles(Bundle extras) {
         try {
             File folder = new File(context.getExternalFilesDir(null), "gameport");
@@ -731,6 +772,78 @@ final class SessionLog {
         return out.toString();
     }
 
+    private static final int MAX_OWN_LOG_BYTES = 150_000;
+    private String lastOwnLogDigest = "";
+    private String lastOwnLogPrevDigest = "";
+    private String sentOwnLogSignature = "";
+
+    /**
+     * The game's own current log and the one before it: Unity's Player.log and Player-prev.log, or, for Unreal, the newest log of the project's Saved/Logs folder written since this
+     * run began and the next newest of that folder. Never any other .log file. Null where there is none.
+     */
+    private File[] ownLogFiles() {
+        File files = context.getExternalFilesDir(null);
+        if (files == null) return new File[] {null, null};
+        File current = new File(files, "Player.log");
+        File previous = new File(files, "Player-prev.log");
+        if (current.isFile()) return new File[] {current, previous.isFile() ? previous : null};
+        List<File> unreal = new ArrayList<>();
+        collect(files, 0, 0L, unreal);
+        for (int i = unreal.size() - 1; i >= 0; i--) {
+            String path = unreal.get(i).getPath().replace('\\', '/');
+            if (!path.contains("/Saved/Logs/")) unreal.remove(i);
+        }
+        Collections.sort(unreal, new java.util.Comparator<File>() {
+            @Override public int compare(File a, File b) { return Long.compare(b.lastModified(), a.lastModified()); }
+        });
+        File now = null;
+        int next = 0;
+        if (!unreal.isEmpty() && unreal.get(0).lastModified() >= processStartMs - 5_000) {
+            now = unreal.get(0);
+            next = 1;
+        }
+        return new File[] {now, unreal.size() > next ? unreal.get(next) : null};
+    }
+
+    /** What tells that the own log changed since it was handed over: the size and the time of change of each file. */
+    private String ownLogSignature() {
+        try {
+            StringBuilder out = new StringBuilder();
+            for (File file : ownLogFiles()) if (file != null) out.append(file.getName()).append(':').append(file.length()).append(':').append(file.lastModified()).append(';');
+            return out.toString();
+        } catch (Throwable t) {
+            return "";
+        }
+    }
+
+    private String ownLogText(File file, boolean current) {
+        if (file == null || !file.isFile()) return "";
+        return "===== " + file.getName() + (current ? " (the log of this run)" : " (the log before the one of this run)") + ", " + file.length() + " bytes, last " + MAX_OWN_LOG_BYTES
+                + " kept, file changed at " + file.lastModified() + "; this run: pid " + android.os.Process.myPid() + ", began at " + processStartMs + ", read at " + System.currentTimeMillis() + "\n"
+                + tailOf(file, MAX_OWN_LOG_BYTES);
+    }
+
+    /** The game's own logs, handed over when they changed. Read again at every hand-over, and so at the last one (the shutdown), which holds the last seconds before the end. */
+    private void addOwnLogs(Bundle extras) {
+        try {
+            File[] files = ownLogFiles();
+            String now = ownLogText(files[0], true);
+            String digest = Integer.toHexString(now.substring(now.indexOf('\n') + 1 > 0 ? now.indexOf('\n') + 1 : 0).hashCode());
+            if (!now.isEmpty() && !digest.equals(lastOwnLogDigest)) {
+                extras.putByteArray("ownLogGz", gzip(now));
+                lastOwnLogDigest = digest;
+            }
+            String before = ownLogText(files[1], false);
+            String beforeDigest = Integer.toHexString(before.substring(before.indexOf('\n') + 1 > 0 ? before.indexOf('\n') + 1 : 0).hashCode());
+            if (!before.isEmpty() && !beforeDigest.equals(lastOwnLogPrevDigest)) {
+                extras.putByteArray("ownLogPrevGz", gzip(before));
+                lastOwnLogPrevDigest = beforeDigest;
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "the game's own log could not be read", t);
+        }
+    }
+
     /** The newest log files the game's engine wrote in the game's own folders (Unreal's Saved/Logs, for one), their last lines. */
     private String engineLogs() {
         try {
@@ -738,6 +851,11 @@ final class SessionLog {
             File[] roots = {context.getExternalFilesDir(null), context.getFilesDir(), context.getCacheDir()};
             long since = System.currentTimeMillis() - 3L * 24 * 3600 * 1000;
             for (File root : roots) if (root != null) collect(root, 0, since, found);
+            // Unity's own log has its place in the report already (see addOwnLogs).
+            for (int i = found.size() - 1; i >= 0; i--) {
+                String name = found.get(i).getName();
+                if (name.equals("Player.log") || name.equals("Player-prev.log")) found.remove(i);
+            }
             Collections.sort(found, new java.util.Comparator<File>() {
                 @Override public int compare(File a, File b) { return Long.compare(b.lastModified(), a.lastModified()); }
             });
@@ -790,6 +908,8 @@ final class SessionLog {
             ActivityManager manager = (ActivityManager) context.getSystemService(Context.ACTIVITY_SERVICE);
             List<ApplicationExitInfo> exits = manager.getHistoricalProcessExitReasons(context.getPackageName(), 0, 5);
             StringBuilder out = new StringBuilder();
+            StringBuilder traces = new StringBuilder();
+            int tracesKept = 0;
             boolean traced = false;
             for (ApplicationExitInfo info : exits) {
                 out.append("time=").append(info.getTimestamp())
@@ -804,20 +924,60 @@ final class SessionLog {
                 int reason = info.getReason();
                 // Horizon reports some native crashes as "signaled" with the fault signal as status.
                 boolean fault = reason == ApplicationExitInfo.REASON_SIGNALED && Arrays.asList(4, 6, 7, 8, 11).contains(info.getStatus());
-                if (!traced && (reason == ApplicationExitInfo.REASON_CRASH_NATIVE || reason == ApplicationExitInfo.REASON_ANR || fault)) {
+                boolean interesting = reason == ApplicationExitInfo.REASON_CRASH_NATIVE || reason == ApplicationExitInfo.REASON_ANR || reason == ApplicationExitInfo.REASON_CRASH
+                        || reason == ApplicationExitInfo.REASON_INITIALIZATION_FAILURE || fault;
+                if (interesting) {
                     byte[] trace = readTrace(info);
-                    if (trace != null) {
-                        extras.putByteArray("traceGz", gzip(trace));
-                        extras.putLong("traceTime", info.getTimestamp());
-                        extras.putString("traceKind", reasonName(reason));
-                        traced = true;
+                    if (trace != null && trace.length > 0) {
+                        // A trace in text (an ANR's, and the crash dump of some systems) is kept as its first lines for each of the last three runs; a binary one (Android's own tombstone) goes whole, once.
+                        if (tracesKept < 3) {
+                            traces.append("### time=").append(info.getTimestamp()).append(" pid=").append(info.getPid()).append(" reason=").append(reasonName(reason)).append(" bytes=").append(trace.length).append('\n');
+                            if (looksLikeText(trace)) traces.append(firstLines(new String(trace, java.nio.charset.StandardCharsets.UTF_8), 60));
+                            else traces.append("(binary tombstone, read in crash-summary.txt when it is the newest crash)\n");
+                            tracesKept++;
+                        }
+                        if (!traced && !looksLikeText(trace) && (reason == ApplicationExitInfo.REASON_CRASH_NATIVE || reason == ApplicationExitInfo.REASON_ANR || fault)) {
+                            extras.putByteArray("traceGz", gzip(trace));
+                            extras.putLong("traceTime", info.getTimestamp());
+                            extras.putString("traceKind", reasonName(reason));
+                            traced = true;
+                        }
+                    } else if (tracesKept < 3) {
+                        traces.append("### time=").append(info.getTimestamp()).append(" pid=").append(info.getPid()).append(" reason=").append(reasonName(reason)).append(" trace=none (the system gave no trace stream)\n");
+                        tracesKept++;
                     }
                 }
             }
             extras.putString("previousExit", out.toString());
+            extras.putString("exitTraces", traces.toString());
         } catch (Throwable t) {
             extras.putString("previousExit", "");
         }
+    }
+
+    /** Whether a trace is text: no zero byte and mostly printable characters at its start (Android's own tombstone is a protocol buffer, which starts with a control byte). */
+    static boolean looksLikeText(byte[] trace) {
+        int n = Math.min(trace.length, 400);
+        if (n == 0) return false;
+        int printable = 0;
+        for (int i = 0; i < n; i++) {
+            int b = trace[i] & 0xff;
+            if (b == 0) return false;
+            if (b == '\n' || b == '\t' || b == '\r' || (b >= 0x20 && b < 0x7f)) printable++;
+        }
+        return printable * 100 / n >= 95;
+    }
+
+    static String firstLines(String text, int lines) {
+        StringBuilder out = new StringBuilder();
+        int at = 0;
+        for (int i = 0; i < lines && at < text.length(); i++) {
+            int end = text.indexOf('\n', at);
+            if (end < 0) end = text.length();
+            out.append(text, at, end).append('\n');
+            at = end + 1;
+        }
+        return out.toString();
     }
 
     private static byte[] readTrace(ApplicationExitInfo info) {
