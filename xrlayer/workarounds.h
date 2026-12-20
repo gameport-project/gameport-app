@@ -11,6 +11,7 @@ namespace gp {
 constexpr const char* kWorkarounds[] = {
     "presence",         // the device is told off then on again on each return to the front (presence_replay.h)
     "steam_frame_gpu",  // a Unity game that asks the graphics chip's name is answered with the Steam Frame's
+    "steam_frame_identity",  // the device's names are the Steam Frame's (done by the hook, in android.os.Build: the layer does nothing for it)
 };
 
 // True when [id] is one of the comma separated ids of [list], whole: "presence" is not found in "presence_other".

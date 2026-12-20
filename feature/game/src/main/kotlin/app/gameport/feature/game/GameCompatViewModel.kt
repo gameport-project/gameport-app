@@ -111,7 +111,7 @@ class GameCompatViewModel @Inject constructor(
             if (deviceFamily != "meta" && deviceFamily != "pico") return emptyList()
             val list = gameDefaults.list
             val listed = list.workaroundsFor(appId, deviceFamily)
-            return app.gameport.core.model.Workarounds.KNOWN.filter { it in app.gameport.core.model.Workarounds.PLAYER_CHOICE }.mapNotNull { id -> list.workarounds[id]?.let { WorkaroundRow(id, it, id in listed) } }
+            return app.gameport.core.model.Workarounds.KNOWN.filter { it in app.gameport.core.model.Workarounds.PLAYER_CHOICE }.mapNotNull { id -> (list.workarounds[id] ?: app.gameport.core.model.Workarounds.DEFAULT_TEXT[id])?.let { WorkaroundRow(id, it, id in listed) } }
         }
 
     fun onLanguageChosen(key: String) = settings.set(appId, gameSettings.value.copy(language = key))

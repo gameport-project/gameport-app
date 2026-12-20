@@ -7,6 +7,28 @@ import org.junit.Test
 
 class GameDefaultsListTest {
     @Test
+    fun `the Steam Frame identity is off unless the list names the game or the player turns it on, and the player has the last word`() {
+        val id = "steam_frame_identity"
+        assertEquals(emptyList<String>(), Workarounds.active(10, emptyMap(), emptySet()))
+        assertEquals(emptyList<String>(), Workarounds.active(10, mapOf(id to WorkaroundMode.AUTO), emptySet()))
+        assertEquals(listOf(id), Workarounds.active(10, emptyMap(), setOf(id)))
+        assertEquals(listOf(id), Workarounds.active(10, mapOf(id to WorkaroundMode.AUTO), setOf(id)))
+        assertEquals(emptyList<String>(), Workarounds.active(10, mapOf(id to WorkaroundMode.OFF), setOf(id)))
+        assertEquals(listOf(id), Workarounds.active(10, mapOf(id to WorkaroundMode.ON), emptySet()))
+        assertTrue(id in Workarounds.PLAYER_CHOICE)
+    }
+
+    @Test
+    fun `the Steam Frame identity has its own words in both languages, written without a semicolon`() {
+        val words = Workarounds.DEFAULT_TEXT.getValue("steam_frame_identity")
+        listOf(words.nameEn, words.nameFr, words.textEn, words.textFr).forEach {
+            assertTrue(it.isNotBlank())
+            assertTrue("no semicolon in: $it", ';' !in it)
+        }
+        assertTrue("the words never name the headset", listOf(words.textEn, words.textFr).none { it.contains("headset", ignoreCase = true) || it.contains("casque", ignoreCase = true) })
+    }
+
+    @Test
     fun `workarounds are read with their words and by family`() {
         val list = GameDefaultsList.fromRelay("""{"v":1,"workarounds":{"presence":{"name_en":"A","name_fr":"B","text_en":"C","text_fr":"D"},"Bad id":{"name_en":"x","name_fr":"y"}},"games":{"10":{"workarounds_meta":"presence,steam_frame_gpu","workarounds_pico":"steam_frame_gpu"}}}""")!!
         assertEquals(setOf("presence"), list.workarounds.keys)

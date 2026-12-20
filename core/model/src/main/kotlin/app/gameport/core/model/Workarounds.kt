@@ -13,10 +13,23 @@ data class WorkaroundText(val nameEn: String, val nameFr: String, val textEn: St
 
 object Workarounds {
     /** What the injected layer of this version can do (xrlayer/workarounds.h): nothing else is shown or asked for. */
-    val KNOWN = listOf("presence", "steam_frame_gpu")
+    val KNOWN = listOf("presence", "steam_frame_gpu", "steam_frame_identity")
 
     /** The ones a player can switch on or off on a game's page. The others only make a game work: they are never a setting, and nothing of them is shown. */
-    val PLAYER_CHOICE = setOf("presence")
+    val PLAYER_CHOICE = setOf("presence", "steam_frame_identity")
+
+    /**
+     * The words of a workaround the player can choose, for when the developer's console has none: the choice is always on the game's page, off unless the list or the player says otherwise.
+     * The console's own words, when it has some, replace these.
+     */
+    val DEFAULT_TEXT = mapOf(
+        "steam_frame_identity" to WorkaroundText(
+            nameEn = "Steam Frame identity",
+            nameFr = "Identité Steam Frame",
+            textEn = "The game sees this device as a Steam Frame. For a game made for Steam that checks the Meta store on a Quest and refuses to start. Off unless the list or this choice turns it on.",
+            textFr = "Le jeu voit cet appareil comme un Steam Frame. Pour un jeu fait pour Steam qui vérifie le store Meta sur une Quest et refuse de démarrer. Désactivé sauf si la liste ou ce choix l'active.",
+        ),
+    )
 
     /**
      * What GamePort does by itself for a game, without the list and without anything for the player: Deadly Delivery (3743090) only signs in through Steam on a Steam Frame.

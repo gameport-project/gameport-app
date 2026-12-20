@@ -1418,6 +1418,15 @@ public final class GamePortHookProvider extends ContentProvider {
             android.system.Os.setenv("GAMEPORT_XR_EYE_CM", eyeCm, true);
             // Only well formed ids reach the environment, the layer does nothing for one it does not know.
             if (workarounds.matches("[a-z][a-z0-9_]{0,31}(,[a-z][a-z0-9_]{0,31}){0,15}")) android.system.Os.setenv("GAMEPORT_XR_WORKAROUNDS", workarounds, true);
+            // The Steam Frame's names for a game that is on for it (the workaround is off unless the developer's list or the player turns it on): written before the game reads the device's name.
+            try {
+                if (SteamFrameIdentity.asked(workarounds)) {
+                    int written = SteamFrameIdentity.apply(android.os.Build.class);
+                    Log.i(TAG, "device identity: the game is shown a Steam Frame (" + written + " of " + SteamFrameIdentity.FIELDS.length + " names written)");
+                }
+            } catch (Throwable t) {
+                Log.w(TAG, "could not show the game a Steam Frame", t);
+            }
             // The player's controller mapping for this game (empty: the layer's defaults).
             android.system.Os.setenv("GAMEPORT_XR_MAP", controls, true);
             // The kind of controllers this device has, from GamePort's own platform detection.
