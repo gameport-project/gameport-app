@@ -89,4 +89,11 @@
     <string name="libraries_tick_size_mb">%1$.1f MB</string>
     <string name="storemedia_mute">Turn the sound off</string>
     <string name="storemedia_unmute">Turn the sound on</string>
+    <string name="reached_label">How far did the game get?</string>
+    <string name="reached_hint">Choose one</string>
+    <string name="reached_never_started">It never started</string>
+    <string name="reached_menu">It reached a menu</string>
+    <string name="reached_in_game">It was in a game or a level</string>
+    <string name="reached_offline_only">It worked, but not online</string>
+    <string name="reached_other">It worked, but something looked or felt wrong</string>
 </resources>

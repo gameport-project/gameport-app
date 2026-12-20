@@ -211,6 +211,7 @@ fun GameScreen(onBack: () -> Unit, onOpenSettings: () -> Unit, onOpenSaves: () -
     // It stays on the page after, as a card.
     val notices by viewModel.notices.collectAsStateWithLifecycle()
     val pendingNotices by viewModel.pendingNotices.collectAsStateWithLifecycle()
+    val playerRequests by viewModel.playerRequestCards.collectAsStateWithLifecycle()
     var showingNotice by remember { mutableStateOf(false) }
     val noticeLanguage = LocalConfiguration.current.locales[0].language
     val play = { if (pendingNotices.isNotEmpty()) showingNotice = true else launch() }
@@ -320,6 +321,9 @@ fun GameScreen(onBack: () -> Unit, onOpenSettings: () -> Unit, onOpenSaves: () -
     GameContent(
         uiState = uiState,
         notices = notices,
+        playerRequests = playerRequests,
+        onRequestUnderstood = viewModel::onRequestUnderstood,
+        onRequestCannotTest = viewModel::onRequestCannotTest,
         connection = connection,
         onOpenSteamSettings = onOpenSteamSettings,
         report = report,
@@ -433,6 +437,10 @@ internal fun GameContent(
     controllerFeedback: ControllerFeedbackAsk = ControllerFeedbackAsk(),
     /** The messages of the game (kept in the relay, apart from its compatibility): cards on its page, told or not. */
     notices: List<app.gameport.core.model.GameNotice> = emptyList(),
+    /** The developer's requests to the player about this game, shown as plain text. */
+    playerRequests: List<app.gameport.core.model.PlayerRequest> = emptyList(),
+    onRequestUnderstood: (Int) -> Unit = {},
+    onRequestCannotTest: (Int) -> Unit = {},
 ) {
     Scaffold { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
@@ -480,6 +488,9 @@ internal fun GameContent(
                     incompatible = uiState.incompatible,
                     caution = uiState.warning,
                     notices = notices,
+                    playerRequests = playerRequests,
+                    onRequestUnderstood = onRequestUnderstood,
+                    onRequestCannotTest = onRequestCannotTest,
                     compatDetail = CompatDetailInfo(uiState.compatCounts, uiState.deviceKind, uiState.deviceModel, uiState.appVersion, compatReports, onCompatDetailsOpened),
                     vrDevice = uiState.vrDevice,
                     performanceDevice = uiState.performanceDevice,
@@ -574,6 +585,9 @@ private fun GameDetails(
     caution: app.gameport.core.model.IncompatibleReason? = null,
     /** The messages of the game, apart from its compatibility: a card each under the compatibility, in orange for a warning, blue for an information. */
     notices: List<app.gameport.core.model.GameNotice> = emptyList(),
+    playerRequests: List<app.gameport.core.model.PlayerRequest> = emptyList(),
+    onRequestUnderstood: (Int) -> Unit = {},
+    onRequestCannotTest: (Int) -> Unit = {},
     /** What the details behind the compatibility label show besides the verdict. */
     compatDetail: CompatDetailInfo = CompatDetailInfo(),
     favorite: Boolean,
@@ -1055,6 +1069,7 @@ private fun GameDetails(
                         playLabel = if (playChannel != null) stringResource(R.string.game_play_channel, playChannel) else stringResource(R.string.game_play),
                         playEnabled = repatch !is Repatch.Running,
                     )
+                    PlayerRequestCards(playerRequests, onRequestUnderstood, onRequestCannotTest)
                 }
                 if (gone) GoneCard(onUninstall)
                 else if (playInRed || playInCaution) Column(Modifier.tourTarget(TourIds.GAME_ACTIONS), verticalArrangement = Arrangement.spacedBy(14.dp)) { compatCards() } else compatCards()
@@ -2208,6 +2223,41 @@ private fun NoticeCards(notices: List<app.gameport.core.model.GameNotice>, onPla
     // The button of Play stands in the last card, under what the messages say, like in the card of a warning.
     notices.forEachIndexed { index, notice ->
         WarningNote(notice.title.pick(language), notice.text.pick(language), onPlay.takeIf { index == notices.lastIndex }, playLabel, playEnabled, info = notice.isInfo)
+    }
+}
+
+/**
+ * What the developer asks of this player about the game, through the relay: a card each, the text shown as plain text (never a link, nothing on it reacts to a touch), and two buttons,
+ * "Understood" (hides it here) and "Cannot test" (hides it and tells the relay). The player's next answer or report about the game is the reply.
+ */
+@Composable
+private fun PlayerRequestCards(requests: List<app.gameport.core.model.PlayerRequest>, onUnderstood: (Int) -> Unit, onCannotTest: (Int) -> Unit) {
+    val shape = RoundedCornerShape(16.dp)
+    val tint = MaterialTheme.colorScheme.primary
+    requests.forEach { request ->
+        Column(
+            Modifier.fillMaxWidth().glass(shape).border(1.dp, tint.copy(alpha = 0.7f), shape).padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Filled.Info, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
+                Text(stringResource(R.string.request_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = tint)
+            }
+            // Plain text: a Text with no link detection and no click handling, whatever the text holds.
+            Text(request.text, style = MaterialTheme.typography.bodyMedium)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { onUnderstood(request.id) }, modifier = Modifier.height(ACTION_HEIGHT)) {
+                    Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.request_understood))
+                }
+                OutlinedButton(onClick = { onCannotTest(request.id) }, modifier = Modifier.height(ACTION_HEIGHT)) {
+                    Icon(Icons.Filled.Close, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.request_cannot))
+                }
+            }
+        }
     }
 }
 

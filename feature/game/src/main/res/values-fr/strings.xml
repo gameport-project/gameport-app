@@ -703,4 +703,7 @@
     <string name="gameperf_sharpening_unavailable">Pas disponible pour ce jeu sur cet appareil.</string>
     <string name="gameperf_sharpening_force">Forcer la netteté, même si elle ralentit beaucoup le jeu</string>
     <string name="gameperf_sharpening_force_legend">Par défaut, la netteté est coupée dans un jeu où la perte d\'images par seconde est trop élevée.</string>
+    <string name="request_title">Message à propos de ce jeu</string>
+    <string name="request_understood">Compris</string>
+    <string name="request_cannot">Impossible à tester</string>
 </resources>

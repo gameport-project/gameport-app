@@ -53,9 +53,11 @@ import app.gameport.core.designsystem.GlassButton
 import app.gameport.core.designsystem.KindBlue
 import app.gameport.core.designsystem.dialogMaxHeight
 import app.gameport.core.model.AuthState
+import app.gameport.core.model.Reached
 import app.gameport.core.model.Verdict
 import app.gameport.core.settings.GameVerdicts
 import app.gameport.core.model.Symptom
+import app.gameport.core.designsystem.ReachedPicker
 import app.gameport.core.designsystem.SymptomPicker
 import app.gameport.core.sync.ProblemReporter
 import app.gameport.core.sync.ReportDescription
@@ -304,28 +306,28 @@ class VerdictAskViewModel @Inject constructor(
      * The player sends the report. With a description, the report is made again with it and replaces the one that went first (the relay keeps one
      * report for a player and a game); without one, the report that was made goes.
      */
-    fun onSendReport(description: String, symptoms: Set<Symptom>) {
+    fun onSendReport(description: String, symptoms: Set<Symptom>, reached: Reached?) {
         val current = _followUp.value?.takeIf { !it.busy } ?: return
         _followUp.value = current.copy(busy = true)
         // What went wrong goes with the answer itself, so that it can be counted (the report keeps the detail).
         verdicts.setIssues(current.appId, symptoms)
         val libraries = librariesGo(current)
-        val detailed = ReportDescription.of(description) != null || symptoms.isNotEmpty() || libraries
+        val detailed = ReportDescription.of(description) != null || symptoms.isNotEmpty() || libraries || reached != null
         viewModelScope.launch {
             val status = if (!detailed) reports.sendNow(current.appId)
-            else gameOf(current.appId)?.let { reports.sendByHand(it, description = description, symptoms = symptoms, withLibraries = libraries) } ?: ReportStatus.UNAVAILABLE
+            else gameOf(current.appId)?.let { reports.sendByHand(it, description = description, symptoms = symptoms, withLibraries = libraries, reached = reached ?: Reached.OFFLINE_ONLY.takeIf { current.offlineOnly }) } ?: ReportStatus.UNAVAILABLE
             // The answer, held until now, leaves with what became of the report: one answer, once.
             verdicts.reportStated(current.appId, status.state())
             _followUp.update { it?.copy(status = status, busy = false, delivered = true, describedAndSent = it.describedAndSent || (detailed && (status == ReportStatus.SENT || status == ReportStatus.WAITING))) }
         }
     }
 
-    fun onDownloadReport(description: String, symptoms: Set<Symptom>) {
+    fun onDownloadReport(description: String, symptoms: Set<Symptom>, reached: Reached?) {
         val current = _followUp.value?.takeIf { !it.busy } ?: return
         _followUp.value = current.copy(busy = true, saveFailed = false)
         verdicts.setIssues(current.appId, symptoms)
         viewModelScope.launch {
-            val saved = gameOf(current.appId)?.let { reporter.save(it, description = description, symptoms = symptoms) }
+            val saved = gameOf(current.appId)?.let { reporter.save(it, description = description, symptoms = symptoms, reached = reached ?: Reached.OFFLINE_ONLY.takeIf { current.offlineOnly }) }
             _followUp.update { it?.copy(busy = false, savedName = saved?.fileName, saveFailed = saved == null) }
         }
     }
@@ -334,17 +336,17 @@ class VerdictAskViewModel @Inject constructor(
      * Closing the window is how the player is done: when the report and the answer have not gone yet, they go now, once, with what was ticked and written (the report is made again
      * with it). When the player lets nothing go (sending is off in Settings), the report stays on the device and the answer is let go without it.
      */
-    fun onCloseReport(description: String, symptoms: Set<Symptom>) {
+    fun onCloseReport(description: String, symptoms: Set<Symptom>, reached: Reached?) {
         val current = _followUp.value
         _followUp.value = null
         if (current == null || current.delivered) return
         verdicts.setIssues(current.appId, symptoms)
         val libraries = librariesGo(current)
-        val written = ReportDescription.of(description) != null || symptoms.isNotEmpty() || libraries
+        val written = ReportDescription.of(description) != null || symptoms.isNotEmpty() || libraries || reached != null
         viewModelScope.launch {
             val status = when {
                 !verdicts.share.value -> ReportStatus.OFF
-                written -> gameOf(current.appId)?.let { reports.sendByHand(it, description = description, symptoms = symptoms, withLibraries = libraries) } ?: ReportStatus.UNAVAILABLE
+                written -> gameOf(current.appId)?.let { reports.sendByHand(it, description = description, symptoms = symptoms, withLibraries = libraries, reached = reached ?: Reached.OFFLINE_ONLY.takeIf { current.offlineOnly }) } ?: ReportStatus.UNAVAILABLE
                 current.ready -> reports.sendNow(current.appId)
                 else -> ReportStatus.UNAVAILABLE
             }
@@ -531,11 +533,11 @@ private fun IncompatibleAskDialog(question: VerdictQuestion, onWorked: () -> Uni
 
 /** After "works, but not the controls": the report goes by itself, the window says so and closes once it is done. Nothing to fill in. */
 @Composable
-private fun AutomaticReportDialog(state: ReportFollowUp, onClose: (String, Set<Symptom>) -> Unit) {
+private fun AutomaticReportDialog(state: ReportFollowUp, onClose: (String, Set<Symptom>, Reached?) -> Unit) {
     androidx.compose.runtime.LaunchedEffect(state.delivered) {
         if (state.delivered) {
             kotlinx.coroutines.delay(2_000L)
-            onClose("", emptySet())
+            onClose("", emptySet(), null)
         }
     }
     BackdropDialog(
@@ -569,7 +571,7 @@ private fun AutomaticReportDialog(state: ReportFollowUp, onClose: (String, Set<S
 
 /** After "it did not work": the report that goes with the answer, what became of it, and the two ways to take it by hand. Closed by its button only. */
 @Composable
-private fun ReportFollowUpDialog(state: ReportFollowUp, discordName: String, onDiscordName: (String) -> Unit, plan: app.gameport.core.model.LibraryChoice.Pick?, onLibraries: (Boolean) -> Unit, onDownload: (String, Set<Symptom>) -> Unit, onSend: (String, Set<Symptom>) -> Unit, onClose: (String, Set<Symptom>) -> Unit) {
+private fun ReportFollowUpDialog(state: ReportFollowUp, discordName: String, onDiscordName: (String) -> Unit, plan: app.gameport.core.model.LibraryChoice.Pick?, onLibraries: (Boolean) -> Unit, onDownload: (String, Set<Symptom>, Reached?) -> Unit, onSend: (String, Set<Symptom>, Reached?) -> Unit, onClose: (String, Set<Symptom>, Reached?) -> Unit) {
     if (state.automatic) {
         AutomaticReportDialog(state, onClose)
         return
@@ -581,10 +583,14 @@ private fun ReportFollowUpDialog(state: ReportFollowUp, discordName: String, onD
     // What was ticked as going wrong goes in the report as fixed codes, which the project can count.
     var codes by rememberSaveable { mutableStateOf(emptyList<String>()) }
     val symptoms = Symptom.parse(codes)
+    // How far the game got, in one tap: asked when the game did not work (for a game that works offline only, the answer is known), and needed before the report can go or be saved.
+    var reachedCode by rememberSaveable { mutableStateOf<String?>(null) }
+    val reached = if (state.offlineOnly) null else Reached.parse(reachedCode)
+    val reachedMissing = !state.offlineOnly && reached == null
     // The libraries go when the box is ticked, and a Discord name is then required: without one, nothing is sent.
     val libraries = state.withLibraries && plan?.included?.isNotEmpty() == true
     val nameMissing = libraries && app.gameport.core.model.DiscordName.clean(discord).isEmpty()
-    val written = ReportDescription.of(description) != null || symptoms.isNotEmpty() || libraries
+    val written = ReportDescription.of(description) != null || symptoms.isNotEmpty() || libraries || reached != null
     val ready = state.ready || (state.status != null && state.status != ReportStatus.UNAVAILABLE)
     // The report is sent by itself when the window opens; only a send the player asked for closes the window, once the project has it (with the description, if one was written).
     var sentByHand by rememberSaveable { mutableStateOf(false) }
@@ -592,25 +598,25 @@ private fun ReportFollowUpDialog(state: ReportFollowUp, discordName: String, onD
     androidx.compose.runtime.LaunchedEffect(sentByHand, state.busy, state.status, state.describedAndSent) {
         if (sentNow) {
             kotlinx.coroutines.delay(1_500L)
-            onClose(description, symptoms)
+            onClose(description, symptoms, reached)
         }
     }
     // There is no Close button: the window ends by itself once the report has been saved on the device, or when none could be made (the answer has gone already, saying so), after a moment to read it.
     androidx.compose.runtime.LaunchedEffect(state.savedName, state.busy) {
         if (state.savedName != null && !state.busy) {
             kotlinx.coroutines.delay(2_000L)
-            onClose(description, symptoms)
+            onClose(description, symptoms, reached)
         }
     }
     androidx.compose.runtime.LaunchedEffect(state.status, state.delivered) {
         if (state.status == ReportStatus.UNAVAILABLE && state.delivered) {
             kotlinx.coroutines.delay(3_000L)
-            onClose(description, symptoms)
+            onClose(description, symptoms, reached)
         }
     }
     BackdropDialog(
         // A tap outside the window, or "back", is the way out for a player who wants neither: what was due goes, as it did with the Close button.
-        onDismissRequest = { onClose(description, symptoms) },
+        onDismissRequest = { onClose(description, symptoms, reached) },
         maxHeight = dialogMaxHeight(),
         title = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -631,6 +637,7 @@ private fun ReportFollowUpDialog(state: ReportFollowUp, discordName: String, onD
                     ReportStatus.UNAVAILABLE -> R.string.report_status_unavailable to MaterialTheme.colorScheme.onSurfaceVariant
                 }
                 Text(stringResource(message), color = color)
+                if (!state.offlineOnly) ReachedPicker(selected = reached, onSelect = { reachedCode = it.code })
                 SymptomPicker(selected = symptoms, onToggle = { symptom -> codes = Symptom.toggled(symptoms, symptom).map { it.code } })
                 OutlinedTextField(
                     value = description,
@@ -656,13 +663,13 @@ private fun ReportFollowUpDialog(state: ReportFollowUp, discordName: String, onD
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     // The send is not offered once the relay has the report, unless there is a description it does not have yet.
                     if (state.status != ReportStatus.SENT || (written && !state.describedAndSent)) {
-                        GlassButton(onClick = { sentByHand = true; onSend(description, symptoms) }, enabled = ready && !state.busy && !nameMissing, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)) {
+                        GlassButton(onClick = { sentByHand = true; onSend(description, symptoms, reached) }, enabled = ready && !state.busy && !nameMissing && !reachedMissing, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)) {
                             Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
                             Text(stringResource(R.string.report_send), maxLines = 1)
                         }
                     }
-                    GlassButton(onClick = { onDownload(description, symptoms) }, enabled = ready && !state.busy, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)) {
+                    GlassButton(onClick = { onDownload(description, symptoms, reached) }, enabled = ready && !state.busy && !reachedMissing, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)) {
                         Icon(Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
                         Text(stringResource(R.string.report_download), maxLines = 1)

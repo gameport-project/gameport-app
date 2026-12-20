@@ -137,6 +137,15 @@ class ReportStore @Inject constructor(
         extras.getByteArray("controllerUsageGz")?.let { gunzip(it, MAX_CONTROLLER_BYTES)?.let { text -> File(folder, CONTROLLER_USAGE).writeBytes(text) } }
         extras.getByteArray("previousControllerTablesGz")?.let { gunzip(it, MAX_CONTROLLER_BYTES)?.let { text -> File(folder, PREVIOUS_CONTROLLER_TABLES).writeBytes(text) } }
         extras.getByteArray("previousControllerUsageGz")?.let { gunzip(it, MAX_CONTROLLER_BYTES)?.let { text -> File(folder, PREVIOUS_CONTROLLER_USAGE).writeBytes(text) } }
+        // The game's own log files (Unity's Player.log and Player-prev.log, or Unreal's two newest logs): the last bytes of each, replaced when they change.
+        extras.getByteArray("ownLogGz")?.let { gunzip(it, MAX_OWN_LOG_BYTES)?.let { text -> File(folder, OWN_LOG).writeBytes(text) } }
+        extras.getByteArray("ownLogPrevGz")?.let { gunzip(it, MAX_OWN_LOG_BYTES)?.let { text -> File(folder, OWN_LOG_PREVIOUS).writeBytes(text) } }
+        // What each Steam ticket request came to (the hook's lines, never a ticket), replaced at every hand-over: the hook counts them from the start of the run.
+        extras.getString("ticketEvents")?.let { events -> if (events.isEmpty()) File(folder, TICKET_EVENTS).delete() else File(folder, TICKET_EVENTS).writeText(events.takeLast(MAX_CHARS)) }
+        // What the Steam stand-in and the OpenXR layer wrote about this run and the one before, replaced at every hand-over.
+        for ((key, file) in NativeReportFiles.FILES) extras.getString(key)?.let { text -> if (text.isEmpty()) File(folder, file).delete() else File(folder, file).writeText(text.take(MAX_NATIVE_CHARS)) }
+        // The first lines of the trace the system kept for each of the last runs that ended badly, as text when it is text.
+        extras.getString("exitTraces")?.takeIf { it.isNotBlank() }?.let { File(folder, EXIT_TRACES).writeText(it.take(MAX_CHARS)) }
         extras.getByteArray("engineGz")?.let { gunzip(it)?.let { text -> File(folder, ENGINE_LOG).writeBytes(text) } }
         // What the OpenXR layer made of the frame rate asked for, replaced at every hand-over; the rates the runtime accepts are kept for the device, whichever game said them.
         extras.getString("refreshReport")?.let { report ->
@@ -368,9 +377,15 @@ class ReportStore @Inject constructor(
         const val MAX_CALLS_BYTES = 60_000L
         const val CALLS_KEPT = 300
         /** The files of one run that the next run replaces or discards when it begins (the diagnostics are told apart by their prefix). */
-        val RUN_FILES = setOf(NETWORK, THREADS, LIBRARIES, NATIVE_GAPS, ENGINE_LOG, DIGEST, PERFORMANCE, STEAM_CALLS, LAUNCH, ACTIONS, CONTROLLER_TABLES, CONTROLLER_USAGE,
+        val RUN_FILES = setOf("ticket-trace.txt", "ticket-trace-prev.txt", "frame-counters.txt", "frame-counters-prev.txt", OWN_LOG, OWN_LOG_PREVIOUS, TICKET_EVENTS, NETWORK, THREADS, LIBRARIES, NATIVE_GAPS, ENGINE_LOG, DIGEST, PERFORMANCE, STEAM_CALLS, LAUNCH, ACTIONS, CONTROLLER_TABLES, CONTROLLER_USAGE,
             PREVIOUS_CONTROLLER_TABLES, PREVIOUS_CONTROLLER_USAGE)
         const val LAUNCH = "launch.txt"
+        const val OWN_LOG = "game-own-log.txt"
+        const val OWN_LOG_PREVIOUS = "game-own-log-prev.txt"
+        const val TICKET_EVENTS = "ticket-events.txt"
+        const val EXIT_TRACES = "exit-traces.txt"
+        const val MAX_NATIVE_CHARS = 40_000
+        const val MAX_OWN_LOG_BYTES = 400_000
         const val TOMBSTONE = "tombstone.pb"
         const val TOMBSTONE_INFO = "tombstone-info.txt"
         const val MAX_TRACE_BYTES = 2_000_000

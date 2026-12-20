@@ -17,6 +17,7 @@ class GamePortApplication : Application() {
     @Inject lateinit var gameDefaults: app.gameport.core.settings.GameDefaults
     @Inject lateinit var verdictAsker: app.gameport.core.sync.VerdictAsker
     @Inject lateinit var expansionVerifier: app.gameport.core.sync.ExpansionVerifier
+    @Inject lateinit var playerRequests: app.gameport.core.sync.PlayerRequestsRepository
     @Inject lateinit var library: app.gameport.core.steam.SteamLibraryRepository
 
     override fun onCreate() {
@@ -51,6 +52,8 @@ class GamePortApplication : Application() {
                 // Back in front: Steam is asked what changed in the library (new games, a game that got an Android build). At most once a minute.
                 library.refreshLibrary(manual = false)
                 gameDefaults.start()
+                // The developer's requests to the player: asked for at most once every six hours, whatever the number of times GamePort comes back.
+                playerRequests.checkIfDue()
             }
             override fun onActivityStopped(activity: android.app.Activity) {}
             override fun onActivityCreated(activity: android.app.Activity, savedInstanceState: android.os.Bundle?) = connectionKeeper.screenOpened()

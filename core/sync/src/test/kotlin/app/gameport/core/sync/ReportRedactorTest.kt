@@ -76,3 +76,43 @@ class ReportRedactorTest {
         assertEquals("user [steamid] id [steamid] build ba5db481ae7bbc4739784f466e7130a6e6d66215", cleaned)
     }
 }
+
+class ReportRedactorStrictTest {
+    private fun strict(text: String, names: List<String> = emptyList()) = ReportRedactor.clean(text, names, strict = true)
+
+    @org.junit.Test
+    fun `addresses of the internet go, in both forms`() {
+        val out = strict("connect 52.84.12.9:443 and 2a01:4f8:c17:abcd::1 and fe80::1 then 12:34:56 at 10:00")
+        org.junit.Assert.assertFalse(out, out.contains("52.84.12.9"))
+        org.junit.Assert.assertFalse(out, out.contains("2a01"))
+        org.junit.Assert.assertFalse(out, out.contains("fe80"))
+        org.junit.Assert.assertTrue(out, out.contains("12:34:56") && out.contains("10:00"))
+    }
+
+    @org.junit.Test
+    fun `credentials in every form go`() {
+        val out = strict("Authorization: Bearer abcdef123456 jwt eyJhbGciOiJI.eyJzdWIiOiIxMjM0.sig_part token: abcdef123456 token abcdefabcdefabcd https://x.y/p?sig=ZZZ111&sessionid=999&code=abc&ok=1 access_token=QQQQQQQQQQ")
+        listOf("abcdef123456", "eyJhbGciOiJI", "abcdefabcdefabcd", "ZZZ111", "sessionid=999", "code=abc", "QQQQQQQQQQ").forEach { org.junit.Assert.assertFalse("$it in $out", out.contains(it)) }
+        org.junit.Assert.assertTrue(out, out.contains("ok=1"))
+    }
+
+    @org.junit.Test
+    fun `identifiers go on lines about users, not elsewhere`() {
+        val uuid = "123e4567-e89b-12d3-a456-426614174000"
+        org.junit.Assert.assertFalse(strict("player $uuid joined").contains(uuid))
+        org.junit.Assert.assertFalse(strict("user_id 1234567890123456789").contains("1234567890123456789"))
+        org.junit.Assert.assertTrue(strict("shader $uuid compiled").contains(uuid))
+    }
+
+    @org.junit.Test
+    fun `names, networks and user folders go`() {
+        val out = strict("nickname=Zorro displayName: \"Big Zorro\" name=Zed SSID: \"HomeNet\" /Users/zorro/Library/x /home/zed/file C:\\Users\\Zed\\a", listOf("Zorro Prime"))
+        listOf("Zorro", "HomeNet", "/Users/zorro", "/home/zed", "Users\\Zed").forEach { org.junit.Assert.assertFalse("$it in $out", out.contains(it)) }
+        org.junit.Assert.assertFalse(strict("hello Zorro Prime", listOf("Zorro Prime")).contains("Zorro"))
+    }
+
+    @org.junit.Test
+    fun `the plain form leaves build numbers alone`() {
+        org.junit.Assert.assertEquals("display=5.1.2.3 v8.8.8.8", ReportRedactor.clean("display=5.1.2.3 v8.8.8.8"))
+    }
+}

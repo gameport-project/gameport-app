@@ -148,6 +148,7 @@ class GameViewModel @Inject constructor(
     private val compat: app.gameport.core.sync.CompatRepository,
     incompatibleGames: app.gameport.core.settings.IncompatibleGames,
     private val gameNotices: app.gameport.core.settings.GameNotices,
+    private val playerRequests: app.gameport.core.sync.PlayerRequestsRepository,
     private val launchOptions: app.gameport.core.steam.LaunchOptionsRepository,
     gameDefaults: app.gameport.core.settings.GameDefaults,
     private val verdicts: app.gameport.core.settings.GameVerdicts,
@@ -163,6 +164,8 @@ class GameViewModel @Inject constructor(
         viewModelScope.launch { runCatching { mediaRepository.refreshIfStale() } }
         // The totals of the players are asked again when they are old; what is kept shows meanwhile.
         viewModelScope.launch { compat.refreshIfStale() }
+        // The developer's requests to the player are asked for when a game page opens, at most once every six hours.
+        playerRequests.checkIfDue()
     }
 
     /** How GamePort stands with Steam. */
@@ -575,6 +578,14 @@ class GameViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.Eagerly, gameNotices.list.forGame(appId))
 
     /** The messages of this game the player has not been told yet: said all together when the game is started, until they press "Understood". Empty when there is none. */
+    /** The requests the developer sent to the player about this game and not yet hidden: shown as plain text in a card. */
+    val playerRequestCards: StateFlow<List<app.gameport.core.model.PlayerRequest>> = combine(playerRequests.requests, playerRequests.book) { list, book -> book.visible(list, appId, System.currentTimeMillis()) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, playerRequests.visibleFor(appId))
+
+    fun onRequestUnderstood(id: Int) = playerRequests.understood(id)
+
+    fun onRequestCannotTest(id: Int) = playerRequests.cannotTest(id)
+
     val pendingNotices: StateFlow<List<app.gameport.core.model.GameNotice>> = combine(gameNotices.lists, gameNotices.told) { list, told -> list.pending(appId, told) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, gameNotices.pending(appId))
 

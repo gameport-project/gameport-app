@@ -704,4 +704,7 @@
     <string name="gameperf_sharpening_unavailable">Not available for this game on this device.</string>
     <string name="gameperf_sharpening_force">Force sharpening, even if it slows the game a lot</string>
     <string name="gameperf_sharpening_force_legend">By default, the sharpening is turned off in a game that loses too many frames per second.</string>
+    <string name="request_title">Message about this game</string>
+    <string name="request_understood">Understood</string>
+    <string name="request_cannot">Cannot test</string>
 </resources>

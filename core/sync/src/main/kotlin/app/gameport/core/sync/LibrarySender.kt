@@ -115,6 +115,7 @@ class LibrarySender @Inject constructor(
         typedName: String,
         description: String? = null,
         symptoms: Set<app.gameport.core.model.Symptom> = emptySet(),
+        reached: app.gameport.core.model.Reached? = null,
         trigger: String = "libraries",
         answer: String? = null,
         onProgress: (LibraryProgress) -> Unit,
@@ -129,7 +130,7 @@ class LibrarySender @Inject constructor(
         var zip: ByteArray? = null
         while (zip == null) {
             val current = pick ?: return@withContext LibraryResult.UNAVAILABLE.also { Log.w(TAG, "${game.appId}: the libraries do not fit") }
-            zip = reporter.bytesWith(game, LibraryChoice.MAX_ZIP_BYTES, trigger, description, symptoms) { out -> writeLibraries(out, current, found, onProgress) }
+            zip = reporter.bytesWith(game, LibraryChoice.MAX_ZIP_BYTES, trigger, description, symptoms, reached) { out -> writeLibraries(out, current, found, onProgress) }
             if (zip == null) pick = LibraryChoice.withoutBiggest(current)
         }
         onProgress(LibraryProgress(LibraryStage.PREPARING, 1f))

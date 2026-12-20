@@ -235,9 +235,10 @@ class ReportSender @Inject constructor(
         description: String? = null,
         symptoms: Set<app.gameport.core.model.Symptom> = emptySet(),
         withLibraries: Boolean = false,
+        reached: app.gameport.core.model.Reached? = null,
     ): ReportStatus = lock.withLock {
         if (withLibraries && installFailure == null) {
-            val result = libraries.send(game, verdicts.discordName.value, description, symptoms, trigger = "game-page", answer = meta(game.appId).answer) {}
+            val result = libraries.send(game, verdicts.discordName.value, description, symptoms, reached = reached, trigger = "game-page", answer = meta(game.appId).answer) {}
             Log.i(TAG, "${game.appId}: the report went with the libraries: $result")
             if (result == LibraryResult.SENT) {
                 // The zip that went holds the report: the one kept for the answer must not go a second time.
@@ -245,7 +246,7 @@ class ReportSender @Inject constructor(
                 return ReportStatus.SENT
             }
         }
-        val zip = reporter.bytes(game, installFailure = installFailure, description = description, symptoms = symptoms, trigger = if (installFailure != null) "install-failure" else "game-page") ?: return ReportStatus.UNAVAILABLE
+        val zip = reporter.bytes(game, installFailure = installFailure, description = description, symptoms = symptoms, reached = reached, trigger = if (installFailure != null) "install-failure" else "game-page") ?: return ReportStatus.UNAVAILABLE
         runCatching { outbox.put(game.appId, zip) }.onFailure {
             Log.w(TAG, "${game.appId}: the report could not be kept", it)
             return ReportStatus.UNAVAILABLE

@@ -89,4 +89,11 @@
     <string name="libraries_tick_size_mb">%1$.1f Mo</string>
     <string name="storemedia_mute">Couper le son</string>
     <string name="storemedia_unmute">Activer le son</string>
+    <string name="reached_label">Jusqu\u2019où le jeu est allé</string>
+    <string name="reached_hint">Choisir une réponse</string>
+    <string name="reached_never_started">Il ne s\u2019est jamais lancé</string>
+    <string name="reached_menu">Il a atteint un menu</string>
+    <string name="reached_in_game">Il était dans une partie ou un niveau</string>
+    <string name="reached_offline_only">Il fonctionnait, mais pas en ligne</string>
+    <string name="reached_other">Il fonctionnait, mais quelque chose semblait anormal</string>
 </resources>
