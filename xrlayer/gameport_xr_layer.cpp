@@ -3878,16 +3878,17 @@ XrResult XRAPI_CALL Layer_xrGetInstanceProperties(XrInstance instance, XrInstanc
 }
 
 // The foveation that follows the eyes (Meta): a device without eye tracking, every Quest but the Pro, does not give the function, and the layer leaves the extension out on a Pico. A game made for
-// the Steam Frame that reads it on every frame, to wait for the centre of the gaze, then logs a failure on each frame and may never go past that wait (Dawn of the Robot Empire). The answer is
-// the honest one of a device that does not track the eyes: success, the state not valid, the centre in the middle of the view. A device that does have the function is never answered by this.
+// the Steam Frame that reads it on every frame, to wait for the centre of the gaze, then logs a failure on each frame and may never go past that wait (Dawn of the Robot Empire: the first
+// answer, "not valid", left its render warm-up waiting for a valid centre forever, a black screen with the controllers shown). The answer is a gaze held in the middle of the view: success, the
+// state valid, the centre at (0, 0), which for a game is a fixed foveation. A device that does have the function is never answered by this (see Layer_xrGetInstanceProcAddr).
 XrResult XRAPI_CALL Layer_xrGetFoveationEyeTrackedStateMETA(XrSession, XrFoveationEyeTrackedStateMETA* foveationState) {
     static std::atomic<long> answers{0};
     const long count = ++answers;
-    if (count == 1) LOGI("eye-tracked foveation: the device has no such function, the game is answered 'eyes not tracked'");
-    else if (count == 1000) LOGI("eye-tracked foveation: answered 'eyes not tracked' 1000 times");
+    if (count == 1) LOGI("eye-tracked foveation: the device has no such function, the game is answered with a gaze held in the middle of the view");
+    else if (count == 1000) LOGI("eye-tracked foveation: answered with a centred gaze 1000 times");
     if (!foveationState) return XR_ERROR_VALIDATION_FAILURE;
     for (XrVector2f& center : foveationState->foveationCenter) center = XrVector2f{0.0f, 0.0f};
-    foveationState->flags = 0;
+    foveationState->flags = XR_FOVEATION_EYE_TRACKED_STATE_VALID_BIT_META;
     return XR_SUCCESS;
 }
 
