@@ -1480,10 +1480,13 @@ public final class GamePortHookProvider extends ContentProvider {
             } catch (Throwable t) {
                 Log.w(TAG, "could not show the game a Steam Frame", t);
             }
-            // Gives back the game its original signing certificate, so a check of the APK's fingerprint does not see that GamePort re-signed the APK. Nothing is done when
-            // the install never stored a certificate (an older install or a game whose certificate could not be read).
+            // Gives back the game its original signing certificate, so a check of the APK's fingerprint does not see that GamePort re-signed the APK. The absence of a certificate
+            // (an older install, a game whose certificate could not be read, or a config call that did not carry it) is written down: without this line the report of a crash on a
+            // signature check says nothing about why the facade did not take over.
             try {
-                if (!originalSigningCertsJoined.isEmpty()) {
+                if (originalSigningCertsJoined.isEmpty()) {
+                    Log.i(TAG, "signature: no original certificate for " + context.getPackageName() + ", the re-signed APK is what the game will see");
+                } else {
                     String[] certs = originalSigningCertsJoined.split(",");
                     byte[] signingInfo = null;
                     if (!originalSigningInfoBytes.isEmpty()) {

@@ -294,8 +294,9 @@ class GameInstallRepository @Inject constructor(
 
     /**
      * An installed game whose APK carries a fingerprint check ([SignatureSensitiveGames]) and whose record has no original signing certificate: downloaded once more from the
-     * same build to read and keep the certificate (the installed APK is the re-signed one, so it is the Steam depots' copy that holds the original). Tried once per installed
-     * build, so a game that fails for another reason is not downloaded again and again.
+     * same build to read and keep the certificate (the installed APK is the re-signed one, so it is the Steam depots' copy that holds the original). The prefs are written at the
+     * end of the install (see [markSignatureRepairDone]), not here, so a run that was cut short (GamePort closed, download cancelled) is tried again at the next start instead of
+     * leaving the game in a bad state for ever; an install that finished without a certificate is marked so the download is not made again and again.
      */
     private suspend fun repairMissingSignatures() {
         if (auth.offline.value || gate.updating.value) return
@@ -308,10 +309,17 @@ class GameInstallRepository @Inject constructor(
             if (signatureRepairPrefs.getString(appId.toString(), null) == installedName) continue
             val manifests = recorded.manifests.takeIf { it.isNotEmpty() } ?: continue
             val game = kotlinx.coroutines.withTimeoutOrNull(RESUME_LOOKUP_MS) { library.observeGame(appId).first() } ?: continue
-            signatureRepairPrefs.edit().putString(appId.toString(), installedName).apply()
             events.note(appId, "the game's APK carries a fingerprint check and no original signing certificate was kept: the APK of build $installedName is downloaded again to read the certificate")
             installApkOnly(game, ApkRealign(manifests, installedName))
         }
+    }
+
+    /**
+     * Writes the record that the signature repair has run to its end for this installed build, so [repairMissingSignatures] does not download the game again at every start. Called
+     * from [installUnlocked] once the realign install has succeeded, whether a certificate could be read or not: only an install that was cut short or failed is tried again.
+     */
+    private fun markSignatureRepairDone(appId: Int, installedName: String) {
+        signatureRepairPrefs.edit().putString(appId.toString(), installedName).apply()
     }
 
     /** How many games download at once is the player's choice (2 unless changed); the installs that follow go one after the other, see [PackageGateway.install]. */
@@ -688,6 +696,9 @@ class GameInstallRepository @Inject constructor(
                                     ))
                                 }
                             }
+                            // A realign that was a signature repair: the prefs are marked so the download is not tried again at every start. Marked even when the capture was
+                            // empty (an APK that could not be read): without this, the game would be re-downloaded each time with no hope of succeeding.
+                            if (game.appId in SignatureSensitiveGames.APP_IDS) markSignatureRepairDone(game.appId, realign.version)
                         }
                         // The game is ready: Play shows now. Clearing the work folder (possibly gigabytes) is not waited for.
                         if (separately.isEmpty()) clearState(game.appId) else installingExtra.add(game.appId)
@@ -1188,6 +1199,57 @@ class GameInstallRepository @Inject constructor(
         if (gate.updating.value) return fail(appId, InstallError.AppUpdating)
         val packageName = installed.all()[appId]?.takeIf(packages::isInstalled) ?: return
         events.note(appId, "re-patch requested for $packageName (${patches.joinToString { it.id }})")
+        // A game whose APK carries a fingerprint check and whose record has no original signing certificate: re-patching the installed APK reads the re-signed one and the
+        // certificate is lost for ever. The original APK is re-downloaded instead, so the certificate is captured and the signature facade can be installed at launch.
+        // A placeholder state is set right away so the page does not look silent while the library is read; the job is registered under [appId] so a second click finds it
+        // active. Once the game is known, this lookup job gives the install slot back under the [jobs] lock, then calls [installApkOnly] which registers its own job (the lock
+        // is reentrant for the next synchronized block, so no second caller can slip in). When the library does not answer in time, the state goes back to Installed without
+        // marking a report-worthy failure; [repairMissingSignatures] tries again at the next start. [invokeOnCompletion] clears the placeholder state if the lookup was cancelled
+        // before its body ran: without this, Queued would stay for ever.
+        if (appId in SignatureSensitiveGames.APP_IDS) {
+            val recorded = builds.get(appId)
+            if (recorded?.originalSigningCerts == null) {
+                val installedName = packages.versionNameOf(packageName)
+                val manifests = recorded?.manifests?.takeIf { it.isNotEmpty() }
+                if (installedName != null && manifests != null && !auth.offline.value) {
+                    events.note(appId, "the game's APK carries a fingerprint check and no original signing certificate was kept: the APK of build $installedName is downloaded again instead of a re-patch, so the certificate is captured")
+                    setState(appId, InstallState.Queued)
+                    val lookupJob = scope.launch(start = CoroutineStart.LAZY) {
+                        try {
+                            val game = kotlinx.coroutines.withTimeoutOrNull(RESUME_LOOKUP_MS) { library.observeGame(appId).first() }
+                            if (game != null) {
+                                synchronized(jobs) {
+                                    // Gives the install slot back so [installApkOnly]'s own [installUnlocked] does not find [jobs][appId] active and return at once.
+                                    if (jobs[appId] === coroutineContext[kotlinx.coroutines.Job]) jobs.remove(appId)
+                                    installApkOnly(game, ApkRealign(manifests, installedName))
+                                }
+                            } else {
+                                events.note(appId, "the game could not be found in the library in time: the signature repair is tried again at the next start")
+                                clearState(appId)
+                            }
+                        } catch (e: CancellationException) {
+                            clearState(appId)
+                            throw e
+                        } catch (e: Exception) {
+                            events.failure(appId, "signature repair lookup", e)
+                            fail(appId, InstallError.Other(e.message))
+                        }
+                    }
+                    lookupJob.invokeOnCompletion { cause ->
+                        synchronized(jobs) {
+                            if (jobs[appId] === lookupJob) {
+                                jobs.remove(appId)
+                                // The lookup job never ran its body (cancelled before the dispatcher picked it up): the placeholder state would stay on the page for ever.
+                                if (cause != null) clearState(appId)
+                            }
+                        }
+                    }
+                    jobs[appId] = lookupJob
+                    lookupJob.start()
+                    return
+                }
+            }
+        }
         val account = (auth.authState.value as? AuthState.SignedIn)?.account ?: return fail(appId, InstallError.NotSignedIn)
         val sources = packages.apkFilesOf(packageName).filter { it.isFile }
         if (sources.isEmpty()) return fail(appId, InstallError.UnreadableApk)
