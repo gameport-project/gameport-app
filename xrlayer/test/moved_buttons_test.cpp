@@ -220,7 +220,26 @@ void MovedXIsNotHeardAsTheLeftDpad() {
     // A control on its own hand is untouched.
     g_held = {"/user/hand/right/input/a/click"};
     CHECK(Hears(game, "facebuttonbottom", "right") == 1);
-    CHECK(Hears(game, "facebuttonbottom", "left") == -1);
+    CHECK(Hears(game, "facebuttonbottom", "left") == 0);
+    Finish();
+}
+
+void BothHalvesOfAFaceButtonCanBePressed() {
+    Start();
+    const GameActions game = MakeArizonaSunshine();
+    Attach(game);
+    Sync(game, "");
+    // Budget Cuts (the same table): "press A and d-pad down" waits for the action of the bottom face button on both hands. The right half is the device's right A, the left half (the
+    // d-pad down, made for the left hand) is on the device's left X, which it shares with the Steam Frame's right X.
+    CHECK(GameBinds(game, "facebuttonbottom", "/user/hand/left/input/x/click"));
+    g_held = {"/user/hand/right/input/a/click", "/user/hand/left/input/x/click"};
+    CHECK(Hears(game, "facebuttonbottom", "right") == 1);
+    CHECK(Hears(game, "facebuttonbottom", "left") == 1);
+    // The left X alone: the left half, and the right X it shares the button with; never the right A.
+    g_held = {"/user/hand/left/input/x/click"};
+    CHECK(Hears(game, "facebuttonbottom", "left") == 1);
+    CHECK(Hears(game, "facebuttonbottom", "right") == 0);
+    CHECK(Hears(game, "facebuttoninside", "right") == 1);
     Finish();
 }
 
@@ -288,6 +307,7 @@ int main(int argc, char** argv) {
                     {
                         {"MenuIsHeardOnTheHandTheGameBoundItOn", MenuIsHeardOnTheHandTheGameBoundItOn},
                         {"MovedXIsNotHeardAsTheLeftDpad", MovedXIsNotHeardAsTheLeftDpad},
+                        {"BothHalvesOfAFaceButtonCanBePressed", BothHalvesOfAFaceButtonCanBePressed},
                         {"SharedButtonStillFiresBoth", SharedButtonStillFiresBoth},
                         {"SetTurnedOffForTheHandSilencesTheMovedButton", SetTurnedOffForTheHandSilencesTheMovedButton},
                         {"WithoutTheLayersActionsTheButtonStaysTheGames", WithoutTheLayersActionsTheButtonStaysTheGames},

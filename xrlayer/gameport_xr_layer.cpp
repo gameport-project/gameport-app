@@ -2058,10 +2058,11 @@ std::map<std::string, XrAction> g_movedActions;
 std::atomic<bool> g_movedReady{false};
 // Set when the runtime refused to attach the layer's set: the buttons are then bound to the game's actions, as before the layer had its own.
 std::atomic<bool> g_movedOff{false};
-// What the layer knows of each game action: its set, and whether it is an on/off action (g_crossMutex).
+// What the layer knows of each game action: its set, whether it is an on/off action, and whether the game made it for each hand apart (both hands named) (g_crossMutex).
 struct ActionKind {
     uint64_t set;
     bool isBool;
+    bool bothHands;
 };
 std::unordered_map<uint64_t, ActionKind> g_actionKinds;
 // The sets the game made active at its last sync, with the hand it named for each (g_crossMutex).
@@ -2071,6 +2072,17 @@ bool IsBoolAction(uint64_t action) {
     std::lock_guard<std::mutex> lock(g_crossMutex);
     auto found = g_actionKinds.find(action);
     return found != g_actionKinds.end() && found->second.isBool;
+}
+
+// The actions of [bindings] the game made for each hand apart, for the rule on copies (DropCopies in controller_allocation.h).
+std::set<unsigned long long> HandedActions(const std::vector<XrActionSuggestedBinding>& bindings) {
+    std::set<unsigned long long> handed;
+    std::lock_guard<std::mutex> lock(g_crossMutex);
+    for (const XrActionSuggestedBinding& binding : bindings) {
+        auto found = g_actionKinds.find((uint64_t)binding.action);
+        if (found != g_actionKinds.end() && found->second.bothHands) handed.insert((unsigned long long)binding.action);
+    }
+    return handed;
 }
 
 // The layer's action that hears the device's button [path], made the first time in the layer's own set. XR_NULL_HANDLE when it cannot be made (the button is then bound to
@@ -2606,7 +2618,7 @@ bool EmulateFrom(XrInstance instance, const std::string& sourceProfile, const ch
             Control control;
             if (ParseInput(PathText(instance, binding.binding), control) && control.group != "grip" && control.group != "aim") actionsOf[control.hand + ":" + control.group].insert((unsigned long long)binding.action);
         }
-        gp::DropCopies(allocation, actionsOf, overrides, useOverrides);
+        gp::DropCopies(allocation, actionsOf, overrides, useOverrides, HandedActions(given));
         sharedMap = gp::SharedTargets(allocation);
         tableText.clear();
         for (const auto& [source, targets] : allocation) {
@@ -2944,7 +2956,7 @@ void CompleteNativeTables(XrInstance instance, const std::unordered_map<std::str
             actionsOf[control.hand + ":" + control.group].insert((unsigned long long)binding.action);
         }
         auto allocation = gp::Allocate(used, overrides, true);
-        gp::DropCopies(allocation, actionsOf, overrides, true);
+        gp::DropCopies(allocation, actionsOf, overrides, true, HandedActions(completed));
         struct Added { XrActionSuggestedBinding binding; bool crossHand; std::string fromHand; };
         std::vector<Added> added;
         for (size_t i = original.size(); i < completed.size(); i++) {
@@ -3445,10 +3457,16 @@ XrResult XRAPI_CALL Layer_xrCreateAction(XrActionSet actionSet, const XrActionCr
             if (g_actionNames.size() < 2000) g_actionNames[(uint64_t)*action] = createInfo->actionName;
         }
         g_actionTrace.Register((uint64_t)*action, createInfo->actionName);
-        // Its set and whether it is an on/off action, for the buttons moved to the other hand (see cross_hand.h).
+        // Its set and whether it is an on/off action, for the buttons moved to the other hand (see cross_hand.h), and whether it was made for each hand apart (DropCopies).
+        bool left = false, right = false;
+        for (uint32_t i = 0; createInfo->subactionPaths && i < createInfo->countSubactionPaths && i < 8; i++) {
+            const std::string path = PathText(g_instance, createInfo->subactionPaths[i]);
+            left = left || path == "/user/hand/left";
+            right = right || path == "/user/hand/right";
+        }
         {
             std::lock_guard<std::mutex> lock(g_crossMutex);
-            if (g_actionKinds.size() < 4000) g_actionKinds[(uint64_t)*action] = ActionKind{(uint64_t)actionSet, createInfo->actionType == XR_ACTION_TYPE_BOOLEAN_INPUT};
+            if (g_actionKinds.size() < 4000) g_actionKinds[(uint64_t)*action] = ActionKind{(uint64_t)actionSet, createInfo->actionType == XR_ACTION_TYPE_BOOLEAN_INPUT, left && right};
         }
         // Its type, its hands and its own words, for the report's tables.
         std::vector<std::string> hands;
