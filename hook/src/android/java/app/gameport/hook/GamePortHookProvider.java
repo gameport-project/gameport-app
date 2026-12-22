@@ -1293,6 +1293,33 @@ public final class GamePortHookProvider extends ContentProvider {
     }
 
     /**
+     * Reads only the two signature lines (19 and 20) from the cache, so the cache is not overwritten with empty certificates when a config answer did not carry them. Returns
+     * {@code [certsJoined, signingInfoBytes]} (each possibly empty), or null when the cache does not exist or is too short to hold them.
+     */
+    private static String[] readCachedSignature(File cache) {
+        if (!cache.isFile()) return null;
+        try {
+            java.io.BufferedReader in = new java.io.BufferedReader(new java.io.FileReader(cache));
+            try {
+                String certsLine = null;
+                String signingLine = null;
+                for (int i = 1; i <= 20; i++) {
+                    String line = in.readLine();
+                    if (line == null) break;
+                    if (i == 19) certsLine = line;
+                    else if (i == 20) signingLine = line;
+                }
+                if (certsLine == null && signingLine == null) return null;
+                return new String[]{certsLine == null ? "" : certsLine, signingLine == null ? "" : signingLine};
+            } finally {
+                in.close();
+            }
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    /**
      * Hands the player's seated-mode settings to GamePort's OpenXR layer, which reads them from the
      * environment when the game creates its OpenXR instance. The last answer is kept, so the setting
      * still applies when GamePort cannot be reached.
@@ -1311,6 +1338,11 @@ public final class GamePortHookProvider extends ContentProvider {
         String imageFilter = "0";
         // The ids of the workarounds on for this game (the 18th line of the cache, so that a start without GamePort keeps them).
         String workarounds = "";
+        // The game's original signing certificates, Base64 (one per signer, joined by commas on line 19): empty for an old install or a game whose certificate could not be
+        // read. Kept in the cache so a start without GamePort still gives the game back its original signature.
+        String originalSigningCertsJoined = "";
+        // The serialised SigningInfo (Base64 of the Parcel bytes, line 20): the hook rebuilds a SigningInfo through SigningInfo.CREATOR for the modern `signingInfo` field.
+        String originalSigningInfoBytes = "";
         String localFloor = "auto";
         String eyeFov = "auto";
         String haptics = "100";
@@ -1361,6 +1393,23 @@ public final class GamePortHookProvider extends ContentProvider {
             // The workarounds on for this game, by id: only well formed ids reach the environment, the layer does nothing for one it does not know.
             String asked = config.getString("xrWorkarounds");
             workarounds = asked == null ? "" : asked;
+            String[] certs = config.getStringArray(OriginalSignature.BUNDLE_KEY);
+            if (certs != null && certs.length > 0) {
+                StringBuilder joined = new StringBuilder();
+                for (int i = 0; i < certs.length; i++) joined.append(i == 0 ? "" : ",").append(certs[i] == null ? "" : certs[i]);
+                originalSigningCertsJoined = joined.toString();
+            }
+            String signingInfo = config.getString(OriginalSignature.BUNDLE_KEY_SIGNING_INFO);
+            if (signingInfo != null && !signingInfo.isEmpty()) originalSigningInfoBytes = signingInfo;
+            // The bundle did not carry the certificates (GamePort's own data cleared, a newer install that lost the record): keep what the cache already has, so a game that
+            // was playing keeps playing. The field stays empty only when nothing has ever been captured for this game.
+            if (originalSigningCertsJoined.isEmpty() || originalSigningInfoBytes.isEmpty()) {
+                String[] kept = readCachedSignature(cache);
+                if (kept != null) {
+                    if (originalSigningCertsJoined.isEmpty()) originalSigningCertsJoined = kept[0];
+                    if (originalSigningInfoBytes.isEmpty()) originalSigningInfoBytes = kept[1];
+                }
+            }
             resolution = String.valueOf(config.getInt("xrResolution", 0));
             resolutionHeight = String.valueOf(config.getInt("xrResolutionHeight", 0));
             refresh = String.valueOf(config.getInt("xrRefreshRate", 0));
@@ -1370,7 +1419,7 @@ public final class GamePortHookProvider extends ContentProvider {
             // A GamePort from before the choice only says whether to come back for a game it started.
             returnMode = mode != null ? mode : (config.getBoolean("returnToGamePort") ? "app" : "never");
             java.io.FileWriter out = new java.io.FileWriter(cache);
-            out.write(seated + "\n" + eyeCm + "\n" + controls + "\n" + family + "\n" + preferFrame + "\n" + localFloor + "\n" + eyeFov + "\n" + haptics + "\n" + resolution + "\n" + refresh + "\n" + cpuLevel + "\n" + gpuLevel + "\n" + resolutionHeight + "\n" + present + "\n" + framePlugin + "\n" + systemName + "\n" + imageFilter + "\n" + workarounds + "\n");
+            out.write(seated + "\n" + eyeCm + "\n" + controls + "\n" + family + "\n" + preferFrame + "\n" + localFloor + "\n" + eyeFov + "\n" + haptics + "\n" + resolution + "\n" + refresh + "\n" + cpuLevel + "\n" + gpuLevel + "\n" + resolutionHeight + "\n" + present + "\n" + framePlugin + "\n" + systemName + "\n" + imageFilter + "\n" + workarounds + "\n" + originalSigningCertsJoined + "\n" + originalSigningInfoBytes + "\n");
             out.close();
         } catch (Throwable t) {
             try {
@@ -1408,6 +1457,10 @@ public final class GamePortHookProvider extends ContentProvider {
                 imageFilter = filter == null || filter.isEmpty() ? "0" : filter;
                 String kept = in.readLine();
                 workarounds = kept == null ? "" : kept;
+                String certsLine = in.readLine();
+                originalSigningCertsJoined = certsLine == null ? "" : certsLine;
+                String signingLine = in.readLine();
+                originalSigningInfoBytes = signingLine == null ? "" : signingLine;
                 in.close();
             } catch (Throwable ignored) {
                 // No earlier answer either: seated mode stays off.
@@ -1426,6 +1479,20 @@ public final class GamePortHookProvider extends ContentProvider {
                 }
             } catch (Throwable t) {
                 Log.w(TAG, "could not show the game a Steam Frame", t);
+            }
+            // Gives back the game its original signing certificate, so a check of the APK's fingerprint does not see that GamePort re-signed the APK. Nothing is done when
+            // the install never stored a certificate (an older install or a game whose certificate could not be read).
+            try {
+                if (!originalSigningCertsJoined.isEmpty()) {
+                    String[] certs = originalSigningCertsJoined.split(",");
+                    byte[] signingInfo = null;
+                    if (!originalSigningInfoBytes.isEmpty()) {
+                        try { signingInfo = android.util.Base64.decode(originalSigningInfoBytes, android.util.Base64.NO_WRAP); } catch (Throwable ignored) { /* a bad entry does not stop the certs */ }
+                    }
+                    PackageManagerFacade.install(context.getPackageName(), OriginalSignature.decode(certs), signingInfo);
+                }
+            } catch (Throwable t) {
+                Log.w(TAG, "could not install the signature facade", t);
             }
             // The player's controller mapping for this game (empty: the layer's defaults).
             android.system.Os.setenv("GAMEPORT_XR_MAP", controls, true);

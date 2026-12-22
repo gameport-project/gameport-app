@@ -121,6 +121,7 @@ class GameInstallRepository @Inject constructor(
     /** Games being installed over right now: their copy kept aside belongs to that install, which puts it back itself. */
     private val steppingAside = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
     private val realignPrefs = context.getSharedPreferences("gameport_apk_realign", android.content.Context.MODE_PRIVATE)
+    private val signatureRepairPrefs = context.getSharedPreferences("gameport_signature_repair", android.content.Context.MODE_PRIVATE)
 
     init {
         // Closing GamePort stops "patch all": nobody is looking at it any more.
@@ -143,6 +144,9 @@ class GameInstallRepository @Inject constructor(
             runCatching { realignApksWithFiles() }
             // Then the expansion files of every installed game are named by the rule with the plan of their build, and only the files still missing are downloaded.
             runCatching { repairExpansionFiles() }
+            // A game whose APK carries a fingerprint check needs its original signing certificate kept at install time: on an install made before this was written down, the APK is
+            // downloaded again and the game is repaired here.
+            runCatching { repairMissingSignatures() }
         }
     }
 
@@ -288,6 +292,28 @@ class GameInstallRepository @Inject constructor(
         }
     }
 
+    /**
+     * An installed game whose APK carries a fingerprint check ([SignatureSensitiveGames]) and whose record has no original signing certificate: downloaded once more from the
+     * same build to read and keep the certificate (the installed APK is the re-signed one, so it is the Steam depots' copy that holds the original). Tried once per installed
+     * build, so a game that fails for another reason is not downloaded again and again.
+     */
+    private suspend fun repairMissingSignatures() {
+        if (auth.offline.value || gate.updating.value) return
+        for ((appId, packageName) in installed.all()) {
+            if (appId !in SignatureSensitiveGames.APP_IDS) continue
+            if (!packages.isInstalled(packageName) || belongsToOtherGamePort(packageName) || jobs[appId]?.isActive == true) continue
+            val recorded = builds.get(appId) ?: continue
+            if (recorded.originalSigningCerts != null) continue
+            val installedName = packages.versionNameOf(packageName) ?: continue
+            if (signatureRepairPrefs.getString(appId.toString(), null) == installedName) continue
+            val manifests = recorded.manifests.takeIf { it.isNotEmpty() } ?: continue
+            val game = kotlinx.coroutines.withTimeoutOrNull(RESUME_LOOKUP_MS) { library.observeGame(appId).first() } ?: continue
+            signatureRepairPrefs.edit().putString(appId.toString(), installedName).apply()
+            events.note(appId, "the game's APK carries a fingerprint check and no original signing certificate was kept: the APK of build $installedName is downloaded again to read the certificate")
+            installApkOnly(game, ApkRealign(manifests, installedName))
+        }
+    }
+
     /** How many games download at once is the player's choice (2 unless changed); the installs that follow go one after the other, see [PackageGateway.install]. */
     private val downloadSlots = DownloadSlots(userSettings.downloadsAtOnce)
     private val patchLock = Mutex()
@@ -427,6 +453,10 @@ class GameInstallRepository @Inject constructor(
             try {
                 // A previous run may have got as far as the patched APK; then nothing is left to fetch.
                 var apks = patchedApks(directory).let { patched -> if (patched.isEmpty()) patched else chooseBuild(game.appId, patched) ?: return@launch clearState(game.appId) }
+                // The signing certificates of the first original APK, read in the patching loop below and kept to give the game back its original signature at start, so an
+                // APK fingerprint check does not fail. When the patched APK is already there (a resumed install), the sidecar written during the earlier try is read back.
+                // The sidecar is read from the install work directory, not from `patched/`: a wipe of `patched/` (on the lines below) must not take the certificates with it.
+                var captured = OriginalApkSignatures.readSidecar(directory).takeIf { !it.isEmpty() } ?: OriginalApkSignatures.EMPTY
                 if (apks.isEmpty()) {
                     val early = earlyPatchFor(game, directory, realign, depots.sumOf { it.installBytes }, coroutineContext[kotlinx.coroutines.Job]!!)
                     // Only a couple of games download at once, the rest wait their turn: several
@@ -568,6 +598,17 @@ class GameInstallRepository @Inject constructor(
                         // Written under another name and renamed when complete, so an interrupted
                         // patch is never mistaken for a finished one.
                         val partial = File(patched.parentFile, original.name + ".part")
+                        // The signing certificates of the original APK, read before patching and kept to give back to the game at start (see PackageManagerFacade): only the base
+                        // APK carries them, the splits share them. Read once per install, then persisted in a sidecar file so a resumed install still has them.
+                        if (captured.certs.isEmpty()) {
+                            captured = OriginalApkSignatures.read(original, context.packageManager)
+                            if (!captured.isEmpty()) {
+                                OriginalApkSignatures.writeSidecar(directory, captured)
+                                events.note(game.appId, "the original signing certificate was kept (${captured.certs.size} signer(s), signingInfo " + (captured.signingInfoBytes?.length ?: 0) + " B)")
+                            } else {
+                                events.note(game.appId, "the original signing certificate could not be read from ${original.name}: an APK fingerprint check will see the re-signed APK")
+                            }
+                        }
                         if (patchedEarly && early.moveTo(original, partial)) events.note(game.appId, "${original.name} was patched while the game was downloading")
                         else patcher.patch(original, partial, patchContext(game, account, directory, realign, shimFiles, ownedDlc, flatByFiles))
                         check(partial.renameTo(patched)) { "Could not finish the patched APK." }
@@ -629,10 +670,24 @@ class GameInstallRepository @Inject constructor(
                         // What this install came from, to recognise a newer build later.
                         // An APK put right alone leaves the record as it is (the files did not change), and does not say the game is up to date with the depot.
                         if (realign == null) {
-                            builds.put(game.appId, InstalledBuild(depots.associate { it.id to (downloadedManifests[it.id] ?: it.manifestId) }, chosen - separately.map { it.appId }.toSet(), expansionBytes, expansionPlan = expansionPlan?.map { it.encode() }, expansionPlanSource = expansionPlan?.let { InstalledBuild.PLAN_FROM_INSTALL }))
+                            // The capture may be empty on a resumed install that did not read a fresh original APK: keep the certificates the previous build record already held.
+                            val previous = builds.get(game.appId)
+                            val keptCerts = captured.certs.takeIf { it.isNotEmpty() } ?: previous?.originalSigningCerts
+                            val keptSigningInfo = captured.signingInfoBytes ?: previous?.originalSigningInfoBytes
+                            builds.put(game.appId, InstalledBuild(manifests = depots.associate { it.id to (downloadedManifests[it.id] ?: it.manifestId) }, dlc = chosen - separately.map { it.appId }.toSet(), expansionBytes = expansionBytes, expansionPlan = expansionPlan?.map { it.encode() }, expansionPlanSource = expansionPlan?.let { InstalledBuild.PLAN_FROM_INSTALL }, originalSigningCerts = keptCerts, originalSigningInfoBytes = keptSigningInfo))
                             updates.markCurrent(game.appId)
                         } else {
                             events.note(game.appId, "the APK of build ${realign.version} is installed: the game and its expansion files are of the same build")
+                            // An APK put right re-downloads the original APK: the certificates are captured here too, so a game installed before they were kept is still repaired, as
+                            // long as it goes through this path. Only the fields that were missing are filled, the rest of the build record is left as it is.
+                            if (!captured.isEmpty()) builds.get(game.appId)?.let { existing ->
+                                if (existing.originalSigningCerts == null || existing.originalSigningInfoBytes == null) {
+                                    builds.put(game.appId, existing.copy(
+                                        originalSigningCerts = existing.originalSigningCerts ?: captured.certs.takeIf { it.isNotEmpty() },
+                                        originalSigningInfoBytes = existing.originalSigningInfoBytes ?: captured.signingInfoBytes,
+                                    ))
+                                }
+                            }
                         }
                         // The game is ready: Play shows now. Clearing the work folder (possibly gigabytes) is not waited for.
                         if (separately.isEmpty()) clearState(game.appId) else installingExtra.add(game.appId)

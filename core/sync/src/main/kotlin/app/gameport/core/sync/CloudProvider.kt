@@ -65,6 +65,8 @@ internal interface CloudEntryPoint {
     fun inGameDlc(): app.gameport.core.install.InGameDlc
 
     fun installs(): app.gameport.core.install.GameInstallRepository
+
+    fun installedBuilds(): app.gameport.core.install.InstalledBuilds
 }
 
 /**
@@ -224,6 +226,13 @@ class CloudProvider : ContentProvider() {
                 val mode = entryPoint.userSettings().returnMode.value
                 putString("returnMode", mode.id)
                 putBoolean("returnToGamePort", mode == app.gameport.core.model.ReturnMode.APP || mode == app.gameport.core.model.ReturnMode.ALL)
+                // The game's original signing certificates, kept at install time: given back to the game so a check of the APK's fingerprint does not see the re-signed APK (see
+                // PackageManagerFacade in the hook). An install made before this was written down carries no list; nothing is placed in the bundle.
+                val installedBuild = appId?.let { entryPoint.installedBuilds().get(it) }
+                installedBuild?.originalSigningCerts?.takeIf { it.isNotEmpty() }?.let { putStringArray(/* matches app.gameport.hook.OriginalSignature.BUNDLE_KEY */ "originalSigningCerts", it.toTypedArray()) }
+                // The serialised SigningInfo (Base64 of the Parcel bytes): the hook rebuilds a SigningInfo through SigningInfo.CREATOR for the modern `signingInfo` field,
+                // avoiding the hidden `mSigningDetails` field that Android 13+ blocks from non-system apps.
+                installedBuild?.originalSigningInfoBytes?.let { putString(/* matches app.gameport.hook.OriginalSignature.BUNDLE_KEY_SIGNING_INFO */ "originalSigningInfoBytes", it) }
             }
         }
         // The Steam Frame controls the game used the last time it ran (left by the OpenXR layer).
