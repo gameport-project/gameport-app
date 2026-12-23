@@ -27,7 +27,7 @@ import kotlinx.coroutines.withContext
 @Singleton
 class GameDefaults @Inject constructor(@ApplicationContext private val context: Context) {
     private val debuggable = context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0
-    private val kept = File(context.cacheDir, "game-defaults-relay.json")
+    private val kept = File(context.noBackupFilesDir, "game-defaults-relay.json")
     private val lock = Mutex()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     internal var fetch: suspend () -> String? = { download(if (debuggable) "$RELAY/test/game-defaults" else "$RELAY/game-defaults") }

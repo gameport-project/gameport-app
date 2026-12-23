@@ -29,7 +29,7 @@ class GameNotices @Inject constructor(@ApplicationContext private val context: C
     private val _told = MutableStateFlow(prefs.getStringSet(TOLD, emptySet()).orEmpty().toSet())
 
     private val debuggable = context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0
-    private val kept = File(context.cacheDir, "notices-relay.json")
+    private val kept = File(context.noBackupFilesDir, "notices-relay.json")
     private val lock = Mutex()
     internal var fetch: suspend () -> String? = { download(if (debuggable) "$RELAY/test/notices" else "$RELAY/notices") }
     internal var now: () -> Long = System::currentTimeMillis

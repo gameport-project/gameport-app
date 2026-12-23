@@ -85,7 +85,7 @@ class HttpReportsTransport(private val address: String) : ReportsTransport {
  */
 @Singleton
 class CompatRepository @Inject constructor(@ApplicationContext private val context: Context, private val device: app.gameport.core.device.DeviceProfile, private val incompatible: app.gameport.core.settings.IncompatibleGames, private val notices: app.gameport.core.settings.GameNotices) {
-    private val file = File(context.cacheDir, "compat-summary.json")
+    private val file = File(context.noBackupFilesDir, "compat-summary.json")
     private val lock = Mutex()
     private val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
     private val debuggable = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
