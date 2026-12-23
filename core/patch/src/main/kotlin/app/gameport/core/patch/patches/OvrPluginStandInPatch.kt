@@ -22,7 +22,7 @@ import com.reandroid.json.JSONObject
  * Archery Pro with James: no lost frames, but an uneven picture; gone once the library answers).
  *
  * This puts a stand-in in the game that answers "not initialized" to what those scripts ask, which is what the real library would say without Meta's runtime. It is
- * only added to a game that has the kit and no OVRPlugin of its own, so a game that has the real one is never touched; and it can be turned off for a game
+ * only added to a game that has no OVRPlugin of its own and has the kit, or is listed in [needsWithoutKit], so a game that has the real one is never touched; and it can be turned off for a game
  * (a game patched again without it has it taken away, when it is the one GamePort gave).
  */
 object OvrPluginStandInPatch : ApkPatch {
@@ -42,16 +42,28 @@ object OvrPluginStandInPatch : ApkPatch {
         if (context.isVr == false) return
         val standIn = runCatching { assets.ovrPlugin?.open()?.use { it.readBytes() } }.getOrNull() ?: return
         val present = session.hasFile(LIBRARY_PATH)
-        // The one the game holds is ours when it is byte for byte the stand-in: a game patched again starts from the APK already patched.
-        val ours = present && session.readFile(LIBRARY_PATH)?.contentEquals(standIn) == true
-        val action = decide(hasLibrary = present, holdsOurs = ours, hasKit = session.hasFile(KIT_PATH), enabled = context.ovrPluginStandIn)
+        // A game patched again starts from the APK already patched: the library is ours when it is the stand-in byte for byte, or when the game carries the mark
+        // written with it (the stand-in of an earlier version of GamePort).
+        val same = present && session.readFile(LIBRARY_PATH)?.contentEquals(standIn) == true
+        val ours = same || (present && marked(session.manifest))
+        val needed = session.hasFile(KIT_PATH) || needsWithoutKit(context.steamAppId, context.deviceFamily)
+        val action = decide(hasLibrary = present, holdsOurs = ours, hasKit = needed, enabled = context.ovrPluginStandIn)
         when (action) {
             Action.GIVE -> session.addFile(LIBRARY_PATH, standIn)
+            Action.KEEP -> if (!same) session.addFile(LIBRARY_PATH, standIn)
             Action.TAKE_AWAY -> session.removeFile(LIBRARY_PATH)
-            Action.KEEP, Action.NOTHING -> Unit
+            Action.NOTHING -> Unit
         }
         mark(session.manifest, action == Action.GIVE || action == Action.KEEP)
     }
+
+    /** Vermillion calls OVRPlugin without carrying the kit. */
+    private const val VERMILLION = 1608400
+
+    /** Games that call OVRPlugin without the kit. Meta headsets only: elsewhere the XR layer behaves differently once the library is loaded. */
+    internal fun needsWithoutKit(appId: Int, deviceFamily: String?): Boolean = appId == VERMILLION && deviceFamily == "meta"
+
+    internal fun marked(manifest: JSONObject): Boolean = manifest.toString().contains(META_KEY)
 
     internal enum class Action { GIVE, KEEP, TAKE_AWAY, NOTHING }
 

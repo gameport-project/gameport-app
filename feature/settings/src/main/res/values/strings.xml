@@ -205,7 +205,7 @@
     <string name="help_option_passthrough_title">Let the game show the real world</string>
     <string name="help_option_passthrough_text">Automatic, On or Off. For a game with a passthrough setting that does not work on this device. Automatic does it for the games known to need it. A change patches the game again so it declares that it uses the passthrough.</string>
     <string name="help_option_ovrplugin_title">Smooth out a game that stutters</string>
-    <string name="help_option_ovrplugin_text">Shown only for a game patched for it. Automatic or Off. Useful when a game stutters without losing frames. Off patches the game again without it.</string>
+    <string name="help_option_ovrplugin_text">Shown only for a game patched for it. Automatic or Off. Useful when a game stutters without losing frames, or loses its controls. Off patches the game again without it.</string>
     <string name="help_option_recenter_title">Follow the recentering of the device</string>
     <string name="help_option_recenter_text">Automatic, On or Off. Useful when recentering does not bring the game back in front. Automatic turns it on for a device without a play area.</string>
     <string name="help_option_mapping_title">Controller mapping</string>

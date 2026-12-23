@@ -46,6 +46,22 @@ class OvrPluginStandInPatchTest {
     private fun marks(root: JSONObject) = Regex("app.gameport.ovrplugin_stand_in").findAll(root.toString()).count()
 
     @Test
+    fun `Vermillion needs it without the kit, on a Meta headset only`() {
+        assertEquals(true, OvrPluginStandInPatch.needsWithoutKit(1608400, "meta"))
+        assertEquals(false, OvrPluginStandInPatch.needsWithoutKit(1608400, "pico"))
+        assertEquals(false, OvrPluginStandInPatch.needsWithoutKit(1608400, null))
+        assertEquals(false, OvrPluginStandInPatch.needsWithoutKit(7, "meta"))
+    }
+
+    @Test
+    fun `a game that carries the mark is known to hold ours`() {
+        val root = application()
+        assertEquals(false, OvrPluginStandInPatch.marked(root))
+        OvrPluginStandInPatch.mark(root, present = true)
+        assertEquals(true, OvrPluginStandInPatch.marked(root))
+    }
+
+    @Test
     fun `the mark is written once, whatever the number of passes, and taken away`() {
         val root = application()
         repeat(3) { OvrPluginStandInPatch.mark(root, present = true) }
