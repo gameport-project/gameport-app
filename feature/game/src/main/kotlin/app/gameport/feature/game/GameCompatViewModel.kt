@@ -119,7 +119,7 @@ class GameCompatViewModel @Inject constructor(
     fun onUseFrameChanged(useFrame: Boolean) = controllers.setUseFrame(appId, useFrame)
 
     /** The VR platform of this device (`pico`, `meta`, `openxr`), null where there is no VR: the section about the controllers offered to the game depends on it. */
-    val controllerDeviceFamily: String? get() = deviceFamily
+    val controllerDeviceFamily: String? = device.controllerFamily
 
     /** The controllers the player asks the game to be given, from its next start. */
 

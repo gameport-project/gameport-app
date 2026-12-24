@@ -311,6 +311,17 @@ void RefusedLayerSetLeavesTheGamesAttached() {
     Finish();
 }
 
+void RefusedOnASecondSessionStopsSyncingTheLayersSet() {
+    Start();
+    const GameActions game = MakeArizonaSunshine();
+    Attach(game);
+    g_refuseAttachWithLayerSet = true;
+    Attach(game);
+    Sync(game, "");
+    CHECK(g_synced.size() == 1 && g_synced[0].actionSet == game.set);
+    Finish();
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -324,5 +335,6 @@ int main(int argc, char** argv) {
                         {"WithoutTheLayersActionsTheButtonStaysTheGames", WithoutTheLayersActionsTheButtonStaysTheGames},
                         {"AGameWithSetPrioritiesKeepsItsOwnActions", AGameWithSetPrioritiesKeepsItsOwnActions},
                         {"RefusedLayerSetLeavesTheGamesAttached", RefusedLayerSetLeavesTheGamesAttached},
+                        {"RefusedOnASecondSessionStopsSyncingTheLayersSet", RefusedOnASecondSessionStopsSyncingTheLayersSet},
                     });
 }

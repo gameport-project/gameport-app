@@ -3873,6 +3873,8 @@ XrResult XRAPI_CALL Layer_xrAttachSessionActionSets(XrSession session, const XrS
     // are attached alone.
     LOGI("moved buttons: the runtime refused the layer's set with the game's (%d): the buttons go back to the game's actions", (int)result);
     g_movedOff.store(true);
+    // An earlier session of this instance may have had the layer's set: it is not attached to this one, so it is no longer synced.
+    g_movedReady.store(false);
     EmulateIfNeeded(g_instance);
     return g_attachActionSets(session, info);
 }
