@@ -2473,6 +2473,47 @@ PFN_xrEnumerateBoundSourcesForAction g_enumerateBoundSources = nullptr;
 std::atomic<bool> g_sourcesDue{false};
 std::atomic<int> g_sourcesPasses{0};
 
+// The controls bound to [action] as the runtime tells them, all of them whatever their number.
+XrResult RuntimeSources(XrSession session, const XrBoundSourcesForActionEnumerateInfo& info, std::vector<XrPath>& sources) {
+    sources.clear();
+    uint32_t count = 0;
+    XrResult result = g_enumerateBoundSources(session, &info, 0, &count, nullptr);
+    if (XR_FAILED(result) || count == 0) return result;
+    sources.resize(count, XR_NULL_PATH);
+    uint32_t written = 0;
+    result = g_enumerateBoundSources(session, &info, count, &written, sources.data());
+    sources.resize(XR_SUCCEEDED(result) && written < count ? written : (XR_SUCCEEDED(result) ? count : 0));
+    return result;
+}
+
+// The controls bound to an action of the game. A button moved to the other hand is bound to the layer's action (see cross_hand.h), which the game does not know: its control is added to the
+// game's action, so that a game that draws the button to press still finds it. An action with no such button gets the runtime's own answer, untouched.
+XrResult XRAPI_CALL Layer_xrEnumerateBoundSourcesForAction(XrSession session, const XrBoundSourcesForActionEnumerateInfo* info, uint32_t capacity, uint32_t* count, XrPath* sources) {
+    std::vector<XrAction> moved;
+    if (info && count && g_movedReady.load() && g_anyCross.load()) {
+        std::lock_guard<std::mutex> lock(g_crossMutex);
+        auto found = g_crossHand.find((uint64_t)info->action);
+        if (found != g_crossHand.end()) for (const CrossMove& move : found->second) if (move.moved != XR_NULL_HANDLE) moved.push_back(move.moved);
+    }
+    if (moved.empty()) return g_enumerateBoundSources(session, info, capacity, count, sources);
+    std::vector<XrPath> all;
+    const XrResult result = RuntimeSources(session, *info, all);
+    if (XR_FAILED(result)) return result;
+    for (XrAction action : moved) {
+        XrBoundSourcesForActionEnumerateInfo own{XR_TYPE_BOUND_SOURCES_FOR_ACTION_ENUMERATE_INFO};
+        own.action = action;
+        std::vector<XrPath> more;
+        if (XR_FAILED(RuntimeSources(session, own, more))) continue;
+        for (XrPath path : more) if (std::find(all.begin(), all.end(), path) == all.end()) all.push_back(path);
+    }
+    *count = (uint32_t)all.size();
+    if (capacity == 0) return result;
+    if (capacity < all.size()) return XR_ERROR_SIZE_INSUFFICIENT;
+    if (!sources) return XR_ERROR_VALIDATION_FAILURE;
+    std::copy(all.begin(), all.end(), sources);
+    return result;
+}
+
 void ReadBoundSources(XrSession session) {
     if (!g_enumerateBoundSources || !g_sourcesDue.load() || !g_sourcesDue.exchange(false) || g_sourcesPasses.fetch_add(1) >= 12) return;
     size_t read = 0;
@@ -2480,12 +2521,12 @@ void ReadBoundSources(XrSession session) {
         XrBoundSourcesForActionEnumerateInfo info{XR_TYPE_BOUND_SOURCES_FOR_ACTION_ENUMERATE_INFO};
         info.action = reinterpret_cast<XrAction>(static_cast<uintptr_t>(handle));
         uint32_t count = 0;
-        if (XR_FAILED(g_enumerateBoundSources(session, &info, 0, &count, nullptr))) continue;
+        if (XR_FAILED(Layer_xrEnumerateBoundSourcesForAction(session, &info, 0, &count, nullptr))) continue;
         std::vector<std::string> paths;
         if (count > 0 && count <= 64) {
             std::vector<XrPath> sources(count, XR_NULL_PATH);
             uint32_t written = 0;
-            if (XR_SUCCEEDED(g_enumerateBoundSources(session, &info, count, &written, sources.data()))) {
+            if (XR_SUCCEEDED(Layer_xrEnumerateBoundSourcesForAction(session, &info, count, &written, sources.data()))) {
                 for (uint32_t i = 0; i < written && i < count; i++) paths.push_back(gp::ReportPath(PathText(g_instance, sources[i])));
             }
         }
@@ -4120,6 +4161,7 @@ XrResult XRAPI_CALL Layer_xrGetInstanceProcAddr(XrInstance instance, const char*
         {"xrGetCurrentInteractionProfile", reinterpret_cast<PFN_xrVoidFunction>(Layer_xrGetCurrentInteractionProfile)},
         {"xrAttachSessionActionSets", reinterpret_cast<PFN_xrVoidFunction>(Layer_xrAttachSessionActionSets)},
         {"xrSyncActions", reinterpret_cast<PFN_xrVoidFunction>(Layer_xrSyncActions)},
+        {"xrEnumerateBoundSourcesForAction", reinterpret_cast<PFN_xrVoidFunction>(Layer_xrEnumerateBoundSourcesForAction)},
         {"xrSuggestInteractionProfileBindings", reinterpret_cast<PFN_xrVoidFunction>(Layer_xrSuggestInteractionProfileBindings)},
         {"xrCreateAction", reinterpret_cast<PFN_xrVoidFunction>(Layer_xrCreateAction)},
         {"xrCreateActionSet", reinterpret_cast<PFN_xrVoidFunction>(Layer_xrCreateActionSet)},

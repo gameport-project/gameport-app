@@ -65,6 +65,17 @@ XrResult XRAPI_CALL FakeGetBoolean(XrSession, const XrActionStateGetInfo* info, 
     return XR_SUCCESS;
 }
 
+// The controls bound to an action, from the table given, in the two calls OpenXR asks for.
+XrResult XRAPI_CALL FakeBoundSources(XrSession, const XrBoundSourcesForActionEnumerateInfo* info, uint32_t capacity, uint32_t* count, XrPath* sources) {
+    std::vector<XrPath> found;
+    for (const XrActionSuggestedBinding& binding : g_picoTable) if (binding.action == info->action) found.push_back(binding.binding);
+    *count = (uint32_t)found.size();
+    if (capacity == 0) return XR_SUCCESS;
+    if (capacity < found.size()) return XR_ERROR_SIZE_INSUFFICIENT;
+    std::copy(found.begin(), found.end(), sources);
+    return XR_SUCCESS;
+}
+
 struct GameActions {
     XrActionSet set = XR_NULL_HANDLE;
     std::map<std::string, XrAction> byName;
@@ -123,6 +134,25 @@ void Start() {
     g_attachActionSets = FakeAttach;
     g_syncActions = FakeSync;
     g_getActionBoolean = FakeGetBoolean;
+    g_enumerateBoundSources = FakeBoundSources;
+}
+
+// The controls the game is told are bound to [action].
+std::vector<std::string> Sources(const GameActions& game, const char* action) {
+    XrBoundSourcesForActionEnumerateInfo info{XR_TYPE_BOUND_SOURCES_FOR_ACTION_ENUMERATE_INFO};
+    info.action = game.byName.at(action);
+    uint32_t count = 0;
+    CHECK(XR_SUCCEEDED(Layer_xrEnumerateBoundSourcesForAction(kSession, &info, 0, &count, nullptr)));
+    std::vector<XrPath> paths(count, XR_NULL_PATH);
+    if (count > 1) {
+        uint32_t asked = 0;
+        CHECK(Layer_xrEnumerateBoundSourcesForAction(kSession, &info, count - 1, &asked, paths.data()) == XR_ERROR_SIZE_INSUFFICIENT);
+        CHECK(asked == count);
+    }
+    if (count > 0) CHECK(XR_SUCCEEDED(Layer_xrEnumerateBoundSourcesForAction(kSession, &info, count, &count, paths.data())));
+    std::vector<std::string> names;
+    for (XrPath path : paths) names.push_back(g_rt.names[path]);
+    return names;
 }
 
 void Attach(const GameActions& game) {
@@ -311,6 +341,20 @@ void RefusedLayerSetLeavesTheGamesAttached() {
     Finish();
 }
 
+void TheGameIsToldWhereItsMovedButtonsAre() {
+    Start();
+    const GameActions game = MakeArizonaSunshine();
+    Attach(game);
+    // The menu's only control is a moved button: the game still finds it, once.
+    CHECK(Sources(game, "menu") == std::vector<std::string>{"/user/hand/left/input/menu/click"});
+    // An action with a control of its own and a moved one: both are told.
+    const std::vector<std::string> inside = Sources(game, "facebuttoninside");
+    CHECK(inside.size() == 2);
+    CHECK(std::count(inside.begin(), inside.end(), "/user/hand/left/input/x/click") == 1);
+    CHECK(std::count(inside.begin(), inside.end(), "/user/hand/left/input/y/click") == 1);
+    Finish();
+}
+
 void RefusedOnASecondSessionStopsSyncingTheLayersSet() {
     Start();
     const GameActions game = MakeArizonaSunshine();
@@ -335,6 +379,7 @@ int main(int argc, char** argv) {
                         {"WithoutTheLayersActionsTheButtonStaysTheGames", WithoutTheLayersActionsTheButtonStaysTheGames},
                         {"AGameWithSetPrioritiesKeepsItsOwnActions", AGameWithSetPrioritiesKeepsItsOwnActions},
                         {"RefusedLayerSetLeavesTheGamesAttached", RefusedLayerSetLeavesTheGamesAttached},
+                        {"TheGameIsToldWhereItsMovedButtonsAre", TheGameIsToldWhereItsMovedButtonsAre},
                         {"RefusedOnASecondSessionStopsSyncingTheLayersSet", RefusedOnASecondSessionStopsSyncingTheLayersSet},
                     });
 }
