@@ -8,10 +8,14 @@ import java.io.InputStream
  */
 object StaticScan {
     val MARKERS = listOf(
-        "SteamFrame", "Steam Frame", "IsSteamFrame", "Lepton", "Turnip", "SteamAPI_RestartAppIfNecessary", "SteamAPI_Init", "SteamAPI_IsSteamRunning",
+        "SteamFrame", "Steam Frame", "IsSteamFrame", "IsLocalSteamFrame", "SteamVR/OpenXR", "Lepton", "Turnip", "SteamAPI_RestartAppIfNecessary", "SteamAPI_Init", "SteamAPI_IsSteamRunning",
         "ovr_Entitlement", "ovr_PlatformInitialize", "ovr_Platform_", "OculusPlatform", "com.oculus.", "PicoPaymentSDK", "Pxr_", "RestartAppIfNecessary",
         "ro.product.model", "Build.MODEL", "ro.build.fingerprint", "IsDeveloperOptionsEnabled", "SafetyNet", "PlayIntegrity",
     )
+
+    /** The files looked into: the code, the native libraries, and Unity's metadata, where the texts a game's scripts compare with are. */
+    fun isScanned(name: String): Boolean = name.endsWith(".dex") || (name.startsWith("lib/arm64-v8a/") && name.endsWith(".so")) || name == "assets/bin/Data/Managed/Metadata/global-metadata.dat"
+
     private const val OBB = "Android/obb/"
     private val packagePath = Regex("""[A-Za-z0-9_.]{3,80}""")
     private const val CHUNK = 1 shl 20

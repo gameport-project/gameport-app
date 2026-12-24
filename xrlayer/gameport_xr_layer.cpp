@@ -4038,7 +4038,9 @@ std::string SpokenRuntimeName() {
             while ((c = fgetc(in)) != EOF && c != '\n' && c != '\r' && name.size() < XR_MAX_RUNTIME_NAME_SIZE - 1) name += (char)c;
             fclose(in);
         }
-        // Without the file: a Pico shows the name of Meta's runtime to a game that carries Meta's OVRPlugin (it is loaded already, the game loads it before OpenXR).
+        // Without the file: the Steam Frame's own, for a game that is shown one (see workarounds.h).
+        if (name.empty() && gp::ShowsSteamFrame(getenv("GAMEPORT_XR_WORKAROUNDS"))) name = gp::kFrameRuntimeName;
+        // Else a Pico shows the name of Meta's runtime to a game that carries Meta's OVRPlugin (it is loaded already, the game loads it before OpenXR).
         const char* family = getenv("GAMEPORT_XR_FAMILY");
         std::string lowered = family ? family : "";
         for (char& ch : lowered) ch = (char)tolower((unsigned char)ch);
@@ -4059,7 +4061,8 @@ XrResult XRAPI_CALL Layer_xrGetSystemProperties(XrInstance instance, XrSystemId 
         const bool fromTestFile = !text.empty();
         if (!fromTestFile) {
             const char* chosen = getenv("GAMEPORT_XR_SYSTEM_NAME");
-            if (chosen && chosen[0]) text = chosen;
+            if (gp::ShowsSteamFrame(getenv("GAMEPORT_XR_WORKAROUNDS"))) text = gp::kFrameSystemName;
+            else if (chosen && chosen[0]) text = chosen;
         }
         if (!text.empty()) {
             const size_t bar = text.find('|');

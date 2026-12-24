@@ -6,6 +6,8 @@
 // It holds no code of Meta's and exports nothing else: the names and the functions are what the game looks up.
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 #include <sys/system_properties.h>
 
 int ovrp_GetInitialized(void) { return 0; }
@@ -29,6 +31,9 @@ ovrpControllerState ovrp_GetControllerState(uint32_t mask) {
 int ovrp_GetAppHasVrFocus(void) { return 1; }
 
 const char* ovrp_GetSystemProductName(void) {
+    // A game shown a Steam Frame (GamePort's workaround) hears the same name here as in android.os.Build.
+    const char* workarounds = getenv("GAMEPORT_XR_WORKAROUNDS");
+    if (workarounds && strstr(workarounds, "steam_frame_identity")) return "Lepton Lepton arm64 only Device";
     static char name[2 * PROP_VALUE_MAX + 2];
     char maker[PROP_VALUE_MAX] = "";
     char model[PROP_VALUE_MAX] = "";
