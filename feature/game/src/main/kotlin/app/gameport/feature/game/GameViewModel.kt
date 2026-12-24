@@ -87,7 +87,7 @@ sealed interface GameUiState {
         val warning: app.gameport.core.model.IncompatibleReason? = null,
         /** What the players of every kind of device said about the game, for the details behind its label. */
         val compatCounts: app.gameport.core.model.CompatCounts? = null,
-        /** The kind of device in hand ("quest", "pico", "phone", "tablet", "other") and its name when that is known (Quest 3, Pico 4). */
+        /** The kind of device in hand ("quest", "pico", "samsung", "phone", "tablet", "other") and its name when that is known (Quest 3, Pico 4). */
         val deviceKind: String = "other",
         val deviceModel: String? = null,
         /** The version of GamePort, for the details behind the label. */

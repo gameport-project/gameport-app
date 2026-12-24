@@ -59,7 +59,7 @@ data class CompatTurn(val fixedIn: String? = null, val failedIn: String? = null,
 
 /**
  * What the players said about one game, as the relay publishes it (see the relay's README): the totals, and the same for each kind of device
- * ("quest", "pico", "phone", "tablet", "other"), since a game that works on one may not on another. [worksOffline] is part of [works].
+ * ("quest", "pico", "samsung", "phone", "tablet", "other"), since a game that works on one may not on another. [worksOffline] is part of [works].
  */
 @Serializable
 data class CompatCounts(

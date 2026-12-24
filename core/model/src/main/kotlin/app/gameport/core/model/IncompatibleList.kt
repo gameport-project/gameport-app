@@ -14,7 +14,7 @@ data class IncompatibleReason(val title: Localized, val text: Localized, val kin
 }
 
 /**
- * A game confirmed as incompatible, found by its Steam app id. [name] is only there to read the file. [devices] limits it to some devices: kinds ("quest", "pico", "phone", "tablet",
+ * A game confirmed as incompatible, found by its Steam app id. [name] is only there to read the file. [devices] limits it to some devices: kinds ("quest", "pico", "samsung", "phone", "tablet",
  * "other") and model names ("Quest 3"), none meaning every device. [codes] are the model codes and codenames of the named devices, given by the relay. A device is told apart by [appliesTo].
  */
 @Serializable

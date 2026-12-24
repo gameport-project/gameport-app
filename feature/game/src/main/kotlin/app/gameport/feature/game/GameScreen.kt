@@ -2320,10 +2320,11 @@ private fun IncompatibleNote(title: String, text: String, onPlay: (() -> Unit)? 
 
 /** The kind of device as it is written, in the words of the player's language. */
 @Composable
-private fun deviceName(kind: String, mine: Boolean = false): String = if (kind == "other" && mine) app.gameport.core.model.DeviceNames.of(android.os.Build.MANUFACTURER, android.os.Build.MODEL) else stringResource(
+private fun deviceName(kind: String, mine: Boolean = false): String = if ((kind == "samsung" || kind == "other") && mine) app.gameport.core.model.DeviceNames.of(android.os.Build.MANUFACTURER, android.os.Build.MODEL) else stringResource(
     when (kind) {
         "quest" -> R.string.game_device_quest
         "pico" -> R.string.game_device_pico
+        "samsung" -> R.string.game_device_samsung
         "phone" -> R.string.game_device_phone
         "tablet" -> R.string.game_device_tablet
         else -> R.string.game_device_other

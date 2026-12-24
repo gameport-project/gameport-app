@@ -55,7 +55,7 @@ internal fun CompatHeader(onBack: () -> Unit, subtitle: String) {
 }
 
 /** The kinds of device in the order they are listed, after the one in hand. */
-private val ORDER = listOf("quest", "pico", "phone", "tablet", "other")
+private val ORDER = listOf("quest", "pico", "samsung", "phone", "tablet", "other")
 
 /** The kinds of device that have answers for [counts], the one in hand [deviceKind] first, then the others in a fixed order. */
 internal fun devicesOf(counts: CompatCounts, deviceKind: String, withOwn: Boolean = true): List<Pair<String, DeviceCounts>> {
@@ -73,10 +73,11 @@ internal fun mark(level: CompatLevel): Triple<Color, Glyph, Int> = when (level) 
 }
 
 @Composable
-internal fun deviceName(kind: String, mine: Boolean = false): String = if (kind == "other" && mine) app.gameport.core.model.DeviceNames.of(android.os.Build.MANUFACTURER, android.os.Build.MODEL) else stringResource(
+internal fun deviceName(kind: String, mine: Boolean = false): String = if ((kind == "samsung" || kind == "other") && mine) app.gameport.core.model.DeviceNames.of(android.os.Build.MANUFACTURER, android.os.Build.MODEL) else stringResource(
     when (kind) {
         "quest" -> R.string.compat_device_quest
         "pico" -> R.string.compat_device_pico
+        "samsung" -> R.string.compat_device_samsung
         "phone" -> R.string.compat_device_phone
         "tablet" -> R.string.compat_device_tablet
         else -> R.string.compat_device_other

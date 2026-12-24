@@ -210,12 +210,12 @@ class CloudProvider : ContentProvider() {
                 putBoolean("xrFramePlugin", settings?.steamFramePlugin != false)
                 // Which controllers the player asked the game to be given: auto (the default, and what a hook that does not know the key assumes), frame or touch.
                 // The player's choice, else what the developer's list names for this game.
-                val presentation = ControllerPresentation.of(appId?.let { entryPoint.controllerMappings().get(it).forLayer(entryPoint.deviceProfile().vrPlatform?.id) })
+                val presentation = ControllerPresentation.of(appId?.let { entryPoint.controllerMappings().get(it).forLayer(entryPoint.deviceProfile().controllerFamily) })
                 putString("xrPresent", presentation.present)
                 // Kept for the hooks that only know this one: the Steam Frame's controls for a game that also has its own (off by default).
                 putBoolean("xrPreferFrame", presentation.preferFrame)
                 // The kind of headset (meta, pico, openxr), so the layer knows which controllers to translate onto.
-                putString("xrFamily", entryPoint.deviceProfile().vrPlatform?.id.orEmpty())
+                putString("xrFamily", entryPoint.deviceProfile().controllerFamily.orEmpty())
                 // The sharpening of this game (see Sharpening.flags; 0 asks for nothing): its own choice, else the default.
                 val defaults = entryPoint.gameSettings().defaults.value
                 val family = entryPoint.deviceProfile().vrPlatform?.id
@@ -246,7 +246,7 @@ class CloudProvider : ContentProvider() {
             if (appId != null) {
                 // What a newer hook adds (the profiles the game proposed, which table was used, what became of the player's choice) is optional and read apart: a malformed extra is ignored.
                 val extra = runCatching { ControllerProfileExtras.read(extras) }.getOrDefault(ControllerProfileExtras())
-                entryPoint.controllerMappings().setDetected(appId, controls, extras.getString("source").orEmpty(), extras.getBoolean("both"), extras.getBoolean("silent"), extra.profiles, extra.used, extra.presented, extra.present, extra.table, extra.tableControls, extra.frameControls, extra.touchControls, extra.nativeControls, entryPoint.deviceProfile().vrPlatform?.id)
+                entryPoint.controllerMappings().setDetected(appId, controls, extras.getString("source").orEmpty(), extras.getBoolean("both"), extras.getBoolean("silent"), extra.profiles, extra.used, extra.presented, extra.present, extra.table, extra.tableControls, extra.frameControls, extra.touchControls, extra.nativeControls, entryPoint.deviceProfile().controllerFamily)
             }
             Bundle().apply { putString(STATUS, OK) }
         }

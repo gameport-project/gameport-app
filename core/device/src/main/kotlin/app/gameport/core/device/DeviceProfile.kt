@@ -3,6 +3,7 @@ package app.gameport.core.device
 import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.os.Build
+import app.gameport.core.model.ControllerFamily
 import app.gameport.core.model.DeviceModels
 import app.gameport.core.model.VoteDevice
 import app.gameport.core.model.vr.DeviceInfo
@@ -54,8 +55,11 @@ class DeviceProfile @Inject constructor(
     /** The name of the product (`Build.PRODUCT`, "PICO 4 Enterprise" on a Pico), same use as [model]. */
     val product: String by lazy { if (takesItselfForAQuest()) "eureka" else Build.PRODUCT.orEmpty() }
 
-    /** The kind of device in the few words the project's totals use ("quest", "pico", "phone", "tablet", "other"): nothing finer than that leaves the device. */
-    val kind: String by lazy { VoteDevice.of(vrPlatform?.id, context.resources.configuration.smallestScreenWidthDp >= TABLET_DP) }
+    /** The kind of device in the few words the project's totals use ("quest", "pico", "samsung", "phone", "tablet", "other"): nothing finer than that leaves the device. */
+    val kind: String by lazy { VoteDevice.of(vrPlatform?.id, context.resources.configuration.smallestScreenWidthDp >= TABLET_DP, info.manufacturer) }
+
+    /** The family for the controllers only (see [ControllerFamily]); patches, settings and votes go by [vrPlatform] and [kind]. */
+    val controllerFamily: String? by lazy { ControllerFamily.of(vrPlatform?.id, kind) }
 
     private companion object {
         const val TABLET_DP = 600

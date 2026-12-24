@@ -24,11 +24,18 @@ enum class Verdict(val wire: String) {
     }
 }
 
+/** The family that decides which controller table a game is read through: a Samsung headset has Touch controls, so it is handled as a Quest. Everything else keeps its own. */
+object ControllerFamily {
+    fun of(platformId: String?, kind: String): String? = if (kind == "samsung") "meta" else platformId
+}
+
 /** The kind of device a vote comes from, in the few words the relay accepts: nothing finer than that is sent. */
 object VoteDevice {
-    fun of(platformId: String?, tablet: Boolean): String = when {
+    fun of(platformId: String?, tablet: Boolean, manufacturer: String): String = when {
         platformId == "meta" -> "quest"
         platformId == "pico" -> "pico"
+        // A Samsung headset is of the OpenXR family like any other; only its kind has its own name. A Samsung phone or tablet belongs to no family and stays one.
+        platformId != null && manufacturer.equals("samsung", ignoreCase = true) -> "samsung"
         platformId != null -> "other"
         tablet -> "tablet"
         else -> "phone"

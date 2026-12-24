@@ -24,6 +24,7 @@
     <string name="game_compat_unreliable">Few answers so far: the result may not be reliable.</string>
     <string name="game_device_quest">Quest</string>
     <string name="game_device_pico">Pico</string>
+    <string name="game_device_samsung">Samsung XR</string>
     <string name="game_device_phone">a phone</string>
     <string name="game_device_tablet">a tablet</string>
     <string name="game_device_other">this device</string>

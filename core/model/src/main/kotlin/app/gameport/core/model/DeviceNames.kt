@@ -1,9 +1,9 @@
 package app.gameport.core.model
 
-/** The name shown for a device that is none of the kinds GamePort names (Quest, Pico, phone, tablet): an Android XR headset, another OpenXR one. */
+/** The name shown for the device in hand when its kind does not say which it is: a Samsung headset, another OpenXR one. */
 object DeviceNames {
     /** Model codes that say nothing to a player, with the name the maker sells them under. */
-    private val KNOWN = mapOf("SM-I610" to "Samsung Galaxy XR")
+    private val KNOWN = mapOf("SM-I610" to "Samsung Galaxy XR", "VIVE XR Series" to "HTC Vive XR Elite", "PFDM MR" to "Play For Dream MR")
 
     fun of(manufacturer: String, model: String): String {
         KNOWN[model]?.let { return it }

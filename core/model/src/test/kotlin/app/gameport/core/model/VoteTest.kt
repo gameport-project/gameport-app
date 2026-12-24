@@ -209,11 +209,13 @@ class VoteTest {
 
     @Test
     fun `the device is told in the few words the relay knows`() {
-        assertEquals("quest", VoteDevice.of("meta", tablet = false))
-        assertEquals("pico", VoteDevice.of("pico", tablet = false))
-        assertEquals("other", VoteDevice.of("openxr", tablet = false))
-        assertEquals("tablet", VoteDevice.of(null, tablet = true))
-        assertEquals("phone", VoteDevice.of(null, tablet = false))
+        assertEquals("quest", VoteDevice.of("meta", tablet = false, "Oculus"))
+        assertEquals("pico", VoteDevice.of("pico", tablet = false, "Pico"))
+        assertEquals("other", VoteDevice.of("openxr", tablet = false, "htc"))
+        assertEquals("samsung", VoteDevice.of("openxr", tablet = false, "samsung"))
+        assertEquals("samsung", VoteDevice.of("openxr", tablet = true, "Samsung"))
+        assertEquals("tablet", VoteDevice.of(null, tablet = true, "samsung"))
+        assertEquals("phone", VoteDevice.of(null, tablet = false, "samsung"))
     }
 
     @Test
