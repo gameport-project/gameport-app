@@ -25,10 +25,13 @@ import com.reandroid.json.JSONObject
  * only those keys feed then have no binding, and the engine never reads them (Red Matter 2's two arrow buttons, which its tutorial waits for). The layer offers the two names and does
  * not pass them on to a runtime that lacks them (they hold no function; see the layer).
  *
+ * Other builds of the plugin require these two and XR_META_performance_metrics: without all of them the engine leaves the plugin out, and with it the answer that the device is a headset. It then
+ * presents to the Android window and crashes on its first frame (Sushi Ben). That third name is offered as well, and the layer answers its functions where the runtime has none.
+ *
  * Cases (game x device -> what the manifest offers). The device is not one of them: what the engine does without the extensions is the game's, the same on any headset whose runtime lacks them.
  * | game                                                         | device                | offered                                                                  |
  * |--------------------------------------------------------------|-----------------------|--------------------------------------------------------------------------|
- * | Unreal game with Valve's plugin in its engine library        | any headset           | the two names (the layer drops them before a runtime that lacks them)    |
+ * | Unreal game with Valve's plugin in its engine library        | any headset           | the three names (the layer drops them before a runtime that lacks them)  |
  * | Unreal game without the plugin, Unity game, any other        | any                   | nothing, the manifest stays the one of [XrLayerPatch]                    |
  * | flat game, or the layer was not added to the game            | any                   | nothing is done                                                          |
  * A runtime that already offers a name gets it passed on as it is. A second patch of an already patched game starts again from [XrLayerPatch]'s manifest, so the result is the same.
@@ -47,7 +50,7 @@ object SteamFrameExtensionsPatch : ApkPatch {
     /**
      * The names only Valve's plugin writes. A build of the plugin may not carry its module's name (STARVAULT VR did not), but its log category, the name of the extension it asks for and the
      * prefix of the keys it registers are there. Each is looked for as ASCII and as UTF-16 (Unreal's own strings are wide on Android). `XR_EXT_dpad_binding` is not among them: the engine's
-     * own input plugin names it too, so every Unreal game would match. A false match costs nothing anyway: the two names are offered, and the layer drops them before a runtime that lacks them.
+     * own input plugin names it too, so every Unreal game would match. A false match costs nothing anyway: the names are offered, and the layer drops them before a runtime that lacks them.
      */
     private val STEAM_FRAME_PLUGIN_NAMES = listOf("SteamFrameOpenXRExtension", "LogSteamFrame", "XR_VALVE_frame_controller_interaction", "FrameController_")
     internal val STEAM_FRAME_PLUGIN_MARKS: List<ByteArray> =
@@ -88,7 +91,7 @@ object SteamFrameExtensionsPatch : ApkPatch {
 
     /**
      * True when one of the game's native libraries carries Valve's Unreal plugin for the Steam Frame. A library that cannot be read (the device is short of memory while several games are
-     * being worked on, an entry that fails to open) counts as carrying it: a false match costs nothing, the layer drops the two names before a runtime that lacks them, whereas a miss would
+     * being worked on, an entry that fails to open) counts as carrying it: a false match costs nothing, the layer drops the names before a runtime that lacks them, whereas a miss would
      * leave the game without them for good, since nothing patches it again until the patch changes.
      */
     internal fun carriesSteamFramePlugin(session: PatchSession): Boolean =
@@ -124,7 +127,8 @@ object SteamFrameExtensionsPatch : ApkPatch {
 
     override fun apply(session: PatchSession, context: PatchContext, assets: PatchAssets) {
         if (context.isVr == false) return
-        val current = session.readFile(XrLayerPatch.MANIFEST_PATH)?.toString(Charsets.UTF_8) ?: return
+        // The manifest [XrLayerPatch] has just added, which [PatchSession.readFile] does not see: it only reads what the APK came with, and a game fresh from Steam came with no layer.
+        val current = (session.additions[XrLayerPatch.MANIFEST_PATH] ?: session.readFile(XrLayerPatch.MANIFEST_PATH))?.toString(Charsets.UTF_8) ?: return
         val decision = decide(carriesSteamFramePlugin(session))
         mark(session.manifest, META_PLUGIN, decision.detected)
         mark(session.manifest, META_OFFERED, decision.offered)
