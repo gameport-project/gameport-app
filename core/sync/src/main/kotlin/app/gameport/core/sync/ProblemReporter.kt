@@ -428,7 +428,8 @@ class ProblemReporter @Inject constructor(
             else "chosen ${performance.resolutionPercent}% (GamePort's size choice is in use)") +
                 " refreshRate=${if (performance.refreshRate == 0) "default" else performance.refreshRate} cpuLevel=${if (performance.cpuLevel < 0) "default" else performance.cpuLevel} gpuLevel=${if (performance.gpuLevel < 0) "default" else performance.gpuLevel}" +
                 " sharpening=${sharpeningOf(appId).ifEmpty { "not offered" }}" + (sharpenAreaOf(appId).takeIf { it > 0 }?.let { " sharpenArea=$it%" } ?: "") +
-                " workarounds=${app.gameport.core.model.Workarounds.active(appId, gameSettings.get(appId).workarounds, gameDefaults.list.workaroundsFor(appId, device.vrPlatform?.id)).joinToString(",").ifEmpty { "none" }}"
+                " workarounds=${app.gameport.core.model.Workarounds.active(appId, gameSettings.get(appId).workarounds, gameDefaults.list.workaroundsFor(appId, device.vrPlatform?.id)).joinToString(",").ifEmpty { "none" }}" +
+                " ovrPluginStandIn=${gameSettings.get(appId).ovrPluginStandIn.name.lowercase()} listed=${app.gameport.core.model.OvrPluginStandIn.listed(gameDefaults.list, appId, device.vrPlatform?.id)}"
         )
         val mapping = controllers.get(appId)
         appendLine("launch arguments of the last run: ${describe(launchRecords.inUse(appId))}")
@@ -667,7 +668,7 @@ class ProblemReporter @Inject constructor(
         packages.apkFilesOf(packageName).forEach { apk ->
             runCatching {
                 java.util.zip.ZipFile(apk).use { zip ->
-                    zip.entries().asSequence().filter { it.name.endsWith(".dex") || (it.name.startsWith("lib/arm64-v8a/") && it.name.endsWith(".so")) }.forEach { entry ->
+                    zip.entries().asSequence().filter { StaticScan.isScanned(it.name) }.forEach { entry ->
                         if (entry.size > budget) { skipped += entry.name.substringAfterLast('/'); return@forEach }
                         budget -= entry.size
                         scanned++

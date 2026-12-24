@@ -11,6 +11,17 @@ data class WorkaroundText(val nameEn: String, val nameFr: String, val textEn: St
     fun text(french: Boolean): String = if (french) textFr else textEn
 }
 
+/**
+ * The stand-in for Meta's OVRPlugin, as a workaround of the developer's list. It is put in the game by the patch, not asked of the layer, so it is not among [Workarounds.KNOWN]
+ * and a change needs the game to be patched again.
+ */
+object OvrPluginStandIn {
+    const val ID = "ovrplugin_stand_in"
+
+    /** Whether [list] switches it on for [appId] on a device of [family] (`meta`, `pico`). */
+    fun listed(list: GameDefaultsList, appId: Int, family: String?): Boolean = ID in list.workaroundsFor(appId, family)
+}
+
 object Workarounds {
     /** What the injected layer of this version can do (xrlayer/workarounds.h): nothing else is shown or asked for. */
     val KNOWN = listOf("presence", "steam_frame_gpu", "steam_frame_identity")

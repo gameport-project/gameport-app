@@ -63,7 +63,11 @@ class GameSettingsStore @Inject constructor(
         gpuLevel = app.gameport.core.model.PerformanceTuning.level(prefs.getInt("perf_gpu_$appId", -1)),
         performanceChangedAt = prefs.getLong("perf_changed_$appId", 0),
         openInVr = prefs.getBoolean("open_in_vr_$appId", true),
-        ovrPluginStandIn = prefs.getBoolean("ovrplugin_stand_in_$appId", true),
+        ovrPluginStandIn = when {
+            !prefs.contains("ovrplugin_stand_in_$appId") -> app.gameport.core.model.WorkaroundMode.AUTO
+            prefs.getBoolean("ovrplugin_stand_in_$appId", false) -> app.gameport.core.model.WorkaroundMode.ON
+            else -> app.gameport.core.model.WorkaroundMode.OFF
+        },
         steamFramePlugin = prefs.getBoolean("steam_frame_plugin_$appId", true),
         passthrough = passthroughOf(appId),
         packageName = packageNameOf(appId),
@@ -286,7 +290,8 @@ class GameSettingsStore @Inject constructor(
         settings.launchArguments?.let { editor.putStringSet("launchargs_$appId", it) } ?: editor.remove("launchargs_$appId")
         // Automatic is the absence of a choice: only a no is written.
         if (settings.openInVr) editor.remove("open_in_vr_$appId") else editor.putBoolean("open_in_vr_$appId", false)
-        if (settings.ovrPluginStandIn) editor.remove("ovrplugin_stand_in_$appId") else editor.putBoolean("ovrplugin_stand_in_$appId", false)
+        if (settings.ovrPluginStandIn == app.gameport.core.model.WorkaroundMode.AUTO) editor.remove("ovrplugin_stand_in_$appId")
+        else editor.putBoolean("ovrplugin_stand_in_$appId", settings.ovrPluginStandIn == app.gameport.core.model.WorkaroundMode.ON)
         if (settings.steamFramePlugin) editor.remove("steam_frame_plugin_$appId") else editor.putBoolean("steam_frame_plugin_$appId", false)
         // Automatic is the absence of a choice.
         when (settings.passthrough) {

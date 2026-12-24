@@ -63,12 +63,12 @@ fun GameCompatScreen(onBack: () -> Unit, viewModel: GameCompatViewModel = hiltVi
     val stageFallback by viewModel.stageFallback.collectAsStateWithLifecycle()
     val gameName by viewModel.gameName.collectAsStateWithLifecycle()
     val showOpenInVr by viewModel.showOpenInVr.collectAsStateWithLifecycle()
-    val showOvrPluginStandIn by viewModel.showOvrPluginStandIn.collectAsStateWithLifecycle()
+    val ovrPluginStandInHeld by viewModel.ovrPluginStandInHeld.collectAsStateWithLifecycle()
     val renameNeeded by viewModel.renameNeeded.collectAsStateWithLifecycle()
     val showHandTilt by viewModel.showHandTilt.collectAsStateWithLifecycle()
-    GameCompatContent(mapping, settings, stageFallback, gameName, onBack, viewModel::onUseFrameChanged, viewModel::onRecenterChosen, showOpenInVr, viewModel::onOpenInVrChosen, showOvrPluginStandIn, viewModel::onOvrPluginStandInChosen, viewModel::onPassthroughChosen, viewModel.passthroughListed, viewModel.showEyeFoveation, viewModel::onEyeFoveationChosen, viewModel.showHaptics, viewModel::onHapticsChosen, viewModel::onPackageNameChosen, viewModel.refusesReSignedGames, renameNeeded, viewModel.controllerDeviceFamily, showPicoDisguise = viewModel.showPicoDisguise, onPicoDisguiseChosen = viewModel::onPicoDisguiseChosen, onAllFilesAccessChosen = viewModel::onAllFilesAccessChosen,
+    GameCompatContent(mapping, settings, stageFallback, gameName, onBack, viewModel::onUseFrameChanged, viewModel::onRecenterChosen, showOpenInVr, viewModel::onOpenInVrChosen, viewModel.showOvrPluginStandIn, viewModel::onOvrPluginStandInChosen, viewModel::onPassthroughChosen, viewModel.passthroughListed, viewModel.showEyeFoveation, viewModel::onEyeFoveationChosen, viewModel.showHaptics, viewModel::onHapticsChosen, viewModel::onPackageNameChosen, viewModel.refusesReSignedGames, renameNeeded, viewModel.controllerDeviceFamily, showPicoDisguise = viewModel.showPicoDisguise, onPicoDisguiseChosen = viewModel::onPicoDisguiseChosen, onAllFilesAccessChosen = viewModel::onAllFilesAccessChosen,
         showHandTilt = showHandTilt, onHandTiltChosen = viewModel::onHandTiltChosen, onLanguageChosen = viewModel::onLanguageChosen,
-        onWorkaroundChosen = viewModel::onWorkaroundChosen, workarounds = viewModel.workarounds)
+        onWorkaroundChosen = viewModel::onWorkaroundChosen, workarounds = viewModel.workarounds, ovrPluginStandInHeld = ovrPluginStandInHeld)
 }
 
 /** The page of the options, from what it shows: the screen feeds it from the game, the tour of the page feeds it made-up values. */
@@ -84,7 +84,7 @@ internal fun GameCompatContent(
     showOpenInVr: Boolean = false,
     onOpenInVrChosen: (Boolean) -> Unit = {},
     showOvrPluginStandIn: Boolean = false,
-    onOvrPluginStandInChosen: (Boolean) -> Unit = {},
+    onOvrPluginStandInChosen: (app.gameport.core.model.WorkaroundMode) -> Unit = {},
     onPassthroughChosen: (PassthroughMode) -> Unit = {},
     passthroughListed: Boolean = false,
     showEyeFoveation: Boolean = false,
@@ -103,6 +103,7 @@ internal fun GameCompatContent(
     onLanguageChosen: (String) -> Unit = {},
     onWorkaroundChosen: (String, app.gameport.core.model.WorkaroundMode) -> Unit = { _, _ -> },
     workarounds: List<WorkaroundRow> = emptyList(),
+    ovrPluginStandInHeld: Boolean = false,
 ) {
     val choice = ControllerChoiceState.of(mapping, deviceFamily)
     Scaffold { padding ->
@@ -180,9 +181,10 @@ internal fun GameCompatContent(
                 if (showOvrPluginStandIn) ChoiceBox(
                     title = stringResource(R.string.gamecompat_ovrplugin),
                     legend = stringResource(R.string.gamecompat_ovrplugin_legend),
-                    labels = listOf(R.string.gamecompat_mode_auto, R.string.gamecompat_mode_off).map { stringResource(it) },
-                    selected = if (settings.ovrPluginStandIn) 0 else 1,
-                    onSelect = { onOvrPluginStandInChosen(it == 0) },
+                    labels = listOf(R.string.gamecompat_mode_auto, R.string.gamecompat_mode_on, R.string.gamecompat_mode_off).map { stringResource(it) },
+                    selected = settings.ovrPluginStandIn.ordinal,
+                    onSelect = { onOvrPluginStandInChosen(app.gameport.core.model.WorkaroundMode.entries[it]) },
+                    note = stringResource(R.string.gamecompat_workaround_auto).takeIf { ovrPluginStandInHeld && settings.ovrPluginStandIn == app.gameport.core.model.WorkaroundMode.AUTO },
                 )
                 if (showPicoDisguise) ChoiceBox(
                     title = stringResource(R.string.gamecompat_pico_disguise),

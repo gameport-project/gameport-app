@@ -44,6 +44,16 @@ class GameDefaultsListTest {
     }
 
     @Test
+    fun `the stand-in is read from the list by family, and is never asked of the layer`() {
+        val list = GameDefaultsList.fromRelay("""{"v":1,"games":{"1608400":{"workarounds_meta":"ovrplugin_stand_in,steam_frame_identity"}}}""")!!
+        assertEquals(true, OvrPluginStandIn.listed(list, 1608400, "meta"))
+        assertEquals(false, OvrPluginStandIn.listed(list, 1608400, "pico"))
+        assertEquals(false, OvrPluginStandIn.listed(list, 1608400, null))
+        assertEquals(false, OvrPluginStandIn.listed(list, 7, "meta"))
+        assertEquals(listOf("steam_frame_identity"), Workarounds.active(1608400, emptyMap(), list.workaroundsFor(1608400, "meta")))
+    }
+
+    @Test
     fun `a malformed block of workarounds leaves the rest of the list`() {
         val list = GameDefaultsList.fromRelay("""{"v":1,"workarounds":"no","games":{"10":{"passthrough":"on"}}}""")!!
         assertEquals(setOf(10), list.passthrough)

@@ -62,8 +62,11 @@ class GameCompatViewModel @Inject constructor(
     val showOpenInVr: StateFlow<Boolean> = combine(installer.observeVrGameActivityEntry(appId), gameSettings) { entry, chosen -> entry || !chosen.openInVr }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), false)
 
-    /** Whether to offer the choice of the stand-in for Meta's OVRPlugin: when the game holds it, or when the player turned it off (to turn it on again). */
-    val showOvrPluginStandIn: StateFlow<Boolean> = combine(installer.observeOvrPluginStandIn(appId), gameSettings) { held, chosen -> held || !chosen.ovrPluginStandIn }
+    /** The choice of the stand-in for Meta's OVRPlugin is offered on any headset, as the other workarounds. */
+    val showOvrPluginStandIn: Boolean = device.isHeadset
+
+    /** True when the installed game holds the stand-in GamePort gave it: said on the page when it was given by itself. */
+    val ovrPluginStandInHeld: StateFlow<Boolean> = installer.observeOvrPluginStandIn(appId)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), false)
 
     /** The disguise of the name and the logo is offered where the system can block a game it takes for one of its store's: a Pico, a Quest from Horizon OS 2.10. */
@@ -162,10 +165,10 @@ class GameCompatViewModel @Inject constructor(
         if (installer.renamedPackageFor(appId) != before) installer.repatch(appId)
     }
 
-    /** Automatic gives the game the stand-in when it needs one, off takes away the one GamePort gave. Either way the game is patched again, which applies the choice. */
-    fun onOvrPluginStandInChosen(automatic: Boolean) {
-        if (gameSettings.value.ovrPluginStandIn == automatic) return
-        settings.set(appId, gameSettings.value.copy(ovrPluginStandIn = automatic))
+    /** Automatic gives the game the stand-in when it needs one, on gives it anyway, off takes away the one GamePort gave. The game is patched again, which applies the choice. */
+    fun onOvrPluginStandInChosen(mode: app.gameport.core.model.WorkaroundMode) {
+        if (gameSettings.value.ovrPluginStandIn == mode) return
+        settings.set(appId, gameSettings.value.copy(ovrPluginStandIn = mode))
         installer.repatch(appId)
     }
 

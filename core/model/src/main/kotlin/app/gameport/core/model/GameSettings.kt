@@ -318,10 +318,11 @@ data class GameSettings(
      */
     val openInVr: Boolean = true,
     /**
-     * A game that carries Meta's mixed reality scripts without the native library they call stutters, as it raises an exception at every update: on (automatic), the patch
-     * gives it a stand-in that answers "not initialized"; off keeps it from doing so. A change needs the game to be patched again.
+     * A game that carries Meta's mixed reality scripts without the native library they call stutters, as it raises an exception at every update: automatic, the patch
+     * gives it a stand-in that answers "not initialized" when its files or the developer's list ([OvrPluginStandIn]) say it needs one; on gives it to any game that has no such
+     * library; off keeps it from doing so. A change needs the game to be patched again.
      */
-    val ovrPluginStandIn: Boolean = true,
+    val ovrPluginStandIn: WorkaroundMode = WorkaroundMode.AUTO,
     /**
      * A game built with Valve's Unreal plugin for the Steam Frame hides the Frame's d-pad unless the runtime offers the plugin's extensions: on (automatic), a Pico is made to offer them,
      * so that the table the game exposes has the d-pad; off leaves the game as it was. A change needs the game to be patched again. Only means something for a game that carries the plugin.
