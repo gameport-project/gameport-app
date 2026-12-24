@@ -2,14 +2,71 @@ package app.gameport.core.patch
 
 import app.gameport.core.patch.json.element
 import app.gameport.core.patch.patches.SteamFrameExtensionsPatch
+import app.gameport.core.patch.patches.XrLayerPatch
+import com.reandroid.apk.ApkModule
+import com.reandroid.archive.ArchiveFile
+import com.reandroid.archive.io.ZipFileInput
+import com.reandroid.arsc.chunk.xml.AndroidManifestBlock
 import com.reandroid.json.JSONArray
 import com.reandroid.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 
 class SteamFrameExtensionsPatchTest {
+    @get:Rule
+    val folder = TemporaryFolder()
+
+    /** The layer's manifest once both patches ran, in their order, on an Unreal game whose engine library holds [engine] and which came with [files]. Null when none is written. */
+    private fun layerManifestAfterPatching(engine: String, files: Map<String, ByteArray> = emptyMap(), withLayer: Boolean = true): String? {
+        val android = AndroidManifestBlock().apply {
+            packageName = "com.example.game"
+            getOrCreateApplicationElement()
+            refresh()
+        }.bytes
+        val zip = folder.newFile().also { file ->
+            ZipOutputStream(file.outputStream()).use { out ->
+                for ((name, bytes) in mapOf("AndroidManifest.xml" to android, "lib/arm64-v8a/libUE4.so" to engine.toByteArray()) + files) {
+                    out.putNextEntry(ZipEntry(name))
+                    out.write(bytes)
+                    out.closeEntry()
+                }
+            }
+        }
+        val archive = ArchiveFile(ZipFileInput(zip))
+        return ApkModule("base", archive.createZipEntryMap()).apply { setCloseable(archive) }.use { apk ->
+            val session = PatchSession(apk, null, folder.newFolder())
+            val context = PatchContext(steamAppId = 1, steamId = 1L, personaName = "player", isVr = true, deviceFamily = "pico")
+            val none = BinarySource { ByteArray(0).inputStream() }
+            val assets = PatchAssets(shim = none, hookDex = none, xrLayer = if (withLayer) BinarySource { ByteArray(4).inputStream() } else null)
+            XrLayerPatch.apply(session, context, assets)
+            SteamFrameExtensionsPatch.apply(session, context, assets)
+            session.additions[XrLayerPatch.MANIFEST_PATH]?.toString(Charsets.UTF_8)
+        }
+    }
+
+    @Test
+    fun `a game fresh from Steam, which has no layer yet, is offered the extensions by its first patch`() {
+        assertEquals(XrLayerPatch.manifest(offersMetaControllers = false, offersSteamFrame = true), layerManifestAfterPatching("xx LogSteamFrame yy"))
+    }
+
+    @Test
+    fun `a game patched again is offered them too, whatever its old layer offered`() {
+        val old = mapOf(XrLayerPatch.MANIFEST_PATH to XrLayerPatch.manifest(offersMetaControllers = false).toByteArray())
+        assertEquals(XrLayerPatch.manifest(offersMetaControllers = false, offersSteamFrame = true), layerManifestAfterPatching("xx LogSteamFrame yy", old))
+    }
+
+    @Test
+    fun `a fresh game without the plugin, or without the layer, is offered nothing`() {
+        assertEquals(XrLayerPatch.manifest(offersMetaControllers = false), layerManifestAfterPatching("xx LogOpenXR yy"))
+        assertEquals(null, layerManifestAfterPatching("xx LogSteamFrame yy", withLayer = false))
+    }
+
     @Test
     fun `a game without the plugin is left alone`() {
         val d = SteamFrameExtensionsPatch.decide(carriesPlugin = false)

@@ -4127,6 +4127,36 @@ XrResult XRAPI_CALL Layer_xrGetFoveationEyeTrackedStateMETA(XrSession, XrFoveati
     return XR_SUCCESS;
 }
 
+// The performance counters (XR_META_performance_metrics), which Valve's Unreal plugin for the Steam Frame may require: without the extension the engine leaves the whole plugin out, and with it the
+// knowledge that the device is a headset; it then presents to the Android window, for which it has no image, and crashes on its first frame (Sushi Ben on a Pico). The plugin calls the functions
+// without looking whether it got them, so a runtime that lacks the extension is completed by these: no counter exists, and the state is only remembered. They are given only when the layer offered
+// the extension and kept it from the runtime (g_metricsOffered, set when the instance is made).
+std::atomic<bool> g_metricsOffered{false};
+std::atomic<XrBool32> g_metricsEnabled{XR_FALSE};
+
+XrResult XRAPI_CALL Layer_xrEnumeratePerformanceMetricsCounterPathsMETA(XrInstance, uint32_t, uint32_t* count, XrPath*) {
+    if (!count) return XR_ERROR_VALIDATION_FAILURE;
+    *count = 0;
+    return XR_SUCCESS;
+}
+
+XrResult XRAPI_CALL Layer_xrSetPerformanceMetricsStateMETA(XrSession, const XrPerformanceMetricsStateMETA* state) {
+    if (!state) return XR_ERROR_VALIDATION_FAILURE;
+    g_metricsEnabled.store(state->enabled);
+    return XR_SUCCESS;
+}
+
+XrResult XRAPI_CALL Layer_xrGetPerformanceMetricsStateMETA(XrSession, XrPerformanceMetricsStateMETA* state) {
+    if (!state) return XR_ERROR_VALIDATION_FAILURE;
+    state->enabled = g_metricsEnabled.load();
+    return XR_SUCCESS;
+}
+
+// No path was listed, so none can be asked for.
+XrResult XRAPI_CALL Layer_xrQueryPerformanceMetricsCounterMETA(XrSession, XrPath, XrPerformanceMetricsCounterMETA* counter) {
+    return counter ? XR_ERROR_PATH_UNSUPPORTED : XR_ERROR_VALIDATION_FAILURE;
+}
+
 XrResult XRAPI_CALL Layer_xrGetInstanceProcAddr(XrInstance instance, const char* name, PFN_xrVoidFunction* function) {
     // The loader can ask before the instance exists, or after the chain was rebuilt: nothing below us yet.
     if (!g_nextGetInstanceProcAddr) {
@@ -4195,6 +4225,20 @@ XrResult XRAPI_CALL Layer_xrGetInstanceProcAddr(XrInstance instance, const char*
         *function = reinterpret_cast<PFN_xrVoidFunction>(Layer_xrGetFoveationEyeTrackedStateMETA);
         return XR_SUCCESS;
     }
+    if (g_metricsOffered.load() && name && function && (XR_FAILED(below) || !*function)) {
+        static const Entry metrics[] = {
+            {"xrEnumeratePerformanceMetricsCounterPathsMETA", reinterpret_cast<PFN_xrVoidFunction>(Layer_xrEnumeratePerformanceMetricsCounterPathsMETA)},
+            {"xrSetPerformanceMetricsStateMETA", reinterpret_cast<PFN_xrVoidFunction>(Layer_xrSetPerformanceMetricsStateMETA)},
+            {"xrGetPerformanceMetricsStateMETA", reinterpret_cast<PFN_xrVoidFunction>(Layer_xrGetPerformanceMetricsStateMETA)},
+            {"xrQueryPerformanceMetricsCounterMETA", reinterpret_cast<PFN_xrVoidFunction>(Layer_xrQueryPerformanceMetricsCounterMETA)},
+        };
+        for (const Entry& entry : metrics) {
+            if (strcmp(name, entry.name) == 0) {
+                *function = entry.fn;
+                return XR_SUCCESS;
+            }
+        }
+    }
     return below;
 }
 
@@ -4205,6 +4249,7 @@ void Load(const char* name, T& target) {
     target = reinterpret_cast<T>(function);
 }
 
+constexpr const char* kPerformanceMetrics = "XR_META_performance_metrics";
 constexpr const char* kEyeFoveation = "XR_META_foveation_eye_tracked";
 constexpr const char* kEyeGaze = "XR_EXT_eye_gaze_interaction";
 constexpr const char* kPicoControllers = "XR_BD_controller_interaction";
@@ -4325,6 +4370,8 @@ XrResult XRAPI_CALL Layer_xrCreateApiLayerInstance(const XrInstanceCreateInfo* i
     std::vector<const char*> kept;
     XrInstanceCreateInfo filtered;
     const XrInstanceCreateInfo* toPass = info;
+    g_metricsOffered.store(false);
+    g_metricsEnabled.store(XR_FALSE);
     if (info) {
         const bool dropEye = DropEyeFoveation(info, layerInfo, next);
         const std::set<std::string> hidden = HiddenExtensions();
@@ -4357,8 +4404,9 @@ XrResult XRAPI_CALL Layer_xrCreateApiLayerInstance(const XrInstanceCreateInfo* i
             return false;
         };
         // The Steam Frame's extensions are offered to a game with Valve's Unreal plugin on any device whose runtime lacks them (see the patcher): its engine enables them when it sees them, and then
-        // stops skipping the keys of the Frame's d-pad. They hold no function either, so they are not passed on to a runtime that has none.
-        static const char* const kSteamFrameExtensions[] = {"XR_VALVE_frame_controller_interaction", "XR_EXT_dpad_binding"};
+        // stops skipping the keys of the Frame's d-pad. Some builds of the plugin require them all, the performance counters too, and are left out by the engine when one is missing. They are not passed
+        // on to a runtime that has none: the first two hold no function, and the layer answers those of the counters itself (see g_metricsOffered).
+        static const char* const kSteamFrameExtensions[] = {"XR_VALVE_frame_controller_interaction", "XR_EXT_dpad_binding", kPerformanceMetrics};
         // Cases for an extension the game enabled (game asked) that the layer may have offered: the runtime offers it -> passed on as it is; the runtime lacks it and it is one of the layer's offers
         // (Meta's controllers on a Pico, the Steam Frame's on any device) -> dropped, the layer offered it; any other extension -> passed on. The runtime's list is asked once for each name.
         std::map<std::string, bool> runtimeOffers;
@@ -4393,6 +4441,7 @@ XrResult XRAPI_CALL Layer_xrCreateApiLayerInstance(const XrInstanceCreateInfo* i
             for (uint32_t i = 0; i < info->enabledExtensionCount; i++) {
                 if (isOfferedByTheLayer(info->enabledExtensionNames[i])) {
                     LOGI("extension %s not passed on: the runtime has none, the layer offered it", info->enabledExtensionNames[i]);
+                    if (strcmp(info->enabledExtensionNames[i], kPerformanceMetrics) == 0) g_metricsOffered.store(true);
                     continue;
                 }
                 if (hidden.count(info->enabledExtensionNames[i])) {

@@ -33,9 +33,10 @@ object XrLayerPatch : ApkPatch {
     /**
      * The extensions of the Steam Frame that a game built with Valve's Unreal plugin asks for as optional ones, and that the runtime of a Quest or a Pico does not have. The engine's input plugin
      * skips every key of the Frame's d-pad (FrameController_Left_DPad*) unless XR_EXT_dpad_binding is among the extensions it enabled, and the actions only those keys feed then have no binding and are
-     * never read (Red Matter 2's two arrow buttons). The layer offers them, and does not pass them on to a runtime that lacks them (they hold no function; see the layer).
+     * never read (Red Matter 2's two arrow buttons). Other builds of the plugin require them, and XR_META_performance_metrics too: when one is missing the engine leaves the plugin out, takes the
+     * device for a phone and crashes on its first frame (Sushi Ben). The layer offers them, and does not pass them on to a runtime that lacks them (it answers the functions of the last one itself).
      */
-    val STEAM_FRAME_EXTENSIONS: List<String> = listOf("XR_VALVE_frame_controller_interaction", "XR_EXT_dpad_binding")
+    val STEAM_FRAME_EXTENSIONS: List<String> = listOf("XR_VALVE_frame_controller_interaction", "XR_EXT_dpad_binding", "XR_META_performance_metrics")
 
     /**
      * The manifest of the layer: it also offers [META_CONTROLLER_EXTENSIONS] when the game is patched on a Pico and carries Meta's OVRPlugin, and [STEAM_FRAME_EXTENSIONS] when
