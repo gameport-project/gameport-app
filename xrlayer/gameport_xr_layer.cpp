@@ -2058,6 +2058,8 @@ std::map<std::string, XrAction> g_movedActions;
 std::atomic<bool> g_movedReady{false};
 // Set when the runtime refused to attach the layer's set: the buttons are then bound to the game's actions, as before the layer had its own.
 std::atomic<bool> g_movedOff{false};
+// Set when the game gives one of its sets a priority: the runtime could then silence, on a shared button, the game's set or the layer's, so the buttons stay with the game's actions.
+std::atomic<bool> g_setPriorities{false};
 // What the layer knows of each game action: its set, whether it is an on/off action, and whether the game made it for each hand apart (both hands named) (g_crossMutex).
 struct ActionKind {
     uint64_t set;
@@ -2088,7 +2090,7 @@ std::set<unsigned long long> HandedActions(const std::vector<XrActionSuggestedBi
 // The layer's action that hears the device's button [path], made the first time in the layer's own set. XR_NULL_HANDLE when it cannot be made (the button is then bound to
 // the game's action, as before).
 XrAction MovedActionFor(XrInstance instance, const std::string& path) {
-    if (g_movedOff.load()) return XR_NULL_HANDLE;
+    if (g_movedOff.load() || g_setPriorities.load()) return XR_NULL_HANDLE;
     std::lock_guard<std::mutex> lock(g_crossMutex);
     auto found = g_movedActions.find(path);
     if (found != g_movedActions.end()) return found->second;
@@ -3425,6 +3427,7 @@ XrResult XRAPI_CALL Layer_xrDestroyInstance(XrInstance instance) {
         g_movedActions.clear();
         g_movedReady.store(false);
         g_movedOff.store(false);
+        g_setPriorities.store(false);
         g_actionKinds.clear();
         g_activeSets.clear();
     }
@@ -3444,6 +3447,7 @@ XrResult XRAPI_CALL Layer_xrCreateActionSet(XrInstance instance, const XrActionS
     XrResult result = g_createActionSet(instance, info, actionSet);
     if (XR_SUCCEEDED(result) && info && actionSet) {
         g_tables.Set((uint64_t)*actionSet, info->actionSetName, info->localizedActionSetName, info->priority);
+        if (info->priority != 0) g_setPriorities.store(true);
         g_tablesDirty.store(true);
     }
     return result;

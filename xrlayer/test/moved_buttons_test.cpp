@@ -284,6 +284,17 @@ void WithoutTheLayersActionsTheButtonStaysTheGames() {
     Finish();
 }
 
+void AGameWithSetPrioritiesKeepsItsOwnActions() {
+    Start();
+    g_setPriorities.store(true);
+    const GameActions game = MakeArizonaSunshine();
+    Attach(game);
+    Sync(game, "");
+    CHECK(GameBinds(game, "menu", "/user/hand/left/input/menu/click"));
+    CHECK(g_attached.size() == 1);
+    Finish();
+}
+
 void RefusedLayerSetLeavesTheGamesAttached() {
     Start();
     g_refuseAttachWithLayerSet = true;
@@ -311,6 +322,7 @@ int main(int argc, char** argv) {
                         {"SharedButtonStillFiresBoth", SharedButtonStillFiresBoth},
                         {"SetTurnedOffForTheHandSilencesTheMovedButton", SetTurnedOffForTheHandSilencesTheMovedButton},
                         {"WithoutTheLayersActionsTheButtonStaysTheGames", WithoutTheLayersActionsTheButtonStaysTheGames},
+                        {"AGameWithSetPrioritiesKeepsItsOwnActions", AGameWithSetPrioritiesKeepsItsOwnActions},
                         {"RefusedLayerSetLeavesTheGamesAttached", RefusedLayerSetLeavesTheGamesAttached},
                     });
 }
