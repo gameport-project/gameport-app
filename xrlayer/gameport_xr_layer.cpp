@@ -2023,45 +2023,6 @@ void NoteActionState(XrAction action, char kind, bool active, float value, float
     }
 }
 
-// The actions the layer bound on the other hand than the game's control (see cross_hand.h): for each, the hand the game's control is on and the hand it went to.
-struct CrossMove {
-    XrPath from;
-    XrPath to;
-};
-std::mutex g_crossMutex;
-std::map<uint64_t, std::vector<CrossMove>> g_crossHand;
-std::atomic<bool> g_anyCross{false};
-std::atomic<int> g_crossTold{0};
-
-// A bool action asked for the hand its control was on, when the layer moved that control to the other hand: what the action answers for that other hand counts too (see
-// cross_hand.h). Nothing is kept between calls: the answer is the runtime's own for both hands, put together.
-void MergeCrossHand(XrSession session, const XrActionStateGetInfo* info, XrActionStateBoolean* state) {
-    std::vector<CrossMove> moves;
-    {
-        std::lock_guard<std::mutex> lock(g_crossMutex);
-        auto found = g_crossHand.find((uint64_t)info->action);
-        if (found == g_crossHand.end()) return;
-        moves = found->second;
-    }
-    for (const CrossMove& move : moves) {
-        if (move.from != info->subactionPath) continue;
-        XrActionStateGetInfo moved = *info;
-        moved.subactionPath = move.to;
-        XrActionStateBoolean other{XR_TYPE_ACTION_STATE_BOOLEAN};
-        if (XR_FAILED(g_getActionBoolean(session, &moved, &other)) || other.isActive != XR_TRUE) continue;
-        const bool wasPressed = state->isActive == XR_TRUE && state->currentState == XR_TRUE;
-        if (!gp::WholeAnswerCounts(wasPressed, true, other.currentState == XR_TRUE) && !(other.changedSinceLastSync == XR_TRUE && other.currentState == XR_FALSE)) continue;
-        // The moved control's answer is put with the asked one: pressed if either is, changed if either changed, the latest change time.
-        const bool pressed = wasPressed || other.currentState == XR_TRUE;
-        const bool changed = state->changedSinceLastSync == XR_TRUE || other.changedSinceLastSync == XR_TRUE;
-        state->isActive = XR_TRUE;
-        state->currentState = pressed ? XR_TRUE : XR_FALSE;
-        state->changedSinceLastSync = changed ? XR_TRUE : XR_FALSE;
-        if (other.lastChangeTime > state->lastChangeTime) state->lastChangeTime = other.lastChangeTime;
-        if (g_crossTold.fetch_add(1) < 5) LOGI("an action asked for one hand answered for the other hand its control was moved to (action %llu)", (unsigned long long)info->action);
-    }
-}
-
 // The hand a subaction path names ("left", "right", "-" for none or another path), remembered by path so that a boolean read costs no call to the runtime after the first one.
 static std::string HoldHandOf(XrPath path) {
     if (path == XR_NULL_PATH || g_instance == XR_NULL_HANDLE) return "-";
@@ -2079,9 +2040,167 @@ static std::string HoldHandOf(XrPath path) {
     return hand;
 }
 
+// The buttons the layer moved to the other hand than the game's control (see cross_hand.h), for each game action: the hand the game's control is on, and the layer's action
+// that hears the device's button. When the layer could not make its action (a runtime without the functions), the button stays bound to the game's action, and [to] is
+// the hand it went to, whose answer is then read for the game's hand as before.
+struct CrossMove {
+    std::string fromHand;
+    XrAction moved;
+    XrPath to;
+};
+std::mutex g_crossMutex;
+std::map<uint64_t, std::vector<CrossMove>> g_crossHand;
+std::atomic<bool> g_anyCross{false};
+std::atomic<int> g_crossTold{0};
+// The layer's own set and its on/off actions, one for each device path a button was moved to (g_crossMutex). Made before the game attaches its sets, attached with them.
+XrActionSet g_movedSet = XR_NULL_HANDLE;
+std::map<std::string, XrAction> g_movedActions;
+std::atomic<bool> g_movedReady{false};
+// Set when the runtime refused to attach the layer's set: the buttons are then bound to the game's actions, as before the layer had its own.
+std::atomic<bool> g_movedOff{false};
+// What the layer knows of each game action: its set, whether it is an on/off action, and whether the game made it for each hand apart (both hands named) (g_crossMutex).
+struct ActionKind {
+    uint64_t set;
+    bool isBool;
+    bool bothHands;
+};
+std::unordered_map<uint64_t, ActionKind> g_actionKinds;
+// The sets the game made active at its last sync, with the hand it named for each (g_crossMutex).
+gp::ActiveSets g_activeSets;
+
+bool IsBoolAction(uint64_t action) {
+    std::lock_guard<std::mutex> lock(g_crossMutex);
+    auto found = g_actionKinds.find(action);
+    return found != g_actionKinds.end() && found->second.isBool;
+}
+
+// The actions of [bindings] the game made for each hand apart, for the rule on copies (DropCopies in controller_allocation.h).
+std::set<unsigned long long> HandedActions(const std::vector<XrActionSuggestedBinding>& bindings) {
+    std::set<unsigned long long> handed;
+    std::lock_guard<std::mutex> lock(g_crossMutex);
+    for (const XrActionSuggestedBinding& binding : bindings) {
+        auto found = g_actionKinds.find((uint64_t)binding.action);
+        if (found != g_actionKinds.end() && found->second.bothHands) handed.insert((unsigned long long)binding.action);
+    }
+    return handed;
+}
+
+// The layer's action that hears the device's button [path], made the first time in the layer's own set. XR_NULL_HANDLE when it cannot be made (the button is then bound to
+// the game's action, as before).
+XrAction MovedActionFor(XrInstance instance, const std::string& path) {
+    if (g_movedOff.load()) return XR_NULL_HANDLE;
+    std::lock_guard<std::mutex> lock(g_crossMutex);
+    auto found = g_movedActions.find(path);
+    if (found != g_movedActions.end()) return found->second;
+    static bool setRefused = false;
+    // Nothing can be added to a set once it is attached.
+    if (!g_createActionSet || !g_createAction || g_movedReady.load() || setRefused || g_movedActions.size() >= 64) return XR_NULL_HANDLE;
+    if (g_movedSet == XR_NULL_HANDLE) {
+        XrActionSetCreateInfo setInfo{XR_TYPE_ACTION_SET_CREATE_INFO};
+        strcpy(setInfo.actionSetName, "gpmoved");
+        strcpy(setInfo.localizedActionSetName, "GamePort moved buttons");
+        if (XR_FAILED(g_createActionSet(instance, &setInfo, &g_movedSet))) {
+            g_movedSet = XR_NULL_HANDLE;
+            setRefused = true;
+            LOGI("moved buttons: the runtime refused the layer's action set, they stay bound to the game's actions");
+            return XR_NULL_HANDLE;
+        }
+    }
+    XrActionCreateInfo info{XR_TYPE_ACTION_CREATE_INFO};
+    snprintf(info.actionName, sizeof(info.actionName), "m%02d", (int)g_movedActions.size());
+    snprintf(info.localizedActionName, sizeof(info.localizedActionName), "%s", path.c_str());
+    info.actionType = XR_ACTION_TYPE_BOOLEAN_INPUT;
+    XrAction action = XR_NULL_HANDLE;
+    if (XR_FAILED(g_createAction(g_movedSet, &info, &action))) return XR_NULL_HANDLE;
+    g_movedActions[path] = action;
+    return action;
+}
+
+// The action a binding is given to the runtime with: the layer's action for a button of an on/off action moved to the other hand, the game's own for any other.
+XrAction RoutedAction(XrInstance instance, const XrActionSuggestedBinding& binding, bool crossHand) {
+    if (!gp::RoutesThroughLayer(IsBoolAction((uint64_t)binding.action), crossHand)) return binding.action;
+    const XrAction moved = MovedActionFor(instance, PathText(instance, binding.binding));
+    return moved != XR_NULL_HANDLE ? moved : binding.action;
+}
+
+// Adds [binding] to [table] unless it is already there: a path the game binds on its own hand and a button moved there from the other hand can meet in one action.
+void AddOnce(std::vector<XrActionSuggestedBinding>& table, const XrActionSuggestedBinding& binding) {
+    for (const XrActionSuggestedBinding& have : table) if (have.action == binding.action && have.binding == binding.binding) return;
+    table.push_back(binding);
+}
+
+// Remembers that the game's [action], whose control is on [fromHand], hears the device's button at [devicePath] through [routed] (the layer's action, or the game's own when
+// none could be made). Called with g_crossMutex held.
+void NoteMoveLocked(XrInstance instance, uint64_t action, const std::string& fromHand, XrAction routed, const std::string& devicePath) {
+    if (fromHand != "left" && fromHand != "right") return;
+    CrossMove move{fromHand, XR_NULL_HANDLE, XR_NULL_PATH};
+    if ((uint64_t)routed != action) {
+        move.moved = routed;
+    } else {
+        const size_t input = devicePath.find("/input/");
+        if (input == std::string::npos || XR_FAILED(g_stringToPath(instance, devicePath.substr(0, input).c_str(), &move.to))) return;
+    }
+    auto& list = g_crossHand[action];
+    for (const CrossMove& have : list) if (have.fromHand == move.fromHand && have.moved == move.moved && have.to == move.to) return;
+    list.push_back(move);
+    g_anyCross.store(true);
+}
+
+// An on/off action asked for the hand its control was on (or for no hand), when the layer moved that control to the other hand: the moved button's answer counts too (see
+// cross_hand.h). Nothing is kept between calls: the answers are the runtime's own, put together.
+void MergeCrossHand(XrSession session, const XrActionStateGetInfo* info, XrActionStateBoolean* state) {
+    const std::string asked = info->subactionPath == XR_NULL_PATH ? "" : HoldHandOf(info->subactionPath);
+    std::vector<CrossMove> moves;
+    {
+        std::lock_guard<std::mutex> lock(g_crossMutex);
+        auto found = g_crossHand.find((uint64_t)info->action);
+        if (found == g_crossHand.end()) return;
+        auto kind = g_actionKinds.find((uint64_t)info->action);
+        for (const CrossMove& move : found->second) {
+            if (!gp::MovedAnswersFor(asked, move.fromHand)) continue;
+            // A button still bound to the game's action is already in the runtime's answer for no hand.
+            if (move.moved == XR_NULL_HANDLE && asked.empty()) continue;
+            // The layer's own set is always active: its button is heard only while the game's set of the action is active for that hand.
+            if (move.moved != XR_NULL_HANDLE && (kind == g_actionKinds.end() || !gp::SetActiveFor(g_activeSets, kind->second.set, move.fromHand))) continue;
+            moves.push_back(move);
+        }
+    }
+    for (const CrossMove& move : moves) {
+        XrActionStateGetInfo moved = *info;
+        if (move.moved != XR_NULL_HANDLE) {
+            if (!g_movedReady.load()) continue;
+            moved.action = move.moved;
+            moved.subactionPath = XR_NULL_PATH;
+        } else {
+            moved.subactionPath = move.to;
+        }
+        XrActionStateBoolean other{XR_TYPE_ACTION_STATE_BOOLEAN};
+        if (XR_FAILED(g_getActionBoolean(session, &moved, &other)) || other.isActive != XR_TRUE) continue;
+        const bool wasPressed = state->isActive == XR_TRUE && state->currentState == XR_TRUE;
+        if (!gp::WholeAnswerCounts(wasPressed, true, other.currentState == XR_TRUE) && !(other.changedSinceLastSync == XR_TRUE && other.currentState == XR_FALSE)) {
+            // A moved button that is the action's only control for this hand still makes the action active, released.
+            if (move.moved != XR_NULL_HANDLE && state->isActive != XR_TRUE) {
+                state->isActive = XR_TRUE;
+                state->currentState = XR_FALSE;
+                state->changedSinceLastSync = XR_FALSE;
+                state->lastChangeTime = other.lastChangeTime;
+            }
+            continue;
+        }
+        // The moved button's answer is put with the asked one: pressed if either is, changed if either changed, the latest change time.
+        const bool pressed = wasPressed || other.currentState == XR_TRUE;
+        const bool changed = state->changedSinceLastSync == XR_TRUE || other.changedSinceLastSync == XR_TRUE;
+        state->isActive = XR_TRUE;
+        state->currentState = pressed ? XR_TRUE : XR_FALSE;
+        state->changedSinceLastSync = changed ? XR_TRUE : XR_FALSE;
+        if (other.lastChangeTime > state->lastChangeTime) state->lastChangeTime = other.lastChangeTime;
+        if (g_crossTold.fetch_add(1) < 5) LOGI("a button moved to the other hand answered for the hand the game bound it on (action %llu)", (unsigned long long)info->action);
+    }
+}
+
 XrResult XRAPI_CALL Layer_xrGetActionStateBoolean(XrSession session, const XrActionStateGetInfo* info, XrActionStateBoolean* state) {
     XrResult result = g_getActionBoolean(session, info, state);
-    if (XR_SUCCEEDED(result) && info && state && info->subactionPath != XR_NULL_PATH && g_anyCross.load()) MergeCrossHand(session, info, state);
+    if (XR_SUCCEEDED(result) && info && state && g_anyCross.load()) MergeCrossHand(session, info, state);
     if (XR_SUCCEEDED(result) && state) {
         NoteActionAnswer(state->isActive == XR_TRUE);
         if (info) {
@@ -2499,7 +2618,7 @@ bool EmulateFrom(XrInstance instance, const std::string& sourceProfile, const ch
             Control control;
             if (ParseInput(PathText(instance, binding.binding), control) && control.group != "grip" && control.group != "aim") actionsOf[control.hand + ":" + control.group].insert((unsigned long long)binding.action);
         }
-        gp::DropCopies(allocation, actionsOf, overrides, useOverrides);
+        gp::DropCopies(allocation, actionsOf, overrides, useOverrides, HandedActions(given));
         sharedMap = gp::SharedTargets(allocation);
         tableText.clear();
         for (const auto& [source, targets] : allocation) {
@@ -2541,8 +2660,9 @@ bool EmulateFrom(XrInstance instance, const std::string& sourceProfile, const ch
                 XrPath mappedPath = XR_NULL_PATH;
                 if (XR_FAILED(g_stringToPath(instance, path.c_str(), &mappedPath))) continue;
                 any = true;
+                // A path the game binds on this hand and the same path moved here from the other hand are kept apart: they answer for different hands.
                 bool duplicate = false;
-                for (const auto& existing : built) if (existing.binding.action == binding.action && existing.binding.binding == mappedPath) duplicate = true;
+                for (const auto& existing : built) if (existing.binding.action == binding.action && existing.binding.binding == mappedPath && existing.crossHand == cross) duplicate = true;
                 if (!duplicate) built.push_back({{binding.action, mappedPath}, cross, from, palmBinding});
             }
             if (!any && droppedCount++ < 24) dropped += " " + source;
@@ -2560,8 +2680,14 @@ bool EmulateFrom(XrInstance instance, const std::string& sourceProfile, const ch
     XrResult result = XR_ERROR_VALIDATION_FAILURE;
     for (int attempt = 0; attempt < 3 && XR_FAILED(result); attempt++) {
         std::vector<Built> built = build(attempt < 2);
+        // The action each binding is given with (the layer's for a moved button, see cross_hand.h), XR_NULL_HANDLE for one left out.
+        std::vector<XrAction> routed(built.size(), XR_NULL_HANDLE);
         std::vector<XrActionSuggestedBinding> bindings;
-        for (const auto& item : built) if (attempt != 1 || !item.crossHand) bindings.push_back(item.binding);
+        for (size_t i = 0; i < built.size(); i++) {
+            if (attempt == 1 && built[i].crossHand) continue;
+            routed[i] = RoutedAction(instance, built[i].binding, built[i].crossHand);
+            AddOnce(bindings, {routed[i], built[i].binding.binding});
+        }
         remapped.countSuggestedBindings = (uint32_t)bindings.size();
         remapped.suggestedBindings = bindings.data();
         // One action the runtime no longer knows is enough for it to refuse the whole table (-12): the others are given, as for the game's own profile.
@@ -2571,22 +2697,12 @@ bool EmulateFrom(XrInstance instance, const std::string& sourceProfile, const ch
             {
                 std::lock_guard<std::mutex> lock(g_crossMutex);
                 g_crossHand.clear();
-                for (const auto& item : built) {
-                    if (attempt == 1 || !item.crossHand) continue;
-                    // The hand the game's control is on ("right:x" -> right) and the one the layer gave it to (the device path's own hand).
-                    const std::string fromHand = item.from.substr(0, item.from.find(':'));
-                    const std::string toText = PathText(instance, item.binding.binding);
-                    const size_t input = toText.find("/input/");
-                    if (input == std::string::npos || (fromHand != "left" && fromHand != "right")) continue;
-                    CrossMove move{XR_NULL_PATH, XR_NULL_PATH};
-                    if (XR_FAILED(g_stringToPath(instance, ("/user/hand/" + fromHand).c_str(), &move.from)) || XR_FAILED(g_stringToPath(instance, toText.substr(0, input).c_str(), &move.to))) continue;
-                    if (move.from == move.to) continue;
-                    auto& list = g_crossHand[(uint64_t)item.binding.action];
-                    bool known = false;
-                    for (const CrossMove& have : list) known = known || (have.from == move.from && have.to == move.to);
-                    if (!known) list.push_back(move);
+                g_anyCross.store(false);
+                for (size_t i = 0; i < built.size(); i++) {
+                    if (routed[i] == XR_NULL_HANDLE || !built[i].crossHand) continue;
+                    // The hand the game's control is on ("right:x" -> right).
+                    NoteMoveLocked(instance, (uint64_t)built[i].binding.action, built[i].from.substr(0, built[i].from.find(':')), routed[i], PathText(instance, built[i].binding.binding));
                 }
-                g_anyCross.store(!g_crossHand.empty());
             }
             for (const auto& item : built) if (attempt != 1 || !item.crossHand) g_actionTrace.ClearDevice((uint64_t)item.binding.action);
             for (const auto& item : built) if (attempt != 1 || !item.crossHand) g_actionTrace.Bind((uint64_t)item.binding.action, PathText(instance, item.binding.binding), true);
@@ -2604,13 +2720,14 @@ bool EmulateFrom(XrInstance instance, const std::string& sourceProfile, const ch
                 // The other profile is not tried for the palm's pose: its palm bindings are the grip pose (as before the palm was looked for), which every profile has.
                 std::vector<XrActionSuggestedBinding> otherBindings;
                 if (palmPath != gp::PalmPath::Grip) {
-                    for (const auto& item : built) {
-                        if (attempt == 1 && item.crossHand) continue;
-                        XrActionSuggestedBinding one = item.binding;
+                    for (size_t i = 0; i < built.size(); i++) {
+                        const auto& item = built[i];
+                        if (routed[i] == XR_NULL_HANDLE) continue;
+                        XrActionSuggestedBinding one{routed[i], item.binding.binding};
                         const size_t colon = item.from.find(':');
                         XrPath gripPath = XR_NULL_PATH;
                         if (item.palm && colon != std::string::npos && XR_SUCCEEDED(g_stringToPath(instance, gp::PalmPathText(gp::PalmPath::Grip, item.from.substr(0, colon)).c_str(), &gripPath))) one.binding = gripPath;
-                        otherBindings.push_back(one);
+                        AddOnce(otherBindings, one);
                     }
                     other.countSuggestedBindings = (uint32_t)otherBindings.size();
                     other.suggestedBindings = otherBindings.data();
@@ -2839,7 +2956,7 @@ void CompleteNativeTables(XrInstance instance, const std::unordered_map<std::str
             actionsOf[control.hand + ":" + control.group].insert((unsigned long long)binding.action);
         }
         auto allocation = gp::Allocate(used, overrides, true);
-        gp::DropCopies(allocation, actionsOf, overrides, true);
+        gp::DropCopies(allocation, actionsOf, overrides, true, HandedActions(completed));
         struct Added { XrActionSuggestedBinding binding; bool crossHand; std::string fromHand; };
         std::vector<Added> added;
         for (size_t i = original.size(); i < completed.size(); i++) {
@@ -2860,12 +2977,19 @@ void CompleteNativeTables(XrInstance instance, const std::unordered_map<std::str
         }
         if (added.empty()) continue;
         // With the moves between hands (the right X on the left X), then without them if the runtime refuses (an action limited to one hand), then the game's own table as it was.
+        // A moved button of an on/off action goes through the layer's action for it (see cross_hand.h).
         XrResult result = XR_ERROR_VALIDATION_FAILURE;
         bool crossKept = true;
+        std::vector<XrAction> routed(added.size(), XR_NULL_HANDLE);
         for (int attempt = 0; attempt < 2 && XR_FAILED(result); attempt++) {
             crossKept = attempt == 0;
             std::vector<XrActionSuggestedBinding> table = original;
-            for (const Added& item : added) if (crossKept || !item.crossHand) table.push_back(item.binding);
+            for (size_t i = 0; i < added.size(); i++) {
+                routed[i] = XR_NULL_HANDLE;
+                if (!crossKept && added[i].crossHand) continue;
+                routed[i] = RoutedAction(instance, added[i].binding, added[i].crossHand);
+                AddOnce(table, {routed[i], added[i].binding.binding});
+            }
             if (table.size() == original.size()) break;
             XrInteractionProfileSuggestedBinding suggestion{XR_TYPE_INTERACTION_PROFILE_SUGGESTED_BINDING};
             suggestion.interactionProfile = profilePath;
@@ -2884,22 +3008,14 @@ void CompleteNativeTables(XrInstance instance, const std::unordered_map<std::str
             continue;
         }
         std::string told;
-        for (const Added& item : added) {
+        for (size_t i = 0; i < added.size(); i++) {
+            const Added& item = added[i];
             if (!crossKept && item.crossHand) continue;
             g_actionTrace.Bind((uint64_t)item.binding.action, PathText(instance, item.binding.binding), false);
             told += " " + gp::ShortControlName(PathText(instance, item.binding.binding));
-            if (!item.crossHand) continue;
-            const std::string toText = PathText(instance, item.binding.binding);
-            const size_t input = toText.find("/input/");
-            if (input == std::string::npos) continue;
-            CrossMove move{XR_NULL_PATH, XR_NULL_PATH};
-            if (XR_FAILED(g_stringToPath(instance, ("/user/hand/" + item.fromHand).c_str(), &move.from)) || XR_FAILED(g_stringToPath(instance, toText.substr(0, input).c_str(), &move.to))) continue;
+            if (!item.crossHand || routed[i] == XR_NULL_HANDLE) continue;
             std::lock_guard<std::mutex> lock(g_crossMutex);
-            auto& list = g_crossHand[(uint64_t)item.binding.action];
-            bool known = false;
-            for (const CrossMove& have : list) known = known || (have.from == move.from && have.to == move.to);
-            if (!known) list.push_back(move);
-            g_anyCross.store(true);
+            NoteMoveLocked(instance, (uint64_t)item.binding.action, item.fromHand, routed[i], PathText(instance, item.binding.binding));
         }
         g_tablesDirty.store(true);
         LogOnce("the game's table for " + profile + " was completed with the Steam Frame's controls it lacks, now on:" + told);
@@ -3300,6 +3416,18 @@ XrResult XRAPI_CALL Layer_xrDestroyInstance(XrInstance instance) {
     g_tables.Reset();
     g_usage.Reset();
     g_sourcesPasses.store(0);
+    // The layer's set of moved buttons goes with the instance.
+    {
+        std::lock_guard<std::mutex> lock(g_crossMutex);
+        g_crossHand.clear();
+        g_anyCross.store(false);
+        g_movedSet = XR_NULL_HANDLE;
+        g_movedActions.clear();
+        g_movedReady.store(false);
+        g_movedOff.store(false);
+        g_actionKinds.clear();
+        g_activeSets.clear();
+    }
     {
         std::lock_guard<std::mutex> lock(g_namesMutex);
         g_refusedProfileNames.clear();
@@ -3329,6 +3457,17 @@ XrResult XRAPI_CALL Layer_xrCreateAction(XrActionSet actionSet, const XrActionCr
             if (g_actionNames.size() < 2000) g_actionNames[(uint64_t)*action] = createInfo->actionName;
         }
         g_actionTrace.Register((uint64_t)*action, createInfo->actionName);
+        // Its set and whether it is an on/off action, for the buttons moved to the other hand (see cross_hand.h), and whether it was made for each hand apart (DropCopies).
+        bool left = false, right = false;
+        for (uint32_t i = 0; createInfo->subactionPaths && i < createInfo->countSubactionPaths && i < 8; i++) {
+            const std::string path = PathText(g_instance, createInfo->subactionPaths[i]);
+            left = left || path == "/user/hand/left";
+            right = right || path == "/user/hand/right";
+        }
+        {
+            std::lock_guard<std::mutex> lock(g_crossMutex);
+            if (g_actionKinds.size() < 4000) g_actionKinds[(uint64_t)*action] = ActionKind{(uint64_t)actionSet, createInfo->actionType == XR_ACTION_TYPE_BOOLEAN_INPUT, left && right};
+        }
         // Its type, its hands and its own words, for the report's tables.
         std::vector<std::string> hands;
         for (uint32_t i = 0; createInfo->subactionPaths && i < createInfo->countSubactionPaths && i < 8; i++) hands.push_back(PathText(g_instance, createInfo->subactionPaths[i]));
@@ -3690,6 +3829,13 @@ void SetUpRecorder(XrInstance instance) {
     }
 }
 
+// The layer's set of moved buttons (see cross_hand.h) and how many it holds, when it holds any.
+XrActionSet MovedSet(size_t* count) {
+    std::lock_guard<std::mutex> lock(g_crossMutex);
+    *count = g_movedActions.size();
+    return g_movedActions.empty() ? XR_NULL_HANDLE : g_movedSet;
+}
+
 XrResult XRAPI_CALL Layer_xrAttachSessionActionSets(XrSession session, const XrSessionActionSetsAttachInfo* info) {
     if (RecorderOn() && info) {
         SetUpRecorder(g_instance);
@@ -3704,16 +3850,58 @@ XrResult XRAPI_CALL Layer_xrAttachSessionActionSets(XrSession session, const XrS
         return result;
     }
     EmulateIfNeeded(g_instance);
+    // The buttons the translation moved to the other hand are heard through the layer's own set, attached with the game's.
+    size_t buttons = 0;
+    const XrActionSet moved = info ? MovedSet(&buttons) : XR_NULL_HANDLE;
+    if (moved == XR_NULL_HANDLE) return g_attachActionSets(session, info);
+    std::vector<XrActionSet> sets(info->actionSets, info->actionSets + info->countActionSets);
+    sets.push_back(moved);
+    XrSessionActionSetsAttachInfo more = *info;
+    more.countActionSets = (uint32_t)sets.size();
+    more.actionSets = sets.data();
+    XrResult result = g_attachActionSets(session, &more);
+    if (XR_SUCCEEDED(result)) {
+        g_movedReady.store(true);
+        LOGI("moved buttons: the layer's set of %zu button(s) is attached with the game's %u set(s)", buttons, info->countActionSets);
+        return result;
+    }
+    // Refused with the layer's set: the tables are given again with the moved buttons bound to the game's actions, as before the layer had its own, and the game's sets
+    // are attached alone.
+    LOGI("moved buttons: the runtime refused the layer's set with the game's (%d): the buttons go back to the game's actions", (int)result);
+    g_movedOff.store(true);
+    EmulateIfNeeded(g_instance);
     return g_attachActionSets(session, info);
 }
 
+// The sets the game made active, with the hand it named for each, for the moved buttons (see cross_hand.h).
+void NoteActiveSets(const XrActionsSyncInfo* info) {
+    gp::ActiveSets active;
+    for (uint32_t i = 0; info && info->activeActionSets && i < info->countActiveActionSets && i < 32; i++) {
+        const XrActiveActionSet& set = info->activeActionSets[i];
+        active.emplace_back((uint64_t)set.actionSet, set.subactionPath == XR_NULL_PATH ? "" : HoldHandOf(set.subactionPath));
+    }
+    std::lock_guard<std::mutex> lock(g_crossMutex);
+    g_activeSets.swap(active);
+}
+
 XrResult XRAPI_CALL Layer_xrSyncActions(XrSession session, const XrActionsSyncInfo* info) {
-    if (!g_recReady.load() || !info) {
+    const bool moved = g_movedReady.load();
+    if (moved) NoteActiveSets(info);
+    if ((!g_recReady.load() && !moved) || !info) {
         const XrResult result = g_syncActions(session, info);
         if (result == XR_SUCCESS) ReadBoundSources(session);
         return result;
     }
     std::vector<XrActiveActionSet> sets(info->activeActionSets, info->activeActionSets + info->countActiveActionSets);
+    if (moved) sets.push_back(XrActiveActionSet{g_movedSet, XR_NULL_PATH});
+    if (!g_recReady.load()) {
+        XrActionsSyncInfo more = *info;
+        more.countActiveActionSets = (uint32_t)sets.size();
+        more.activeActionSets = sets.data();
+        const XrResult result = g_syncActions(session, &more);
+        if (result == XR_SUCCESS) ReadBoundSources(session);
+        return result;
+    }
     sets.push_back(XrActiveActionSet{g_recSet, XR_NULL_PATH});
     XrActionsSyncInfo more = *info;
     more.countActiveActionSets = (uint32_t)sets.size();
