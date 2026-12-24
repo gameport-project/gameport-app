@@ -73,7 +73,7 @@ internal fun mark(level: CompatLevel): Triple<Color, Glyph, Int> = when (level) 
 }
 
 @Composable
-internal fun deviceName(kind: String): String = stringResource(
+internal fun deviceName(kind: String, mine: Boolean = false): String = if (kind == "other" && mine) app.gameport.core.model.DeviceNames.of(android.os.Build.MANUFACTURER, android.os.Build.MODEL) else stringResource(
     when (kind) {
         "quest" -> R.string.compat_device_quest
         "pico" -> R.string.compat_device_pico
@@ -86,7 +86,7 @@ internal fun deviceName(kind: String): String = stringResource(
 /** The label of the game's page: the verdict for this kind of device, in colour, with its mark before the words. */
 @Composable
 fun VerdictChip(level: CompatLevel, deviceKind: String, small: Boolean = false, modifier: Modifier = Modifier, words: String? = null) {
-    val device = deviceName(deviceKind)
+    val device = deviceName(deviceKind, mine = true)
     val (colour, glyph, _) = mark(level)
     val label = words ?: stringResource(
         when (level) {
@@ -121,7 +121,7 @@ internal fun DeviceLine(counts: CompatCounts, kind: String, own: DeviceCounts, m
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                if (mine) stringResource(R.string.compat_this_device, deviceName(kind)) else deviceName(kind),
+                if (mine) stringResource(R.string.compat_this_device, deviceName(kind, mine = true)) else deviceName(kind),
                 style = MaterialTheme.typography.labelLarge,
                 modifier = Modifier.weight(1f),
             )

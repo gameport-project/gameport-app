@@ -2143,8 +2143,8 @@ private fun compatSubject(compat: app.gameport.core.model.Compat): String = if (
     // Only some kinds of device answered: they are named, never "all devices".
     compat.kinds.map { deviceName(it) }.joinToString(", ")
 } else when (compat.scope) {
-    app.gameport.core.model.CompatScope.MODEL -> compat.name ?: deviceName(compat.device)
-    app.gameport.core.model.CompatScope.KIND -> deviceName(compat.device)
+    app.gameport.core.model.CompatScope.MODEL -> compat.name ?: deviceName(compat.device, mine = true)
+    app.gameport.core.model.CompatScope.KIND -> deviceName(compat.device, mine = true)
     app.gameport.core.model.CompatScope.ALL -> stringResource(R.string.game_compat_subject_all)
 }
 
@@ -2320,7 +2320,7 @@ private fun IncompatibleNote(title: String, text: String, onPlay: (() -> Unit)? 
 
 /** The kind of device as it is written, in the words of the player's language. */
 @Composable
-private fun deviceName(kind: String): String = stringResource(
+private fun deviceName(kind: String, mine: Boolean = false): String = if (kind == "other" && mine) app.gameport.core.model.DeviceNames.of(android.os.Build.MANUFACTURER, android.os.Build.MODEL) else stringResource(
     when (kind) {
         "quest" -> R.string.game_device_quest
         "pico" -> R.string.game_device_pico
