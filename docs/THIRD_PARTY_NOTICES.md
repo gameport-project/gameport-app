@@ -38,6 +38,7 @@ GamePort is open source. Everything below is used under its own licence; keep th
 | protobuf (v35.1) | BSD-3-Clause | Linked statically into the shim. |
 | Abseil | Apache-2.0 | Linked statically into the shim (protobuf dependency). |
 | utf8_range | MIT | Linked statically into the shim (protobuf dependency). |
+| Opus (1.5.2) | BSD-3-Clause | Linked statically into the shim: the codec of Steam's voice packets. |
 | ARSCLib | to be confirmed | Binary manifest/resource editing in the patcher (through ovrport). |
 
 ## Logos
