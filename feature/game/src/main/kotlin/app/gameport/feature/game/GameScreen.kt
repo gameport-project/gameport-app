@@ -304,11 +304,16 @@ fun GameScreen(onBack: () -> Unit, onOpenSettings: () -> Unit, onOpenSaves: () -
     val discordName by viewModel.discordName.collectAsStateWithLifecycle()
     val rateReset by viewModel.rateReset.collectAsStateWithLifecycle()
     val lastRun by viewModel.lastRun.collectAsStateWithLifecycle()
+    val filesState by viewModel.filesState.collectAsStateWithLifecycle()
     val report = ReportActions(
         suspicion = suspicion,
         progress = reportProgress,
-        onSend = { text, symptoms, discord, libraries, works -> shownGame?.let { viewModel.onSendReport(it, text, symptoms, discord, libraries, works) } },
+        onSend = { text, symptoms, discord, libraries, works, files -> shownGame?.let { viewModel.onSendReport(it, text, symptoms, discord, libraries, works, files) } },
         librariesPlan = { shownGame?.let { viewModel.librariesPlan(it) } },
+        filesOffer = { shownGame?.let { viewModel.filesOffer(it) } },
+        filesState = filesState,
+        onFilesSeen = viewModel::onFilesSeen,
+        onSendFiles = { paths -> shownGame?.let { viewModel.onSendFiles(it, paths) } },
         onTicket = { shownGame?.let { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, viewModel.ticketUri(it))) } } },
         onDismissProblem = viewModel::onDismissProblem,
         onResetProgress = viewModel::onResetReport,
@@ -707,7 +712,7 @@ private fun GameDetails(
             dismissButton = { GlassButton(onClick = { confirmingHide = false }) { Text(stringResource(R.string.game_hide_cancel)) } },
         )
     }
-    if (reporting) ReportDialog(game.name, report) { reporting = false; report.onResetProgress() }
+    if (reporting) ReportDialog(game.name, report) { reporting = false; report.onResetProgress(); report.onFilesSeen() }
     // Owned extra content is offered when installing; what the account lacks cannot be installed.
     val ownedDlc = game.androidBuild?.dlc.orEmpty().filter { it.owned }
     var choosingDlc by remember { mutableStateOf(false) }

@@ -19,13 +19,25 @@ class GameDefaultsListTest {
     }
 
     @Test
-    fun `the Steam Frame identity has its own words in both languages, written without a semicolon`() {
-        val words = Workarounds.DEFAULT_TEXT.getValue("steam_frame_identity")
-        listOf(words.nameEn, words.nameFr, words.textEn, words.textFr).forEach {
-            assertTrue(it.isNotBlank())
-            assertTrue("no semicolon in: $it", ';' !in it)
+    fun `the options of the Steam microphone are off for every game unless the list or the player turns it on`() {
+        for (id in listOf("steam_voice_call", "steam_voice_off")) {
+            assertEquals(emptyList<String>(), Workarounds.active(3504270, emptyMap(), emptySet()))
+            assertEquals(listOf(id), Workarounds.active(10, mapOf(id to WorkaroundMode.ON), emptySet()))
+            assertEquals(listOf(id), Workarounds.active(10, emptyMap(), setOf(id)))
+            assertEquals(emptyList<String>(), Workarounds.active(10, mapOf(id to WorkaroundMode.OFF), setOf(id)))
         }
-        assertTrue("the words never name the headset", listOf(words.textEn, words.textFr).none { it.contains("headset", ignoreCase = true) || it.contains("casque", ignoreCase = true) })
+    }
+
+    @Test
+    fun `the choices with words of their own have them in both languages, written without a semicolon`() {
+        assertEquals(setOf("steam_frame_identity", "steam_voice_call", "steam_voice_off"), Workarounds.DEFAULT_TEXT.keys)
+        for (words in Workarounds.DEFAULT_TEXT.values) {
+            listOf(words.nameEn, words.nameFr, words.textEn, words.textFr).forEach {
+                assertTrue(it.isNotBlank())
+                assertTrue("no semicolon in: $it", ';' !in it)
+            }
+            assertTrue("the words never name the headset", listOf(words.textEn, words.textFr).none { it.contains("headset", ignoreCase = true) || it.contains("casque", ignoreCase = true) })
+        }
     }
 
     @Test

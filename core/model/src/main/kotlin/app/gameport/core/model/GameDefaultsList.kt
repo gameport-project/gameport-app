@@ -21,6 +21,8 @@ data class GameDefaultsList(
     val workarounds: Map<String, WorkaroundText> = emptyMap(),
     val workaroundsMeta: Map<Int, Set<String>> = emptyMap(),
     val workaroundsPico: Map<Int, Set<String>> = emptyMap(),
+    /** The names of the files the developer asks the players of a game for: ticked beforehand in the window of a report. */
+    val wantedFiles: Map<Int, Set<String>> = emptyMap(),
 ) {
     /** The workarounds the list switches on for [appId] on a device of [family] (`meta`, `pico`). */
     fun workaroundsFor(appId: Int, family: String?): Set<String> = when (family) {
@@ -42,6 +44,7 @@ data class GameDefaultsList(
     companion object {
         private val json = Json { ignoreUnknownKeys = true }
         private val WORKAROUND_ID = Regex("[a-z][a-z0-9_]{0,31}")
+        private val FILE_NAME = Regex("""[A-Za-z0-9_][A-Za-z0-9_.+\-]{0,99}""")
 
         /** The relay's answer, or null when it is not one: a bad answer never replaces the list in use. */
         fun fromRelay(text: String?): GameDefaultsList? = runCatching {
@@ -52,8 +55,8 @@ data class GameDefaultsList(
                 val text = (settings[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
                 text?.takeIf { word -> ControllerPreset.entries.any { it.key == word } || ControllerFingerprint.parse(word) != null }?.let { id to it }
             }.toMap()
-            fun ids(key: String) = games.mapNotNull { (id, settings) ->
-                val words = (settings[key] as? JsonPrimitive)?.takeIf { it.isString }?.content?.split(',')?.filter(WORKAROUND_ID::matches)?.toSet()
+            fun ids(key: String, shape: Regex = WORKAROUND_ID) = games.mapNotNull { (id, settings) ->
+                val words = (settings[key] as? JsonPrimitive)?.takeIf { it.isString }?.content?.split(',')?.filter(shape::matches)?.toSet()
                 words?.takeIf { it.isNotEmpty() }?.let { id to it }
             }.toMap()
             // Read apart from the rest: a block that is not as expected leaves the other settings as they are.
@@ -68,6 +71,7 @@ data class GameDefaultsList(
                 workarounds = told,
                 workaroundsMeta = ids("workarounds_meta"),
                 workaroundsPico = ids("workarounds_pico"),
+                wantedFiles = ids("wanted_files", FILE_NAME),
                 mappingQuest = mappings("mapping_quest"),
                 mappingPico = mappings("mapping_pico"),
                 controls = games.mapNotNull { (id, settings) ->
