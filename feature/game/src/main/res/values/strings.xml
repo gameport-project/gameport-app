@@ -422,6 +422,12 @@
     <string name="achievements_empty">This game has no achievements.</string>
     <string name="achievements_source">Read from the Steam account. Nothing is changed on Steam from here.</string>
     <string name="gamecompat_title">Compatibility</string>
+    <string name="gamecompat_official_client_recommended">Known to help this game. It is only turned on by hand, because it gives the game access to the Steam account.</string>
+    <string name="gamecompat_official_client_downloading">The Steam client is being downloaded from Valve (12 MB). Until it is there, the game starts as usual.</string>
+    <string name="gamecompat_official_client_failed">The Steam client could not be downloaded. The game starts as usual, and the download is tried again at the next start.</string>
+    <string name="gamecompat_official_client_ask_title">Give this game access to the Steam account?</string>
+    <string name="gamecompat_official_client_ask_text">With this option, Valve\'s own Steam client runs inside the game. To sign in, it receives the Steam session kept by GamePort. No password is given, but the game\'s code could use this session in the name of the account. It is best kept for games that can be trusted.\n\nThis is a trial. Achievements, scores and playing time then go straight to Steam, even when GamePort is set not to send them. Saves that the game keeps through Steam may not be the ones GamePort syncs.\n\nThe option can be turned off at any time. Until then, the Steam client can keep the session in the private folder of the game. Once the option is off, the Steam client, its files and this session are deleted at the next start of the game.</string>
+    <string name="gamecompat_official_client_ask_yes">Turn on</string>
     <string name="gamecompat_workaround_auto">Done automatically for this game.</string>
     <string name="gamecompat_language">Language</string>
     <string name="gamecompat_language_legend">The language the game is told to use. Automatic takes the one of this device. A game without text in it usually keeps its own. If texts are missing, English is the safe choice. It applies at the next start of the game.</string>

@@ -8,6 +8,8 @@ import javax.inject.Inject
 class GamePortApplication : Application() {
     @Inject lateinit var achievements: app.gameport.core.sync.AchievementNotifier
     @Inject lateinit var steamAchievements: app.gameport.core.sync.SteamAchievementSync
+    @Inject lateinit var steamScores: app.gameport.core.sync.SteamScoreSync
+    @Inject lateinit var officialClient: app.gameport.core.install.OfficialClientFiles
     @Inject lateinit var saveCatchUp: app.gameport.core.sync.SaveCatchUp
     @Inject lateinit var connectionKeeper: app.gameport.core.sync.ConnectionKeeper
     @Inject lateinit var verdictSender: app.gameport.core.sync.VerdictSender
@@ -26,6 +28,9 @@ class GamePortApplication : Application() {
         achievements.restore()
         // Achievements waiting to be added to the Steam account are sent as soon as Steam can be reached.
         steamAchievements.start()
+        // The same goes for the scores of the leaderboards.
+        steamScores.start()
+        officialClient.settle()
         // Saves of a game played without a connection are sent once Steam can be reached again.
         saveCatchUp.start()
         // Quitting GamePort closes its connection to Steam too (see [ConnectionKeeper]).

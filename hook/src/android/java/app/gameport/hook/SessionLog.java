@@ -927,6 +927,12 @@ final class SessionLog {
                 boolean interesting = reason == ApplicationExitInfo.REASON_CRASH_NATIVE || reason == ApplicationExitInfo.REASON_ANR || reason == ApplicationExitInfo.REASON_CRASH
                         || reason == ApplicationExitInfo.REASON_INITIALIZATION_FAILURE || fault;
                 if (interesting) {
+                    // A native crash is written with pieces of the memory: not for a run that had the account's session.
+                    boolean kept = (reason == ApplicationExitInfo.REASON_CRASH_NATIVE || fault) && SteamHost.couldHoldSession(context, info.getTimestamp());
+                    if (kept) {
+                        traces.append("### time=").append(info.getTimestamp()).append(" pid=").append(info.getPid()).append(" reason=").append(reasonName(reason)).append(" trace=left out (the official Steam client was on)\n");
+                        continue;
+                    }
                     byte[] trace = readTrace(info);
                     if (trace != null && trace.length > 0) {
                         // A trace in text (an ANR's, and the crash dump of some systems) is kept as its first lines for each of the last three runs; a binary one (Android's own tombstone) goes whole, once.

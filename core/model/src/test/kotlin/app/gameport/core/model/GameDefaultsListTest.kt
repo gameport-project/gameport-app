@@ -31,6 +31,12 @@ class GameDefaultsListTest {
     @Test
     fun `the choices with words of their own have them in both languages, written without a semicolon`() {
         assertEquals(setOf("steam_frame_identity", "steam_voice_call", "steam_voice_off"), Workarounds.DEFAULT_TEXT.keys)
+        // The official Steam client gets the account's session: only the player's own choice turns it on, and the list never does.
+        assertTrue(OfficialSteamClient.allowed(GameSettings(officialClientAccount = 5), 5))
+        assertEquals(false, OfficialSteamClient.allowed(GameSettings(officialClientAccount = 5), 6))
+        assertEquals(false, OfficialSteamClient.allowed(GameSettings(), 5))
+        assertEquals(false, OfficialSteamClient.allowed(GameSettings(), 0))
+        assertEquals(emptyList<String>(), Workarounds.active(10, mapOf(OfficialSteamClient.ID to WorkaroundMode.ON), setOf(OfficialSteamClient.ID)))
         for (words in Workarounds.DEFAULT_TEXT.values) {
             listOf(words.nameEn, words.nameFr, words.textEn, words.textFr).forEach {
                 assertTrue(it.isNotBlank())

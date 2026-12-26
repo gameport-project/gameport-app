@@ -421,6 +421,12 @@
     <string name="achievements_empty">Ce jeu n\'a pas de succès.</string>
     <string name="achievements_source">Lu depuis le compte Steam. Rien n\'est modifié sur Steam depuis ici.</string>
     <string name="gamecompat_title">Compatibilité</string>
+    <string name="gamecompat_official_client_recommended">Utile pour ce jeu. L\'activation se fait seulement à la main, car le jeu reçoit alors l\'accès au compte Steam.</string>
+    <string name="gamecompat_official_client_downloading">Le client Steam est en cours de téléchargement chez Valve (12 Mo). En attendant, le jeu se lance comme d\'habitude.</string>
+    <string name="gamecompat_official_client_failed">Le client Steam n\'a pas pu être téléchargé. Le jeu se lance comme d\'habitude, et le téléchargement est retenté au prochain lancement.</string>
+    <string name="gamecompat_official_client_ask_title">Donner à ce jeu l\'accès au compte Steam ?</string>
+    <string name="gamecompat_official_client_ask_text">Avec cette option, le client Steam de Valve tourne dans le jeu. Pour se connecter, il reçoit la session Steam gardée par GamePort. Aucun mot de passe n\'est donné, mais le code du jeu pourrait utiliser cette session au nom du compte. Mieux vaut la réserver aux jeux de confiance.\n\nC\'est un essai. Les succès, les scores et le temps de jeu vont alors directement à Steam, même si GamePort est réglé pour ne pas les envoyer. Les sauvegardes que le jeu garde par Steam peuvent ne pas être celles que GamePort synchronise.\n\nL\'option peut être désactivée à tout moment. Jusque-là, le client Steam peut garder la session dans le dossier privé du jeu. Une fois l\'option désactivée, le client Steam, ses fichiers et cette session sont supprimés au prochain lancement du jeu.</string>
+    <string name="gamecompat_official_client_ask_yes">Activer</string>
     <string name="gamecompat_workaround_auto">Fait automatiquement pour ce jeu.</string>
     <string name="gamecompat_language">Langue</string>
     <string name="gamecompat_language_legend">La langue que le jeu est invité à utiliser. Automatique prend celle de cet appareil. Un jeu qui n\'a pas de texte dans cette langue garde en général la sienne. Si des textes manquent, English est le choix sûr. S\'applique au prochain lancement du jeu.</string>

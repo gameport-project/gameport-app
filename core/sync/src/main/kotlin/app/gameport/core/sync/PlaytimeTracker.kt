@@ -51,6 +51,10 @@ class PlaytimeTracker @Inject constructor(
     private class Game(val appId: Int, val packageName: String, val meter: PlaytimeMeter = PlaytimeMeter()) {
         var steamHeld = false
         var release: Job? = null
+        var processId = 0
+
+        /** Valve's own client runs in the game and tells Steam it is played: said here too, Steam would see the account play twice. */
+        var tellsSteamItself = false
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -67,12 +71,32 @@ class PlaytimeTracker @Inject constructor(
         Log.i(TAG, "$packageName came to the screen")
         listener?.seen(packageName, paused = false)
         listener?.back(packageName)
-        if (!game.steamHeld && settings.countPlaytimeOnSteam.value) {
-            game.steamHeld = true
-            scope.launch { withSession { it.holdPlaying(game.appId, processId) } }
-        }
+        if (processId > 0) game.processId = processId
+        holdOnSteam(game)
         startWatchdog()
     }
+
+    private fun holdOnSteam(game: Game) {
+        if (game.steamHeld || game.tellsSteamItself || !settings.countPlaytimeOnSteam.value) return
+        game.steamHeld = true
+        scope.launch { withSession { it.holdPlaying(game.appId, game.processId) } }
+    }
+
+    /** Whether Valve's own client is in the game (see [Game.tellsSteamItself]). */
+    @Synchronized
+    fun tellsSteamItself(packageName: String, itself: Boolean) {
+        val game = (if (itself) gameOf(packageName) else games[packageName]) ?: return
+        if (game.tellsSteamItself == itself) return
+        game.tellsSteamItself = itself
+        if (itself && game.steamHeld) {
+            game.steamHeld = false
+            scope.launch { withSession { it.releasePlaying(game.appId) } }
+        }
+        if (!itself && game.meter.running) holdOnSteam(game)
+    }
+
+    @Synchronized
+    fun tellsSteamItself(packageName: String): Boolean = games[packageName]?.tellsSteamItself == true
 
     /** The game is still on screen. */
     @Synchronized

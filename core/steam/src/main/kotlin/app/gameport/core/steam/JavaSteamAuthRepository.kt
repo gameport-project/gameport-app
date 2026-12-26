@@ -49,6 +49,8 @@ class JavaSteamAuthRepository @Inject constructor(
     private val state = MutableStateFlow<AuthState>(AuthState.Connecting)
     override val authState: StateFlow<AuthState> = state.asStateFlow()
 
+    override val knownAccount: Long get() = (state.value as? AuthState.SignedIn)?.account?.steamId ?: identities.identity()?.steamId ?: 0L
+
     private val _offline = MutableStateFlow(false)
     override val offline: StateFlow<Boolean> = _offline.asStateFlow()
 
@@ -85,6 +87,21 @@ class JavaSteamAuthRepository @Inject constructor(
     override suspend fun resume() = withContext(Dispatchers.IO) {
         replacedAt = 0L
         restoreLock.withLock { restoreOnce() }
+    }
+
+    override fun leaveUsualLoginId() = identities.makeOwnLoginId()
+
+    override suspend fun sessionForGame(mayReconnect: Boolean): GameSession? = withContext(Dispatchers.IO) {
+        if (identities.offlineMode.value) return@withContext null
+        restoreLock.withLock {
+            identities.makeOwnLoginId()
+            // Before the game signs in with the usual number, GamePort leaves it.
+            session?.takeIf { it.isAlive && it.ownLoginId == null }?.let { if (!mayReconnect || !reviveOnce(it)) return@withContext null }
+        }
+        restoreSession()
+        val account = (state.value as? AuthState.SignedIn)?.account ?: return@withContext null
+        val stored = tokenStore.load() ?: return@withContext null
+        GameSession(account.steamId, stored.accountName, stored.refreshToken)
     }
 
     override suspend fun release() = withContext(Dispatchers.IO) {
@@ -288,7 +305,7 @@ class JavaSteamAuthRepository @Inject constructor(
     private suspend fun reviveOnce(dead: SteamSession): Boolean {
         if (session !== dead) return true
         val stored = tokenStore.load() ?: return false
-        val fresh = SteamSession(region.cellId.value, accountRegion::update)
+        val fresh = SteamSession(region.cellId.value, accountRegion::update, identities.ownLoginId())
         return try {
             val identity = fresh.logOn(stored.accountName, stored.refreshToken, deviceName)
             session = fresh
@@ -309,7 +326,7 @@ class JavaSteamAuthRepository @Inject constructor(
 
     private fun newSession(): SteamSession {
         closeSession()
-        return SteamSession(region.cellId.value, accountRegion::update).also { session = it }
+        return SteamSession(region.cellId.value, accountRegion::update, identities.ownLoginId()).also { session = it }
     }
 
     private fun closeSession() {

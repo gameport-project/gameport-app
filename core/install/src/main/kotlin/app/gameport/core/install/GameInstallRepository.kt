@@ -1917,6 +1917,9 @@ class GameInstallRepository @Inject constructor(
     /** A work on the game is under way, or was stopped and is still putting its things away. */
     private fun isBusy(appId: Int): Boolean = synchronized(jobs) { jobs[appId]?.isCompleted == false }
 
+    /** Whether a game is being downloaded or installed now: the connection to Steam must not be changed under it. */
+    fun anyWork(): Boolean = synchronized(jobs) { jobs.values.any { !it.isCompleted } }
+
     /** Where a folder that is of no use any more is moved before it is deleted, on the same disk: whatever is found under this name goes at the next start. */
     private fun leftoverFolder(appId: Int): File = File(downloadsRoot().apply { mkdirs() }, "$LEFTOVER_PREFIX$appId-${System.nanoTime()}")
 

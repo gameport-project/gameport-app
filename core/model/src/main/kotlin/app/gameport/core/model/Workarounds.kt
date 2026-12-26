@@ -22,6 +22,25 @@ object OvrPluginStandIn {
     fun listed(list: GameDefaultsList, appId: Int, family: String?): Boolean = ID in list.workaroundsFor(appId, family)
 }
 
+/**
+ * Valve's own Steam client run inside the game in place of GamePort's stand-in, for real lobbies and the list of servers. It is not asked of the layer, so it is not among
+ * [Workarounds.KNOWN]. The game is then handed the session of the player's Steam account: only the player's own choice for that game turns it on, never the developer's list, which can only
+ * recommend it.
+ */
+object OfficialSteamClient {
+    const val ID = "official_steam_client"
+
+    val TEXT = WorkaroundText(
+        nameEn = "Official Steam client (trial)",
+        nameFr = "Client Steam officiel (essai)",
+        textEn = "Valve's own Steam client runs in the game, for real Steam lobbies and server lists. The game is given access to the Steam account. Off unless this choice turns it on. Applies at the next start of the game.",
+        textFr = "Le client Steam de Valve tourne dans le jeu, pour les vrais salons Steam et les listes de serveurs. Le jeu reçoit l'accès au compte Steam. Désactivé sauf si ce choix l'active. S'applique au prochain lancement du jeu.",
+    )
+
+    /** Whether the game may have the session of [account]: only of the one whose player agreed to it, never of someone who signs in on this device later. */
+    fun allowed(settings: GameSettings, account: Long): Boolean = account != 0L && settings.officialClientAccount == account
+}
+
 object Workarounds {
     /** What the injected layer of this version can do (xrlayer/workarounds.h): nothing else is shown or asked for. */
     val KNOWN = listOf("presence", "steam_frame_gpu", "steam_frame_identity", "steam_voice_call", "steam_voice_off")

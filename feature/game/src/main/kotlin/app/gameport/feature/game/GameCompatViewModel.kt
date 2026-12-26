@@ -34,6 +34,8 @@ class GameCompatViewModel @Inject constructor(
     private val settings: GameSettingsStore,
     private val gameDefaults: GameDefaults,
     private val installer: GameInstallRepository,
+    private val auth: app.gameport.core.steam.SteamAuthRepository,
+    private val officialClientFiles: app.gameport.core.install.OfficialClientFiles,
     device: app.gameport.core.device.DeviceProfile,
 ) : ViewModel() {
     private val appId = savedStateHandle.toRoute<GameCompatRoute>().appId
@@ -107,6 +109,25 @@ class GameCompatViewModel @Inject constructor(
 
     fun onWorkaroundChosen(id: String, mode: app.gameport.core.model.WorkaroundMode) =
         settings.set(appId, gameSettings.value.copy(workarounds = gameSettings.value.workarounds + (id to mode)))
+
+    /** Whether Valve's own Steam client is on this device yet, for the games that have it on. */
+    val officialClientState: StateFlow<app.gameport.core.install.OfficialClientFiles.State> = officialClientFiles.state
+
+    /** True when the developer's list names this game among those the official client helps: it is only said, the player turns it on. */
+    val officialClientRecommended: Boolean get() = app.gameport.core.model.OfficialSteamClient.ID in gameDefaults.list.workaroundsFor(appId, deviceFamily)
+
+    private val account: Long get() = auth.knownAccount
+
+    /** On for the account that is signed in now: the agreement of another one does not count. */
+    val officialClientOn: StateFlow<Boolean> = combine(gameSettings, auth.authState) { chosen, _ -> app.gameport.core.model.OfficialSteamClient.allowed(chosen, account) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    /** On hands the game the session of the Steam account: called once the player agreed to it on the page. */
+    fun onOfficialClientChosen(on: Boolean) {
+        settings.set(appId, gameSettings.value.copy(officialClientAccount = if (on) account else 0L))
+        if (on) auth.leaveUsualLoginId()
+        officialClientFiles.settle()
+    }
 
     /** The workarounds this version can do and the developer's console describes, each with whether the list switches it on for this game here. */
     val workarounds: List<WorkaroundRow>

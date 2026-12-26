@@ -248,6 +248,8 @@ final class Diagnostics {
             if (counter[1]++ >= 20_000) return;
             String rel = path.isEmpty() ? file.getName() : path + "/" + file.getName();
             if (path.isEmpty() && (file.getName().equals("cache") || file.getName().equals("code_cache"))) continue;
+            // Valve's own client names folders after the account.
+            if (rel.equals("no_backup/steam-client")) continue;
             if (file.isDirectory()) {
                 collectSaves(t, file, rel, counter);
             } else {

@@ -330,6 +330,8 @@ data class GameSettings(
     val steamFramePlugin: Boolean = true,
     /** The workarounds the player switched on or off by hand ([Workarounds]); one that is not there is automatic. Applies at the next start of the game. */
     val workarounds: Map<String, WorkaroundMode> = emptyMap(),
+    /** The Steam account (its SteamID) whose player gave this game access to it, for Valve's own client ([OfficialSteamClient]); 0 when off. Applies at the next start of the game. */
+    val officialClientAccount: Long = 0,
     /** The language the game is told to speak, as Steam names it (see [SteamLanguage]); empty (automatic) for the device's own. Applies at the next start. */
     val language: String = "",
     /** The game declares that it uses the headset's passthrough, so the headset lets it show the real world behind it. A change needs the game to be patched again. */

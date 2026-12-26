@@ -72,7 +72,12 @@ data class SessionIdentity(val steamId: Long, val displayName: String)
  * Thin wrapper around a JavaSteam client: connection, callback pump, QR authentication and
  * refresh-token log on. It exposes coroutines and knows nothing about Android or UI state.
  */
-class SteamSession(private val cellId: Int = 0, private val onAccountRegion: (currency: String?, country: String?) -> Unit = { _, _ -> }) {
+class SteamSession(
+    private val cellId: Int = 0,
+    private val onAccountRegion: (currency: String?, country: String?) -> Unit = { _, _ -> },
+    /** See [SteamIdentityStore.ownLoginId]. */
+    internal val ownLoginId: Int? = null,
+) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val traffic = ConcurrentHashMap<Int, AtomicLong>()
 
@@ -101,6 +106,7 @@ class SteamSession(private val cellId: Int = 0, private val onAccountRegion: (cu
     /** Steam allows one playing session per account: set while it says another session plays (see [PlayingElsewhere]). */
     val playingElsewhere: kotlinx.coroutines.flow.StateFlow<PlayingElsewhere?> get() = connectTokens.playingElsewhere
     internal val storeStatsResponses = StoreStatsResponses().also { client.addHandler(it) }
+    internal val boardResponses = BoardResponses().also { client.addHandler(it) }
 
     @Volatile internal var loggedOnAtMillis: Long = System.currentTimeMillis()
         private set
@@ -454,7 +460,10 @@ class SteamSession(private val cellId: Int = 0, private val onAccountRegion: (cu
                 shouldRememberPassword = true,
                 machineName = deviceName,
                 clientOSType = EOSType.AndroidUnknown,
-            ).also { details -> if (cellId > 0) details.cellID = cellId },
+            ).also { details ->
+                if (cellId > 0) details.cellID = cellId
+                if (ownLoginId != null) details.loginID = ownLoginId
+            },
         )
         val logon = withTimeout(CONNECT_TIMEOUT_MS) { result.await() }
         if (logon.result != EResult.OK) throw AuthenticationException("Log on failed", logon.result)

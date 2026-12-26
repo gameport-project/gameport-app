@@ -48,6 +48,10 @@ public final class GamePortHookProvider extends ContentProvider {
     private volatile boolean catchUpMode;
     private boolean startedUp;
     private final Object startLock = new Object();
+    // The player turned on Valve's own Steam client for this game (see SteamHost).
+    private boolean officialClient;
+    // GamePort said it is off, which is not the same as GamePort not answering.
+    private boolean officialClientOff;
 
     @Override
     public boolean onCreate() {
@@ -150,6 +154,8 @@ public final class GamePortHookProvider extends ContentProvider {
         }
         long start = SystemClock.elapsedRealtime();
         try {
+            // First: the game can ask from its very beginning.
+            answerGameCalls(context);
             // Before the engine opens its expansion files: their names, by the rule GamePort runs too (on devices where only the game can write its folder).
             ObbAtLaunch.run(context);
             final Context listing = context.getApplicationContext();
@@ -163,11 +169,22 @@ public final class GamePortHookProvider extends ContentProvider {
             listingThread.setDaemon(true);
             listingThread.start();
             applyXrSettings(context);
+            // Early: signing in takes a few seconds, during which the saves are synced.
+            final boolean official = officialClient;
+            if (official) {
+                final Context asking = context;
+                SteamHost.begin(context, new Runnable() {
+                    @Override public void run() { prepareSteamTicket(asking); }
+                });
+            } else if (officialClientOff) {
+                SteamHost.forget(context);
+            }
             // Before the game reads its saves.
             sync.syncAtLaunch();
             Log.i(TAG, "launch sync finished after " + (SystemClock.elapsedRealtime() - start) + " ms");
             // The player cancelled the launch: nothing else is set up, the game closes.
-            if (prepareSteamTicket(context)) return;
+            // With the official client, the account must not be declared in the game by GamePort too: the ticket is asked for only if the client does not answer in the end.
+            if (!official && prepareSteamTicket(context)) return;
             watchTicketRequests(context);
             watchRelayRequests(context, "workshop");
             watchRelayRequests(context, "dlc");
@@ -690,6 +707,29 @@ public final class GamePortHookProvider extends ContentProvider {
         watcher.start();
     }
 
+    /** Answers what the game's Steam stand-in cannot do by itself: web requests and leaderboards (see GameCalls). */
+    private void answerGameCalls(Context context) {
+        try {
+            java.util.Map<String, GameCalls.Kind> kinds = new java.util.HashMap<>();
+            kinds.put("http", new WebCall());
+            kinds.put("board", new BoardCall(context.getApplicationContext() != null ? context.getApplicationContext() : context));
+            final GameCalls calls = new GameCalls(new File(context.getCacheDir(), "gameport-calls"), kinds);
+            if (!calls.open(android.os.Process.myPid())) {
+                Log.w(TAG, "the game's calls to Steam are not answered: their folder cannot be used");
+                return;
+            }
+            Thread listener = new Thread(new Runnable() {
+                @Override public void run() {
+                    calls.listen();
+                }
+            }, "gameport-calls");
+            listener.setDaemon(true);
+            listener.start();
+        } catch (Throwable t) {
+            Log.w(TAG, "the game's calls to Steam are not answered", t);
+        }
+    }
+
     /**
      * A session ticket is good for one use and goes stale, so the shim asks for a fresh one each time
      * the game does: it drops a request file with an id, and this thread answers by leaving a new
@@ -715,6 +755,11 @@ public final class GamePortHookProvider extends ContentProvider {
                         if (SystemClock.elapsedRealtime() - lastWarm > WARM_INTERVAL_MS) {
                             lastWarm = SystemClock.elapsedRealtime();
                             Calls.call(context, Owner.cloud(context), "warm", context.getPackageName(), null);
+                        }
+                        // The stand-in just took over from the official client: GamePort gives a ticket only once it was told so.
+                        if (SteamHost.pending()) {
+                            Thread.sleep(80);
+                            continue;
                         }
                         if (request.exists()) {
                             // The first line is the id of the request, the second (when there is one) the service a web ticket is for.
@@ -1365,6 +1410,9 @@ public final class GamePortHookProvider extends ContentProvider {
                 }
                 try { Calls.call(context, Owner.cloud(context), "graphics_cache_cleared", context.getPackageName(), null); } catch (Throwable t) { Log.w(TAG, "GamePort could not be told that the shader caches were cleared", t); }
             }
+            // Not kept for a start without GamePort: the client needs the session GamePort gives.
+            officialClient = config.getBoolean("officialSteamClient");
+            officialClientOff = !officialClient;
             eyeCm = String.valueOf(config.getInt("eyeCm"));
             String map = config.getString("xrMap");
             controls = map == null ? "" : map;
@@ -1676,6 +1724,7 @@ public final class GamePortHookProvider extends ContentProvider {
             if ("alive".equals(method) || "resumed".equals(method) || "paused".equals(method)) {
                 extras = new Bundle();
                 extras.putBinder("life", LIFE);
+                extras.putBoolean("officialClient", SteamHost.tellsSteam());
             }
             Calls.call(context, Owner.cloud(context), method, context.getPackageName(), extras);
         } catch (Throwable t) {

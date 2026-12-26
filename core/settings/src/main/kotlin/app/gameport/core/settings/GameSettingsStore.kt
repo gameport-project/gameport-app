@@ -69,6 +69,7 @@ class GameSettingsStore @Inject constructor(
             else -> app.gameport.core.model.WorkaroundMode.OFF
         },
         steamFramePlugin = prefs.getBoolean("steam_frame_plugin_$appId", true),
+        officialClientAccount = prefs.getLong("official_client_$appId", 0),
         passthrough = passthroughOf(appId),
         packageName = packageNameOf(appId),
         picoDisguise = prefs.getBoolean("pico_disguise_$appId", false),
@@ -257,6 +258,7 @@ class GameSettingsStore @Inject constructor(
             val mode = settings.workarounds[id]
             if (mode == null || mode == app.gameport.core.model.WorkaroundMode.AUTO) editor.remove("workaround_${id}_$appId") else editor.putString("workaround_${id}_$appId", mode.name.lowercase())
         }
+        if (settings.officialClientAccount == 0L) editor.remove("official_client_$appId") else editor.putLong("official_client_$appId", settings.officialClientAccount)
         when (settings.recenter) {
             RecenterMode.AUTO -> editor.remove("recenter_$appId")
             RecenterMode.ON -> editor.putString("recenter_$appId", "on")
