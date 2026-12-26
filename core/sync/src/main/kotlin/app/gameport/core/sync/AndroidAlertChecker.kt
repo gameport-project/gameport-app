@@ -43,7 +43,7 @@ class AndroidAlertChecker @Inject constructor(
             // An empty answer is not trusted: Steam gives the same one for a private or limited list, so it never settles a game as unwanted.
             val wished = attempt { wishlist.all() }?.takeIf { it.isNotEmpty() }
             val before = store.book.value.unread.mapTo(HashSet()) { it.appId }
-            store.update { it.checked(ids, owned, wished, now()) }
+            store.update { it.checked(ids, owned, wished, now()).settled(catalog.withdrawnIds()) }
             val fresh = store.book.value.unread.filter { it.appId !in before }
             Log.i(TAG, "alerts: ${ids.size} installable apps, owned ${owned?.size}, wishlist ${wished?.size}, ${fresh.size} new")
             // The names are the catalog's as the age rules let it be shown: an app they hide is told by nothing.

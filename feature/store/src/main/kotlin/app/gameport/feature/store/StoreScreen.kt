@@ -547,7 +547,7 @@ private fun Cover(app: AndroidApp, owned: Boolean, isNew: Boolean, level: Compat
         FlowRow(Modifier.align(Alignment.TopStart).padding(6.dp).fillMaxWidth(0.8f), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             if (app.vr) StoreChip(stringResource(R.string.store_filter_vr))
             if (isNew) StoreChip(stringResource(R.string.store_chip_new), accent = KindBlue)
-            if (!app.installable) StoreChip(stringResource(R.string.store_chip_future), accent = StoreOrange)
+            app.unavailableChip()?.let { StoreChip(stringResource(it), accent = StoreOrange) }
             sortValue?.let { StoreChip(it, accent = KindBlue) }
         }
     }
@@ -604,7 +604,7 @@ private fun GameRow(app: AndroidApp, owned: Boolean, isNew: Boolean, level: Comp
             Column(Modifier.weight(1f).fillMaxHeight().padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.SpaceEvenly) {
                 Text(app.name, style = MaterialTheme.typography.labelLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    if (!app.installable) Text(stringResource(R.string.store_chip_future), style = MaterialTheme.typography.labelSmall, color = StoreOrange, modifier = Modifier.padding(end = 8.dp))
+                    app.unavailableChip()?.let { Text(stringResource(it), style = MaterialTheme.typography.labelSmall, color = StoreOrange, modifier = Modifier.padding(end = 8.dp)) }
                     Rating(app, small = true, onLight = true)
                     Spacer(Modifier.weight(1f))
                     if (price != null) PricePill(price)

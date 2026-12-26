@@ -127,4 +127,15 @@ class AndroidCatalogRepositoryTest {
         val repo = AndroidCatalogRepository(File(temp.root, "adult-mark").also { it.mkdirs() }, { text }, Place(CatalogAnswer.Unavailable), kotlinx.coroutines.flow.MutableStateFlow(false)) { clock }
         assertEquals(listOf("Other"), runBlocking { repo.observe().first()?.apps?.map { it.name } })
     }
+
+    @Test
+    fun `a withdrawn app stays known, so an account that has it can still install it, and is told apart`() {
+        val text = """{"v":1,"apps":[{"appid":1,"name":"A","android":"ready","installable":true},{"appid":2,"name":"B","android":"ready","delisted":"2026-12-20","delistedReason":"store"},""" +
+            """{"appid":3,"name":"C","android":"unreleased","delisted":"2026-12-20"}]}"""
+        val repo = AndroidCatalogRepository(File(temp.root, "withdrawn").also { it.mkdirs() }, { text }, Place(CatalogAnswer.Unavailable)) { clock }
+        assertEquals(setOf(1, 2, 3), repo.knownAppIds())
+        assertEquals(setOf(1), repo.installableIds())
+        assertEquals(setOf(2), repo.withdrawnIds())
+        assertEquals(listOf(null, app.gameport.core.model.Withdrawal.STORE, app.gameport.core.model.Withdrawal.UNKNOWN, null), listOf(1, 2, 3, 4).map { repo.withdrawalOf(it) })
+    }
 }

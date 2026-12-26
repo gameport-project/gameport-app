@@ -709,7 +709,10 @@
     <string name="controllers_plugin_busy_other">The game is being updated. The switch waits until this ends.</string>
     <string name="controllers_auto_detail_plugin">Automatic (%1$s, with the Steam Frame plugin)</string>
     <string name="controllers_auto_waiting">The automatic choice applies at the next start of the game, which then says which controls it reads. Nothing needs to be set before that.</string>
-    <string name="issue_no_longer_on_steam">This game is no longer listed on Steam. It stays installed, but its sign-in with Steam and its online services may stop working.</string>
+    <string name="issue_no_longer_on_steam">This game is no longer fully available on Steam. It stays installed, but its sign-in with Steam and its online services may stop working.</string>
+    <string name="issue_no_longer_on_store">This game is no longer on the Steam store. It stays installed, but its sign-in with Steam and its online services may stop working.</string>
+    <string name="issue_android_withdrawn">The Android version of this game is no longer available on Steam. The game stays installed, but it no longer gets updates and its online services may stop working.</string>
+    <string name="issue_store_and_android_withdrawn">This game is no longer on the Steam store, and its Android version is no longer available. It stays installed, but it no longer gets updates, and its sign-in with Steam and its online services may stop working.</string>
     <string name="issue_no_longer_on_steam_refused">Steam refuses to confirm that this account has this game, which it does when a game was taken off the store or never added to the account. It cannot sign in with Steam, so its online services do not work and it may wait on a loading screen.</string>
     <string name="gameperf_sharpening">Sharpening</string>
     <string name="gameperf_sharpening_legend">Makes the image crisper. The device\'s compositor does it on the final image, at next to no cost to the game. A change reaches a running game.</string>

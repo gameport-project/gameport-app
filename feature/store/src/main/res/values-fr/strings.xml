@@ -25,12 +25,20 @@
     <string name="store_filter_owned">Dans ma bibliothèque</string>
     <string name="store_chip_new">Nouveau</string>
     <string name="store_chip_future">À venir</string>
+    <string name="store_chip_gone_store">N\'est plus en boutique</string>
+    <string name="store_chip_gone_android">Version Android retirée</string>
+    <string name="store_chip_gone_both">N\'est plus sur Steam</string>
+    <string name="store_chip_gone">Retiré</string>
     <string name="store_owned">Dans votre bibliothèque</string>
 
     <string name="storegame_vr_only">VR uniquement</string>
     <string name="storegame_vr_supported">VR pris en charge</string>
     <string name="storegame_flat">Jeu plat</string>
     <string name="storegame_future">Version Android pas encore disponible</string>
+    <string name="storegame_gone_store">N\'est plus sur la boutique Steam</string>
+    <string name="storegame_gone_android">La version Android n\'est plus disponible</string>
+    <string name="storegame_gone_both">N\'est plus sur la boutique Steam, la version Android n\'est plus disponible</string>
+    <string name="storegame_gone">N\'est plus entièrement disponible sur Steam</string>
     <string name="storegame_frame_verified">Great on Steam Frame</string>
     <string name="storegame_frame_playable">Steam Frame : jouable</string>
     <string name="storegame_frame_unsupported">Steam Frame : non pris en charge</string>

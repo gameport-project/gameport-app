@@ -2,6 +2,7 @@ package app.gameport.core.sync
 
 import android.content.Context
 import app.gameport.core.model.AndroidCatalog
+import app.gameport.core.model.Withdrawal
 import app.gameport.core.model.visibleTo
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
@@ -154,8 +155,11 @@ class AndroidCatalogRepository internal constructor(
     /** Every app the catalogue lists, adult ones included (what the scan of the account reads first is not what the screens show), or null when there is no catalogue. */
     fun knownAppIds(): Set<Int>? = catalog.value?.apps?.mapTo(HashSet()) { it.appid }?.takeIf { it.isNotEmpty() }
 
-    /** True when the catalog saw Steam stop listing the app: a game installed before then stays installed, and Steam may stop answering for it. Adult apps count too. */
-    fun isDelisted(appId: Int): Boolean = catalog.value?.apps?.firstOrNull { it.appid == appId }?.delisted != null
+    /** What the catalog saw withdrawn of the app, or null: a game installed before then stays installed, and Steam may stop answering for it. Adult apps count too. */
+    fun withdrawalOf(appId: Int): Withdrawal? = catalog.value?.of(appId)?.withdrawal
+
+    /** The apps that had an Android version and are withdrawn for now, adult ones included. */
+    fun withdrawnIds(): Set<Int> = catalog.value?.apps.orEmpty().filter { it.withdrawal != null && it.android == "ready" }.mapTo(HashSet()) { it.appid }
 
     /** The apps with an Android build that can be installed now, as the screens may show them (the age rules apply), with their names; null when there is no catalogue. */
     fun installableApps(): Map<Int, String>? = current?.apps?.filter { it.installable }?.associate { it.appid to it.name }?.takeIf { it.isNotEmpty() }

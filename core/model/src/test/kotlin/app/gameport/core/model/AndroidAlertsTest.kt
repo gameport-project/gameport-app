@@ -171,4 +171,12 @@ class AndroidAlertsTest {
         assertTrue(8 in doubtful.checked(setOf(1, 2, 8), owned = null, wished = setOf(2), now = 30).maybe)
         assertTrue(8 !in doubtful.checked(setOf(1, 2), owned = setOf(1), wished = setOf(2), now = 30).maybe)
     }
+
+    @Test
+    fun `a withdrawn game that comes back is not told as a new Android version`() {
+        val book = AlertBook().checked(setOf(1, 2), owned = setOf(1, 9), wished = null, now = 0).settled(setOf(9))
+        assertEquals(emptyList<AndroidAlert>(), book.checked(setOf(1, 2, 9), owned = setOf(1, 9), wished = null, now = 1).alerts)
+        // Without a first look there is nothing to compare with yet.
+        assertEquals(AlertBook(), AlertBook().settled(setOf(9)))
+    }
 }

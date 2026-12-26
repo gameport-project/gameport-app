@@ -80,6 +80,12 @@ data class AlertBook(
         )
     }
 
+    /**
+     * The apps [gone] had an Android version and are withdrawn for now: they are settled, so one that comes back is not told as a game that gets its Android version. A book that is empty
+     * is left so: its first look learns the catalog.
+     */
+    fun settled(gone: Set<Int>): AlertBook = if (known.isEmpty() || known.containsAll(gone)) this else copy(known = known + gone, maybe = maybe - gone, seenAt = seenAt - gone)
+
     /** The player looked at the alert of this game. */
     fun read(appId: Int): AlertBook = copy(alerts = alerts.map { if (it.appId == appId) it.copy(read = true) else it })
 

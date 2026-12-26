@@ -294,7 +294,7 @@
     <string name="help_features_text">Les pages Performance et manettes, montrées à nouveau avec une image et quelques lignes.</string>
     <string name="help_features_perf">Performance</string>
     <string name="help_features_pad">Manettes</string>
-    <string name="help_notice_no_longer_on_steam">Steam ne propose plus ce jeu au compte : il a été retiré de la boutique, ou le compte n\'en a jamais eu la licence. Il reste installé, mais il ne peut pas se connecter avec Steam, donc ses services en ligne peuvent ne pas fonctionner.</string>
+    <string name="help_notice_no_longer_on_steam">Steam ne propose plus entièrement ce jeu au compte : il a été retiré de la boutique, sa version Android a été retirée, ou le compte n\'en a jamais eu la licence. Il reste installé, mais il peut ne pas réussir à se connecter avec Steam, donc ses services en ligne peuvent ne pas fonctionner.</string>
     <string name="settings_sharpening">Netteté, pour tous les jeux</string>
     <string name="settings_sharpening_description">Rend l\'image plus nette, par le compositeur de l\'appareil sur l\'image finale, pour un coût quasi nul pour un jeu. Chaque jeu peut choisir la sienne depuis sa page Performances. Un changement s\'applique pendant qu\'un jeu tourne.</string>
     <string name="settings_filter_off">Désactivée</string>

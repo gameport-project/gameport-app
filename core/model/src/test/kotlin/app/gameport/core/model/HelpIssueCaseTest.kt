@@ -18,7 +18,7 @@ class HelpIssueCaseTest {
         GameIssue.ExpansionMissing(missing = 2),
         GameIssue.SaveSyncFailed(offline = true),
         GameIssue.SavesApart,
-        GameIssue.NoLongerOnSteam(listingGone = true, ticketRefused = false),
+        GameIssue.NoLongerOnSteam(Withdrawal.STORE, ticketRefused = false),
     )
 
     @Test

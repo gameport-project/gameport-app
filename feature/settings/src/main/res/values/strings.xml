@@ -294,7 +294,7 @@
     <string name="help_features_text">The Performance and the controller pages, shown again with a picture and a few lines.</string>
     <string name="help_features_perf">Performance</string>
     <string name="help_features_pad">Controllers</string>
-    <string name="help_notice_no_longer_on_steam">Steam no longer serves this game to the account: it was taken off the store, or the account never held a license of it. It stays installed, but it cannot sign in with Steam, so its online services may not work.</string>
+    <string name="help_notice_no_longer_on_steam">Steam no longer offers this game in full to the account: it was taken off the store, its Android version was withdrawn, or the account never held a license of it. It stays installed, but it may be unable to sign in with Steam, so its online services may not work.</string>
     <string name="settings_sharpening">Sharpening, for every game</string>
     <string name="settings_sharpening_description">Makes the image crisper, done by the device\'s compositor on the final image, at next to no cost to a game. Each game can choose its own from its Performance page. A change reaches a running game.</string>
     <string name="settings_filter_off">Off</string>
