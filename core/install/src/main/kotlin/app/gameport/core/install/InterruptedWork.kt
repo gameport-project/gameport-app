@@ -23,6 +23,12 @@ internal object InterruptedWork {
         else -> Resume.DOWNLOAD
     }
 
+    /**
+     * The confirmation the player closed was that of a "patch again" of the installed game. Otherwise it was that of an update, or of a game left without its data: what was
+     * downloaded for it is still there and goes on, where a patch would take the old APK again and throw the download away.
+     */
+    fun confirmationIsOfAPatch(installed: Boolean, incomplete: Boolean, hasUpdateMarker: Boolean): Boolean = installed && !incomplete && !hasUpdateMarker
+
     /** The update of an installed game is going on (or about to go on again): its cover shows a spinner, not the "update available" mark. */
     fun updating(operation: InstallState?, hasUpdateMarker: Boolean, paused: Boolean, failed: Boolean): Boolean {
         if (!hasUpdateMarker) return false

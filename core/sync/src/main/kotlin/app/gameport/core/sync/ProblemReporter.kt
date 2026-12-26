@@ -463,6 +463,7 @@ class ProblemReporter @Inject constructor(
         val external = Environment.getExternalStorageDirectory()
         appendLine("storage free=${external.usableSpace / MIB} MiB of ${external.totalSpace / MIB} MiB")
         appendLine("internal free=${context.filesDir.usableSpace / MIB} MiB")
+        appendLine("kept by GamePort: ${installer.workFoldersReport()}")
         val memory = android.app.ActivityManager.MemoryInfo()
         (context.getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager)?.getMemoryInfo(memory)
         appendLine("memory total=${memory.totalMem / MIB} MiB available=${memory.availMem / MIB} MiB lowMemory=${memory.lowMemory}")
