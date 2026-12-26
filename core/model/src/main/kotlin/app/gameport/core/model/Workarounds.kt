@@ -39,6 +39,9 @@ object OfficialSteamClient {
 
     /** Whether the game may have the session of [account]: only of the one whose player agreed to it, never of someone who signs in on this device later. */
     fun allowed(settings: GameSettings, account: Long): Boolean = account != 0L && settings.officialClientAccount == account
+
+    /** Whether the game is given the client now: the player's choice, unless the developer paused it. The pause can only take away, and it leaves the choice as it is. */
+    fun runs(settings: GameSettings, account: Long, appId: Int, list: GameDefaultsList): Boolean = allowed(settings, account) && !list.pausesOfficialClient(appId)
 }
 
 object Workarounds {

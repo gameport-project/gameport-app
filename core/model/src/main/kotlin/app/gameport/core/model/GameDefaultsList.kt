@@ -23,7 +23,12 @@ data class GameDefaultsList(
     val workaroundsPico: Map<Int, Set<String>> = emptyMap(),
     /** The names of the files the developer asks the players of a game for: ticked beforehand in the window of a report. */
     val wantedFiles: Map<Int, Set<String>> = emptyMap(),
+    /** The developer paused Valve's own Steam client, for every game or for these ones: nothing here can turn it on (see [OfficialSteamClient.runs]). */
+    val officialClientPaused: Boolean = false,
+    val officialClientPausedFor: Set<Int> = emptySet(),
 ) {
+    fun pausesOfficialClient(appId: Int): Boolean = officialClientPaused || appId in officialClientPausedFor
+
     /** The workarounds the list switches on for [appId] on a device of [family] (`meta`, `pico`). */
     fun workaroundsFor(appId: Int, family: String?): Set<String> = when (family) {
         "meta" -> workaroundsMeta[appId]
@@ -43,6 +48,7 @@ data class GameDefaultsList(
 
     companion object {
         private val json = Json { ignoreUnknownKeys = true }
+        private const val PAUSED = "off"
         private val WORKAROUND_ID = Regex("[a-z][a-z0-9_]{0,31}")
         private val FILE_NAME = Regex("""[A-Za-z0-9_][A-Za-z0-9_.+\-]{0,99}""")
 
@@ -72,6 +78,8 @@ data class GameDefaultsList(
                 workaroundsMeta = ids("workarounds_meta"),
                 workaroundsPico = ids("workarounds_pico"),
                 wantedFiles = ids("wanted_files", FILE_NAME),
+                officialClientPaused = (root["official_client"] as? JsonPrimitive)?.contentOrNull == PAUSED,
+                officialClientPausedFor = games.filter { (_, settings) -> (settings["official_client"] as? JsonPrimitive)?.contentOrNull == PAUSED }.map { it.first }.toSet(),
                 mappingQuest = mappings("mapping_quest"),
                 mappingPico = mappings("mapping_pico"),
                 controls = games.mapNotNull { (id, settings) ->

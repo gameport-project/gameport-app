@@ -173,7 +173,7 @@ public final class GamePortHookProvider extends ContentProvider {
             final boolean official = officialClient;
             if (official) {
                 final Context asking = context;
-                SteamHost.begin(context, new Runnable() {
+                SteamHost.begin(context, LIFE, new Runnable() {
                     @Override public void run() { prepareSteamTicket(asking); }
                 });
             } else if (officialClientOff) {

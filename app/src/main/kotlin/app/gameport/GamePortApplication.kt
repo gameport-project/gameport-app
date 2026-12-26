@@ -10,6 +10,7 @@ class GamePortApplication : Application() {
     @Inject lateinit var steamAchievements: app.gameport.core.sync.SteamAchievementSync
     @Inject lateinit var steamScores: app.gameport.core.sync.SteamScoreSync
     @Inject lateinit var officialClient: app.gameport.core.install.OfficialClientFiles
+    @Inject lateinit var officialClientSender: app.gameport.core.sync.OfficialClientSender
     @Inject lateinit var saveCatchUp: app.gameport.core.sync.SaveCatchUp
     @Inject lateinit var connectionKeeper: app.gameport.core.sync.ConnectionKeeper
     @Inject lateinit var verdictSender: app.gameport.core.sync.VerdictSender
@@ -39,6 +40,8 @@ class GamePortApplication : Application() {
         verdictSender.start()
         // What the player says about the controls of a game goes the same way.
         controllerFeedbackSender.start()
+        // And the runs where Valve's own Steam client, chosen by the player, did not connect.
+        officialClientSender.start()
         reportSender.start()
         // What the players say about the games is read when GamePort starts (and when a page opens, if what is kept is old).
         compat.start()

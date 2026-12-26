@@ -3,8 +3,6 @@ package app.gameport.core.sync
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
-import android.net.ConnectivityManager
-import android.net.NetworkCapabilities
 import android.util.Log
 import app.gameport.core.install.InstalledGames
 import app.gameport.core.model.OfflineEvidence
@@ -42,6 +40,8 @@ class VerdictAsker @Inject constructor(
     private val settings: UserSettings,
     private val controllerFeedback: app.gameport.core.settings.ControllerFeedbackStore,
     private val steadier: SteadierNotifier,
+    private val officialClient: app.gameport.core.settings.OfficialClientStore,
+    private val officialClientRuns: OfficialClientRuns,
 ) : PlaytimeTracker.SessionListener {
     private val ends = RecentEvents(DEDUP_MS)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -75,6 +75,7 @@ class VerdictAsker @Inject constructor(
         runCatching {
             val now = System.currentTimeMillis()
             val book = verdicts.book.value
+            officialClient.update { it.settled(now, book.openRuns.keys) }
             val stale = book.staleRuns(now)
             if (stale.isNotEmpty()) {
                 Log.i(TAG, "games being played: ${book.openRuns.map { (id, run) -> "$id seen ${(now - run.at) / 1000}s ago${if (run.paused) " (left the screen)" else ""}" }}; ended: $stale")
@@ -107,7 +108,10 @@ class VerdictAsker @Inject constructor(
     /** A run of the game ended: the game said it closed, or the follow-up saw it leave. The same end told by both is dealt with once. */
     fun gameClosed(packageName: String) {
         // This run is no longer followed, whatever is decided next.
-        appIdOf(packageName)?.let { id -> verdicts.update { it.runEnded(id) } }
+        appIdOf(packageName)?.let { id ->
+            verdicts.update { it.runEnded(id) }
+            officialClient.update { it.runEnded(id) }
+        }
         if (!ends.firstWithin(packageName, System.currentTimeMillis())) {
             Log.i(TAG, "$packageName: this end was already dealt with")
             return
@@ -134,21 +138,24 @@ class VerdictAsker @Inject constructor(
             verdicts.update { it.closed(appId, version, LocalDate.now().toString(), always = testBuild, incompatible = true) }
             val waits = appId in verdicts.book.value.pending
             Log.i(TAG, "$packageName: a game known as incompatible, only 'it worked' is asked; the question waits: $waits")
-            if (waits) bringGamePortBack()
+            if (waits || tellsAboutClient(appId)) bringGamePortBack()
             return
         }
         // A run of this game ended: the card about its controllers is only asked once one has ended since the mapping last changed.
         runCatching { controllerFeedback.sessionEnded(appId) }.onFailure { Log.w(TAG, "$packageName: the end of the run could not be noted for the controllers", it) }
         steadier.runEnded(appId, packageName)
         val version = context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
-        val offlineRun = OfflineEvidence.qualifies(auth.connection.value, networkAvailable(), otherDeviceAsked)
+        val offlineRun = OfflineEvidence.qualifies(auth.connection.value, context.hasNetwork(), otherDeviceAsked)
         // A test build asks every time (it is the only way to try the question again and again); a release build follows the rules of [VerdictBook].
         val testBuild = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
         verdicts.update { it.closed(appId, version, LocalDate.now().toString(), offlineRun, always = testBuild) }
         val waits = appId in verdicts.book.value.pending
         Log.i(TAG, "$packageName: the run is over; the question waits: $waits (offline run: $offlineRun)")
-        if (waits) bringGamePortBack()
+        if (waits || tellsAboutClient(appId)) bringGamePortBack()
     }
+
+    /** The player is to be told that the official Steam client did not connect for this game: what the window itself asks, so that GamePort never comes back with nothing to show. */
+    private fun tellsAboutClient(appId: Int): Boolean = appId in officialClientRuns.toTellNow()
 
     /**
      * The question can only be seen with GamePort on screen: when the player left a game, GamePort comes back by itself, as the setting
@@ -166,14 +173,6 @@ class VerdictAsker @Inject constructor(
     }
 
     private fun appIdOf(packageName: String): Int? = installed.all().entries.firstOrNull { it.value == packageName }?.key
-
-    /** The device has a connection that reaches the internet (it does not say that Steam can be reached). */
-    private fun networkAvailable(): Boolean = runCatching {
-        val manager = context.getSystemService(ConnectivityManager::class.java) ?: return@runCatching false
-        val capabilities = manager.getNetworkCapabilities(manager.activeNetwork ?: return@runCatching false) ?: return@runCatching false
-        capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) && capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
-        // A device that does not say is a device that is not known to have a network: the answer then says nothing about the offline mode.
-    }.onFailure { Log.w(TAG, "the state of the network could not be read", it) }.getOrDefault(false)
 
     private companion object {
         /** Both sides tell the same end within this time of each other. */

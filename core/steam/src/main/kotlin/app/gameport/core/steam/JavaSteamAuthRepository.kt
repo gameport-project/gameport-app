@@ -13,6 +13,7 @@ import `in`.dragonbra.javasteam.enums.EResult
 import `in`.dragonbra.javasteam.steam.authentication.AuthenticationException
 import `in`.dragonbra.javasteam.steam.authentication.IAuthenticator
 import app.gameport.core.model.GuardCodeKind
+import app.gameport.core.model.SteamResults
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.future.asCompletableFuture
 import java.util.concurrent.CompletableFuture
@@ -150,7 +151,7 @@ class JavaSteamAuthRepository @Inject constructor(
             closeSession()
             android.util.Log.w(TAG, "log on with the saved token failed: $e")
             // Steam refusing the token means signed out; not reaching Steam only means offline.
-            if (known == null || (e is AuthenticationException && e.result !in TRANSIENT_RESULTS)) state.value = AuthState.SignedOut else goOffline(known, chosen = false)
+            if (known == null || (e is AuthenticationException && e.result?.code() !in SteamResults.TRANSIENT)) state.value = AuthState.SignedOut else goOffline(known, chosen = false)
         }
     }
 
@@ -339,9 +340,6 @@ class JavaSteamAuthRepository @Inject constructor(
 }
 
 private const val TAG = "GPConnection"
-
-/** Results that mean Steam could not answer right now, not that the saved sign-in is no longer valid. */
-private val TRANSIENT_RESULTS = setOf(EResult.ServiceUnavailable, EResult.Timeout, EResult.TryAnotherCM, EResult.Busy, EResult.NoConnection)
 
 /** Results that mean the account name or the password was wrong. */
 private val BAD_CREDENTIALS_RESULTS = setOf(EResult.InvalidPassword, EResult.AccountNotFound, EResult.InvalidLoginAuthCode)

@@ -193,7 +193,7 @@ class CloudSyncCoordinator @Inject constructor(
     }
 
     /** Kept among the game's events, for a problem report: who answers the game's calls to Steam when the official client is on. */
-    fun noteOfficialClient(appId: Int, on: Boolean) = events.note(appId, if (on) "the official Steam client answers the game" else "the official Steam client was asked for but did not answer: GamePort's stand-in does")
+    fun noteOfficialClient(appId: Int, on: Boolean, why: String? = null) = events.note(appId, if (on) "the official Steam client answers the game" else "the official Steam client was asked for but did not answer${why?.let { " ($it)" }.orEmpty()}: GamePort's stand-in does")
 
     /**
      * The real encrypted app ticket of the game (`ISteamUser::RequestEncryptedAppTicket`), for the games whose own service verifies it: mod.io answers `STEAM_APP_TICKET_INVALID` to the placeholder

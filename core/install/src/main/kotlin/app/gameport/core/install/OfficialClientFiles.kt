@@ -34,6 +34,7 @@ class OfficialClientFiles @Inject constructor(
     private val settings: GameSettingsStore,
     private val patcher: GamePatcher,
     private val auth: app.gameport.core.steam.SteamAuthRepository,
+    private val gameDefaults: app.gameport.core.settings.GameDefaults,
 ) {
     enum class State { NONE, DOWNLOADING, READY, FAILED }
 
@@ -43,6 +44,19 @@ class OfficialClientFiles @Inject constructor(
     private val _state = MutableStateFlow(State.NONE)
     val state: StateFlow<State> = _state.asStateFlow()
 
+    /** The build of the client in use, as a short fingerprint. */
+    val build: String = OfficialClientBuild.SHA256.take(12)
+
+    /** What Valve's server answered to the last download that failed (0: it did not answer, or gave another file). */
+    @Volatile private var refusedWith = 0
+
+    /** What a download came to for a game that did not find the client: null when it is there now, else what the server answered (0 when it did not). */
+    suspend fun downloadFailure(): Int? = kotlinx.coroutines.withContext(Dispatchers.IO) {
+        settleNow()
+        // Without the room for it, the failure is the device's.
+        refusedWith.takeIf { _state.value == State.FAILED && context.noBackupFilesDir.usableSpace > OfficialClientBuild.SIZE * 2 }
+    }
+
     /** Brings the client when a game wants it, removes it when none does. Called when GamePort starts and when the option of a game changes. */
     fun settle() {
         scope.launch { settleNow() }
@@ -50,10 +64,15 @@ class OfficialClientFiles @Inject constructor(
 
     @Synchronized
     private fun settleNow() {
-        val wanted = installed.all().keys.any(::on)
-        if (!wanted) {
+        val chosen = installed.all().keys.filter(::agreed)
+        if (chosen.isEmpty()) {
             root.deleteRecursively()
             _state.value = State.NONE
+            return
+        }
+        if (chosen.none(::on)) {
+            // Paused for all of them: nothing is downloaded, and what is there stays for when it is lifted.
+            _state.value = if (library.length() == OfficialClientBuild.SIZE) State.READY else State.NONE
             return
         }
         _state.value = try {
@@ -72,11 +91,15 @@ class OfficialClientFiles @Inject constructor(
     }
 
     private fun download() {
+        refusedWith = 0
         val connection = URL(OfficialClientBuild.URL).openConnection() as HttpURLConnection
         connection.connectTimeout = TIMEOUT_MS
         connection.readTimeout = TIMEOUT_MS
         try {
-            if (connection.responseCode != HttpURLConnection.HTTP_OK) throw IOException("the server answered ${connection.responseCode}")
+            if (connection.responseCode != HttpURLConnection.HTTP_OK) {
+                refusedWith = connection.responseCode
+                throw IOException("the server answered ${connection.responseCode}")
+            }
             connection.inputStream.use { unpack(it, library) }
         } finally {
             connection.disconnect()
@@ -92,9 +115,11 @@ class OfficialClientFiles @Inject constructor(
         return null
     }
 
-    private fun on(appId: Int) = app.gameport.core.model.OfficialSteamClient.allowed(settings.get(appId), auth.knownAccount)
+    private fun agreed(appId: Int) = app.gameport.core.model.OfficialSteamClient.allowed(settings.get(appId), auth.knownAccount)
 
-    /** The app id of [packageName] when its player turned the official client on and the game is one this GamePort patched, by the key it is signed with; null for anything else. */
+    private fun on(appId: Int) = app.gameport.core.model.OfficialSteamClient.runs(settings.get(appId), auth.knownAccount, appId, gameDefaults.list)
+
+    /** The app id of [packageName] when the official client is on for it (chosen by its player and not paused) and the game is one this GamePort patched, by the key it is signed with; null for anything else. */
     fun appIdFor(packageName: String): Int? {
         val appId = installed.all().entries.firstOrNull { it.value == packageName }?.key ?: return null
         return appId.takeIf { on(it) && patcher.signedHere(packageName) }

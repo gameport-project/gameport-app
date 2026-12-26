@@ -62,6 +62,8 @@ internal interface CloudEntryPoint {
 
     fun officialClient(): app.gameport.core.install.OfficialClientFiles
 
+    fun officialClientRuns(): OfficialClientRuns
+
     fun auth(): app.gameport.core.steam.SteamAuthRepository
 
     fun expansionHandoff(): app.gameport.core.install.ExpansionHandoff
@@ -169,10 +171,12 @@ class CloudProvider : ContentProvider() {
         "config" -> {
             val appId = entryPoint.installedGames().all().entries.firstOrNull { it.value == packageName }?.key
             val settings = appId?.let { entryPoint.gameSettings().get(it) }
+            // The developer can pause the official Steam client: the list is read again aside when it is old, for a game that has it on. This start uses the last one read.
+            if (settings != null && app.gameport.core.model.OfficialSteamClient.allowed(settings, entryPoint.auth().knownAccount)) entryPoint.gameDefaults().start()
             // A new start of the game: what was said of the one before no longer holds.
             entryPoint.playtime().tellsSteamItself(packageName, false)
             Bundle().apply {
-                putBoolean("officialSteamClient", settings != null && app.gameport.core.model.OfficialSteamClient.allowed(settings, entryPoint.auth().knownAccount))
+                putBoolean("officialSteamClient", settings != null && app.gameport.core.model.OfficialSteamClient.runs(settings, entryPoint.auth().knownAccount, appId, entryPoint.gameDefaults().list))
                 // The extra contents that are on the device now (the ones the account has and whose files are placed): the game is told only these are installed.
                 putString("dlcInstalled", appId?.let { id -> runCatching { runBlocking { kotlinx.coroutines.withTimeoutOrNull(3_000) { entryPoint.installs().observeInstalledDlc(id).first().first } } }.getOrNull() }.orEmpty().sorted().joinToString(","))
                 putString("ownedApps", runCatching { runBlocking { entryPoint.inGameDlc().ownedApps() } }.getOrDefault(emptySet()).sorted().joinToString(","))
@@ -274,6 +278,7 @@ class CloudProvider : ContentProvider() {
         // The game's process is ending (it quit by itself, or its last screen closed): how long it lasted shows a problem.
         // Saves it could not send are then sent by GamePort itself (see [SaveCatchUp]).
         "closed" -> okAfter {
+            entryPoint.officialClientRuns().closed(packageName)
             entryPoint.verdictAsker().gameClosed(packageName)
             entryPoint.playDecisions().clear(packageName)
             entryPoint.reports().left(packageName)
@@ -362,12 +367,14 @@ class CloudProvider : ContentProvider() {
         "official_client" -> Bundle().apply {
             val appId = entryPoint.officialClient().appIdFor(packageName)
             val session = if (appId == null) null else runBlocking { kotlinx.coroutines.withTimeoutOrNull(OFFICIAL_CLIENT_WAIT_MS) { entryPoint.auth().sessionForGame(mayReconnect = !entryPoint.installs().anyWork()) } }
-            val allowed = appId != null && session != null && app.gameport.core.model.OfficialSteamClient.allowed(entryPoint.gameSettings().get(appId), session.steamId)
+            // Looked at again after the wait: the list of the developer may have been read meanwhile.
+            val allowed = appId != null && session != null && app.gameport.core.model.OfficialSteamClient.runs(entryPoint.gameSettings().get(appId), session.steamId, appId, entryPoint.gameDefaults().list)
             if (appId == null || session == null || !allowed) {
                 putString(STATUS, ERROR)
-                putString("why", if (appId == null) "not turned on for this game" else if (session == null) "not connected to Steam, or a download is under way" else "turned on by another account")
+                putString("why", if (appId == null) "not turned on for this game, or paused" else if (session == null) "not connected to Steam, or a download is under way" else "turned on by another account, or paused")
             } else {
                 entryPoint.playtime().tellsSteamItself(packageName, true)
+                entryPoint.officialClientRuns().started(packageName, appId, extras.getBinder("life"))
                 putString(STATUS, OK)
                 putString("token", session.token)
                 putString("account", session.accountName)
@@ -378,7 +385,11 @@ class CloudProvider : ContentProvider() {
         "official_client_state" -> okAfter {
             val on = extras.getBoolean("on")
             entryPoint.playtime().tellsSteamItself(packageName, on)
-            entryPoint.officialClient().appIdFor(packageName)?.let { coordinator.noteOfficialClient(it, on) }
+            entryPoint.officialClient().appIdFor(packageName)?.let {
+                val result = extras.getInt("result")
+                coordinator.noteOfficialClient(it, on, extras.getString("reason")?.take(40)?.let { why -> if (result != 0) "$why, result $result" else why })
+                entryPoint.officialClientRuns().ended(packageName, it, on, extras.getString("reason"), result)
+            }
         }
         // The player's answer to that question: PENDING while it is open, then QUIT, KICK or PLAY.
         "playchoice" -> Bundle().apply { putString(CHOICE, entryPoint.playDecisions().answerFor(packageName)) }

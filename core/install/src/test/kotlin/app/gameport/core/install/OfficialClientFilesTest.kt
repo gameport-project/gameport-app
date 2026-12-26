@@ -55,4 +55,12 @@ class OfficialClientFilesTest {
         target().writeBytes(content.copyOf().also { it[0] = 99 })
         assertFalse(CheckedCopy.`is`(target(), sha, content.size.toLong()))
     }
+
+    @Test fun `the hook and GamePort name the failures of the client the same way`() {
+        assertEquals(
+            listOf(app.gameport.hook.OfficialClientReason.REFUSED, app.gameport.hook.OfficialClientReason.NO_ANSWER, app.gameport.hook.OfficialClientReason.NOT_STARTED),
+            listOf(app.gameport.core.model.OfficialClientProblem.REFUSED, app.gameport.core.model.OfficialClientProblem.NO_ANSWER, app.gameport.core.model.OfficialClientProblem.NOT_STARTED).map { it.code },
+        )
+        assertEquals("no_file", app.gameport.hook.OfficialClientReason.NO_FILE)
+    }
 }

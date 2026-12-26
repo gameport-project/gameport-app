@@ -36,6 +36,7 @@ class GameCompatViewModel @Inject constructor(
     private val installer: GameInstallRepository,
     private val auth: app.gameport.core.steam.SteamAuthRepository,
     private val officialClientFiles: app.gameport.core.install.OfficialClientFiles,
+    private val officialClientStore: app.gameport.core.settings.OfficialClientStore,
     device: app.gameport.core.device.DeviceProfile,
 ) : ViewModel() {
     private val appId = savedStateHandle.toRoute<GameCompatRoute>().appId
@@ -116,6 +117,10 @@ class GameCompatViewModel @Inject constructor(
     /** True when the developer's list names this game among those the official client helps: it is only said, the player turns it on. */
     val officialClientRecommended: Boolean get() = app.gameport.core.model.OfficialSteamClient.ID in gameDefaults.list.workaroundsFor(appId, deviceFamily)
 
+    /** The developer paused the official client, for every game or for this one: the player's choice is kept, and does nothing meanwhile. */
+    val officialClientPaused: StateFlow<Boolean> = gameDefaults.lists.map { it.pausesOfficialClient(appId) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, gameDefaults.list.pausesOfficialClient(appId))
+
     private val account: Long get() = auth.knownAccount
 
     /** On for the account that is signed in now: the agreement of another one does not count. */
@@ -125,6 +130,8 @@ class GameCompatViewModel @Inject constructor(
     /** On hands the game the session of the Steam account: called once the player agreed to it on the page. */
     fun onOfficialClientChosen(on: Boolean) {
         settings.set(appId, gameSettings.value.copy(officialClientAccount = if (on) account else 0L))
+        // What was said of the runs before no longer holds: a failure is told again.
+        officialClientStore.update { it.cleared(appId) }
         if (on) auth.leaveUsualLoginId()
         officialClientFiles.settle()
     }
