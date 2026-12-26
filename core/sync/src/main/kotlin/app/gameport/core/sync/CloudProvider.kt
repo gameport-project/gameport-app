@@ -332,11 +332,7 @@ class CloudProvider : ContentProvider() {
             Bundle().apply { putString(STATUS, OK) }
         }
         // A fresh Steam session ticket, for games that log in to their own online services.
-        "ticket" -> if (entryPoint.playtime().tellsSteamItself(packageName)) {
-            // Valve's own client is in the game: a ticket from here would declare the account in the game a second time.
-            Bundle().apply { putString(STATUS, ERROR) }
-        } else if (entryPoint.playDecisions().playsWithout(packageName)) {
-            // The player chose to play this game without its ticket: it is not asked again.
+        "ticket" -> if (!ticketAllowed(packageName, extras)) {
             Bundle().apply { putString(STATUS, ERROR) }
         } else if (entryPoint.playDecisions().isSimulated(packageName) && !extras.getBoolean("takeOver", false) && !extras.getBoolean("quiet", false)) {
             // A test: the question is put as if another device played.
@@ -355,7 +351,7 @@ class CloudProvider : ContentProvider() {
         }
         // The real encrypted app ticket, for the games whose own service verifies it (mod.io): asked by the game's stand-in with what the game wants put in it.
         "encryptedticket" -> {
-            val ticket = if (entryPoint.playDecisions().playsWithout(packageName)) {
+            val ticket = if (!ticketAllowed(packageName, extras)) {
                 null
             } else {
                 runBlocking { coordinator.encryptedTicket(packageName, extras.getByteArray("userdata")) }
@@ -480,6 +476,15 @@ class CloudProvider : ContentProvider() {
     /** Said again at each sign of life: GamePort can have been stopped and started again while the game ran. */
     private fun noteWhoTellsSteam(packageName: String, extras: Bundle) {
         if (extras.containsKey("officialClient")) entryPoint.playtime().tellsSteamItself(packageName, extras.getBoolean("officialClient"))
+    }
+
+    /**
+     * Whether Steam is asked for a ticket for this game. Not when Valve's own client is in it: a ticket from here, encrypted or not, would declare the account in the game a second time. Nor when
+     * the player chose to play without it: it is not asked again. The request says itself who has the hand, as GamePort can have been started again since the last sign of life.
+     */
+    private fun ticketAllowed(packageName: String, extras: Bundle): Boolean {
+        noteWhoTellsSteam(packageName, extras)
+        return entryPoint.playtime().ticketAllowed(packageName, entryPoint.playDecisions().playsWithout(packageName))
     }
 
     private fun noteLaunch(packageName: String) {

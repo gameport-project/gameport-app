@@ -52,10 +52,9 @@ class PlaytimeTracker @Inject constructor(
         var steamHeld = false
         var release: Job? = null
         var processId = 0
-
-        /** Valve's own client runs in the game and tells Steam it is played: said here too, Steam would see the account play twice. */
-        var tellsSteamItself = false
     }
+
+    private val hand = OfficialClientHand()
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val games = HashMap<String, Game>()
@@ -77,26 +76,31 @@ class PlaytimeTracker @Inject constructor(
     }
 
     private fun holdOnSteam(game: Game) {
-        if (game.steamHeld || game.tellsSteamItself || !settings.countPlaytimeOnSteam.value) return
+        if (game.steamHeld || hand.has(game.packageName) || !settings.countPlaytimeOnSteam.value) return
         game.steamHeld = true
         scope.launch { withSession { it.holdPlaying(game.appId, game.processId) } }
     }
 
-    /** Whether Valve's own client is in the game (see [Game.tellsSteamItself]). */
+    /** Whether Valve's own client is in the game (see [OfficialClientHand]). */
     @Synchronized
     fun tellsSteamItself(packageName: String, itself: Boolean) {
         val game = (if (itself) gameOf(packageName) else games[packageName]) ?: return
-        if (game.tellsSteamItself == itself) return
-        game.tellsSteamItself = itself
+        if (!hand.set(packageName, itself)) return
         if (itself && game.steamHeld) {
             game.steamHeld = false
             scope.launch { withSession { it.releasePlaying(game.appId) } }
+        } else if (itself) {
+            // A ticket of the run before keeps the game declared a few minutes: that ends now. A connection that is not there declares nothing, and is not opened for this.
+            sessions.current.value?.let { session -> scope.launch { runCatching { session.releasePlaying(game.appId) } } }
         }
         if (!itself && game.meter.running) holdOnSteam(game)
     }
 
     @Synchronized
-    fun tellsSteamItself(packageName: String): Boolean = games[packageName]?.tellsSteamItself == true
+    fun tellsSteamItself(packageName: String): Boolean = hand.has(packageName)
+
+    /** Whether a ticket of any kind may be asked of Steam for the game (see [OfficialClientHand.ticketAllowed]). */
+    fun ticketAllowed(packageName: String, playsWithout: Boolean): Boolean = hand.ticketAllowed(packageName, playsWithout)
 
     /** The game is still on screen. */
     @Synchronized

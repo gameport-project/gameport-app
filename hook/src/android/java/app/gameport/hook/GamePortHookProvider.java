@@ -482,7 +482,7 @@ public final class GamePortHookProvider extends ContentProvider {
                 String choice = answer == null ? "PENDING" : answer.getString("choice", "PENDING");
                 if ("NONE".equals(choice)) {
                     // GamePort was stopped and started again since the question was put: it no longer knows it.
-                    Calls.call(context, Owner.cloud(context), "ticket", context.getPackageName(), null);
+                    Calls.call(context, Owner.cloud(context), "ticket", context.getPackageName(), ticketExtras());
                     new ProviderLink(context).showConflict();
                 } else if (!"PENDING".equals(choice)) {
                     return choice;
@@ -507,6 +507,13 @@ public final class GamePortHookProvider extends ContentProvider {
         }
     }
 
+    /** What every ticket request says: who has the hand now. A sign of life sent just before the official client failed can reach GamePort after the word that it did. */
+    private static Bundle ticketExtras() {
+        Bundle extras = new Bundle();
+        extras.putBoolean("officialClient", SteamHost.tellsSteam());
+        return extras;
+    }
+
     private boolean prepareSteamTicket(Context context) {
         long startedAt = SystemClock.elapsedRealtime();
         File files = context.getExternalFilesDir(null);
@@ -514,7 +521,7 @@ public final class GamePortHookProvider extends ContentProvider {
         File target = new File(dir, "steam_ticket.bin");
         target.delete();
         try {
-            Bundle result = Calls.call(context, Owner.cloud(context), "ticket", context.getPackageName(), null);
+            Bundle result = Calls.call(context, Owner.cloud(context), "ticket", context.getPackageName(), ticketExtras());
             if (result != null && "BLOCKED".equals(result.getString("status"))) {
                 noteTicket("session", "start", "", startedAt, "blocked", null);
                 // Steam says another device plays with the account: the player decides, in front of the game, before it goes on.
@@ -524,7 +531,7 @@ public final class GamePortHookProvider extends ContentProvider {
                     quitTheGame(context);
                     return true;
                 } else if ("KICK".equals(choice)) {
-                    Bundle takeOver = new Bundle();
+                    Bundle takeOver = ticketExtras();
                     takeOver.putBoolean("takeOver", true);
                     result = Calls.call(context, Owner.cloud(context), "ticket", context.getPackageName(), takeOver);
                 } else {
@@ -769,7 +776,7 @@ public final class GamePortHookProvider extends ContentProvider {
                             request.delete();
                             long begun = SystemClock.elapsedRealtime();
                             // A ticket asked for while the game runs never opens the question: it was put when the game started.
-                            Bundle quiet = new Bundle();
+                            Bundle quiet = ticketExtras();
                             quiet.putBoolean("quiet", true);
                             if (identity != null && !identity.isEmpty()) quiet.putString("identity", identity);
                             Bundle result = Calls.call(context, Owner.cloud(context), "ticket", context.getPackageName(), quiet);
@@ -793,7 +800,7 @@ public final class GamePortHookProvider extends ContentProvider {
                             EncryptedTicketRequest asked = EncryptedTicketRequest.of(lines[0], lines[1]);
                             byte[] ticket = null;
                             if (asked != null) {
-                                Bundle extras = new Bundle();
+                                Bundle extras = ticketExtras();
                                 extras.putByteArray("userdata", asked.userdata);
                                 Bundle result = Calls.call(context, Owner.cloud(context), "encryptedticket", context.getPackageName(), extras);
                                 ticket = result == null ? null : result.getByteArray("ticket");
