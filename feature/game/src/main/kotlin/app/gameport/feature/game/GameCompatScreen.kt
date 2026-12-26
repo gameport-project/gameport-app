@@ -318,6 +318,8 @@ private fun OfficialClientBox(on: Boolean, state: app.gameport.core.install.Offi
     )
     if (asking) app.gameport.core.designsystem.BackdropDialog(
         onDismissRequest = { asking = false },
+        // A long text: it scrolls, and the buttons stay in view in a small window too.
+        maxHeight = app.gameport.core.designsystem.dialogMaxHeight(),
         title = { Text(stringResource(R.string.gamecompat_official_client_ask_title)) },
         text = { Text(stringResource(R.string.gamecompat_official_client_ask_text)) },
         confirmButton = {

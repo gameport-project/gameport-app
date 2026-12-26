@@ -49,8 +49,8 @@ final class SessionLog {
     private final Context context;
     /** When this process began, in wall-clock milliseconds: what tells a table of this run from the one the run before left. */
     private final long processStartMs = System.currentTimeMillis() - (android.os.SystemClock.elapsedRealtime() - android.os.Process.getStartElapsedRealtime());
-    private final ArrayList<String> head = new ArrayList<>();
-    private final ArrayDeque<String> tail = new ArrayDeque<>();
+    /** The lines handed over, also the lock that guards them and [version]. */
+    private final KeptLines lines = new KeptLines(HEAD_LINES, TAIL_LINES);
 
     /** What the game asked for natively and did not find, seen in its whole log and not only the lines kept (see [NativeGaps]). */
     private final NativeGaps nativeGaps = new NativeGaps();
@@ -112,7 +112,7 @@ final class SessionLog {
     SessionLog(Context context) {
         this.context = context.getApplicationContext();
         this.box = new BlackBox(this.context);
-        this.keeper = new LogKeeper(this.context);
+        this.keeper = new LogKeeper(new File(this.context.getExternalFilesDir(null), "gameport"));
     }
 
     /** How the game was started (action, categories, flags, extra names), recorded when its first screen is created. */
@@ -398,12 +398,8 @@ final class SessionLog {
                 // A line that came again and again is counted by the digest and not kept: it filled the kept lines in seconds and hid the rest of the run.
                 if (!digest.scan(line)) continue;
                 keeper.add(line);
-                synchronized (head) {
-                    if (head.size() < HEAD_LINES) head.add(line);
-                    else {
-                        tail.addLast(line);
-                        if (tail.size() > TAIL_LINES) tail.removeFirst();
-                    }
+                synchronized (lines) {
+                    lines.add(line);
                     version++;
                 }
                 // A native crash writes this line from the crashing process, which then waits a moment for the crash dumper: that moment is enough to send the log
@@ -469,15 +465,11 @@ final class SessionLog {
         synchronized (diagnostics) { diagnosticsAt = diagnosticsVersion; }
         String steamCalls = steamCalls();
         String ownSignature = ownLogSignature();
-        synchronized (head) {
+        synchronized (lines) {
             at = version;
             if (at == sentVersion && performanceAt == sentPerformanceVersion && networkAt == sentNetworkVersion && threadsAt == sentThreadsVersion && diagnosticsAt == sentDiagnosticsVersion && librariesSignature.equals(sentLibraries) && ownSignature.equals(sentOwnLogSignature) && steamCallsKinds(steamCalls) == sentSteamKinds && System.currentTimeMillis() - sentSteamCallsAt < STEAM_CALLS_REFRESH_MS && exitSent) return;
-            StringBuilder h = new StringBuilder();
-            for (String line : head) h.append(line).append('\n');
-            StringBuilder t = new StringBuilder();
-            for (String line : tail) t.append(line).append('\n');
-            headText = h.toString();
-            tailText = t.toString();
+            headText = lines.startText();
+            tailText = lines.endText();
         }
         Bundle extras = new Bundle();
         extras.putByteArray("headGz", gzip(headText));

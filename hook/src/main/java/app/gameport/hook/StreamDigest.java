@@ -127,9 +127,11 @@ final class StreamDigest {
         if (tag.equals("UE") || tag.equals("UE4") || tag.equals("Unity")) engineLines++;
         watchSteps(line, millis);
         watchSessionState(line, millis);
-        watchSignIn(line, millis);
+        // The voice lines are full of figures: a size of 401 bytes is not a refusal.
+        boolean voice = isVoice(line, body, tag);
+        if (!voice) watchSignIn(line, millis);
         watchException(line, millis);
-        boolean keep = countRepeat(line, body, tag);
+        boolean keep = countRepeat(line, body, tag) || voice;
         if (keep) kept++;
         return keep;
     }
@@ -393,6 +395,16 @@ final class StreamDigest {
         return at + 2 < line.length() && line.charAt(at + 1) == ' ' ? at : -1;
     }
 
+    /** Whether [line] is one of the voice lines of the Steam stand-in, which say every few seconds what the microphone gives: always kept, the latest ones (see [KeptLines]). */
+    static boolean isVoice(String line) {
+        int body = bodyStart(line);
+        return body >= 0 && isVoice(line, body, tagOf(line, body));
+    }
+
+    private static boolean isVoice(String line, int body, String tag) {
+        return tag.equals("GPSteam") && line.startsWith(": voice:", line.indexOf(':', body + 2));
+    }
+
     private static String tagOf(String line, int body) {
         int colon = line.indexOf(':', body + 2);
         return colon < 0 ? "" : line.substring(body + 2, colon).trim();
@@ -422,7 +434,7 @@ final class StreamDigest {
         if (seen == 0) return "";
         StringBuilder out = new StringBuilder();
         out.append("Digest of the whole log of this run: the counts cover every line the game wrote, not only the ones kept in the other log files.\n");
-        out.append("A line repeated more than ").append(KEPT_COPIES).append(" times is kept ").append(KEPT_COPIES).append(" times and only counted after that (GamePort's own lines are always kept).\n\n");
+        out.append("A line repeated more than ").append(KEPT_COPIES).append(" times is kept ").append(KEPT_COPIES).append(" times and only counted after that (GamePort's own lines are always kept, and the latest ").append(KeptLines.VOICE_LINES).append(" lines about the voice).\n\n");
         out.append("lines seen: ").append(seen).append(", kept: ").append(kept).append(", lines of the engine's own log tag (UE, UE4, Unity): ").append(engineLines).append('\n');
         if (!firstTime.isEmpty()) out.append("from ").append(firstTime).append(" to ").append(lastTime).append('\n');
 

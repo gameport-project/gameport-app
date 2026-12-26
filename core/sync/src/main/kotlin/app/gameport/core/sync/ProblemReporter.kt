@@ -537,30 +537,38 @@ class ProblemReporter @Inject constructor(
      */
     private fun steamInterfaces(packageName: String): String = buildString {
         val found = linkedMapOf<String, List<String>>()
+        var offered: SteamInterfaces.Offer? = null
         packages.apkFilesOf(packageName).forEach { apk ->
             runCatching {
                 java.util.zip.ZipFile(apk).use { zip ->
                     zip.entries().asSequence()
                         .filter { it.name.startsWith("lib/arm64-v8a/") && it.name.endsWith(".so") && it.size in 1..MAX_SCANNED_LIBRARY }
                         .filter { it.name.contains("steam", ignoreCase = true) }
-                        .forEach { entry -> found[entry.name] = zip.getInputStream(entry).use { SteamInterfaces.find(it) } }
+                        .forEach { entry ->
+                            if (entry.name == SHIM_LIBRARY) offered = zip.getInputStream(entry).use { SteamInterfaces.offered(it) }
+                            else found[entry.name] = zip.getInputStream(entry).use { SteamInterfaces.find(it) }
+                        }
                 }
             }
         }
         // The versions the shim offers are GamePort's own and the same for every game: only what the game asks for, and what is missing, is listed.
-        found.filterKeys { it != "lib/arm64-v8a/libsteamclient.so" }.forEach { (name, versions) ->
+        found.forEach { (name, versions) ->
             appendLine("$name:")
             if (versions.isEmpty()) appendLine("  (none found)") else versions.forEach { appendLine("  $it") }
         }
         val asked = found["lib/arm64-v8a/libsteam_api.so"]
-        val offered = found["lib/arm64-v8a/libsteamclient.so"]
-        if (asked != null && offered != null) {
-            appendLine()
-            appendLine("Asked by libsteam_api.so and not offered by libsteamclient.so (the shim):")
-            val missing = asked.filter { it !in offered }
-            if (missing.isEmpty()) appendLine("  (none)") else missing.forEach { appendLine("  $it") }
+        val answers = offered?.let { offer -> asked?.groupBy(offer::answerTo) }
+        if (answers != null) {
+            fun list(title: String, versions: List<String>?) {
+                appendLine()
+                appendLine(title)
+                if (versions == null) appendLine("  (none)") else versions.forEach { appendLine("  $it") }
+            }
+            list("Asked by libsteam_api.so and not offered by libsteamclient.so (the shim):", answers[SteamInterfaces.Answer.NONE])
+            list("Asked in a version the shim does not name (it answers with another one, whose functions may not be in the same places):", answers[SteamInterfaces.Answer.OTHER_VERSION])
+            list("Offered whatever the version (the shim names none, so whether its functions are those of this version cannot be told here):", answers[SteamInterfaces.Answer.ANY_VERSION])
         }
-        if (found.isEmpty()) appendLine("(no Steam library found in the APK)")
+        if (found.isEmpty() && offered == null) appendLine("(no Steam library found in the APK)")
     }
 
     /** The OpenXR profiles, input paths and controller key names written in the game's engine (see [XrStrings]), read from its APK. */
@@ -758,6 +766,7 @@ class ProblemReporter @Inject constructor(
         const val IDENTITY_BYTES = 300L * 1024 * 1024
         const val IDENTITY_LIBRARIES = 30
         const val STATIC_SCAN_BYTES = 400L * 1024 * 1024
+        const val SHIM_LIBRARY = "lib/arm64-v8a/libsteamclient.so"
         const val MAX_SCANNED_LIBRARY = 200L * 1024 * 1024
         val README = """
             GamePort problem report
@@ -778,7 +787,7 @@ class ProblemReporter @Inject constructor(
             files.txt             the game's APK and expansion files (names and sizes)
             apk-contents.txt      the native libraries and the engine's key files inside the game's APK, and one line per folder for the rest (files and bytes)
             libraries.txt         only when the player chose to send the game's libraries: each one that is in the libraries/ folder, with its size and its SHA-256, and the ones left out
-            steam-interfaces.txt  the Steam interface versions the game's libraries ask for, and the ones GamePort's stand-in does not offer
+            steam-interfaces.txt  the Steam interface versions the game's libraries ask for, and the ones GamePort's stand-in does not offer, answers with another version of, or answers without looking at the version
             patch.txt             which GamePort pieces the game carries (shim, OpenXR layer, hook)
             engine-settings.txt   the game's engine (Unity with its version, or Unreal) and the text of its boot.config: the engine's graphics and XR settings
             manifest.txt          the permissions and metadata the game declares

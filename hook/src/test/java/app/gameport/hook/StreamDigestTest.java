@@ -41,6 +41,22 @@ public class StreamDigestTest {
     }
 
     @Test
+    public void the_voice_lines_are_always_kept_and_their_figures_are_no_refusal() {
+        StreamDigest digest = new StreamDigest();
+        for (int i = 0; i < 2_000; i++) assertTrue(digest.scan(line("13:41:30.100", "I", "GPSteam", "voice: in 5.0 s, microphone loudest 401 , average 403 ; " + i + " packet(s) given")));
+        assertTrue(digest.report(), digest.report().contains("Sign-in problems: none seen"));
+        // Only these: another line of the stand-in, or of another tag, is held back and read as before.
+        int kept = 0;
+        for (int i = 0; i < 500; i++) {
+            if (digest.scan(line("13:41:30.100", "I", "GPSteam", "a voice: " + i))) kept++;
+            if (digest.scan(line("13:41:30.100", "I", "Unity", "voice: " + i))) kept++;
+        }
+        assertEquals(2 * StreamDigest.KEPT_COPIES, kept);
+        digest.scan(line("13:41:30.100", "I", "Unity", "voice: server answered 401 to the login"));
+        assertTrue(digest.report(), digest.report().contains("Sign-in problems: 1 line(s)"));
+    }
+
+    @Test
     public void an_exception_is_counted_over_the_whole_log_with_its_first_time() {
         StreamDigest digest = new StreamDigest();
         for (int i = 0; i < 300; i++) {
