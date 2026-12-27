@@ -36,7 +36,9 @@ data class RunChoices(
     val sharpenUnavailable: Boolean = false,
     val handTilt: String = "",
     val workarounds: String = "",
+    /** The option of Valve's Steam client was on for this run, and what came of it: [CLIENT_READY], [CLIENT_NEEDS_PATCH], the reason the game gave, or empty as long as it said nothing. */
     val officialClient: Boolean = false,
+    val officialClientOutcome: String = "",
     val seated: Boolean = false,
     val eyeCm: Int = 0,
     val recenter: String = "",
@@ -63,6 +65,8 @@ data class RunChoices(
     val changed: Set<String> = emptySet(),
     /** Which of Steam's online functions the game was seen using so far (see [SteamOnline]): known as the run goes. */
     val steamOnline: Set<String> = emptySet(),
+    /** What the game is made with, null when it is not known: read aside, so it can come a moment after the start. */
+    val engine: GameEngine? = null,
 ) {
     /** What the running game was told now. The same values as before change nothing. */
     fun live(flags: Int, word: String, area: Int, tilt: String): RunChoices {
@@ -74,6 +78,16 @@ data class RunChoices(
             changed = changed + listOfNotNull(SHARPENING.takeIf { sharpened }, HAND_TILT.takeIf { tilted }),
         )
     }
+
+    /** Who had the lobbies and the network of Steam in this run, for a report. */
+    val officialClientSaid: String
+        get() = when {
+            !officialClient -> "off"
+            officialClientOutcome == CLIENT_NEEDS_PATCH -> "off (chosen, but the game was patched before the option existed)"
+            officialClientOutcome == CLIENT_READY -> "on (ready)"
+            officialClientOutcome.isEmpty() -> "asked for (the game did not say what came of it)"
+            else -> "off (chosen, but not used: $officialClientOutcome)"
+        }
 
     /** The sharpening of the whole run, or empty when it cannot be said in one word: changed during the run, or not possible in this game. */
     val sharpeningOfRun: String
@@ -125,6 +139,8 @@ data class RunChoices(
     companion object {
         const val SHARPENING = "sharpening"
         const val HAND_TILT = "handTilt"
+        const val CLIENT_READY = "ready"
+        const val CLIENT_NEEDS_PATCH = "needs_patch"
     }
 }
 

@@ -11,7 +11,7 @@
     <string name="verdict_title">%1$s: did it work?</string>
     <string name="verdict_shared">The answer helps to know which games work, and is sent to the project.</string>
     <string name="verdict_kept">The answer stays on this device: sending is off in Settings.</string>
-    <string name="verdict_where">When the answer is sent, it goes with the game, the versions in use, the model of the device, its system, memory and free space, the settings, the launch arguments, the length of the run and how smoothly it went, and whether the game used Steam\'s lobbies or network. A Discord name goes too if one was given. After \"It did not work\", \"Works offline only\" or \"Works, but not the controls\", a technical report is sent too. After \"Works, but not the controls\", if a Discord name was given, some of the game\'s libraries go with the report and that name. The choice is in Settings > Account.</string>
+    <string name="verdict_where">When the answer is sent, it goes with the game and its engine, the versions in use, the model of the device, its system, memory and free space, the settings, the launch arguments, the length of the run and how smoothly it went, and whether the game used Steam\'s lobbies or network. A Discord name goes too if one was given. After \"It did not work\", \"Works offline only\" or \"Works, but not the controls\", a technical report is sent too. After \"Works, but not the controls\", if a Discord name was given, some of the game\'s libraries go with the report and that name. The choice is in Settings > Account.</string>
     <string name="verdict_worked">It worked</string>
     <string name="verdict_failed">It did not work</string>
     <string name="verdict_offline_only">Works offline only</string>
@@ -30,8 +30,8 @@
     <string name="stale_patch_action">Patch the game</string>
     <string name="stale_patch_failed">The patch could not start now.</string>
     <string name="stale_progress_action">See progress</string>
-    <string name="official_client_title">%1$s: official Steam client not connected</string>
-    <string name="official_client_body">The official Steam client did not connect for this game. The game ran with GamePort\'s own handling of Steam instead.</string>
+    <string name="official_client_title">%1$s: Steam\'s lobbies not available</string>
+    <string name="official_client_body">Valve\'s Steam client was not ready for this game. GamePort handled the whole game, so online play through Steam\'s lobbies was not available.</string>
     <string name="official_client_choice">The option can be turned off for this game, or kept: it is then tried again at each start.</string>
     <string name="official_client_turn_off">Turn off for this game</string>
     <string name="official_client_keep">Keep the option</string>

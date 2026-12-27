@@ -11,7 +11,7 @@
     <string name="verdict_title">%1$s : est-ce que ça a marché ?</string>
     <string name="verdict_shared">La réponse aide à savoir quels jeux fonctionnent, et elle est envoyée au projet.</string>
     <string name="verdict_kept">La réponse reste sur cet appareil : l\'envoi est désactivé dans les Réglages.</string>
-    <string name="verdict_where">Quand la réponse est envoyée, elle part avec le jeu, les versions utilisées, le modèle de l\'appareil, son système, sa mémoire et son espace libre, les réglages, les arguments de lancement, la durée et la fluidité de la partie, et l\'usage par le jeu des salons ou du réseau de Steam. Un nom Discord part aussi s\'il a été donné. Après « Ça n\'a pas marché », « Marche hors ligne seulement » ou « Marche, mais pas les manettes », un rapport technique est aussi envoyé. Après « Marche, mais pas les manettes », si un nom Discord a été donné, des bibliothèques du jeu partent avec le rapport et ce nom. Le choix se fait dans Réglages > Compte.</string>
+    <string name="verdict_where">Quand la réponse est envoyée, elle part avec le jeu et son moteur, les versions utilisées, le modèle de l\'appareil, son système, sa mémoire et son espace libre, les réglages, les arguments de lancement, la durée et la fluidité de la partie, et l\'usage par le jeu des salons ou du réseau de Steam. Un nom Discord part aussi s\'il a été donné. Après « Ça n\'a pas marché », « Marche hors ligne seulement » ou « Marche, mais pas les manettes », un rapport technique est aussi envoyé. Après « Marche, mais pas les manettes », si un nom Discord a été donné, des bibliothèques du jeu partent avec le rapport et ce nom. Le choix se fait dans Réglages > Compte.</string>
     <string name="verdict_worked">Ça a marché</string>
     <string name="verdict_failed">Ça n\'a pas marché</string>
     <string name="verdict_offline_only">Marche hors ligne seulement</string>
@@ -30,8 +30,8 @@
     <string name="stale_patch_action">Patcher le jeu</string>
     <string name="stale_patch_failed">Le patch n\'a pas pu démarrer maintenant.</string>
     <string name="stale_progress_action">Voir l\'avancement</string>
-    <string name="official_client_title">%1$s : client Steam officiel non connecté</string>
-    <string name="official_client_body">Le client Steam officiel ne s\'est pas connecté pour ce jeu. Le jeu a tourné avec la gestion de Steam propre à GamePort à la place.</string>
+    <string name="official_client_title">%1$s : salons de Steam indisponibles</string>
+    <string name="official_client_body">Le client Steam de Valve n\'était pas prêt pour ce jeu. GamePort a géré tout le jeu, le jeu en ligne par les salons de Steam n\'était donc pas disponible.</string>
     <string name="official_client_choice">L\'option peut être désactivée pour ce jeu, ou gardée : elle est alors retentée à chaque lancement.</string>
     <string name="official_client_turn_off">Désactiver pour ce jeu</string>
     <string name="official_client_keep">Garder l\'option</string>

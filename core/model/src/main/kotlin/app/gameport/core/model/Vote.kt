@@ -47,8 +47,8 @@ object VoteDevice {
     }
 }
 
-/** The largest answer an earlier relay takes: what is optional is left out rather than losing the answer. */
-private const val SMALLEST_RELAY_BODY = 1024
+/** The largest answer the relay takes, in bytes (its own limit, see its README): it refuses a larger one, which is then lost, so what is optional is left out before that. */
+private const val LARGEST_BODY = 1536
 
 /**
  * What the device and the game were like at the start of the run an answer is about (see [RunChoices.context]), as the relay takes it (its `cleanContext`): the version of Android and of the
@@ -123,6 +123,8 @@ data class VoteMessage(
     val framePlugin: Boolean? = null,
     /** Which of Steam's online functions the game was seen using in the run the answer is about (see [SteamOnline]). Empty says nothing: not seen is not a no. */
     val steamOnline: Set<String> = emptySet(),
+    /** What the game is made with (see [GameEngine]). Null when it is not known: nothing is said. */
+    val engine: GameEngine? = null,
     /** The arguments the game was started with when the player answered. Null when they are not known (a run GamePort did not start): nothing is said. */
     val launch: LaunchChoice? = null,
     /** What the device and the game were like at the answer (see [VoteContext]). Null says nothing. */
@@ -133,7 +135,7 @@ data class VoteMessage(
         val said = launch?.takeIf { it.sendable }
         val info = context?.takeIf { it.toJson().isNotEmpty() }
         for ((arguments, details) in listOf(said to info, null to info)) {
-            write(arguments, details).takeIf { it.toByteArray().size <= SMALLEST_RELAY_BODY }?.let { return it }
+            write(arguments, details).takeIf { it.toByteArray().size <= LARGEST_BODY }?.let { return it }
         }
         return write(null, null)
     }
@@ -158,6 +160,7 @@ data class VoteMessage(
         discord?.let { put("discord", DiscordName.clean(it)) }
         framePlugin?.let { put("framePlugin", it) }
         if (steamOnline.isNotEmpty()) put("steamOnline", JsonArray(steamOnline.map { JsonPrimitive(it) }))
+        engine?.toJson()?.let { put("engine", it) }
         said?.let { put("launch", buildJsonObject { put("args", it.args); put("source", it.source.wire) }) }
         details?.toJson()?.takeIf { it.isNotEmpty() }?.let { put("ctx", it) }
     }.toString()

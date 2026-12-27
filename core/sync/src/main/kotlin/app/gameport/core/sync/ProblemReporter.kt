@@ -57,6 +57,7 @@ class ProblemReporter @Inject constructor(
     private val verdicts: app.gameport.core.settings.GameVerdicts,
     private val builds: app.gameport.core.install.InstalledBuilds,
     private val updates: app.gameport.core.install.GameUpdatesRepository,
+    private val engines: app.gameport.core.install.GameEngines,
 ) {
     /** Writes the report to the Downloads folder and returns where it is. */
     suspend fun save(game: Game, installFailure: String? = null, description: String? = null, symptoms: Set<app.gameport.core.model.Symptom> = emptySet(), reached: app.gameport.core.model.Reached? = null): SavedReport? = withContext(Dispatchers.IO) {
@@ -438,7 +439,7 @@ class ProblemReporter @Inject constructor(
                 " refreshRate=${if (performance.refreshRate == 0) "default" else performance.refreshRate} cpuLevel=${if (performance.cpuLevel < 0) "default" else performance.cpuLevel} gpuLevel=${if (performance.gpuLevel < 0) "default" else performance.gpuLevel}" +
                 " sharpening=${sharpeningOf(appId).ifEmpty { "not offered" }}" + (sharpenAreaOf(appId).takeIf { it > 0 }?.let { " sharpenArea=$it%" } ?: "") +
                 " workarounds=${app.gameport.core.model.Workarounds.active(appId, gameSettings.get(appId).workarounds, gameDefaults.list.workaroundsFor(appId, device.vrPlatform?.id)).joinToString(",").ifEmpty { "none" }}" +
-                " officialSteamClient=${if (settings.officialClientAccount == 0L) "off" else if (app.gameport.core.model.OfficialSteamClient.allowed(settings, auth.knownAccount)) (if (gameDefaults.list.pausesOfficialClient(appId)) "on (paused from the console)" else "on") else "off (another account)"}" +
+                " steamLobbiesByOfficialClient=${if (settings.officialClientAccount == 0L) "off" else if (app.gameport.core.model.OfficialSteamClient.allowed(settings, auth.knownAccount)) (if (gameDefaults.list.pausesOfficialClient(appId)) "on (paused from the console)" else if (installer.runsSteamDuo(appId) == false) "on (without effect, the game was patched before the option existed)" else "on") else "off (another account)"}" +
                 " ovrPluginStandIn=${gameSettings.get(appId).ovrPluginStandIn.name.lowercase()} listed=${app.gameport.core.model.OvrPluginStandIn.listed(gameDefaults.list, appId, device.vrPlatform?.id)}"
         )
         // What the game carries at its next patch, where it comes from, and what the copy on the device really wears: the choice alone would not tell.
@@ -706,27 +707,19 @@ class ProblemReporter @Inject constructor(
         return StaticScan.text(found, scanned, skipped)
     }
 
-    /** The engine of the game and its settings (see [EngineSettings]), read from its APK. */
+    /** The engine of the game, as an answer about it says it (see [app.gameport.core.install.GameEngines]), and its settings, read from its APK (see [EngineSettings]). */
     private fun engineSettings(packageName: String): String {
-        var engine: String? = null
-        var version: String? = null
         var settings: List<String> = emptyList()
         packages.apkFilesOf(packageName).forEach { apk ->
             runCatching {
                 java.util.zip.ZipFile(apk).use { zip ->
-                    zip.getEntry(EngineSettings.DATA_FILE)?.let { entry ->
-                        engine = "Unity"
-                        val head = zip.getInputStream(entry).use { it.readUpTo(EngineSettings.HEAD_BYTES) }
-                        version = version ?: EngineSettings.unityVersion(head)
-                    }
                     zip.getEntry(EngineSettings.BOOT_CONFIG)?.takeIf { it.size in 1..EngineSettings.MAX_CONFIG_BYTES }?.let { entry ->
                         settings = EngineSettings.bootConfig(zip.getInputStream(entry).use { String(it.readBytes(), Charsets.UTF_8) })
                     }
-                    if (engine == null && (zip.getEntry("lib/arm64-v8a/libUnreal.so") != null || zip.getEntry("lib/arm64-v8a/libUE4.so") != null)) engine = "Unreal"
                 }
             }
         }
-        return EngineSettings.text(engine, version, settings)
+        return EngineSettings.text(engines.of(packageName), settings)
     }
 
     /** Which GamePort pieces the game carries (names and sizes only: nothing from the account file). */
@@ -805,7 +798,7 @@ class ProblemReporter @Inject constructor(
             libraries.txt         only when the player chose to send the game's libraries: each one that is in the libraries/ folder, with its size and its SHA-256, and the ones left out
             steam-interfaces.txt  the Steam interface versions the game's libraries ask for, and the ones GamePort's stand-in does not offer, answers with another version of, or answers without looking at the version
             patch.txt             which GamePort pieces the game carries (shim, OpenXR layer, hook)
-            engine-settings.txt   the game's engine (Unity with its version, or Unreal) and the text of its boot.config: the engine's graphics and XR settings
+            engine-settings.txt   what the game is made with (Unity, Unreal, Godot or a web page, with its version when it is known) and, for Unity, the text of its boot.config: the engine's graphics and XR settings
             manifest.txt          the permissions and metadata the game declares
             components.txt        the game's screens, services, providers, receivers
             launch.txt            how the game is started
@@ -872,7 +865,7 @@ internal fun runFacts(run: app.gameport.core.model.RunChoices?): String {
         append(" refreshRate=${chosen(run.refreshRate, 0)}${if (run.rateNotApplied) " (not applied)" else ""} cpuLevel=${chosen(run.cpuLevel, -1)} gpuLevel=${chosen(run.gpuLevel, -1)}")
         append(" sharpening=${run.sharpening.ifEmpty { "not offered" }}${if (run.sharpenStopped) " (stopped)" else ""}${if (run.sharpenUnavailable) " (not possible)" else ""}")
         if (run.sharpenArea > 0) append(" sharpenArea=${run.sharpenArea}%")
-        appendLine(" workarounds=${run.workarounds.ifEmpty { "none" }} officialSteamClient=${run.officialClient} steamFramePlugin=${run.framePlugin ?: "none"}")
+        appendLine(" workarounds=${run.workarounds.ifEmpty { "none" }} steamLobbiesByOfficialClient=${run.officialClientSaid} steamFramePlugin=${run.framePlugin ?: "none"}")
         appendLine("seated=${run.seated} eyeCm=${run.eyeCm} recenter=${run.recenter} eyeFoveation=${run.eyeFoveation} haptics=${run.haptics}% handTilt=${run.handTilt} controllers=${run.present} offlineMode=${run.offlineMode}")
         appendLine("layer config: ${run.mapping.ifBlank { "(none)" }}")
         append("changed during the run: ${run.changed.sorted().joinToString(",").ifEmpty { "nothing" }}")

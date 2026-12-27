@@ -1,24 +1,10 @@
 package app.gameport.core.sync
 
+import app.gameport.core.model.GameEngine
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Test
 
 class EngineSettingsTest {
-    @Test
-    fun `the version of Unity is read from the start of its data file`() {
-        val head = ByteArray(40) { 7 } + "6000.3.12f1".toByteArray() + ByteArray(20)
-        assertEquals("6000.3.12f1", EngineSettings.unityVersion(head))
-        assertEquals("2022.3.21f1", EngineSettings.unityVersion("junk\u0000 2022.3.21f1 \u0000".toByteArray()))
-    }
-
-    @Test
-    fun `no version, or a number that only looks like one, is not taken`() {
-        assertNull(EngineSettings.unityVersion(ByteArray(100)))
-        assertNull(EngineSettings.unityVersion("1.2.3.4.5 and 6000.3.12".toByteArray()))
-        assertNull(EngineSettings.unityVersion("x16000.3.12f1y".toByteArray()))
-    }
-
     @Test
     fun `the boot config keeps its settings and drops blank lines and comments`() {
         val text = "gfx-enable-gfx-jobs=1\n\n# a comment\n  xr-mvpvv-enabled=2  \nnot a setting\r\nbuild-guid=abc\n"
@@ -34,8 +20,9 @@ class EngineSettingsTest {
 
     @Test
     fun `the text says the engine, its version and the settings`() {
-        assertEquals("engine: Unity 6000.3.12f1\nboot.config:\n  a=1\n", EngineSettings.text("Unity", "6000.3.12f1", listOf("a=1")))
-        assertEquals("engine: Unreal (version not found)\nboot.config: none\n", EngineSettings.text("Unreal", null, emptyList()))
-        assertEquals("engine: not recognised (no Unity data, no Unreal library in the APK)\nboot.config: none\n", EngineSettings.text(null, null, emptyList()))
+        assertEquals("engine: Unity 6000.3.12f1\nboot.config:\n  a=1\n", EngineSettings.text(GameEngine("unity", "6000.3.12f1"), listOf("a=1")))
+        assertEquals("engine: Unreal 5.8.4\nboot.config: none\n", EngineSettings.text(GameEngine("unreal", "5.8.4"), emptyList()))
+        assertEquals("engine: Godot (version not found)\nboot.config: none\n", EngineSettings.text(GameEngine("godot"), emptyList()))
+        assertEquals("engine: not recognised (no sign of a known engine in the APK)\nboot.config: none\n", EngineSettings.text(null, emptyList()))
     }
 }

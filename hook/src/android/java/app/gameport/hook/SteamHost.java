@@ -12,8 +12,9 @@ import java.io.IOException;
 import java.io.InputStream;
 
 /**
- * Valve's own Steam client inside the game, in place of GamePort's stand-in, for a game whose player turned it on: real lobbies and the list of servers need it. The stand-in loads it, signs
- * it in with the player's account, and passes it the game's calls. Whatever goes wrong before the game's first call, the stand-in answers as usual.
+ * Valve's own Steam client next to GamePort's stand-in, for a game whose player turned it on: the lobbies of Steam and its network need it, and it answers nothing else. The stand-in loads it,
+ * signs it in with the player's account and hands it those calls (gp_duo.cpp). When it is not ready for the game's first call to a lobby or to the network, the stand-in answers these too, for
+ * the whole run. GamePort alone tells Steam that the game is played, and gives its tickets as without the client.
  *
  * The session of the account is asked from GamePort at each start, last, and handed over in memory. The client itself keeps what it wants in its folder, which is private to the game, is
  * left out of the device's backups, and is deleted once the player turned the option off.
@@ -21,31 +22,42 @@ import java.io.InputStream;
 final class SteamHost {
     private static final String TAG = "GPHook";
 
-    /** True until it is known who answers the game, and GamePort knows it too. */
-    private static volatile boolean pending;
+    /** The stand-in was told of the client: only then are its functions called. */
+    private static volatile boolean announced;
 
     private SteamHost() {}
-
-    /** Whether the official client is on its way or answers the game: GamePort is told so at each sign of life. */
-    private static volatile boolean tellsSteam;
-
-    static boolean tellsSteam() {
-        return tellsSteam;
-    }
-
-    static boolean pending() {
-        return pending;
-    }
 
     private static native void expect();
     private static native void giveUp(String why);
     private static native void start(String folder, String home, String certificates, String token, String account, long steamId, int appId);
-    /** Waits until it is known who answers the game: true when it is the official client. */
+    /** Waits until it is known whether the client is ready for the game: true when it is. */
     private static native boolean outcome();
     /** Why it is not, as a number (see {@link OfficialClientReason#of}). */
     private static native int failure();
     /** What Steam answered when it refused the session, else 0. */
     private static native int refusal();
+    /** Leaves the lobbies the game is in. */
+    private static native void leaveLobbies();
+    /** Leaves the lobbies and signs the client out. Waits for it at most that long. */
+    private static native void leave(int mostMs);
+
+    /** The last screen of the game is closed: nobody is left in its lobbies, even while the process stays. */
+    static void closed() {
+        try {
+            if (announced) leaveLobbies();
+        } catch (Throwable t) {
+            Log.w(TAG, "official Steam client: the lobbies could not be left", t);
+        }
+    }
+
+    /** The process is ending. A process that is killed says nothing: Steam closes its session when the connection falls. */
+    static void end(int mostMs) {
+        try {
+            if (announced) leave(mostMs);
+        } catch (Throwable t) {
+            Log.w(TAG, "official Steam client: it could not be signed out", t);
+        }
+    }
 
     private static File root(Context context) {
         return new File(context.getNoBackupFilesDir(), "steam-client");
@@ -79,13 +91,12 @@ final class SteamHost {
         }
     }
 
-    /** Announces the client to the stand-in at once, then prepares it aside. [otherwise] runs when the stand-in answers in the end. */
-    static void begin(final Context context, final android.os.IBinder life, final Runnable otherwise) {
+    /** Announces the client to the stand-in at once, then prepares it aside. */
+    static void begin(final Context context, final android.os.IBinder life) {
         try {
             System.loadLibrary("steamclient");
             expect();
-            pending = true;
-            tellsSteam = true;
+            announced = true;
             mark(context, Long.MAX_VALUE);
         } catch (Throwable t) {
             Log.w(TAG, "official Steam client: the stand-in of this game cannot run it", t);
@@ -94,7 +105,6 @@ final class SteamHost {
             }, "gameport-steam-client");
             teller.setDaemon(true);
             teller.start();
-            otherwise.run();
             return;
         }
         Thread worker = new Thread(new Runnable() {
@@ -104,10 +114,9 @@ final class SteamHost {
                 int result = 0;
                 try {
                     prepare(context, life);
-                    long started = android.os.SystemClock.elapsedRealtime();
                     official = outcome();
                     if (!official) {
-                        reason = OfficialClientReason.of(failure(), android.os.SystemClock.elapsedRealtime() - started);
+                        reason = OfficialClientReason.of(failure());
                         result = refusal();
                     }
                 } catch (Throwable t) {
@@ -115,18 +124,15 @@ final class SteamHost {
                     // The message only: nothing of what GamePort answered.
                     giveUp(t.getClass().getSimpleName() + ": " + t.getMessage());
                 }
-                tellsSteam = official;
-                Log.i(TAG, "official Steam client: " + (official ? "answers this game" : "not used"));
+                Log.i(TAG, "official Steam client: " + (official ? "ready for the lobbies and the network of this game" : "not used (" + reason + ")"));
                 tell(context, official, reason, result);
-                pending = false;
-                if (!official) otherwise.run();
             }
         }, "gameport-steam-client");
         worker.setDaemon(true);
         worker.start();
     }
 
-    /** Tells GamePort who answers the game, and why when it is not the official client. */
+    /** Tells GamePort whether the client is ready for the game, and why when it is not. */
     private static void tell(Context context, boolean official, String reason, int result) {
         try {
             Bundle told = new Bundle();
@@ -137,7 +143,7 @@ final class SteamHost {
             }
             Calls.call(context, Owner.cloud(context), "official_client_state", context.getPackageName(), told);
         } catch (Throwable t) {
-            Log.w(TAG, "GamePort could not be told who answers the game", t);
+            Log.w(TAG, "GamePort could not be told whether the official Steam client is used", t);
         }
     }
 

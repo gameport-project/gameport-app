@@ -1,6 +1,7 @@
 package app.gameport.core.sync
 
 import app.gameport.core.device.DeviceProfile
+import app.gameport.core.model.GameEngine
 import app.gameport.core.model.RunChoices
 import app.gameport.core.model.Verdict
 import app.gameport.core.model.VerdictBook
@@ -56,6 +57,48 @@ class SteamOnlineWiringTest {
         assertEquals(emptySet<String>(), said())
         store.keepSteamCalls(GAME, 10, LOBBY)
         assertEquals(setOf("lobby"), said())
+    }
+
+    @Test
+    fun `the engine read after the start is noted with its run, and an answer given before it goes with it`() {
+        runs.started(RunChoices(APP, GAME, 10, 1_000))
+        val answer = VerdictBook().answered(APP, Verdict.WORKS, "0.12.0", "2026-12-27", send = true, run = runs.of(GAME, 10)).unsent().single()
+        fun said() = sender.messageOf(answer, VoteMessage(0, Verdict.WORKS, "0.12.0", "quest", "0123456789abcdef0123456789abcdef"), "0.12.0").engine
+        noteEngine(runs, GAME, 10) { null }
+        assertEquals(null, said())
+        // A later run, of another version of the game, says nothing of this one.
+        runs.started(RunChoices(APP, GAME, 11, 2_000))
+        noteEngine(runs, GAME, 11) { GameEngine("unity", "6000.3.18f1") }
+        assertEquals(null, said())
+        noteEngine(runs, GAME, 10) { GameEngine("unity", "6000.2.13f1") }
+        assertEquals(GameEngine("unity", "6000.2.13f1"), said())
+        // The record of the run is gone when the answer leaves: what the answer kept is said.
+        val later = answer.copy(run = runs.of(GAME, 10))
+        runs.forget(GAME)
+        assertEquals(GameEngine("unity", "6000.2.13f1"), sender.messageOf(later, VoteMessage(0, Verdict.WORKS, "0.12.0", "quest", "0123456789abcdef0123456789abcdef"), "0.12.0").engine)
+    }
+
+    @Test
+    fun `at the end of a run, its engine is noted with its version, once, and only for the files it was played with`() {
+        var asked = 0
+        fun over(updated: Long?, version: String? = "6000.3.18f1") = noteEngineAtEnd(runs, APP, GAME, updated) { asked++; GameEngine("unity", version) }
+        fun engine(pid: Int) = runs.of(GAME, pid)?.engine
+        over(500) // no run is known
+        runs.started(RunChoices(APP, GAME, 10, 1_000))
+        noteEngine(runs, GAME, 10) { GameEngine("unity") }
+        over(1_500) // updated since
+        over(null) // no longer installed
+        assertEquals(0, asked)
+        over(500, version = null)
+        assertEquals(GameEngine("unity"), engine(10))
+        over(500)
+        over(500)
+        assertEquals(GameEngine("unity", "6000.3.18f1"), engine(10))
+        assertEquals(2, asked)
+        // Only the last run is over: the one before keeps what it has.
+        runs.started(RunChoices(APP, GAME, 11, 2_000))
+        over(500, version = "6000.6.0f1")
+        assertEquals(listOf("6000.3.18f1", "6000.6.0f1"), listOf(10, 11).map { engine(it)?.version })
     }
 
     private companion object {

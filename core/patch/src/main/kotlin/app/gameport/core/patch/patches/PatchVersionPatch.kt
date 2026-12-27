@@ -31,17 +31,26 @@ object PatchVersionPatch : ApkPatch {
     /** Recorded instead of a version when the player took GamePort's patch off the game. */
     const val REMOVED = -1
 
-    override fun apply(session: PatchSession, context: PatchContext, assets: PatchAssets) = write(session, context.patchVersion)
+    /**
+     * Says that the hook and the stand-in given to the game can run Valve's Steam client next to them (see [app.gameport.core.model.OfficialSteamClient]). The number of the patch does not tell
+     * it: the one of a development build does not grow with time.
+     */
+    const val META_STEAM_DUO = "app.gameport.steam_duo"
 
-    fun write(session: PatchSession, value: Int) {
+    override fun apply(session: PatchSession, context: PatchContext, assets: PatchAssets) {
+        write(session, context.patchVersion)
+        write(session, 1, META_STEAM_DUO)
+    }
+
+    fun write(session: PatchSession, value: Int, key: String = META_KEY) {
         session.manifest.takeNodesEach({ named("manifest") }) {
             takeNodesEach({ named("application") }) {
                 takeNodes {
-                    this.takeEach<JSONObject>({ named("meta-data") && nameAttribute() == META_KEY }) { null }
+                    this.takeEach<JSONObject>({ named("meta-data") && nameAttribute() == key }) { null }
                     this?.put(
                         element(
                             "meta-data",
-                            ManifestAttr("name", ATTR_NAME, "STRING", META_KEY),
+                            ManifestAttr("name", ATTR_NAME, "STRING", key),
                             ManifestAttr("value", ATTR_VALUE, "DEC", value),
                         ),
                     )

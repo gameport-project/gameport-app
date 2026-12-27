@@ -4,11 +4,15 @@ import android.content.Context
 import android.os.Bundle
 import android.util.Log
 import app.gameport.core.device.DeviceProfile
+import app.gameport.core.install.GameEngines
 import app.gameport.core.install.GameInstallRepository
+import app.gameport.core.install.PackageGateway
+import app.gameport.core.model.GameEngine
 import app.gameport.core.model.RunChoices
 import app.gameport.core.model.Sharpening
 import app.gameport.core.model.SteamConnection
 import app.gameport.core.settings.GameSettingsStore
+import app.gameport.core.settings.GameVerdicts
 import app.gameport.core.settings.RunRecords
 import app.gameport.core.steam.SteamAuthRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -31,6 +35,9 @@ class RunNotes @Inject constructor(
     private val installer: GameInstallRepository,
     private val device: DeviceProfile,
     private val auth: SteamAuthRepository,
+    private val engines: GameEngines,
+    private val packages: PackageGateway,
+    private val verdicts: GameVerdicts,
 ) {
     // One at a time, so that what a running game is told never comes before its start.
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
@@ -42,10 +49,28 @@ class RunNotes @Inject constructor(
             val asked = read(given, RunChoices(appId, packageName, pid, System.currentTimeMillis(), sizePercent = sizePercent, optimized = optimized)).copy(
                 sharpening = word(appId), sharpenArea = area(appId), sharpenStopped = stopped(appId), sharpenUnavailable = settings.sharpeningUnavailable(appId),
                 offlineMode = auth.connection.value == SteamConnection.OFFLINE_MODE,
-            )
+            ).let { if (it.officialClient && installer.runsSteamDuo(appId) == false) it.copy(officialClientOutcome = RunChoices.CLIENT_NEEDS_PATCH) else it }
             val pluginOn = settings.get(appId).steamFramePlugin
-            scope.launch { runCatching { records.started(withVersions(asked, pluginOn)) }.onFailure { Log.w(TAG, "$packageName: its start could not be noted", it) } }
+            scope.launch {
+                runCatching { records.started(withVersions(asked, pluginOn)) }.onFailure { Log.w(TAG, "$packageName: its start could not be noted", it) }
+                // Once the start is noted, and beside what is noted next. The game is loading: what takes a long reading waits for its end (see [over]).
+                if (verdicts.share.value) aside(packageName) { noteEngine(records, packageName, pid) { engines.of(it, search = false) } }
+            }
         }.onFailure { Log.w(TAG, "$packageName: its start could not be noted", it) }
+    }
+
+    /** The game said whether Valve's Steam client is ready for it. After its start in the same queue, so that there is a run to note it on. */
+    fun officialClient(packageName: String, pid: Int, outcome: String) {
+        scope.launch { runCatching { records.changed(packageName, pid) { it.copy(officialClientOutcome = outcome) } }.onFailure { Log.w(TAG, "$packageName: the state of the Steam client could not be noted", it) } }
+    }
+
+    /** The run is over: the engine is noted again, this time with what takes a long reading. Only an answer that is sent needs it, and the answer never waits for it. */
+    fun over(appId: Int, packageName: String) {
+        if (verdicts.share.value) aside(packageName) { noteEngineAtEnd(records, appId, packageName, packages.lastUpdateTimeOf(packageName)) { engines.of(it) } }
+    }
+
+    private fun aside(packageName: String, note: () -> Unit) {
+        scope.launch(Dispatchers.IO) { runCatching(note).onFailure { Log.w(TAG, "$packageName: its engine could not be noted", it) } }
     }
 
     /** Asked every second by the running game: nothing is written unless something changed. */
@@ -88,9 +113,22 @@ class RunNotes @Inject constructor(
             sizeWidth = answer.getInt("xrResolution"), sizeHeight = answer.getInt("xrResolutionHeight"),
             refreshRate = answer.getInt("xrRefreshRate"), cpuLevel = answer.getInt("xrCpuLevel", -1), gpuLevel = answer.getInt("xrGpuLevel", -1),
             sharpenFlags = answer.getInt("xrImageFilter"), handTilt = answer.getString("xrHandTilt").orEmpty(), workarounds = answer.getString("xrWorkarounds").orEmpty(),
-            officialClient = answer.getBoolean("officialSteamClient"), seated = answer.getBoolean("seated"), eyeCm = answer.getInt("eyeCm"),
+            officialClient = answer.getBoolean("steamDuo"), seated = answer.getBoolean("seated"), eyeCm = answer.getInt("eyeCm"),
             recenter = answer.getString("xrRecenter").orEmpty(), eyeFoveation = answer.getString("xrEyeFoveation").orEmpty(), haptics = answer.getInt("xrHaptics", 100),
             present = answer.getString("xrPresent").orEmpty(), mapping = answer.getString("xrMap").orEmpty(),
         )
     }
+}
+
+/** Adds to the record of a run what the game is made with, when it is known. */
+internal fun noteEngine(records: RunRecords, packageName: String, pid: Int, engineOf: (String) -> GameEngine?) {
+    val engine = engineOf(packageName) ?: return
+    records.changed(packageName, pid) { it.copy(engine = engine) }
+}
+
+/** The same for the last run of [appId], once it is over. [updated] is when the game was last installed or updated: a run older than that was made with files that are gone. */
+internal fun noteEngineAtEnd(records: RunRecords, appId: Int, packageName: String, updated: Long?, engineOf: (String) -> GameEngine?) {
+    val run = records.last(appId)?.takeIf { it.packageName == packageName } ?: return
+    if (run.engine?.version != null || updated == null || run.at < updated) return
+    noteEngine(records, packageName, run.pid, engineOf)
 }

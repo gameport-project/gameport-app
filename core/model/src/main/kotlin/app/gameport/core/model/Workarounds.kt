@@ -23,7 +23,7 @@ object OvrPluginStandIn {
 }
 
 /**
- * Valve's own Steam client run inside the game in place of GamePort's stand-in, for real lobbies and the list of servers. It is not asked of the layer, so it is not among
+ * Valve's own Steam client run inside the game next to GamePort's stand-in, for the lobbies of Steam and its network only: the stand-in answers all the rest. It is not asked of the layer, so it is not among
  * [Workarounds.KNOWN]. The game is then handed the session of the player's Steam account: only the player's own choice for that game turns it on, never the developer's list, which can only
  * recommend it.
  */
@@ -31,10 +31,10 @@ object OfficialSteamClient {
     const val ID = "official_steam_client"
 
     val TEXT = WorkaroundText(
-        nameEn = "Official Steam client (trial)",
-        nameFr = "Client Steam officiel (essai)",
-        textEn = "Valve's own Steam client runs in the game, for real Steam lobbies and server lists. The game is given access to the Steam account. Off unless this choice turns it on. Applies at the next start of the game.",
-        textFr = "Le client Steam de Valve tourne dans le jeu, pour les vrais salons Steam et les listes de serveurs. Le jeu reçoit l'accès au compte Steam. Désactivé sauf si ce choix l'active. S'applique au prochain lancement du jeu.",
+        nameEn = "Steam lobbies and network (trial)",
+        nameFr = "Salons et réseau de Steam (essai)",
+        textEn = "For games whose online play goes through Steam's own lobbies. Valve's Steam client then runs in the game for these, and GamePort keeps the rest. The game is given access to the Steam account. It may not work.",
+        textFr = "Pour les jeux dont le jeu en ligne passe par les salons de Steam. Le client Steam de Valve tourne alors dans le jeu pour cette partie, et GamePort garde le reste. Le jeu reçoit l'accès au compte Steam. Le résultat n'est pas garanti.",
     )
 
     /** Whether the game may have the session of [account]: only of the one whose player agreed to it, never of someone who signs in on this device later. */

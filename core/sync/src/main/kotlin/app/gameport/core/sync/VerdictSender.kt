@@ -131,16 +131,19 @@ class VerdictSender @Inject constructor(
  * The message for [answer], with who sends it and the device taken from [sender]. What it says of the run (the versions, the patch, the settings, how long it lasted) is what the run was
  * started with, kept with the answer: it can go days later, when the game, GamePort or a setting has changed. With no record of the run, it is left out rather than read now, and the version
  * of GamePort is the one the answer was given with ([answeredWith]).
- * [now]: the record of that run at the time of sending, which may know more of what the game asked of Steam than when the player answered; the record of any other run says nothing.
+ * [now]: the record of that run at the time of sending, which may know more than when the player answered (what the game asked of Steam, its engine); the record of any other run says nothing.
  */
-internal fun voteOf(answer: Answer, sender: VoteMessage, answeredWith: String?, now: RunChoices? = null): VoteMessage = sender.copy(
-    appId = answer.appId, verdict = answer.verdict,
-    appVersion = answer.run?.app?.ifEmpty { null } ?: answeredWith?.ifEmpty { null } ?: sender.appVersion,
-    offline = answer.offline, issues = answer.issues, report = answer.report, steadiness = answer.steadiness, launch = answer.launch,
-    gameBuild = answer.run?.gameBuild, framePlugin = answer.run?.framePlugin,
-    steamOnline = answer.run?.let { run -> now?.takeIf { it.pid == run.pid && it.at == run.at && it.packageName == run.packageName } ?: run }?.steamOnline.orEmpty(),
-    context = answer.run?.context(answer.runSeconds) ?: sender.context?.copy(runSeconds = answer.runSeconds),
-)
+internal fun voteOf(answer: Answer, sender: VoteMessage, answeredWith: String?, now: RunChoices? = null): VoteMessage {
+    val latest = answer.run?.let { run -> now?.takeIf { it.pid == run.pid && it.at == run.at && it.packageName == run.packageName } ?: run }
+    return sender.copy(
+        appId = answer.appId, verdict = answer.verdict,
+        appVersion = answer.run?.app?.ifEmpty { null } ?: answeredWith?.ifEmpty { null } ?: sender.appVersion,
+        offline = answer.offline, issues = answer.issues, report = answer.report, steadiness = answer.steadiness, launch = answer.launch,
+        gameBuild = answer.run?.gameBuild, framePlugin = answer.run?.framePlugin,
+        steamOnline = latest?.steamOnline.orEmpty(), engine = latest?.engine ?: answer.run?.engine,
+        context = answer.run?.context(answer.runSeconds) ?: sender.context?.copy(runSeconds = answer.runSeconds),
+    )
+}
 
 /**
  * Sends the answers one after the other and tells each one that got through. At the first one that does not (no connection, the relay is down)
