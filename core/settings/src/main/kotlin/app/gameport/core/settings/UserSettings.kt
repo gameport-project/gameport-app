@@ -48,6 +48,16 @@ class UserSettings @Inject constructor(
         _freeMemoryBeforeLaunch.value = free
     }
 
+    private val _alwaysDisguise = MutableStateFlow(prefs.getBoolean(KEY_ALWAYS_DISGUISE, false))
+
+    /** Whether the games installed from now on get the disguise for the store of the device ([app.gameport.core.model.StoreDisguise]). Off until the user turns it on; moves no installed game. */
+    val alwaysDisguise: StateFlow<Boolean> = _alwaysDisguise.asStateFlow()
+
+    fun setAlwaysDisguise(always: Boolean) {
+        prefs.edit().putBoolean(KEY_ALWAYS_DISGUISE, always).apply()
+        _alwaysDisguise.value = always
+    }
+
     private val _countPlaytimeOnSteam = MutableStateFlow(prefs.getBoolean(KEY_COUNT_PLAYTIME, true))
 
     /** Whether Steam is told a game is being played, so its time counts on the account; Steam allows one game at a time per account. */
@@ -225,6 +235,7 @@ class UserSettings @Inject constructor(
         const val KEY_RETURN_MODE = "return_mode"
         const val KEY_COUNT_PLAYTIME = "count_playtime_on_steam"
         const val KEY_FREE_MEMORY = "free_memory_before_launch"
+        const val KEY_ALWAYS_DISGUISE = "always_disguise"
         const val KEY_SEND_ACHIEVEMENTS = "send_achievements_to_steam"
         const val KEY_WHATS_NEW_SEEN = "whats_new_seen"
         const val KEY_BACKDROP = "library_backdrop"

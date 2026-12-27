@@ -34,17 +34,17 @@ fun PatchAllDialog(state: PatchAllState, names: Map<Int, String>, onClose: () ->
         // A press outside only hides the window.
         onDismissRequest = onClose,
         maxHeight = dialogMaxHeight(),
-        title = { Text(stringResource(R.string.patch_all_title)) },
+        title = { Text(stringResource(if (state.disguise) R.string.disguise_all_title else R.string.patch_all_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (running) {
-                    Text(stringResource(R.string.patch_all_running, (state.done + 1).coerceAtMost(state.total), state.total))
+                    Text(stringResource(if (state.disguise) R.string.disguise_all_running else R.string.patch_all_running, (state.done + 1).coerceAtMost(state.total), state.total))
                     LinearProgressIndicator(progress = { if (state.total == 0) 0f else state.done / state.total.toFloat() }, modifier = Modifier.fillMaxWidth())
-                    Text(stringResource(R.string.patch_all_background), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(if (state.disguise) R.string.disguise_all_background else R.string.patch_all_background), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                 } else if (state.failed.isEmpty()) {
-                    Text(stringResource(R.string.patch_all_done))
+                    Text(stringResource(if (state.disguise) R.string.disguise_all_done else R.string.patch_all_done))
                 } else {
-                    Text(stringResource(R.string.patch_all_partial, state.failed.size))
+                    Text(stringResource(if (state.disguise) R.string.disguise_all_partial else R.string.patch_all_partial, state.failed.size))
                 }
                 state.ids.forEachIndexed { index, appId ->
                     val failed = appId in state.failed
@@ -53,8 +53,8 @@ fun PatchAllDialog(state: PatchAllState, names: Map<Int, String>, onClose: () ->
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         when {
                             current -> CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                            failed -> Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.patch_all_failed), tint = HideRed, modifier = Modifier.size(18.dp))
-                            done -> Icon(Icons.Filled.Check, contentDescription = stringResource(R.string.patch_all_patched), modifier = Modifier.size(18.dp))
+                            failed -> Icon(Icons.Filled.Close, contentDescription = stringResource(if (state.disguise) R.string.disguise_all_failed else R.string.patch_all_failed), tint = HideRed, modifier = Modifier.size(18.dp))
+                            done -> Icon(Icons.Filled.Check, contentDescription = stringResource(if (state.disguise) R.string.disguise_all_moved else R.string.patch_all_patched), modifier = Modifier.size(18.dp))
                             else -> Icon(Icons.Filled.Schedule, contentDescription = stringResource(R.string.patch_all_waiting), tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
                         }
                         Text(
@@ -65,7 +65,7 @@ fun PatchAllDialog(state: PatchAllState, names: Map<Int, String>, onClose: () ->
                     }
                 }
                 if (failed(state)) {
-                    Text(stringResource(R.string.patch_all_failed_hint), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(if (state.disguise) R.string.disguise_all_failed_hint else R.string.patch_all_failed_hint), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                 }
             }
         },

@@ -38,6 +38,14 @@
     <string name="patch_all_waiting">Waiting</string>
     <string name="patch_all_close">Close</string>
     <string name="patch_all_stop">Stop</string>
+    <string name="disguise_all_title">Installing under a name of GamePort\'s own</string>
+    <string name="disguise_all_running">Game %1$d of %2$d</string>
+    <string name="disguise_all_background">Closing this window does not stop the installations. The system may ask for confirmations for each game.</string>
+    <string name="disguise_all_done">All these games carry a name of GamePort\'s own.</string>
+    <string name="disguise_all_partial">Left as they were: %1$d.</string>
+    <string name="disguise_all_moved">Installed again</string>
+    <string name="disguise_all_failed">Left as it was</string>
+    <string name="disguise_all_failed_hint">A game stays as it was when it is still open, when a confirmation is missing, when there is no room, or when nothing shows that Steam holds its saves. It can still be played, and moved from its own page.</string>
     <string name="install_step_download">Download</string>
     <string name="install_step_patch">Patch</string>
     <string name="install_step_install">Install</string>

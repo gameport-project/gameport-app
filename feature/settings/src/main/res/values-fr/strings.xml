@@ -20,6 +20,22 @@
     <string name="settings_games_description">Ce que tous les jeux utilisent en mode assis. Un jeu qui a son propre réglage le garde.</string>
     <string name="settings_games_height">Taille : %1$d cm</string>
     <string name="settings_games_height_description">Chaque jeu peut la remplacer dans ses réglages, et revenir à cette valeur d\'un seul bouton.</string>
+    <string name="settings_disguise">Toujours installer les jeux sous un nom propre à GamePort</string>
+    <string name="settings_disguise_description">Cet appareil peut bloquer un jeu que sa boutique vend aussi, parfois des jours après qu\'il a fonctionné. Activé, chaque jeu nouvellement installé reçoit un nom de paquet propre à GamePort, « GamePort » dans son nom et le logo de GamePort sur son icône. Les jeux déjà installés ne changent pas. Le choix fait sur la page Compatibilité d\'un jeu passe avant.</string>
+    <string name="settings_disguise_installed">Jeux déjà installés</string>
+    <string name="settings_disguise_installed_running">Les jeux sont en cours de réinstallation.</string>
+    <plurals name="settings_disguise_installed_description">
+        <item quantity="one">%1$d jeu n\'a pas encore ce nom.</item>
+        <item quantity="other">%1$d jeux n\'ont pas encore ce nom.</item>
+    </plurals>
+    <string name="settings_disguise_installed_button">Les réinstaller</string>
+    <plurals name="settings_disguise_confirm_title">
+        <item quantity="one">Réinstaller %1$d jeu ?</item>
+        <item quantity="other">Réinstaller %1$d jeux ?</item>
+    </plurals>
+    <string name="settings_disguise_confirm_text">Chaque jeu est réinstallé sous un nom propre à GamePort. Ce qu\'il gardait seulement sur cet appareil repart de zéro, et les sauvegardes que Steam synchronise reviennent. Le système peut demander des confirmations pour chaque jeu.</string>
+    <string name="settings_disguise_confirm_kept">Un jeu encore ouvert, ou dont rien ne montre que Steam détient les sauvegardes, est laissé tel quel.</string>
+    <string name="settings_disguise_confirm_button">Réinstaller</string>
     <string name="settings_category_appearance">Apparence</string>
     <string name="settings_backdrop">Illustration du jeu en arrière-plan</string>
     <string name="settings_backdrop_description">Affiche l\'illustration du jeu sélectionné derrière la bibliothèque.</string>

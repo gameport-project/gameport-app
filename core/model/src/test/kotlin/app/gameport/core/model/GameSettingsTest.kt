@@ -11,13 +11,13 @@ class GameSettingsTest {
     @Test
     fun `the disguise of the Pico store and the access to all the files are off until the player turns them on`() {
         val settings = GameSettings()
-        assertFalse(settings.picoDisguise)
+        assertEquals(WorkaroundMode.AUTO, settings.picoDisguise)
         assertFalse(settings.allFilesAccess)
-        val chosen = settings.copy(picoDisguise = true, allFilesAccess = true)
-        assertTrue(chosen.picoDisguise && chosen.allFilesAccess)
+        val chosen = settings.copy(picoDisguise = WorkaroundMode.ON, allFilesAccess = true)
+        assertTrue(chosen.picoDisguise == WorkaroundMode.ON && chosen.allFilesAccess)
         // One does not carry the other.
-        assertFalse(settings.copy(picoDisguise = true).allFilesAccess)
-        assertFalse(settings.copy(allFilesAccess = true).picoDisguise)
+        assertFalse(settings.copy(picoDisguise = WorkaroundMode.ON).allFilesAccess)
+        assertEquals(WorkaroundMode.AUTO, settings.copy(allFilesAccess = true).picoDisguise)
     }
 
     @Test

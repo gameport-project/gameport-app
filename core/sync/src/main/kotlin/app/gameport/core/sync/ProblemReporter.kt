@@ -441,6 +441,13 @@ class ProblemReporter @Inject constructor(
                 " officialSteamClient=${if (settings.officialClientAccount == 0L) "off" else if (app.gameport.core.model.OfficialSteamClient.allowed(settings, auth.knownAccount)) (if (gameDefaults.list.pausesOfficialClient(appId)) "on (paused from the console)" else "on") else "off (another account)"}" +
                 " ovrPluginStandIn=${gameSettings.get(appId).ovrPluginStandIn.name.lowercase()} listed=${app.gameport.core.model.OvrPluginStandIn.listed(gameDefaults.list, appId, device.vrPlatform?.id)}"
         )
+        // What the game carries at its next patch, where it comes from, and what the copy on the device really wears: the choice alone would not tell.
+        val disguise = installer.disguiseState(appId)
+        appendLine(
+            "store disguise: " + (if (!installer.storeDisguiseAvailable) "not on this system" else if (!disguise.on) "off" else if (disguise.byGeneral) "on (general setting)" else "on (chosen for this game)") +
+                " choice=${settings.picoDisguise.name.lowercase()} packageName=${settings.packageName.name.lowercase()} generalSetting=${userSettings.alwaysDisguise.value}" +
+                " wornByTheCopy=${installer.installedPackage(appId)?.let(installer::carriesStoreDisguise) ?: "not installed"}"
+        )
         val mapping = controllers.get(appId)
         appendLine("launch arguments of the last run: ${describe(launchRecords.inUse(appId))}")
         appendLine("launch arguments of the next start: ${describe(installer.nextLaunch(appId, game.androidBuild?.isVr))}")

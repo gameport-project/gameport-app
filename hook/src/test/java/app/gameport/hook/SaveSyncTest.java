@@ -63,6 +63,22 @@ public class SaveSyncTest {
     }
 
     @Test
+    public void looksToTheEndWhenAskedEvenIfNothingChanged() throws IOException {
+        write("g/a.sav", "mine");
+        SaveSync sync = sync();
+        sync.syncAtLaunch();
+        link.planCalls = 0;
+
+        sync.uploadIfChanged();
+        assertEquals("nothing changed: no need to compare", 0, link.planCalls);
+        sync.uploadAndLook();
+        assertEquals(1, link.planCalls);
+        // Only for that time.
+        sync.uploadIfChanged();
+        assertEquals(1, link.planCalls);
+    }
+
+    @Test
     public void downloadsCloudFilesBeforeTheGameStartsAndTellsGamePort() throws IOException {
         link.plan = new GamePortLink.Plan("DOWNLOAD", Arrays.asList(new GamePortLink.Download("cloud/a", "g/Slot_0/a.sav", sha1("cloud save"), 5_000L)),
                 Collections.<String>emptyList(), Collections.<String>emptyList());

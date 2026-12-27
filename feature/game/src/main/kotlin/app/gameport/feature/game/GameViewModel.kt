@@ -338,6 +338,16 @@ class GameViewModel @Inject constructor(
 
     fun onRepatch() = installer.repatch(appId)
 
+    /** Set when a copy of the game would go with saves that are not known to be on Steam: nothing was done, and the player decides. */
+    val savesQuestion: StateFlow<app.gameport.core.model.SavesQuestion?> = installer.savesQuestions.map { it[appId] }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
+
+    fun onSavesGoOn() = installer.goOnWithoutSaves(appId)
+
+    fun onSavesAskAgain() = installer.askSavesAgain(appId)
+
+    fun onSavesLeave() = installer.leaveCopyAsItIs(appId)
+
     /** True when this system is got round with GamePort's name and logo as well as a name of GamePort's own: the card of a refused game says so. */
     val storeDisguise: Boolean get() = installer.storeDisguiseAvailable
 
@@ -347,7 +357,7 @@ class GameViewModel @Inject constructor(
      */
     fun onReinstallRenamed() {
         // Where the system blocks a game by what it knows of its store, GamePort's name and logo go with the name of GamePort's own; elsewhere the choice changes nothing.
-        gameSettingsStore.set(appId, gameSettingsStore.get(appId).copy(packageName = app.gameport.core.model.PackageNameMode.ON, picoDisguise = true))
+        gameSettingsStore.set(appId, gameSettingsStore.get(appId).copy(packageName = app.gameport.core.model.PackageNameMode.ON, picoDisguise = app.gameport.core.model.WorkaroundMode.ON))
         installer.repatch(appId)
     }
 

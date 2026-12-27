@@ -36,6 +36,12 @@ class PatchAllCoordinator @Inject constructor(
     /** Closes the report of a run that ended. */
     fun clear() = installer.clearPatchAll()
 
+    /** The installed games that can be given the disguise for the store of this device all at once (see [GameInstallRepository.observeGamesToDisguise]). */
+    fun observeGamesToDisguise(): Flow<List<Int>> = installer.observeGamesToDisguise()
+
+    /** Gives them the disguise, one after the other. A game that is there to go back to is left as it is. */
+    fun disguiseAll(appIds: List<Int>) = installer.disguiseAll(appIds)
+
     /** Patches every game that is behind and not on screen, one after the other. */
     fun patchAll() {
         scope.launch {

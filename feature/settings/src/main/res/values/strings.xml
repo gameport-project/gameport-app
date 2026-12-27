@@ -20,6 +20,22 @@
     <string name="settings_games_description">What every game uses when seated mode is on. A game that has its own setting keeps it.</string>
     <string name="settings_games_height">Height: %1$d cm</string>
     <string name="settings_games_height_description">Each game can override this from its own settings, and go back to this value with one button.</string>
+    <string name="settings_disguise">Always install games under a name of GamePort\'s own</string>
+    <string name="settings_disguise_description">This device can block a game its store also sells, sometimes days after it worked. With this on, each newly installed game gets a package name of GamePort\'s own, “GamePort” in its name and GamePort\'s logo on its icon. The games already installed do not change. The choice made on the Compatibility page of a game comes first.</string>
+    <string name="settings_disguise_installed">Games already installed</string>
+    <string name="settings_disguise_installed_running">The games are being installed again.</string>
+    <plurals name="settings_disguise_installed_description">
+        <item quantity="one">%1$d game does not have this name yet.</item>
+        <item quantity="other">%1$d games do not have this name yet.</item>
+    </plurals>
+    <string name="settings_disguise_installed_button">Install them again</string>
+    <plurals name="settings_disguise_confirm_title">
+        <item quantity="one">Install %1$d game again?</item>
+        <item quantity="other">Install %1$d games again?</item>
+    </plurals>
+    <string name="settings_disguise_confirm_text">Each game is installed again under a name of GamePort\'s own. What it kept only on this device starts again from zero, and the saves Steam syncs come back. The system may ask for confirmations for each game.</string>
+    <string name="settings_disguise_confirm_kept">A game that is still open, or whose saves are not known to be on Steam, is left as it is.</string>
+    <string name="settings_disguise_confirm_button">Install again</string>
     <string name="settings_category_appearance">Appearance</string>
     <string name="settings_backdrop">Game artwork in the background</string>
     <string name="settings_backdrop_description">Shows the artwork of the selected game behind the library.</string>

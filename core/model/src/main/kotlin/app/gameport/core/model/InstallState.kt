@@ -113,6 +113,8 @@ data class PatchAllState(
     val finished: Boolean,
     /** Every game of the run, in the order they are patched. */
     val ids: List<Int> = emptyList(),
+    /** The run gives the games the disguise for the store of the device ([StoreDisguise]) instead of only patching them again. */
+    val disguise: Boolean = false,
 )
 
 /** How many installed games were patched by an older patcher, and where "patch all" stands, for the buttons that start it. */

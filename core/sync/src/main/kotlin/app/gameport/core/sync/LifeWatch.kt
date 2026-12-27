@@ -32,6 +32,7 @@ class LifeWatch @Inject constructor(
             try {
                 witness.linkToDeath(gone, 0)
                 watched[packageName] = Watch(witness, gone)
+                playtime.processThere(packageName, true)
                 return
             } catch (e: android.os.RemoteException) {
                 // Already gone when it arrived.
@@ -44,6 +45,7 @@ class LifeWatch @Inject constructor(
         synchronized(this) {
             if (watched[packageName]?.witness !== witness && watched.containsKey(packageName)) return // a newer witness took its place
             watched.remove(packageName)
+            playtime.processThere(packageName, false)
         }
         Log.i(TAG, "$packageName: its process is gone")
         runCatching {

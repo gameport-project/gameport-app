@@ -373,6 +373,7 @@ fun GameScreen(onBack: () -> Unit, onOpenSettings: () -> Unit, onOpenSaves: () -
         onOpenPermissions = openPermissions,
         onRepatch = viewModel::onRepatch,
         onReinstallRenamed = viewModel::onReinstallRenamed,
+        savesAsk = SavesAsk(viewModel.savesQuestion.collectAsStateWithLifecycle().value, viewModel::onSavesGoOn, viewModel::onSavesAskAgain, viewModel::onSavesLeave),
         storeDisguise = viewModel.storeDisguise,
         onTurnOffPerformance = viewModel::onTurnOffPerformance,
         onUpdate = viewModel::onUpdate,
@@ -423,6 +424,7 @@ internal fun GameContent(
     onResolveConflict: () -> Unit,
     onRepatch: () -> Unit,
     onReinstallRenamed: () -> Unit = {},
+    savesAsk: SavesAsk = SavesAsk(),
     storeDisguise: Boolean = false,
     onTurnOffPerformance: () -> Unit = {},
 
@@ -462,6 +464,7 @@ internal fun GameContent(
                     repatch = uiState.repatch,
                     onRepatch = onRepatch,
                     onReinstallRenamed = onReinstallRenamed,
+                    savesAsk = savesAsk,
                     storeDisguise = storeDisguise,
                     onTurnOffPerformance = onTurnOffPerformance,
                     performanceChoices = uiState.performanceChoices,
@@ -556,6 +559,7 @@ private fun GameDetails(
     repatch: Repatch,
     onRepatch: () -> Unit,
     onReinstallRenamed: () -> Unit = {},
+    savesAsk: SavesAsk = SavesAsk(),
     storeDisguise: Boolean = false,
     onTurnOffPerformance: () -> Unit = {},
     onUpdate: () -> Unit,
@@ -1129,7 +1133,10 @@ private fun GameDetails(
                     }
                 }
                 // A game this device refused to start cannot run as it is: a card says what was seen and installs it again under a name the device accepts, and Play is held back until then.
-                if (refused && !gone) {
+                // Before a copy of the game goes with saves that may be only there: why it was stopped, and the choice. It takes the place of the card of a refused game, which led to it.
+                val asksAboutSaves = savesAsk.question != null && install is InstallState.Installed && repatch !is Repatch.Running
+                if (asksAboutSaves && !gone) SavesQuestionCard(savesAsk)
+                if (refused && !gone && !(asksAboutSaves && savesAsk.question?.oldCopy == false)) {
                     // Installing it again under a name of GamePort's own is the way past a device that refuses the name the game carries: the button asks for that
                     // name, and not for whatever the game's own choice of name happens to be.
                     Box(if (actionsEmpty && expansionMissing == null) Modifier.tourTarget(TourIds.GAME_ACTIONS) else Modifier) {

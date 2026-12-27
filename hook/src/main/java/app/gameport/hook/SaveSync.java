@@ -60,6 +60,21 @@ final class SaveSync {
         run(false);
     }
 
+    /**
+     * The same, looking at Steam Cloud to the end even when nothing changed since the last send: GamePort is about to remove this copy and needs to know what Steam holds of it, which
+     * only a whole look tells.
+     */
+    synchronized void uploadAndLook() {
+        alwaysLook = true;
+        try {
+            run(false);
+        } finally {
+            alwaysLook = false;
+        }
+    }
+
+    private boolean alwaysLook;
+
     /** How long before a send that did not go through is tried again while the game is played. */
     static final long RETRY_AFTER_MS = 60_000;
 
@@ -148,7 +163,7 @@ final class SaveSync {
             LocalScanner scanner = new LocalScanner(roots);
             List<LocalFile> files = scanner.scan(begin.rules);
             String signature = signature(files);
-            if (!launch && pass == 0 && signature.equals(lastSyncedSignature)) return DONE;
+            if (!launch && !alwaysLook && pass == 0 && signature.equals(lastSyncedSignature)) return DONE;
 
             GamePortLink.Plan plan = link.plan(files, null);
             log.info("plan: " + plan.action);

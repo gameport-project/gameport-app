@@ -310,12 +310,15 @@ public final class GamePortHookProvider extends ContentProvider {
         if (context == null || sync == null || !calledByGamePort(context)) return null;
         Bundle out = new Bundle();
         try {
-            sync.uploadIfChanged();
+            // Before it removes this copy, GamePort asks for a whole look at Steam Cloud.
+            if (extras != null && extras.getBoolean("look")) sync.uploadAndLook(); else sync.uploadIfChanged();
             out.putString("status", "OK");
         } catch (Throwable t) {
             Log.w(TAG, "could not send the saves", t);
             out.putString("status", "ERROR");
         }
+        // This process is more than an errand of GamePort: the player may have left the game open.
+        out.putBoolean("open", !catchUpMode);
         if (catchUpMode) {
             tellGamePort(context, "catchup_done");
             exitIfNobodyPlays();

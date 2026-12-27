@@ -64,12 +64,13 @@ fun GameCompatScreen(onBack: () -> Unit, viewModel: GameCompatViewModel = hiltVi
     val gameName by viewModel.gameName.collectAsStateWithLifecycle()
     val showOpenInVr by viewModel.showOpenInVr.collectAsStateWithLifecycle()
     val ovrPluginStandInHeld by viewModel.ovrPluginStandInHeld.collectAsStateWithLifecycle()
+    val disguise by viewModel.disguise.collectAsStateWithLifecycle()
     val renameNeeded by viewModel.renameNeeded.collectAsStateWithLifecycle()
     val showHandTilt by viewModel.showHandTilt.collectAsStateWithLifecycle()
     val officialClientOn by viewModel.officialClientOn.collectAsStateWithLifecycle()
     val officialClientState by viewModel.officialClientState.collectAsStateWithLifecycle()
     val officialClientPaused by viewModel.officialClientPaused.collectAsStateWithLifecycle()
-    GameCompatContent(mapping, settings, stageFallback, gameName, onBack, viewModel::onUseFrameChanged, viewModel::onRecenterChosen, showOpenInVr, viewModel::onOpenInVrChosen, viewModel.showOvrPluginStandIn, viewModel::onOvrPluginStandInChosen, viewModel::onPassthroughChosen, viewModel.passthroughListed, viewModel.showEyeFoveation, viewModel::onEyeFoveationChosen, viewModel.showHaptics, viewModel::onHapticsChosen, viewModel::onPackageNameChosen, viewModel.refusesReSignedGames, renameNeeded, viewModel.controllerDeviceFamily, showPicoDisguise = viewModel.showPicoDisguise, onPicoDisguiseChosen = viewModel::onPicoDisguiseChosen, onAllFilesAccessChosen = viewModel::onAllFilesAccessChosen,
+    GameCompatContent(mapping, settings, stageFallback, gameName, onBack, viewModel::onUseFrameChanged, viewModel::onRecenterChosen, showOpenInVr, viewModel::onOpenInVrChosen, viewModel.showOvrPluginStandIn, viewModel::onOvrPluginStandInChosen, viewModel::onPassthroughChosen, viewModel.passthroughListed, viewModel.showEyeFoveation, viewModel::onEyeFoveationChosen, viewModel.showHaptics, viewModel::onHapticsChosen, viewModel::onPackageNameChosen, viewModel.refusesReSignedGames, renameNeeded, viewModel.controllerDeviceFamily, showPicoDisguise = viewModel.showPicoDisguise, disguise = disguise, savesAsk = SavesAsk(viewModel.savesQuestion.collectAsStateWithLifecycle().value, viewModel::onSavesGoOn, viewModel::onSavesAskAgain, viewModel::onSavesLeave), onKeptCopyLook = (viewModel::onKeptCopyLook).takeIf { viewModel.keptCopy.collectAsStateWithLifecycle().value }, onPicoDisguiseChosen = viewModel::onPicoDisguiseChosen, onAllFilesAccessChosen = viewModel::onAllFilesAccessChosen,
         showHandTilt = showHandTilt, onHandTiltChosen = viewModel::onHandTiltChosen, onLanguageChosen = viewModel::onLanguageChosen,
         onWorkaroundChosen = viewModel::onWorkaroundChosen, workarounds = viewModel.workarounds, ovrPluginStandInHeld = ovrPluginStandInHeld,
         officialClientOn = officialClientOn, officialClientState = officialClientState, officialClientRecommended = viewModel.officialClientRecommended, officialClientPaused = officialClientPaused, onOfficialClientChosen = viewModel::onOfficialClientChosen)
@@ -100,6 +101,7 @@ internal fun GameCompatContent(
     renameNeeded: Boolean = false,
     deviceFamily: String? = null,
     showPicoDisguise: Boolean = false,
+    savesAsk: SavesAsk = SavesAsk(), onKeptCopyLook: (() -> Unit)? = null, disguise: app.gameport.core.model.DisguiseState = app.gameport.core.model.DisguiseState(),
     onPicoDisguiseChosen: (Boolean) -> Unit = {},
     onAllFilesAccessChosen: (Boolean) -> Unit = {},
     showHandTilt: Boolean = false,
@@ -121,6 +123,9 @@ internal fun GameCompatContent(
                 Icon(Icons.Filled.Build, contentDescription = null, tint = app.gameport.core.designsystem.KindBlue, modifier = Modifier.size(52.dp))
             }
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                // A change of name that was stopped: said where the choice was made.
+                SavesQuestionCard(savesAsk)
+                if (onKeptCopyLook != null && savesAsk.question == null) KeptCopyCard(onKeptCopyLook)
                 ChoiceBox(
                     modifier = Modifier.tourTarget(TourIds.GAMECOMPAT_RECENTER),
                     title = stringResource(R.string.gamecompat_recenter),
@@ -200,8 +205,13 @@ internal fun GameCompatContent(
                     title = stringResource(R.string.gamecompat_pico_disguise),
                     legend = stringResource(R.string.gamecompat_pico_disguise_legend),
                     labels = listOf(R.string.gamecompat_mode_off, R.string.gamecompat_mode_on).map { stringResource(it) },
-                    selected = if (settings.picoDisguise) 1 else 0,
+                    selected = if (disguise.on) 1 else 0,
                     onSelect = { onPicoDisguiseChosen(it == 1) },
+                    note = when {
+                        disguise.byGeneral -> stringResource(R.string.gamecompat_pico_disguise_general)
+                        disguise.keptOff -> stringResource(R.string.gamecompat_pico_disguise_kept_off)
+                        else -> null
+                    },
                 )
                 ChoiceBox(
                     title = stringResource(R.string.gamecompat_all_files),

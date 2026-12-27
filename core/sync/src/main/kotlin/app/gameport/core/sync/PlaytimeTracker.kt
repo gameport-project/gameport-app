@@ -54,6 +54,19 @@ class PlaytimeTracker @Inject constructor(
         var processId = 0
     }
 
+    /** The copies left under the old name of a game: no time is counted for them, but one that is played must not be removed. */
+    private val unrecorded = UnrecordedCopies()
+
+    /** The games whose process is there, of the ones that gave a witness of their life (see [LifeWatch]). */
+    private val processes: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
+    fun processThere(packageName: String, there: Boolean) {
+        if (there) processes.add(packageName) else processes.remove(packageName)
+    }
+
+    /** True while the game is on screen, only just left, or left open with its process still there: the player may go back to it. */
+    fun isOpen(packageName: String): Boolean = packageName in processes || isActive(packageName)
+
     private val hand = OfficialClientHand()
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -63,7 +76,7 @@ class PlaytimeTracker @Inject constructor(
     /** The game came to the screen. */
     @Synchronized
     fun resumed(packageName: String, processId: Int = 0) {
-        val game = gameOf(packageName) ?: return
+        val game = gameOf(packageName) ?: return unrecorded.seen(packageName, now())
         game.release?.cancel()
         game.release = null
         game.meter.resumed(now())
@@ -105,7 +118,7 @@ class PlaytimeTracker @Inject constructor(
     /** The game is still on screen. */
     @Synchronized
     fun alive(packageName: String) {
-        val game = gameOf(packageName) ?: return
+        val game = gameOf(packageName) ?: return unrecorded.seen(packageName, now())
         val wasRunning = game.meter.running
         store.add(game.appId, game.meter.alive(now()))
         listener?.seen(packageName, paused = false)
@@ -116,6 +129,7 @@ class PlaytimeTracker @Inject constructor(
     /** The game left the screen (home button, headset taken off, screen off). A short grace covers a brief interruption. */
     @Synchronized
     fun paused(packageName: String) {
+        unrecorded.left(packageName)
         val game = games[packageName] ?: return
         store.add(game.appId, game.meter.paused(now()))
         Log.i(TAG, "$packageName left the screen")
@@ -141,11 +155,11 @@ class PlaytimeTracker @Inject constructor(
 
     /** True while the game is there to go back to: on screen, still held on Steam, or only just left (a game that stopped is not). */
     @Synchronized
-    fun isActive(packageName: String): Boolean = games[packageName]?.let { it.meter.running || it.steamHeld || it.release?.isActive == true } == true
+    fun isActive(packageName: String): Boolean = games[packageName]?.let { it.meter.running || it.steamHeld || it.release?.isActive == true } == true || unrecorded.isOnScreen(packageName, now())
 
     /** True while the game is on screen. */
     @Synchronized
-    fun isOnScreen(packageName: String): Boolean = games[packageName]?.meter?.running == true
+    fun isOnScreen(packageName: String): Boolean = games[packageName]?.meter?.running == true || unrecorded.isOnScreen(packageName, now())
 
     /** True once the game said it left the screen and has not come back. */
     @Synchronized
@@ -211,5 +225,27 @@ class PlaytimeTracker @Inject constructor(
         const val GAME_CALL_WINDOW_MS = 60_000L
         const val WATCH_INTERVAL_MS = 30_000L
         const val SESSION_WAIT_MS = 10_000L
+    }
+}
+
+/** Which copies GamePort has no record of are on screen, from their signs of life (one every 30 seconds): a copy that stops speaking is gone after a few missed ones. */
+internal class UnrecordedCopies {
+    private val lastSeen = HashMap<String, Long>()
+
+    @Synchronized
+    fun seen(packageName: String, now: Long) {
+        lastSeen[packageName] = now
+    }
+
+    @Synchronized
+    fun left(packageName: String) {
+        lastSeen.remove(packageName)
+    }
+
+    @Synchronized
+    fun isOnScreen(packageName: String, now: Long): Boolean = lastSeen[packageName]?.let { now - it < SILENCE_MS } == true
+
+    private companion object {
+        const val SILENCE_MS = 90_000L
     }
 }

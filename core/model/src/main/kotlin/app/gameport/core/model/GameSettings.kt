@@ -343,9 +343,10 @@ data class GameSettings(
     val packageName: PackageNameMode = PackageNameMode.AUTO,
     /**
      * On a Pico, the game carries GamePort in its name and its logo in its icon, so that the store's own recognition of the games it sells does not take it for one of them
-     * and close it. Off unless the player turns it on, or the game was refused at its start. A change needs the game to be patched again.
+     * and close it. Automatic is no choice: off, unless the general setting gave it to the game ([StoreDisguise]). On when the player turns it on, or when the game was refused
+     * at its start; off is a no that the general setting respects. A change needs the game to be patched again.
      */
-    val picoDisguise: Boolean = false,
+    val picoDisguise: WorkaroundMode = WorkaroundMode.AUTO,
     /**
      * The game may ask for access to all the files of the device (for the content it keeps in shared storage). Off unless the player turns it on: the permission is then added
      * to the game's manifest. A change needs the game to be patched again.

@@ -72,16 +72,41 @@ class GameCompatViewModel @Inject constructor(
     val ovrPluginStandInHeld: StateFlow<Boolean> = installer.observeOvrPluginStandIn(appId)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), false)
 
+    /** Set when a copy of the game would go with saves that are not known to be on Steam: nothing was done, and the player decides. */
+    val savesQuestion: StateFlow<app.gameport.core.model.SavesQuestion?> = installer.savesQuestions.map { it[appId] }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
+
+    fun onSavesGoOn() = installer.goOnWithoutSaves(appId)
+
+    fun onSavesAskAgain() = installer.askSavesAgain(appId)
+
+    /** True when the player chose to leave an older copy of the game beside it. */
+    val keptCopy: StateFlow<Boolean> = installer.observeKeptCopies().map { appId in it }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), false)
+
+    fun onKeptCopyLook() = installer.askAboutLeftCopy(appId)
+
+    fun onSavesLeave() = installer.leaveCopyAsItIs(appId)
+
     /** The disguise of the name and the logo is offered where the system can block a game it takes for one of its store's: a Pico, a Quest from Horizon OS 2.10. */
     val showPicoDisguise: Boolean = installer.storeDisguiseAvailable
 
-    /** On gives the game GamePort's name and logo (a change patches it again, which applies it). */
+    /** The state of the disguise in force, whether it was chosen for this game or given by the general setting. */
+    val disguise: StateFlow<app.gameport.core.model.DisguiseState> = installer.observeDisguise(appId)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, app.gameport.core.model.DisguiseState(on = gameSettings.value.picoDisguise == app.gameport.core.model.WorkaroundMode.ON))
+
+    /**
+     * On gives the game GamePort's name and logo (a change patches it again, which applies it). Off is written down even for a game that has no disguise: the general setting then
+     * leaves it alone. A choice that is already in force patches nothing.
+     */
     fun onPicoDisguiseChosen(on: Boolean) {
-        if (gameSettings.value.picoDisguise == on) return
+        val chosen = if (on) app.gameport.core.model.WorkaroundMode.ON else app.gameport.core.model.WorkaroundMode.OFF
+        if (gameSettings.value.picoDisguise == chosen) return
+        val before = installer.disguiseState(appId).on
         // The disguise goes with a name of GamePort's own, as on the card of a blocked game: with its own name the game would only be patched in place, and still be known by the system.
         val current = gameSettings.value
-        settings.set(appId, current.copy(picoDisguise = on, packageName = if (on) app.gameport.core.model.PackageNameMode.ON else current.packageName))
-        installer.repatch(appId)
+        settings.set(appId, current.copy(picoDisguise = chosen, packageName = if (on) app.gameport.core.model.PackageNameMode.ON else current.packageName))
+        if (before != on) installer.repatch(appId)
     }
 
     /** On adds the permission to reach all the files of the device to the game's manifest, off takes away the one GamePort added: the game is patched again either way. */

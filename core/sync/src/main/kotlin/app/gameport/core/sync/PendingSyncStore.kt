@@ -31,6 +31,8 @@ class PendingSyncStore @Inject constructor(
         state.value = state.value - appId
     }
 
+    fun peek(appId: Int): Side? = state.value[appId]
+
     /** The pending choice, removed as it is applied. */
     fun take(appId: Int): Side? = state.value[appId]?.also { clear(appId) }
 
