@@ -163,7 +163,8 @@ class VoteTest {
     fun `the figures of a run go with the answer, only what is known, and only with a usable steadiness`() {
         fun sent(steady: Steadiness?) = Json.parseToJsonElement(VoteMessage(1, Verdict.WORKS, "0.9.6", "pico", "0123456789abcdef0123456789abcdef", steadiness = steady).toJson()).jsonObject
         val stats = RunStats(1920, 1920, 2688, 2688, 72, 66, 300, 72, 0, 3100, 900, 12, 400, givenWidth = 2688, givenHeight = 2688)
-        val figures = RunFigures.of(stats, chosenPercent = 140, soc = "SM8550", ramMb = 11800, osBuild = "TQ3A.230901.001", runSeconds = 400)
+        val nothing = RunChoices(1, "a.b", 10, 1_000)
+        val figures = RunFigures.of(stats, nothing.copy(sizePercent = 140, sizeWidth = 2688, sizeHeight = 2688), soc = "SM8550", ramMb = 11800, osBuild = "TQ3A.230901.001", runSeconds = 400)
         val run = sent(Steadiness(400, 380, 72, figures)).getValue("run").jsonObject
         assertEquals("custom", run.getValue("sizeMode").jsonPrimitive.content)
         assertEquals(140, run.getValue("sizePercent").jsonPrimitive.content.toInt())
@@ -172,17 +173,17 @@ class VoteTest {
         assertEquals("SM8550", run.getValue("soc").jsonPrimitive.content)
         assertEquals(12, run.getValue("startupS").jsonPrimitive.content.toInt())
         // The default sends no size and no given image; an unknown chip or a run without frame rate leaves them out.
-        val own = RunFigures.of(stats.copy(givenWidth = 0, givenHeight = 0, fpsSamples = 0), chosenPercent = 0, soc = "", ramMb = 0, osBuild = "", runSeconds = 400)
+        val own = RunFigures.of(stats.copy(givenWidth = 0, givenHeight = 0, fpsSamples = 0), nothing, soc = "", ramMb = 0, osBuild = "", runSeconds = 400)
         val plain = sent(Steadiness(400, 380, 72, own)).getValue("run").jsonObject
         assertEquals("default", plain.getValue("sizeMode").jsonPrimitive.content)
         // A size forced by a tool of the device is said so, and the player's own percentage, which did not apply, is not.
-        val forced = RunFigures.of(stats, chosenPercent = 140, soc = "", ramMb = 0, osBuild = "", runSeconds = 400, optimized = true)
+        val forced = RunFigures.of(stats.copy(givenWidth = 0, givenHeight = 0), nothing.copy(optimized = true), soc = "", ramMb = 0, osBuild = "", runSeconds = 400)
         assertEquals("optimizer", forced.sizeMode)
         assertEquals(0, forced.sizePercent)
         for (key in listOf("sizePercent", "givenW", "givenH", "soc", "osBuild", "ramMb", "slowestStretch")) assertFalse(key, plain.containsKey(key))
         // Space warp is said only when the game uses it, and the frame rate stays the one handed over.
         assertFalse(run.containsKey("spaceWarp"))
-        val warped = sent(Steadiness(400, 380, 72, RunFigures.of(stats.copy(spaceWarp = 1), chosenPercent = 0, soc = "", ramMb = 0, osBuild = "", runSeconds = 400))).getValue("run").jsonObject
+        val warped = sent(Steadiness(400, 380, 72, RunFigures.of(stats.copy(spaceWarp = 1), nothing, soc = "", ramMb = 0, osBuild = "", runSeconds = 400))).getValue("run").jsonObject
         assertEquals(1, warped.getValue("spaceWarp").jsonPrimitive.content.toInt())
         assertEquals(72, warped.getValue("fpsMedian").jsonPrimitive.content.toInt())
         // No figures, or a steadiness too short to be sent: no block.

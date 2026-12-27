@@ -15,6 +15,9 @@ class LaunchRecords @Inject constructor(@ApplicationContext context: Context) {
     /** The arguments of the last run of [appId], or null when they are not known. */
     fun inUse(appId: Int): LaunchChoice? = read(appId).inUse
 
+    /** What is known of the starts of [appId]. */
+    fun of(appId: Int): LaunchRecord = read(appId)
+
     fun asked(appId: Int, choice: LaunchChoice, now: Long = System.currentTimeMillis()) = update(appId) { it.asked(choice, now) }
 
     fun running(appId: Int, process: Int, now: Long = System.currentTimeMillis()) = update(appId) { it.running(process, now) }

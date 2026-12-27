@@ -33,7 +33,7 @@ data class LaunchChoice(val args: String, val source: LaunchSource) {
  * [requested] until the game says it runs, in the process [pid].
  */
 @Serializable
-data class LaunchRecord(val applied: LaunchChoice? = null, val requested: LaunchChoice? = null, val requestedAt: Long = 0, val pid: Int = 0) {
+data class LaunchRecord(val applied: LaunchChoice? = null, val requested: LaunchChoice? = null, val requestedAt: Long = 0, val pid: Int = 0, /** When [pid] first said it ran, 0 when that was not kept. */ val spokeAt: Long = 0) {
     /** GamePort asks the game to start with [choice]. */
     fun asked(choice: LaunchChoice, at: Long): LaunchRecord = copy(requested = choice, requestedAt = at)
 
@@ -45,7 +45,7 @@ data class LaunchRecord(val applied: LaunchChoice? = null, val requested: Launch
     fun running(process: Int, at: Long): LaunchRecord = when {
         process <= 0 -> this
         process == pid -> if (requested == null) this else copy(requested = null, requestedAt = 0)
-        else -> LaunchRecord(applied = requested?.takeIf { at - requestedAt in 0..CLAIM_MS }, pid = process)
+        else -> LaunchRecord(applied = requested?.takeIf { at - requestedAt in 0..CLAIM_MS }, pid = process, spokeAt = at)
     }
 
     /** The arguments of the last run, or null when they are not known. A game that never said it ran has what GamePort asked for. */

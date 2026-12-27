@@ -52,6 +52,7 @@ class ProblemReporter @Inject constructor(
     private val syncStatus: SyncStatusStore,
     private val userSettings: app.gameport.core.settings.UserSettings,
     private val launchRecords: app.gameport.core.settings.LaunchRecords,
+    private val runRecords: app.gameport.core.settings.RunRecords,
     private val launchOptions: app.gameport.core.steam.LaunchOptionsRepository,
     private val verdicts: app.gameport.core.settings.GameVerdicts,
     private val builds: app.gameport.core.install.InstalledBuilds,
@@ -251,6 +252,8 @@ class ProblemReporter @Inject constructor(
         val patchVersion = packageName?.let { packages.metaDataInt(it, "app.gameport.patch_version") }
         val originalCode = packageName?.let { packages.metaDataInt(it, "app.gameport.original_version_code") }
         val run = launchRecords.inUse(game.appId)
+        // The versions of the last run, which may not be the ones installed now. A report about an install is about what is there.
+        val choices = if (installFailure == null) runRecords.last(game.appId) else null
         val facts = linkedMapOf<String, Any?>(
             "created" to SimpleDateFormat("yyyy-MM-dd HH:mm:ss Z", Locale.US).format(Date()),
             "gameport" to gameportVersion(),
@@ -261,14 +264,15 @@ class ProblemReporter @Inject constructor(
             "game.installed" to (packageName != null),
             "install.error" to installFailure,
             "game.package" to packageName,
-            "game.versionName" to info?.versionName,
-            "game.versionCode" to info?.longVersionCode,
+            "game.versionName" to (choices?.gameBuild ?: info?.versionName),
+            "game.versionCode" to (choices?.gameCode?.takeIf { it > 0 } ?: info?.longVersionCode),
             "game.originalVersionCode" to originalCode,
             // When Android installed and last updated the game, and by whom: a game GamePort installed has GamePort here, another store has its own.
             "game.firstInstalledAt" to info?.firstInstallTime?.let(::dateTime),
             "game.updatedAt" to info?.lastUpdateTime?.let(::dateTime),
             "game.installedBy" to packageName?.let(::installerOf),
-            "game.patchVersion" to patchVersion,
+            "game.patchVersion" to (choices?.patch?.takeIf { it > 0 } ?: patchVersion),
+            "run.gameport" to choices?.app,
             // The arguments of the last run, when GamePort started it (null when not known; empty for none), where they came from, and what Steam offers.
             "launch.args" to run?.args,
             "launch.source" to run?.source?.wire,
@@ -292,7 +296,7 @@ class ProblemReporter @Inject constructor(
             "device.injection" to packageName?.let { store.text(it, "log-start.txt").contains("zygisk", ignoreCase = true) }?.takeIf { it }?.let { "zygisk seen in the game's log" },
             // How old what the game handed over is: a game that logs little leaves it as it was.
             "hook.lastDataSecondsAgo" to packageName?.let { store.lastDataMillis(it) }?.let { (System.currentTimeMillis() - it) / 1000 },
-            "lastSession.seconds" to packageName?.let { store.lastSessionMillis(it) }?.let { it / 1000 },
+            "lastSession.seconds" to packageName?.takeIf { runRecords.lastSpoke(game.appId) }?.let { store.lastSessionMillis(it) }?.let { it / 1000 },
         )
         return facts.entries.joinToString(",\n", "{\n", "\n}\n") { (key, value) -> "  ${q(key)}: ${if (value == null) "null" else q(value)}" }
     }
@@ -304,25 +308,27 @@ class ProblemReporter @Inject constructor(
     /** How steadily the game's last run went, when there was enough play to say (see [app.gameport.core.model.Steadiness.usable]); null otherwise. */
     fun lastRunSteadiness(appId: Int): app.gameport.core.model.Steadiness? {
         val packageName = installed.all()[appId] ?: return null
+        // A run that ended before it could hand anything over leaves the measures of the one before it: they say nothing of it.
+        if (!runRecords.lastSpoke(appId)) return null
+        val measured = store.measuredProcess(packageName)
+        if (measured > 0 && launchRecords.of(appId).pid.let { it > 0 && it != measured }) return null
         val steadiness = store.steadiness(packageName)?.takeIf { it.usable } ?: return null
-        return steadiness.copy(figures = runFiguresOf(appId, packageName, steadiness.seconds))
+        return steadiness.copy(figures = runFiguresOf(packageName, steadiness.seconds))
     }
 
     /** The version of the system as a player knows it; the build where the version cannot be told. */
     private fun systemLabel(): String = systemLabelOf(device)
 
-    /** What the last run measured, with the chip, the memory and the system build of the device and the size the player chose (0 for the default): sent with the steadiness, under the same agreement. */
-    private fun runFiguresOf(appId: Int, packageName: String, runSeconds: Int): app.gameport.core.model.RunFigures? {
+    /** What the last run measured, with the chip, the memory and the system build of the device and what the run was started with (see [ReportStore.choicesOfRun]): sent with the steadiness, under the same agreement. */
+    private fun runFiguresOf(packageName: String, runSeconds: Int): app.gameport.core.model.RunFigures? {
         val stats = store.runs.value[packageName] ?: return null
         val memory = android.app.ActivityManager.MemoryInfo()
         (context.getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager)?.getMemoryInfo(memory)
         val soc = if (Build.VERSION.SDK_INT >= 31) Build.SOC_MODEL.orEmpty() else ""
-        return app.gameport.core.model.RunFigures.of(stats, gameSettings.get(appId).resolutionPercent, soc, memory.totalMem / MIB, systemLabel(), runSeconds,
-            optimized = gameSettings.optimizerState(device.vrPlatform, packageName) != app.gameport.core.settings.OptimizerState.NONE,
-            sharpening = sharpeningOf(appId), sharpenArea = sharpenAreaOf(appId))
+        return app.gameport.core.model.RunFigures.of(stats, store.choicesOfRun(packageName), soc, memory.totalMem / MIB, systemLabel(), runSeconds)
     }
 
-    /** What the player asked of the sharpening for the game, as reports and figures say it. */
+    /** What the player asks of the sharpening for the game now. What a run had is in [app.gameport.core.model.RunChoices]. */
     private fun sharpeningOf(appId: Int): String = app.gameport.core.model.Sharpening.reported(
         gameSettings.get(appId).sharpening ?: gameSettings.defaults.value.sharpening, device.vrPlatform?.id, gameSettings.sharpeningStopped(appId) && !gameSettings.get(appId).sharpeningForced)
 
@@ -420,6 +426,9 @@ class ProblemReporter @Inject constructor(
     private fun settingsFacts(game: Game): String = buildString {
         val appId = game.appId
         val settings = gameSettings.get(appId)
+        appendLine(runFacts(runRecords.last(appId)))
+        appendLine()
+        appendLine("The settings when this report was made, which the last run may not have had:")
         appendLine("seated=${settings.seated} heightCm=${settings.heightCm ?: "default"} defaultHeightCm=${gameSettings.defaults.value.heightCm}")
         // Whether GamePort's own image size is in use: with the default the game decides and none of it runs, with a choice the layer gives that size and keeps an engine's own scale at 1.
         val performance = gameSettings.get(appId)
@@ -843,5 +852,22 @@ class ProblemReporter @Inject constructor(
 
             Account numbers, tickets and keys, e-mail addresses, network addresses and the account's display name are removed from every text file.
         """.trimIndent() + "\n"
+    }
+}
+
+/** The part of settings.txt about the last run: what GamePort gave the game when it started. */
+internal fun runFacts(run: app.gameport.core.model.RunChoices?): String {
+    if (run == null) return "What the last run was started with: not known"
+    fun chosen(value: Int, none: Int, unit: String = "") = if (value == none) "default" else "$value$unit"
+    return buildString {
+        appendLine("What the last run was started with (GamePort ${run.app}, game ${run.gameBuild ?: "?"}, patch ${run.patch}):")
+        append("image size: " + if (run.optimized) "set by a tool of the device" else if (run.sizePercent > 0) "chosen ${run.sizePercent}% (${run.sizeWidth}x${run.sizeHeight})" else "default")
+        append(" refreshRate=${chosen(run.refreshRate, 0)}${if (run.rateNotApplied) " (not applied)" else ""} cpuLevel=${chosen(run.cpuLevel, -1)} gpuLevel=${chosen(run.gpuLevel, -1)}")
+        append(" sharpening=${run.sharpening.ifEmpty { "not offered" }}${if (run.sharpenStopped) " (stopped)" else ""}${if (run.sharpenUnavailable) " (not possible)" else ""}")
+        if (run.sharpenArea > 0) append(" sharpenArea=${run.sharpenArea}%")
+        appendLine(" workarounds=${run.workarounds.ifEmpty { "none" }} officialSteamClient=${run.officialClient} steamFramePlugin=${run.framePlugin ?: "none"}")
+        appendLine("seated=${run.seated} eyeCm=${run.eyeCm} recenter=${run.recenter} eyeFoveation=${run.eyeFoveation} haptics=${run.haptics}% handTilt=${run.handTilt} controllers=${run.present} offlineMode=${run.offlineMode}")
+        appendLine("layer config: ${run.mapping.ifBlank { "(none)" }}")
+        append("changed during the run: ${run.changed.sorted().joinToString(",").ifEmpty { "nothing" }}")
     }
 }

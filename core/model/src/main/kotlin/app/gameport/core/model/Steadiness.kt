@@ -1,5 +1,6 @@
 package app.gameport.core.model
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -41,9 +42,12 @@ data class RunFigures(
     val soc: String = "",
     val ramMb: Int = 0,
     val osBuild: String = "",
-    /** "default" (GamePort asked for no size) or "custom" (the player chose one). */
-    val sizeMode: String = "default",
-    val sizePercent: Int = 0,
+    /**
+     * "default" (GamePort asked for no size), "custom" (the player chose one), "optimizer" (a tool of the device set the image), or empty when it is not known. The choices of a run (this, the
+     * percentage and the sharpening) are kept under names of their own: answers kept by a version that read them from the settings of the moment carry the earlier names, which are not read.
+     */
+    @SerialName("runSizeMode") val sizeMode: String = "",
+    @SerialName("runSizePercent") val sizePercent: Int = 0,
     val drawnWidth: Int = 0,
     val drawnHeight: Int = 0,
     val givenWidth: Int = 0,
@@ -59,24 +63,31 @@ data class RunFigures(
     val minFreeMb: Int = 0,
     val startupSeconds: Int = -1,
     val runSeconds: Int = 0,
-    /** The sharpening chosen for the game ([Sharpening.reported]), empty where none is offered. */
-    val sharpening: String = "",
+    /** The sharpening of the run ([RunChoices.sharpeningOfRun]), empty where none is offered or it is not known. */
+    @SerialName("runSharpening") val sharpening: String = "",
     /** The part of the view GamePort's own sharpening covered, as a percentage; 0 where it did not sharpen. */
-    val sharpenArea: Int = 0,
+    @SerialName("runSharpenArea") val sharpenArea: Int = 0,
     /** Whether the game uses space warp: it hands over half of the frames the screen shows, so its frame rate is read against half of the rate asked for. */
     val spaceWarp: Boolean = false,
 ) {
     companion object {
-        /** The figures of a run, with what the device and the player's choice add to it. [chosenPercent] is 0 for the default. [optimized]: a tool of the device forced the image, so the choice did not apply. */
-        fun of(stats: RunStats, chosenPercent: Int, soc: String, ramMb: Long, osBuild: String, runSeconds: Int, optimized: Boolean = false, sharpening: String = "", sharpenArea: Int = 0) = RunFigures(
-            soc = soc, ramMb = ramMb.coerceIn(0, Int.MAX_VALUE.toLong()).toInt(), osBuild = osBuild,
-            sizeMode = if (optimized) "optimizer" else if (chosenPercent > 0) "custom" else "default", sizePercent = if (optimized) 0 else chosenPercent,
-            drawnWidth = stats.imageWidth, drawnHeight = stats.imageHeight,
-            givenWidth = stats.givenWidth.coerceAtLeast(0), givenHeight = stats.givenHeight.coerceAtLeast(0),
-            recommendedWidth = stats.recommendedWidth, recommendedHeight = stats.recommendedHeight,
-            fpsMedian = stats.fpsMedian, fpsLow = stats.fpsLowTenth, fpsTarget = stats.fpsTarget, fpsSamples = stats.fpsSamples,
-            slowestStretch = stats.slowestStretch, peakMb = stats.peakMemoryMb, minFreeMb = stats.minFreeMb,
-            startupSeconds = stats.startupSeconds, runSeconds = runSeconds, sharpening = sharpening, sharpenArea = sharpenArea, spaceWarp = stats.usesSpaceWarp,
-        )
+        /**
+         * The figures of a run, with what the device adds to them. [choices] is what the run was started with, null when that is not known: only what was measured is then said, and a size the
+         * layer gave the game is a choice of the player.
+         */
+        fun of(stats: RunStats, choices: RunChoices?, soc: String, ramMb: Long, osBuild: String, runSeconds: Int): RunFigures {
+            val (mode, percent) = choices?.size(stats) ?: ((if (stats.givenImage != null) "custom" else "") to 0)
+            return RunFigures(
+                soc = soc, ramMb = ramMb.coerceIn(0, Int.MAX_VALUE.toLong()).toInt(), osBuild = choices?.systemBuild?.ifEmpty { null } ?: osBuild,
+                sizeMode = mode, sizePercent = percent,
+                drawnWidth = stats.imageWidth, drawnHeight = stats.imageHeight,
+                givenWidth = stats.givenWidth.coerceAtLeast(0), givenHeight = stats.givenHeight.coerceAtLeast(0),
+                recommendedWidth = stats.recommendedWidth, recommendedHeight = stats.recommendedHeight,
+                fpsMedian = stats.fpsMedian, fpsLow = stats.fpsLowTenth, fpsTarget = stats.fpsTarget, fpsSamples = stats.fpsSamples,
+                slowestStretch = stats.slowestStretch, peakMb = stats.peakMemoryMb, minFreeMb = stats.minFreeMb,
+                startupSeconds = stats.startupSeconds, runSeconds = runSeconds,
+                sharpening = choices?.sharpeningOfRun.orEmpty(), sharpenArea = choices?.sharpenAreaOfRun ?: 0, spaceWarp = stats.usesSpaceWarp,
+            )
+        }
     }
 }

@@ -42,6 +42,7 @@ class VerdictAsker @Inject constructor(
     private val steadier: SteadierNotifier,
     private val officialClient: app.gameport.core.settings.OfficialClientStore,
     private val officialClientRuns: OfficialClientRuns,
+    private val reports: ReportStore,
 ) : PlaytimeTracker.SessionListener {
     private val ends = RecentEvents(DEDUP_MS)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -107,6 +108,7 @@ class VerdictAsker @Inject constructor(
 
     /** A run of the game ended: the game said it closed, or the follow-up saw it leave. The same end told by both is dealt with once. */
     fun gameClosed(packageName: String) {
+        runCatching { reports.runEnded(packageName) }.onFailure { Log.w(TAG, "$packageName: the end of the run could not be noted", it) }
         // This run is no longer followed, whatever is decided next.
         appIdOf(packageName)?.let { id ->
             verdicts.update { it.runEnded(id) }

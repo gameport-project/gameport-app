@@ -35,6 +35,8 @@ internal interface CloudEntryPoint {
     fun playHistory(): app.gameport.core.settings.PlayHistoryStore
     fun launchRecords(): app.gameport.core.settings.LaunchRecords
 
+    fun runNotes(): RunNotes
+
     fun playtime(): PlaytimeTracker
 
     fun userSettings(): app.gameport.core.settings.UserSettings
@@ -247,6 +249,9 @@ class CloudProvider : ContentProvider() {
                 // The serialised SigningInfo (Base64 of the Parcel bytes): the hook rebuilds a SigningInfo through SigningInfo.CREATOR for the modern `signingInfo` field,
                 // avoiding the hidden `mSigningDetails` field that Android 13+ blocks from non-system apps.
                 installedBuild?.originalSigningInfoBytes?.let { putString(/* matches app.gameport.hook.OriginalSignature.BUNDLE_KEY_SIGNING_INFO */ "originalSigningInfoBytes", it) }
+                // What was just given is kept for this run: what is said of it later comes from there.
+                val pid = android.os.Binder.getCallingPid()
+                if (appId != null) aside(packageName) { entryPoint.runNotes().started(appId, packageName, pid, this, if (sizes != null) percent else 0, optimized) }
             }
         }
         // The Steam Frame controls the game used the last time it ran (left by the OpenXR layer).
@@ -289,7 +294,7 @@ class CloudProvider : ContentProvider() {
         // What the game wrote to the system log lately and how it last ended, for a problem report.
         "log" -> okAfter {
             val appId = entryPoint.installedGames().all().entries.firstOrNull { it.value == packageName }?.key
-            entryPoint.reports().saveGameData(packageName, extras, trustedRates = !needsSupportedDevices(appId))
+            entryPoint.reports().saveGameData(packageName, extras, trustedRates = !needsSupportedDevices(appId), pid = android.os.Binder.getCallingPid())
             // What the game wrote about its expansion files (mounted, not found, downloader started): observations kept with the rule's journal.
             extras.getString("obbSignals")?.takeIf { it.isNotBlank() }?.let { app.gameport.core.install.ObbJournal.write(context!!, packageName, app.gameport.core.install.ObbJournal.SIGNALS, it) }
             resetRefusedRate(packageName)
@@ -324,6 +329,8 @@ class CloudProvider : ContentProvider() {
             val flags = appId?.let { entryPoint.gameSettings().get(it).sharpeningFlags(defaults, family) } ?: app.gameport.core.model.Sharpening.flags(defaults.sharpening, family, area = defaults.sharpenArea)
             // The tilt of the hands too, read by the game at the same moment: a change made in GamePort reaches a running game.
             val tilt = appId?.let { entryPoint.gameSettings().get(it).handTilt } ?: app.gameport.core.model.HandTilt.NONE
+            val pid = android.os.Binder.getCallingPid()
+            if (appId != null) aside(packageName) { entryPoint.runNotes().live(appId, packageName, pid, flags, tilt.layerText) }
             Bundle().apply { putString(STATUS, OK); putInt("flags", flags); putString("handTilt", tilt.layerText) }
         }
         // Sent regularly by the running game so GamePort stays connected to Steam (see `ticket`).
@@ -504,6 +511,11 @@ class CloudProvider : ContentProvider() {
         val manager = context!!.packageManager
         manager.getApplicationInfo(packageName, 0).loadLabel(manager).toString()
     }.getOrDefault(packageName)
+
+    /** What is only kept for later never costs the game its answer, whatever goes wrong, even while its keeper is being made. */
+    private inline fun aside(packageName: String, note: () -> Unit) {
+        runCatching(note).onFailure { Log.w(TAG, "$packageName: the run could not be noted", it) }
+    }
 
     private inline fun okAfter(action: () -> Unit): Bundle {
         action()

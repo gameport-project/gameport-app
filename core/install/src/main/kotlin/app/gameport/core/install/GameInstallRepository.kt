@@ -91,6 +91,7 @@ class GameInstallRepository @Inject constructor(
     private val gameSettings: app.gameport.core.settings.GameSettingsStore,
     private val gameDefaults: GameDefaults,
     private val launchRecords: app.gameport.core.settings.LaunchRecords,
+    private val runRecords: app.gameport.core.settings.RunRecords,
     private val reinstallNotice: app.gameport.core.settings.ReinstallNoticeStore,
     private val userSettings: app.gameport.core.settings.UserSettings,
     private val memoryNotice: MemoryNotice,
@@ -1597,6 +1598,7 @@ class GameInstallRepository @Inject constructor(
         packageName?.let { _uninstalled.tryEmit(it) }
         playHistory.forget(appId)
         launchRecords.forget(appId)
+        packageName?.let(runRecords::forget)
         builds.remove(appId)
         reinstallNotice.forget(appId)
         downloadDirectory(appId).deleteRecursively()

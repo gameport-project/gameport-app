@@ -3,7 +3,6 @@ package app.gameport.core.sync
 import android.content.Context
 import android.content.pm.ApplicationInfo
 import app.gameport.core.device.DeviceProfile
-import app.gameport.core.install.GameInstallRepository
 import app.gameport.core.model.Answer
 import app.gameport.core.model.VoteContext
 import app.gameport.core.model.VoteMessage
@@ -81,8 +80,6 @@ class VerdictSender @Inject constructor(
     @ApplicationContext private val context: Context,
     private val verdicts: GameVerdicts,
     private val device: DeviceProfile,
-    private val installer: GameInstallRepository,
-    private val gameSettings: app.gameport.core.settings.GameSettingsStore,
 ) {
     private val lock = Mutex()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -99,43 +96,42 @@ class VerdictSender @Inject constructor(
         scope.launch { combine(verdicts.book, verdicts.share) { book, share -> share && book.unsent().isNotEmpty() }.collect { if (it) flush() } }
     }
 
-    /** The version name of the game as installed, when it is (the real version of the game, not a number of GamePort's): it tells the project whether a game changed between two answers. */
-    private fun gameBuildOf(appId: Int): String? = installer.installedPackage(appId)?.let { name -> runCatching { context.packageManager.getPackageInfo(name, 0).versionName }.getOrNull() }
-
-    /** What the device and the game are like now, for the answer about [appId]: the system, the patch the game carries, the space and the memory, the settings changed for it and the length of its last run. */
-    private fun contextOf(appId: Int): VoteContext = runCatching {
-        val memory = android.app.ActivityManager.MemoryInfo()
-        (context.getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager)?.getMemoryInfo(memory)
-        val free = android.os.StatFs(android.os.Environment.getDataDirectory().path).availableBytes / MIB
-        val settings = gameSettings.get(appId)
-        val patch = installer.patchStateOf(appId)
-        VoteContext(
-            android = android.os.Build.VERSION.RELEASE.orEmpty(), sdk = android.os.Build.VERSION.SDK_INT, systemBuild = systemLabelOf(device),
-            patch = patch?.first ?: 0, patchUpToDate = patch?.second,
-            // Rounded, so the figure says what kind of room the device has and not more.
-            freeMb = (free / SPACE_STEP_MB * SPACE_STEP_MB).toInt(), ramMb = (memory.totalMem / MIB / SPACE_STEP_MB * SPACE_STEP_MB).toInt(),
-            refreshRate = settings.refreshRate, cpuLevel = settings.cpuLevel, gpuLevel = settings.gpuLevel,
-            runSeconds = verdicts.book.value.lastRunSeconds[appId] ?: 0,
-        )
+    /** What the device is, whatever was played: all that is said around an answer whose run is not known. */
+    private fun deviceContext(): VoteContext = runCatching {
+        VoteContext(android = android.os.Build.VERSION.RELEASE.orEmpty(), sdk = android.os.Build.VERSION.SDK_INT, systemBuild = systemLabelOf(device), ramMb = memoryMb(context))
     }.getOrDefault(VoteContext())
 
     /** Sends what is waiting. Safe to call at any time: one run at a time, and what fails stays for the next run. */
     suspend fun flush() {
         lock.withLock {
             if (!verdicts.share.value) return
-            val kind = device.kind
-            val model = device.model
-            val codename = device.codename
-            val product = device.product
+            val book = verdicts.book.value
+            val sender = VoteMessage(
+                0, app.gameport.core.model.Verdict.WORKS, appVersion, device.kind, verdicts.voterId, model = device.model, codename = device.codename, product = device.product,
+                discord = verdicts.discordName.value, context = deviceContext(),
+            )
             sendAnswers(
-                verdicts.book.value.unsent(),
-                { answer -> VoteMessage(answer.appId, answer.verdict, appVersion, kind, verdicts.voterId, offline = answer.offline, issues = answer.issues, model = model, codename = codename, product = product, report = answer.report, discord = verdicts.discordName.value, gameBuild = gameBuildOf(answer.appId), steadiness = answer.steadiness, framePlugin = installer.steamFramePluginOf(answer.appId).vote?.let { it && gameSettings.get(answer.appId).steamFramePlugin }, launch = answer.launch, context = contextOf(answer.appId)) },
+                book.unsent(),
+                { answer -> voteOf(answer, sender, book.games[answer.appId]?.askedFor) },
                 transport,
             ) { answer -> verdicts.update { it.sent(answer.appId, answer.verdict) } }
         }
     }
 
 }
+
+/**
+ * The message for [answer], with who sends it and the device taken from [sender]. What it says of the run (the versions, the patch, the settings, how long it lasted) is what the run was
+ * started with, kept with the answer: it can go days later, when the game, GamePort or a setting has changed. With no record of the run, it is left out rather than read now, and the version
+ * of GamePort is the one the answer was given with ([answeredWith]).
+ */
+internal fun voteOf(answer: Answer, sender: VoteMessage, answeredWith: String?): VoteMessage = sender.copy(
+    appId = answer.appId, verdict = answer.verdict,
+    appVersion = answer.run?.app?.ifEmpty { null } ?: answeredWith?.ifEmpty { null } ?: sender.appVersion,
+    offline = answer.offline, issues = answer.issues, report = answer.report, steadiness = answer.steadiness, launch = answer.launch,
+    gameBuild = answer.run?.gameBuild, framePlugin = answer.run?.framePlugin,
+    context = answer.run?.context(answer.runSeconds) ?: sender.context?.copy(runSeconds = answer.runSeconds),
+)
 
 /**
  * Sends the answers one after the other and tells each one that got through. At the first one that does not (no connection, the relay is down)
@@ -154,6 +150,18 @@ internal suspend fun sendAnswers(
         }
     }
 }
+
+/** The memory of the device in megabytes, rounded: it says what kind of device it is and not more. */
+internal fun memoryMb(context: Context): Int {
+    val memory = android.app.ActivityManager.MemoryInfo()
+    (context.getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager)?.getMemoryInfo(memory)
+    return rounded(memory.totalMem)
+}
+
+/** The free space of the device in megabytes, rounded the same way. */
+internal fun freeSpaceMb(): Int = rounded(android.os.StatFs(android.os.Environment.getDataDirectory().path).availableBytes)
+
+private fun rounded(bytes: Long): Int = (bytes / MIB / SPACE_STEP_MB * SPACE_STEP_MB).toInt()
 
 private const val MIB = 1024L * 1024L
 

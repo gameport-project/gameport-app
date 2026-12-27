@@ -22,6 +22,7 @@ enum class Suspicion { SHORT_SESSION, CRASH }
 @Singleton
 class ReportStore @Inject constructor(
     @ApplicationContext private val context: Context,
+    private val runRecords: app.gameport.core.settings.RunRecords,
 ) {
     private val directory = File(context.filesDir, "problem-reports")
     private val prefs = context.getSharedPreferences("gameport_problems", Context.MODE_PRIVATE)
@@ -70,16 +71,25 @@ class ReportStore @Inject constructor(
         prefs.all.mapNotNull { (key, value) -> if (key.startsWith(ADVICE_CLOSED_PREFIX)) (value as? String)?.let { key.removePrefix(ADVICE_CLOSED_PREFIX) to it } else null }.toMap()
 
     /** What the run of the game measured so far: kept in place of what the run before measured. */
-    fun noteRun(packageName: String, stats: app.gameport.core.model.RunStats) {
-        prefs.edit().putString(RUNSTATS_PREFIX + packageName, stats.write()).apply()
+    fun noteRun(packageName: String, stats: app.gameport.core.model.RunStats, pid: Int = 0) {
+        prefs.edit().putString(RUNSTATS_PREFIX + packageName, stats.write()).putInt(RUN_PID_PREFIX + packageName, pid).apply()
         _runs.value = _runs.value + (packageName to stats)
         // The last run decides: one that has drawn frames for as long as a run needs to show the game works clears the problem noted before it, without waiting for it to end.
         if (packageName in _suspected.value && app.gameport.core.model.ProblemRules.runShowsItWorks(stats.shownImage != null, stats.handedOverSeconds)) dismiss(packageName)
     }
 
+    /** The process of the run that [runs] measured, 0 when it is not known (a run counted before it was kept). */
+    fun measuredProcess(packageName: String): Int = prefs.getInt(RUN_PID_PREFIX + packageName, 0)
+
+    /** What the run that [runs] measured was started with, or null when it is not known: what is said of that run comes from here, never from the settings of the moment. */
+    fun choicesOfRun(packageName: String): app.gameport.core.model.RunChoices? = runRecords.of(packageName, measuredProcess(packageName))
+
+    /** The run is over: what the layer said of the frame rate asked for is written with what it was started with. */
+    fun runEnded(packageName: String) = runRecords.changed(packageName, measuredProcess(packageName)) { it.withOutcome(refreshOutcome(packageName)) }
+
     /** Forgets what the run of the game measured and the advice the player closed for it: the card of the last run is gone until the next run measures something. */
     fun forgetRun(packageName: String) {
-        prefs.edit().remove(RUNSTATS_PREFIX + packageName).remove(ADVICE_CLOSED_PREFIX + packageName).apply()
+        prefs.edit().remove(RUNSTATS_PREFIX + packageName).remove(RUN_PID_PREFIX + packageName).remove(ADVICE_CLOSED_PREFIX + packageName).apply()
         _runs.value = _runs.value - packageName
         _adviceClosed.value = _adviceClosed.value - packageName
     }
@@ -111,7 +121,7 @@ class ReportStore @Inject constructor(
      * [trustedRates]: the rates the runtime listed for this game say what the device accepts. They do not on a Quest for a game that does not say which Quests it is made for: the runtime
      * then lists the base rate only.
      */
-    fun saveGameData(packageName: String, extras: Bundle, trustedRates: Boolean = true) {
+    fun saveGameData(packageName: String, extras: Bundle, trustedRates: Boolean = true, pid: Int = 0) {
         val folder = File(directory, safe(packageName)).apply { mkdirs() }
         // A new run of the game: what the one before left is kept apart, as it is the run that explains how it ended and would be written over.
         RunArchive.noteRun(
@@ -161,7 +171,7 @@ class ReportStore @Inject constructor(
             prefs.edit().putString(STEADINESS_PREFIX + packageName, counted.write()).apply()
         }
         // What the run measured so far (the size of the image, the frame rate, the memory, the start): replaced at every hand-over, as it counts the run from its start.
-        app.gameport.core.model.RunStats.fromHandOver(extras.getIntArray("runStats"))?.let { noteRun(packageName, it) }
+        app.gameport.core.model.RunStats.fromHandOver(extras.getIntArray("runStats"))?.let { noteRun(packageName, it, pid) }
         extras.getString("libraries")?.takeIf { it.isNotEmpty() }?.let { File(folder, LIBRARIES).writeText(it.takeLast(MAX_CHARS)) }
         extras.getString("launch")?.takeIf { it.isNotEmpty() }?.let { File(folder, LAUNCH).writeText(it.takeLast(MAX_CHARS)) }
         // Said at every hand-over, empty when the run has met none: what an earlier run found must not stay as if this one had.
@@ -396,6 +406,7 @@ class ReportStore @Inject constructor(
         const val SESSION_END_PREFIX = "sessionend:"
         const val STEADINESS_PREFIX = "steadiness:"
         const val RUNSTATS_PREFIX = "runstats:"
+        const val RUN_PID_PREFIX = "runpid:"
         const val ADVICE_CLOSED_PREFIX = "advice_closed:"
         const val REFRESH_PREFIX = "refresh:"
         const val RATE_RESET_PREFIX = "ratereset:"
