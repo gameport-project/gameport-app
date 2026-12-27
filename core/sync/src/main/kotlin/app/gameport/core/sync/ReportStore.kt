@@ -179,7 +179,7 @@ class ReportStore @Inject constructor(
         // What the whole log of the run says; replaced at every hand-over, as it counts the run from its first line.
         extras.getString("digest")?.let { digest -> if (digest.isEmpty()) File(folder, DIGEST).delete() else File(folder, DIGEST).writeText(digest.take(MAX_CHARS)) }
         // The calls the game made to Steam (the shim's table, read by the hook); replaced at every hand-over, it counts the whole run.
-        extras.getString("steamCalls")?.let { calls -> if (calls.isEmpty()) File(folder, STEAM_CALLS).delete() else File(folder, STEAM_CALLS).writeText(calls.take(MAX_CHARS)) }
+        extras.getString("steamCalls")?.let { keepSteamCalls(packageName, pid, it) }
         extras.getByteArray("traceGz")?.let { gz ->
             gunzip(gz, MAX_TRACE_BYTES)?.let { trace ->
                 File(folder, TOMBSTONE).writeBytes(trace)
@@ -195,6 +195,13 @@ class ReportStore @Inject constructor(
             // Dated by the crash itself, not by the hand-over that told of it: it may come a run later.
             if (changed && ExitReasons.isCrash(last)) suspect(packageName, Suspicion.CRASH, Regex("^time=(\\d{10,})").find(last)?.groupValues?.get(1)?.toLongOrNull() ?: System.currentTimeMillis())
         }
+    }
+
+    /** The table of the calls to Steam of the run in the process [pid]: the file of the report, and which of Steam's online functions it shows, kept with that run so an answer never says it of another. */
+    internal fun keepSteamCalls(packageName: String, pid: Int, calls: String) {
+        val folder = File(directory, safe(packageName)).apply { mkdirs() }
+        if (calls.isEmpty()) File(folder, STEAM_CALLS).delete() else File(folder, STEAM_CALLS).writeText(calls.take(MAX_CHARS))
+        runRecords.changed(packageName, pid) { it.withSteamCalls(calls) }
     }
 
     /** The diagnostic files of a hand-over: each starts with a line holding U+0001 and its name, and runs to the next such line. */

@@ -59,6 +59,34 @@ class VoteTest {
     }
 
     @Test
+    fun `the largest answer fits what the relay takes, whatever the device says of itself`() {
+        // Every field said, the numbers of the run as long as they can be, and a Discord name in letters of three bytes. The arguments and the context go when they do not fit.
+        val any = Int.MAX_VALUE
+        fun size(text: String): Int {
+            val figures = RunFigures(text, any, text, "optimizer", any, any, any, any, any, any, any, any, any, any, any, any, any, any, any, any, sharpening = "stopped", sharpenArea = 100, spaceWarp = true)
+            return VoteMessage(
+                2_000_000_000, Verdict.OFFLINE_ONLY, "999.999.999-alpha.99999", "samsung", "0123456789abcdef0123456789abcdef", gameBuild = "g".repeat(32), offline = true, issues = Symptom.entries.map { it.code },
+                model = text, codename = text, product = text, report = ReportStates.WAITING, discord = "\u3042".repeat(DiscordName.MAX_LENGTH), steadiness = Steadiness(any, any, 240, figures), framePlugin = false,
+                steamOnline = linkedSetOf(SteamOnline.LOBBY, SteamOnline.SOCKETS, SteamOnline.P2P), launch = LaunchChoice("x".repeat(LaunchOptions.MAX_LINE), LaunchSource.PLAYER),
+                context = VoteContext("1".repeat(12), any, text, any, false, any, any, any, any, any, any),
+            ).toJson().toByteArray().size
+        }
+        val longest = size("n".repeat(40))
+        assertTrue("$longest bytes", longest in 1300..1536)
+        // A longer text, or one the relay would not keep, is left out: it never makes the answer larger.
+        for (text in listOf("n".repeat(41), "n".repeat(5_000), "\u3042".repeat(40), "\"".repeat(40))) assertTrue("${text.length}: ${size(text)} bytes", size(text) < longest)
+    }
+
+    @Test
+    fun `a text of the device goes as the relay keeps it, or not at all`() {
+        fun said(text: String) = Json.parseToJsonElement(
+            VoteMessage(1, Verdict.WORKS, "0.12.0", "pico", "0123456789abcdef0123456789abcdef", model = text, codename = text, product = text, steadiness = Steadiness(600, 500, 90, RunFigures(soc = text, osBuild = text))).toJson(),
+        ).jsonObject.let { json -> listOf("model", "codename", "product").map { json[it] } + listOf("soc", "osBuild").map { json.getValue("run").jsonObject[it] } }.map { it?.jsonPrimitive?.content }
+        for (kept in listOf("PICO 4 Enterprise", "SM-I610", "Snapdragon XR2+ (Gen 2)", "n".repeat(40))) assertEquals(List(5) { kept }, said(" $kept "))
+        for (dropped in listOf("", " ", "n".repeat(41), "a\"b", "\u3042")) assertEquals(List(5) { null }, said(dropped))
+    }
+
+    @Test
     fun `the length of a run is kept when it ends, from its first sign of life to its last`() {
         val seen = VerdictBook().seen(7, 1_000_000).seen(7, 1_000_000 + 312_000, paused = true)
         assertEquals(1_000_000L, seen.openRuns.getValue(7).since)
@@ -89,7 +117,7 @@ class VoteTest {
     @Test
     fun `the arguments are left out of an answer they would make too large for an earlier relay`() {
         val launch = LaunchChoice("x".repeat(120), LaunchSource.PLAYER)
-        fun message(padding: Int) = VoteMessage(1, Verdict.WORKS, "0.9.6", "quest", "0123456789abcdef0123456789abcdef", model = "m".repeat(padding), launch = launch)
+        fun message(padding: Int) = VoteMessage(1, Verdict.WORKS, "9".repeat(padding), "quest", "0123456789abcdef0123456789abcdef", model = "Quest 3", launch = launch)
         val overhead = message(1).toJson().toByteArray().size - 1
         val fits = message(1024 - overhead).toJson()
         assertEquals(1024, fits.toByteArray().size)

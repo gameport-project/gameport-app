@@ -80,6 +80,23 @@ class VerdictSenderTest {
     }
 
     @Test
+    fun `an answer says which of Steam's online functions its own run used, as known when it goes`() {
+        val answer = Answer(7, Verdict.WORKS, false, run = run)
+        fun said(now: RunChoices?, of: Answer = answer) = voteOf(of, sender, "0.11.2", now).steamOnline
+        assertEquals(emptySet<String>(), said(run))
+        assertFalse(voteOf(answer, sender, "0.11.2", run).toJson().contains("steamOnline"))
+        // The calls came after the answer: the record of the run knows them when it goes.
+        assertEquals(setOf("lobby"), said(run.copy(steamOnline = setOf("lobby"))))
+        // Another run, or another process that was given the same number later: never its calls.
+        assertEquals(emptySet<String>(), said(run.copy(pid = 11, steamOnline = setOf("lobby"))))
+        assertEquals(emptySet<String>(), said(run.copy(at = 2_000, steamOnline = setOf("lobby"))))
+        // The record is gone: what was known at the answer.
+        assertEquals(setOf("p2p"), said(null, answer.copy(run = run.copy(steamOnline = setOf("p2p")))))
+        // The run of the answer is not known: nothing.
+        assertEquals(emptySet<String>(), said(run.copy(steamOnline = setOf("lobby")), answer.copy(run = null)))
+    }
+
+    @Test
     fun `an answer whose run is not known says nothing of its settings and versions`() {
         val sent = voteOf(Answer(7, Verdict.WORKS, false), sender, "0.10.0").toJson()
         for (key in listOf("game", "hz", "cpu", "gpu", "pat", "cur", "free", "run", "framePlugin")) assertFalse("$key in $sent", sent.contains("\"$key\":"))

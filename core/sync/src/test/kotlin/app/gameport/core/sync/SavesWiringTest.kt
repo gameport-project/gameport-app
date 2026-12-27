@@ -148,11 +148,12 @@ class SavesWiringTest {
             type.cast(Proxy.newProxyInstance(type.classLoader, arrayOf(type)) { _, method, _ -> answers[method.name] ?: if (method.name == "restoreSession") Unit else error("not expected: ${method.name}") })!!
     }
 
-    private class FakeContext(private val root: File) : ContextWrapper(null) {
+    internal class FakeContext(private val root: File) : ContextWrapper(null) {
         private val prefs = HashMap<String, SharedPreferences>()
         override fun getFilesDir(): File = root
         override fun getCacheDir(): File = root
         override fun getApplicationContext(): Context = this
+        override fun getApplicationInfo() = android.content.pm.ApplicationInfo()
         override fun getSharedPreferences(name: String, mode: Int): SharedPreferences = prefs.getOrPut(name) { FakePreferences() }
     }
 

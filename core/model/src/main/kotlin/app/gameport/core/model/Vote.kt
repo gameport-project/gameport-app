@@ -10,6 +10,11 @@ import kotlinx.serialization.json.put
 /** What the relay keeps as the build of a game: letters, digits, dots, dashes and underscores, 32 characters at most (its own rule, see `validate` in the relay). */
 private val GAME_BUILD = Regex("[0-9A-Za-z._-]{1,32}")
 
+/** What the relay keeps as a text of the device (the model, the codename, the product, the chip, the build of the system): 40 plain characters at most (its `deviceName`). Any other is left out. */
+private val DEVICE_TEXT = Regex("[0-9A-Za-z][0-9A-Za-z ._+\\-/()]{0,39}")
+
+private fun deviceText(text: String): String? = text.trim().takeIf { DEVICE_TEXT.matches(it) }
+
 /** What a player says about a game once it has closed. [wire] is how the relay writes it. */
 enum class Verdict(val wire: String) {
     WORKS("works"),
@@ -116,6 +121,8 @@ data class VoteMessage(
      * d-pad), false when it carries the plugin and they were not offered. Null for any other game: nothing is said.
      */
     val framePlugin: Boolean? = null,
+    /** Which of Steam's online functions the game was seen using in the run the answer is about (see [SteamOnline]). Empty says nothing: not seen is not a no. */
+    val steamOnline: Set<String> = emptySet(),
     /** The arguments the game was started with when the player answered. Null when they are not known (a run GamePort did not start): nothing is said. */
     val launch: LaunchChoice? = null,
     /** What the device and the game were like at the answer (see [VoteContext]). Null says nothing. */
@@ -144,12 +151,13 @@ data class VoteMessage(
         steadiness?.takeIf { it.usable }?.figures?.let { figures -> put("run", figures.toJson()) }
         if (offline) put("offline", true)
         if (issues.isNotEmpty()) put("issues", JsonArray(issues.map { JsonPrimitive(it) }))
-        if (model.isNotBlank()) put("model", model.trim())
-        if (codename.isNotBlank()) put("codename", codename.trim())
-        if (product.isNotBlank()) put("product", product.trim())
+        deviceText(model)?.let { put("model", it) }
+        deviceText(codename)?.let { put("codename", it) }
+        deviceText(product)?.let { put("product", it) }
         report?.takeIf { it in ReportStates.ALL }?.let { put("report", it) }
         discord?.let { put("discord", DiscordName.clean(it)) }
         framePlugin?.let { put("framePlugin", it) }
+        if (steamOnline.isNotEmpty()) put("steamOnline", JsonArray(steamOnline.map { JsonPrimitive(it) }))
         said?.let { put("launch", buildJsonObject { put("args", it.args); put("source", it.source.wire) }) }
         details?.toJson()?.takeIf { it.isNotEmpty() }?.let { put("ctx", it) }
     }.toString()
@@ -400,8 +408,8 @@ class RecentEvents(private val windowMs: Long) {
 /** The figures as the relay takes them (its `cleanRun`): only what is known, as whole numbers, the chip and the system build as short plain names. */
 internal fun RunFigures.toJson() = buildJsonObject {
     fun number(key: String, value: Int, known: Boolean = value > 0) { if (known) put(key, value) }
-    soc.trim().takeIf { it.isNotEmpty() }?.let { put("soc", it) }
-    osBuild.trim().takeIf { it.isNotEmpty() }?.let { put("osBuild", it) }
+    deviceText(soc)?.let { put("soc", it) }
+    deviceText(osBuild)?.let { put("osBuild", it) }
     if (sizeMode.isNotEmpty()) put("sizeMode", sizeMode)
     if (sharpening.isNotEmpty()) put("sharpening", sharpening)
     number("sharpenArea", sharpenArea)

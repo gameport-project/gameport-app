@@ -4,9 +4,11 @@ import android.content.Context
 import android.content.pm.ApplicationInfo
 import app.gameport.core.device.DeviceProfile
 import app.gameport.core.model.Answer
+import app.gameport.core.model.RunChoices
 import app.gameport.core.model.VoteContext
 import app.gameport.core.model.VoteMessage
 import app.gameport.core.settings.GameVerdicts
+import app.gameport.core.settings.RunRecords
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.net.HttpURLConnection
 import java.net.URL
@@ -80,6 +82,7 @@ class VerdictSender @Inject constructor(
     @ApplicationContext private val context: Context,
     private val verdicts: GameVerdicts,
     private val device: DeviceProfile,
+    private val runs: RunRecords,
 ) {
     private val lock = Mutex()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -101,6 +104,10 @@ class VerdictSender @Inject constructor(
         VoteContext(android = android.os.Build.VERSION.RELEASE.orEmpty(), sdk = android.os.Build.VERSION.SDK_INT, systemBuild = systemLabelOf(device), ramMb = memoryMb(context))
     }.getOrDefault(VoteContext())
 
+    /** The message for [answer], with what the record of its run says now. */
+    internal fun messageOf(answer: Answer, sender: VoteMessage, answeredWith: String?): VoteMessage =
+        voteOf(answer, sender, answeredWith, answer.run?.let { runs.of(it.packageName, it.pid) })
+
     /** Sends what is waiting. Safe to call at any time: one run at a time, and what fails stays for the next run. */
     suspend fun flush() {
         lock.withLock {
@@ -112,7 +119,7 @@ class VerdictSender @Inject constructor(
             )
             sendAnswers(
                 book.unsent(),
-                { answer -> voteOf(answer, sender, book.games[answer.appId]?.askedFor) },
+                { answer -> messageOf(answer, sender, book.games[answer.appId]?.askedFor) },
                 transport,
             ) { answer -> verdicts.update { it.sent(answer.appId, answer.verdict) } }
         }
@@ -124,12 +131,14 @@ class VerdictSender @Inject constructor(
  * The message for [answer], with who sends it and the device taken from [sender]. What it says of the run (the versions, the patch, the settings, how long it lasted) is what the run was
  * started with, kept with the answer: it can go days later, when the game, GamePort or a setting has changed. With no record of the run, it is left out rather than read now, and the version
  * of GamePort is the one the answer was given with ([answeredWith]).
+ * [now]: the record of that run at the time of sending, which may know more of what the game asked of Steam than when the player answered; the record of any other run says nothing.
  */
-internal fun voteOf(answer: Answer, sender: VoteMessage, answeredWith: String?): VoteMessage = sender.copy(
+internal fun voteOf(answer: Answer, sender: VoteMessage, answeredWith: String?, now: RunChoices? = null): VoteMessage = sender.copy(
     appId = answer.appId, verdict = answer.verdict,
     appVersion = answer.run?.app?.ifEmpty { null } ?: answeredWith?.ifEmpty { null } ?: sender.appVersion,
     offline = answer.offline, issues = answer.issues, report = answer.report, steadiness = answer.steadiness, launch = answer.launch,
     gameBuild = answer.run?.gameBuild, framePlugin = answer.run?.framePlugin,
+    steamOnline = answer.run?.let { run -> now?.takeIf { it.pid == run.pid && it.at == run.at && it.packageName == run.packageName } ?: run }?.steamOnline.orEmpty(),
     context = answer.run?.context(answer.runSeconds) ?: sender.context?.copy(runSeconds = answer.runSeconds),
 )
 

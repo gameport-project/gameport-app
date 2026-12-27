@@ -61,6 +61,8 @@ data class RunChoices(
     val ramMb: Int = 0,
     /** What the player changed while the game was running, among what reaches a running game ([SHARPENING], [HAND_TILT]): the run had more than one value of it. */
     val changed: Set<String> = emptySet(),
+    /** Which of Steam's online functions the game was seen using so far (see [SteamOnline]): known as the run goes. */
+    val steamOnline: Set<String> = emptySet(),
 ) {
     /** What the running game was told now. The same values as before change nothing. */
     fun live(flags: Int, word: String, area: Int, tilt: String): RunChoices {
@@ -90,6 +92,9 @@ data class RunChoices(
         val verdict = outcome.verdict
         return copy(rateNotApplied = verdict == RefreshOutcome.Verdict.REFUSED || verdict == RefreshOutcome.Verdict.GAME_OWN)
     }
+
+    /** What the table of the game's calls to Steam shows of this run, as it was handed over. A table that says nothing of this run changes nothing. */
+    fun withSteamCalls(table: String): RunChoices = SteamOnline.of(table)?.let { copy(steamOnline = it) } ?: this
 
     /** Whether the player had chosen something for the graphics of this run, and it was applied. */
     val hasGraphicsChoice: Boolean get() = sizePercent > 0 || refreshRate > 0 || cpuLevel >= 0 || gpuLevel >= 0
