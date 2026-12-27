@@ -43,6 +43,7 @@ class VerdictAsker @Inject constructor(
     private val officialClient: app.gameport.core.settings.OfficialClientStore,
     private val officialClientRuns: OfficialClientRuns,
     private val reports: ReportStore,
+    private val notes: RunNotes,
 ) : PlaytimeTracker.SessionListener {
     private val ends = RecentEvents(DEDUP_MS)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -113,6 +114,7 @@ class VerdictAsker @Inject constructor(
         appIdOf(packageName)?.let { id ->
             verdicts.update { it.runEnded(id) }
             officialClient.update { it.runEnded(id) }
+            notes.over(id, packageName)
         }
         if (!ends.firstWithin(packageName, System.currentTimeMillis())) {
             Log.i(TAG, "$packageName: this end was already dealt with")

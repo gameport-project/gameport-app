@@ -50,10 +50,10 @@ class VoteTest {
         // A flag about a patch the game does not carry, and a value the relay would not take, are left out.
         val bare = fields(VoteContext("not a number", 0, "<b>", 0, true, -1)).keys
         assertTrue(bare.isEmpty() || !bare.contains("ctx"))
-        // The arguments go first when the answer grows past what an earlier relay takes, then the context, never the answer.
-        val long = LaunchChoice("-" + "a".repeat(800), LaunchSource.PLAYER)
-        val full = VoteMessage(1, Verdict.WORKS, "0.9.6", "pico", voter, launch = long, context = VoteContext("10", 29, "5.13.8", 15012, true, 43264, 7936, 90, 3, 3, 312)).toJson()
-        assertTrue(full.toByteArray().size <= 1024)
+        // The arguments go first when the answer grows past what the relay takes, then the context, never the answer.
+        val long = LaunchChoice("a".repeat(120), LaunchSource.PLAYER)
+        val full = VoteMessage(1, Verdict.WORKS, "9".repeat(1_200), "pico", voter, launch = long, context = VoteContext("10", 29, "5.13.8", 15012, true, 43264, 7936, 90, 3, 3, 312)).toJson()
+        assertTrue(full.toByteArray().size in 1_400..1536)
         assertFalse(full.contains("launch"))
         assertTrue(full.contains("\"ctx\""))
     }
@@ -62,19 +62,44 @@ class VoteTest {
     fun `the largest answer fits what the relay takes, whatever the device says of itself`() {
         // Every field said, the numbers of the run as long as they can be, and a Discord name in letters of three bytes. The arguments and the context go when they do not fit.
         val any = Int.MAX_VALUE
-        fun size(text: String): Int {
+        fun size(text: String, optional: Boolean = true): Int {
             val figures = RunFigures(text, any, text, "optimizer", any, any, any, any, any, any, any, any, any, any, any, any, any, any, any, any, sharpening = "stopped", sharpenArea = 100, spaceWarp = true)
             return VoteMessage(
                 2_000_000_000, Verdict.OFFLINE_ONLY, "999.999.999-alpha.99999", "samsung", "0123456789abcdef0123456789abcdef", gameBuild = "g".repeat(32), offline = true, issues = Symptom.entries.map { it.code },
                 model = text, codename = text, product = text, report = ReportStates.WAITING, discord = "\u3042".repeat(DiscordName.MAX_LENGTH), steadiness = Steadiness(any, any, 240, figures), framePlugin = false,
-                steamOnline = linkedSetOf(SteamOnline.LOBBY, SteamOnline.SOCKETS, SteamOnline.P2P), launch = LaunchChoice("x".repeat(LaunchOptions.MAX_LINE), LaunchSource.PLAYER),
-                context = VoteContext("1".repeat(12), any, text, any, false, any, any, any, any, any, any),
+                steamOnline = linkedSetOf(SteamOnline.LOBBY, SteamOnline.SOCKETS, SteamOnline.P2P), engine = GameEngine(GameEngine.UNREAL, "9".repeat(24)), launch = LaunchChoice("x".repeat(LaunchOptions.MAX_LINE), LaunchSource.PLAYER).takeIf { optional },
+                context = VoteContext("1".repeat(12), any, text, any, false, any, any, any, any, any, any).takeIf { optional },
             ).toJson().toByteArray().size
         }
-        val longest = size("n".repeat(40))
+        // What is never left out fits by itself, and what is optional never takes the answer past the limit.
+        val longest = size("n".repeat(40), optional = false)
         assertTrue("$longest bytes", longest in 1300..1536)
+        assertTrue(size("n".repeat(40)) in longest..1536)
         // A longer text, or one the relay would not keep, is left out: it never makes the answer larger.
-        for (text in listOf("n".repeat(41), "n".repeat(5_000), "\u3042".repeat(40), "\"".repeat(40))) assertTrue("${text.length}: ${size(text)} bytes", size(text) < longest)
+        for (text in listOf("n".repeat(41), "n".repeat(5_000), "\u3042".repeat(40), "\"".repeat(40))) {
+            assertTrue("${text.length}: ${size(text, optional = false)} bytes", size(text, optional = false) < longest)
+            assertTrue("${text.length}: ${size(text)} bytes", size(text) <= 1536)
+        }
+    }
+
+    @Test
+    fun `the engine of the game is said when known, with its version when the relay would keep it`() {
+        fun said(engine: GameEngine?) = Json.parseToJsonElement(VoteMessage(1, Verdict.WORKS, "0.12.0", "quest", "0123456789abcdef0123456789abcdef", engine = engine).toJson()).jsonObject["engine"]?.toString()
+        assertEquals("""{"name":"unity","version":"6000.2.13f1"}""", said(GameEngine("unity", "6000.2.13f1")))
+        assertEquals("""{"name":"unreal","version":"5.8.4"}""", said(GameEngine("unreal", "5.8.4")))
+        assertEquals("""{"name":"godot"}""", said(GameEngine("godot")))
+        for (version in listOf("", "9".repeat(25), "5.8 4", "5\"8", "\u3042")) assertEquals("""{"name":"web"}""", said(GameEngine("web", version)))
+        assertNull(said(null))
+        assertNull(said(GameEngine("another", "1.0")))
+    }
+
+    @Test
+    fun `the engine stays with the record of a run and with its answer, and a record made before it is still read`() {
+        val run = RunChoices(7, "a.game", 10, 1_000, engine = GameEngine("unity", "6000.2.13f1"))
+        assertEquals(run, RunChoicesBook.fromJson(RunChoicesBook(listOf(run)).toJson()).of(10))
+        val book = VerdictBook().answered(7, Verdict.WORKS, "0.12.0", "2026-12-27", send = true, run = run)
+        assertEquals(run.engine, VerdictBook.fromJson(book.toJson()).unsent().single().run?.engine)
+        assertNull(RunChoicesBook.fromJson("""{"runs":[{"appId":7,"packageName":"a.game","pid":10,"at":1000}]}""").of(10)!!.engine)
     }
 
     @Test
@@ -115,14 +140,14 @@ class VoteTest {
     }
 
     @Test
-    fun `the arguments are left out of an answer they would make too large for an earlier relay`() {
+    fun `the arguments are left out of an answer they would make too large for the relay`() {
         val launch = LaunchChoice("x".repeat(120), LaunchSource.PLAYER)
         fun message(padding: Int) = VoteMessage(1, Verdict.WORKS, "9".repeat(padding), "quest", "0123456789abcdef0123456789abcdef", model = "Quest 3", launch = launch)
         val overhead = message(1).toJson().toByteArray().size - 1
-        val fits = message(1024 - overhead).toJson()
-        assertEquals(1024, fits.toByteArray().size)
+        val fits = message(1536 - overhead).toJson()
+        assertEquals(1536, fits.toByteArray().size)
         assertTrue("\"launch\"" in fits)
-        val over = message(1025 - overhead).toJson()
+        val over = message(1537 - overhead).toJson()
         assertFalse("\"launch\"" in over)
         assertTrue("\"model\"" in over)
     }

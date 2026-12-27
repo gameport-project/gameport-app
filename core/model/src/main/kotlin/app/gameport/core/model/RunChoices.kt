@@ -65,6 +65,8 @@ data class RunChoices(
     val changed: Set<String> = emptySet(),
     /** Which of Steam's online functions the game was seen using so far (see [SteamOnline]): known as the run goes. */
     val steamOnline: Set<String> = emptySet(),
+    /** What the game is made with, null when it is not known: read aside, so it can come a moment after the start. */
+    val engine: GameEngine? = null,
 ) {
     /** What the running game was told now. The same values as before change nothing. */
     fun live(flags: Int, word: String, area: Int, tilt: String): RunChoices {
