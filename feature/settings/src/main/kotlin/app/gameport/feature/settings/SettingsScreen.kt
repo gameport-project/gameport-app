@@ -198,6 +198,7 @@ fun SettingsScreen(onBack: () -> Unit, onOpenGame: (Int) -> Unit = {}, startOnUp
                                     checkHours, viewModel::onUpdateCheckHoursChanged, portCheckHours, viewModel::onPortUpdateCheckHoursChanged, viewModel::onCheckForUpdate, viewModel::onUpdate,
                                     onNotesFocused = { pageScope.launch { pageScroll.animateScrollTo(0) } },
                                 )
+                                PortListRow(viewModel.portList.collectAsStateWithLifecycle().value, viewModel::onRefreshPortList)
                                 PatchAllRow(patchAll) {
                                     if (!patchAll.running) viewModel.onPatchAll()
                                     patchWindow = true

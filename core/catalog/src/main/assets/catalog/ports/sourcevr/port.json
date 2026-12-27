@@ -8,8 +8,8 @@
     "en": "Half-Life 2, Portal and their episodes in virtual reality."
   },
   "description": {
-    "fr": "Port en réalité virtuelle du moteur Source. Il lit les fichiers des jeux possédés sur Steam (Half-Life 2, Portal, Episodes, Lost Coast) depuis un dossier au choix.",
-    "en": "A virtual reality port of the Source engine. It reads the files of the games owned on Steam (Half-Life 2, Portal, Episodes, Lost Coast) from a folder of the player's choice."
+    "fr": "Port en réalité virtuelle du moteur Source. Il lit les fichiers des jeux possédés sur Steam (Half-Life 2, Portal, Episodes, Lost Coast) depuis le dossier /SourceVRPort/common.",
+    "en": "A virtual reality port of the Source engine. It reads the files of the games owned on Steam (Half-Life 2, Portal, Episodes, Lost Coast) from the /SourceVRPort/common folder."
   },
   "category": "source-port",
   "status": "released",
@@ -111,7 +111,10 @@
           "fr": "Half-Life 2: Episode One",
           "en": "Half-Life 2: Episode One"
         },
-        "platform": "pc-steam"
+        "platform": "pc-steam",
+        "keyFiles": [
+          "episodic/gameinfo.txt"
+        ]
       },
       {
         "id": "ep2",
@@ -130,7 +133,15 @@
           "fr": "Half-Life 2: Episode Two",
           "en": "Half-Life 2: Episode Two"
         },
-        "platform": "pc-steam"
+        "platform": "pc-steam",
+        "keyFiles": [
+          "episodic/gameinfo.txt",
+          "ep2/gameinfo.txt"
+        ],
+        "help": {
+          "fr": "Il a besoin aussi du dossier « episodic » d'Episode One, repris avec Episode Two quand Steam le donne, ou d'Episode One si le compte le possède.",
+          "en": "It also needs the “episodic” folder of Episode One, taken with Episode Two when Steam gives it, or from Episode One when the account owns it."
+        }
       },
       {
         "id": "lostcoast",
@@ -201,10 +212,15 @@
           "en": "Entropy : Zero"
         },
         "help": {
-          "fr": "Il demande aussi Half-Life 2 et Episode Two, qui viennent avec.",
-          "en": "It also needs Half-Life 2 and Episode Two, which come with it."
+          "fr": "Il demande aussi Half-Life 2 et Episode Two, qui viennent avec, et le dossier « episodic » d'Episode One, repris avec Episode Two quand Steam le donne, ou d'Episode One si le compte le possède.",
+          "en": "It also needs Half-Life 2 and Episode Two, which come with it, and the “episodic” folder of Episode One, taken with Episode Two when Steam gives it, or from Episode One when the account owns it."
         },
-        "platform": "pc-steam"
+        "platform": "pc-steam",
+        "keyFiles": [
+          "EntropyZero/gameinfo.txt",
+          "episodic/gameinfo.txt",
+          "ep2/gameinfo.txt"
+        ]
       }
     ],
     "destination": {
@@ -222,8 +238,8 @@
     {
       "action": "open-app",
       "hint": {
-        "fr": "Dans le port : « Import a folder… » ou « Game directory », puis choisir le dossier Download/SourceVRPort/common.",
-        "en": "In the port: “Import a folder…” or “Game directory”, then choose Download/SourceVRPort/common."
+        "fr": "Au premier lancement, le port demande l'accès à tous les fichiers. Sans cet accès, il ne peut pas lire les jeux.",
+        "en": "At its first start the port asks for access to all files. Without that access it cannot read the games."
       }
     }
   ],

@@ -324,4 +324,21 @@
     <string name="settings_sharpness_low">Faible</string>
     <string name="settings_sharpness_medium">Moyenne</string>
     <string name="settings_sharpness_high">Élevée</string>
+    <string name="settings_port_list">Liste des ports de la communauté</string>
+    <string name="settings_port_list_description">GamePort reprend la liste de son catalogue sur GitHub, la garde sur cet appareil, et en cherche une plus récente deux fois par jour au plus, quand il est ouvert. Ce bouton la cherche tout de suite. Rien de ce qui est installé ne change.</string>
+    <string name="settings_port_list_button">Actualiser maintenant</string>
+    <string name="settings_port_list_running">Recherche d\'une liste plus récente…</string>
+    <string name="settings_port_list_added">Ajoutés : %1$d.</string>
+    <string name="settings_port_list_removed">Retirés : %1$d.</string>
+    <string name="settings_port_list_no_answer">La liste n\'a pas pu être téléchargée. La précédente est gardée. Vérifier la connexion, puis un nouvel essai est possible.</string>
+    <string name="settings_port_list_not_a_list">La liste reçue ne peut pas être utilisée par cette version de GamePort. La précédente est gardée.</string>
+    <string name="settings_port_list_not_saved">La nouvelle liste n\'a pas pu être enregistrée sur cet appareil. La précédente est gardée.</string>
+    <plurals name="settings_port_list_same">
+        <item quantity="one">La liste est déjà à jour : %1$d port.</item>
+        <item quantity="other">La liste est déjà à jour : %1$d ports.</item>
+    </plurals>
+    <plurals name="settings_port_list_updated">
+        <item quantity="one">La liste est mise à jour : %1$d port.</item>
+        <item quantity="other">La liste est mise à jour : %1$d ports.</item>
+    </plurals>
 </resources>

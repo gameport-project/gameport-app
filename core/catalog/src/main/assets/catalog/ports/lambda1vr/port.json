@@ -52,8 +52,7 @@
         },
         "platform": "pc-steam",
         "depots": [
-          1,
-          6
+          1
         ],
         "keyFiles": [
           "valve/liblist.gam"

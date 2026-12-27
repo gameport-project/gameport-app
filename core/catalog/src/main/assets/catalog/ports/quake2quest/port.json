@@ -66,7 +66,10 @@
         "platform": "pc-steam",
         "keyFiles": [
           "baseq2/pak0.pak"
-        ]
+        ],
+        "rename": {
+          "baseq2": ""
+        }
       },
       {
         "id": "own",
@@ -74,8 +77,8 @@
         "required": false,
         "filenamePattern": "(?i)pak0\\.pak$",
         "label": {
-          "fr": "Dossier baseq2 (GOG ou disque)",
-          "en": "baseq2 folder (GOG or disc)"
+          "fr": "Fichiers .pak du dossier baseq2 (GOG ou disque)",
+          "en": "The .pak files of the baseq2 folder (GOG or disc)"
         },
         "platform": "pc-other"
       }
@@ -90,19 +93,13 @@
     },
     "verify": [
       {
-        "path": "baseq2/pak0.pak"
+        "path": "pak0.pak",
+        "demoSizeBytes": [
+          49951322
+        ]
       }
     ]
   },
-  "post": [
-    {
-      "action": "open-app",
-      "hint": {
-        "fr": "Le port doit avoir été lancé une fois pour créer son dossier.",
-        "en": "The port must have been started once to create its folder."
-      }
-    }
-  ],
   "review": {
     "status": "reviewed",
     "verifiedOn": "2026-10-06",

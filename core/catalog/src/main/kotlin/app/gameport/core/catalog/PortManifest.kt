@@ -1,6 +1,7 @@
 package app.gameport.core.catalog
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 
 /** Text in several languages, by language code ("fr", "en"); [in] falls back to English, then to any. */
 typealias Localized = Map<String, String>
@@ -39,7 +40,14 @@ data class PortManifest(
 data class Media(val cover: MediaFile? = null, val icon: MediaFile? = null, val hero: MediaFile? = null, val credit: Localized = emptyMap())
 
 @Serializable
-data class MediaFile(val path: String, val sha256: String, val width: Int = 0, val height: Int = 0) {
+data class MediaFile(
+    val path: String,
+    val sha256: String,
+    val width: Int = 0,
+    val height: Int = 0,
+    /** Where it is shown from: the files of the app when it carries this very picture, else the place the catalog is published at. Never read from a manifest. */
+    @Transient val url: String = "file:///android_asset/catalog/$path",
+) {
     /** A banner rather than a square: it is shown across the top of a card. */
     val isWide: Boolean get() = height > 0 && width.toFloat() / height >= 1.5f
 }
@@ -108,7 +116,8 @@ data class DataSource(
     /** The depots of the game that hold what the port reads, when known: GamePort then does not have to look into each depot to find them. */
     val depots: List<Int> = emptyList(),
     val include: List<String> = emptyList(),
-    /** Folders the port reads under another name than the game's (the first folder of a path, old name to new): Portal 2's `platform` is `portal2_platform` for the port. */
+    /** Folders the port reads under another name than the game's (the first folder of a path, old name to new): Portal 2's `platform` is `portal2_platform` for the port.
+     * An empty new name drops the folder: `baseq2` to nothing puts `baseq2/pak0.pak` straight in the folder of the port. */
     val rename: Map<String, String> = emptyMap(),
     /** Files, in the layout of the game, that a copy of it brought by the player must have (a file only the game has): the check of a game that cannot be compared with Steam's list. */
     val keyFiles: List<String> = emptyList(),
@@ -131,8 +140,16 @@ object SourcePlatform {
     const val PS5 = "ps5"
     const val PSP = "psp"
     const val N3DS = "3ds"
+    const val PS1 = "ps1"
+    const val PS2 = "ps2"
+    const val XBOX = "xbox"
+    const val XBOX_360 = "xbox360"
+    const val DREAMCAST = "dreamcast"
+    const val GBA = "gba"
+    const val ARCADE = "arcade"
 
-    val ids = listOf(PC_STEAM, PC_OTHER, N64, GAMECUBE, WII, SWITCH, PS3, PS4, PS5, PSP, N3DS)
+    /** The ones GamePort has a name and a color for, in the order they are listed. Another one is shown by its id: it never leaves a port out. */
+    val ids = listOf(PC_STEAM, PC_OTHER, N64, GAMECUBE, WII, SWITCH, N3DS, GBA, PS1, PS2, PS3, PS4, PS5, PSP, XBOX, XBOX_360, DREAMCAST, ARCADE)
 }
 
 @Serializable
@@ -144,13 +161,15 @@ data class Validation(val sizeBytes: Long? = null, val sha1: List<String> = empt
  * - `obb-folder`: the port reads `Android/obb/<its package>` (needs nothing).
  * - `root-folder`: a fixed folder at the root of the storage (needs the access to all files).
  * - `app-picker`: the port copies the files itself, from where the player points it to.
- * - `adb-only`: `Android/data` or `/data/local/tmp`: not possible without a computer.
+ * - `adb-only`: the port's own folder of `Android/data`: not possible without a computer.
  */
 @Serializable
 data class Destination(val strategy: String, val path: String? = null)
 
+/**
+ * A file the port reads, in its folder. [demoSizeBytes]: the sizes of the demo the port writes under that name by itself, which is not the game. */
 @Serializable
-data class VerifyFile(val path: String)
+data class VerifyFile(val path: String, val demoSizeBytes: List<Long> = emptyList())
 
 @Serializable
 data class PostAction(val action: String, val hint: Localized = emptyMap())

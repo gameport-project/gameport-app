@@ -82,4 +82,36 @@ class BundledCatalogTest {
             (port.summary.values + port.description.values + port.media.credit.values).forEach { assertTrue("${port.id}: $it", ';' !in it) }
         }
     }
+
+    @Test
+    fun `the demos the ports of Quake write do not pass for the games`() {
+        val ports = load().ports.associateBy { it.id }
+        assertTrue("id1/pak1.pak" in ports.getValue("quakequest").data!!.verify.map { it.path })
+        val quake2 = ports.getValue("quake2quest").data!!
+        assertEquals(mapOf("baseq2" to ""), quake2.sources.first { it.id == "steam" }.rename)
+        assertEquals(listOf(VerifyFile("pak0.pak", listOf(49_951_322L))), quake2.verify)
+    }
+
+    @Test
+    fun `Half-Life does not ask for its content with less violence`() {
+        val source = load().ports.first { it.id == "lambda1vr" }.data!!.sources.single()
+        assertEquals("6 is that content (see AppDepotsTest)", listOf(1), source.depots)
+    }
+
+    @Test
+    fun `Episode Two asks for the folder of Episode One`() {
+        val sources = load().ports.first { it.id == "sourcevr" }.data!!.sources.associateBy { it.id }
+        assertEquals(listOf("episodic/gameinfo.txt", "ep2/gameinfo.txt"), sources.getValue("ep2").keyFiles)
+        assertTrue("ep2" in sources.getValue("ez").requires)
+    }
+
+    @Test
+    fun `the versions said to be corrected are of ports the app carries, and are not the ones it carries`() {
+        val index = CatalogLoader.index(File(root, "index.json").readText())!!.ports.associate { it.id to it.sha256 }
+        val replaced = kotlinx.serialization.json.Json.decodeFromString<Map<String, List<String>>>(File(root, "replaced.json").readText())
+        replaced.forEach { (id, versions) ->
+            assertTrue(id, id in index && versions.isNotEmpty() && versions.all(ManifestValidator.SHA256::matches))
+            assertTrue("$id: the catalog has the correction, the entry is to be removed", index[id] !in versions)
+        }
+    }
 }

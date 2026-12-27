@@ -49,7 +49,7 @@ fun List<PortEntry>.filtered(filters: PortFilters, installed: Set<String> = empt
 
 /** The platforms and categories the ports offer, to build the filters from what is really there. */
 fun List<PortEntry>.availablePlatforms(): List<String> =
-    flatMap { it.manifest.sourcePlatforms }.distinct().sortedBy { SourcePlatform.ids.indexOf(it) }
+    flatMap { it.manifest.sourcePlatforms }.distinct().sortedBy { id -> SourcePlatform.ids.indexOf(id).let { if (it < 0) SourcePlatform.ids.size else it } }
 
 fun List<PortEntry>.availableCategories(): List<String> = map { it.manifest.category }.distinct().sorted()
 

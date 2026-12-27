@@ -70,11 +70,11 @@ class ManifestValidatorTest {
 
     @Test
     fun `data sources must be consistent`() {
-        val twice = DataSpec(sources = listOf(DataSource("a", "steam", appId = 1), DataSource("a", "steam", appId = 2)))
+        val twice = DataSpec(sources = listOf(DataSource("aa", "steam", appId = 1), DataSource("aa", "steam", appId = 2)))
         assertTrue(ManifestValidator.problems(manifest(data = twice)).any { "unique" in it })
-        val noApp = DataSpec(sources = listOf(DataSource("a", "steam")))
+        val noApp = DataSpec(sources = listOf(DataSource("aa", "steam")))
         assertTrue(ManifestValidator.problems(manifest(data = noApp)).any { "app id" in it })
-        val unknown = DataSpec(sources = listOf(DataSource("a", "steam", appId = 1, requires = listOf("zz"))), anyOf = listOf("qq"))
+        val unknown = DataSpec(sources = listOf(DataSource("aa", "steam", appId = 1, requires = listOf("zz"))), anyOf = listOf("qq"))
         assertEquals(2, ManifestValidator.problems(manifest(data = unknown)).size)
     }
 
@@ -95,5 +95,67 @@ class ManifestValidatorTest {
         assertEquals("a-*.apk", apk.assetPatternFor("meta"))
         assertEquals("a-*.apk", apk.assetPatternFor(null))
         assertTrue(ManifestValidator.problems(manifest(apk = apk.copy(variants = listOf(ApkVariant("nokia", "x.apk"))))).isNotEmpty())
+    }
+
+    @Test
+    fun `a platform this version does not know does not cost the port`() {
+        val data = DataSpec(sources = listOf(DataSource("rom", "user-file", platform = "neo-geo")))
+        assertEquals(emptyList<String>(), ManifestValidator.problems(manifest(data = data)))
+    }
+
+    @Test
+    fun `a folder can be dropped, and still not be sent elsewhere`() {
+        fun renamed(to: String) = manifest(data = DataSpec(sources = listOf(DataSource("aa", "steam", appId = 1, rename = mapOf("baseq2" to to)))))
+        assertEquals(emptyList<String>(), ManifestValidator.problems(renamed("")))
+        assertTrue(ManifestValidator.problems(renamed("..")).isNotEmpty())
+        assertTrue(ManifestValidator.problems(renamed("a/../../b")).isNotEmpty())
+    }
+
+    @Test
+    fun `the size of a demo is a size`() {
+        assertTrue(ManifestValidator.problems(manifest(data = DataSpec(verify = listOf(VerifyFile("a", listOf(0L)))))).isNotEmpty())
+        assertEquals(emptyList<String>(), ManifestValidator.problems(manifest(data = DataSpec(verify = listOf(VerifyFile("a", listOf(5L)))))))
+    }
+
+    @Test
+    fun `the id of a source names a folder, so it is a slug and nothing else`() {
+        fun source(id: String) = ManifestValidator.problems(manifest(data = DataSpec(sources = listOf(DataSource(id, "user-file")))))
+        for (id in listOf("../../../../../../DCIM", "..", ".", "", "a/b", "a\\b", "/abs", "A", "a.b", "steam\n", "é", "a".repeat(80))) assertTrue(id, source(id).any { "slug" in it })
+        for (id in listOf("steam", "hl2", "own", "portal2", "game-1")) assertEquals(id, emptyList<String>(), source(id))
+        for (id in listOf("..", "a/..", "some-port\n", "a.b", "")) assertTrue(id, ManifestValidator.problems(manifest(id = id)).isNotEmpty())
+    }
+
+    private fun placed(strategy: String, path: String?, packageName: String? = "com.example.port") = ManifestValidator.problems(
+        manifest(apk = ApkSpec(ApkSource("github-release", "o/r"), "*.apk", packageName = packageName), data = DataSpec(destination = Destination(strategy, path))),
+    )
+
+    @Test
+    fun `no kind of folder reaches the ones of the system, of the apps or of the player`() {
+        val bad = listOf("Android/data/x", "android/obb/x", "ANDROID", "./Android/data/x", "a/../Android", "a//b", "a/", "Data/x", "DCIM", "dcim/Camera", "Pictures", "Music/x", "And\u200Broid/data/x", "Android /data", "Android./data", "x\ny", "")
+        for (path in bad) {
+            assertTrue("root /$path", placed("root-folder", "/$path").isNotEmpty())
+            for (strategy in listOf("free-folder", "app-picker", "adb-only")) assertTrue("$strategy $path", placed(strategy, path).isNotEmpty())
+        }
+        for (path in listOf("//Android/data/x", "/./Android/data/x", "/", "/../x")) assertTrue(path, placed("root-folder", path).isNotEmpty())
+        for (path in listOf("../com.other", "a/./b", "a//b")) assertTrue(path, placed("obb-folder", path).isNotEmpty())
+    }
+
+    @Test
+    fun `the folders the ports use are allowed`() {
+        for (path in listOf("/Quake2Quest", "/Download/FlatOut 2", "/Documents/HaloCE", "/Download", "/0AD", "/Download/STALKER-CoP")) assertEquals(path, emptyList<String>(), placed("root-folder", path))
+        assertEquals(emptyList<String>(), placed("obb-folder", null))
+        assertEquals(emptyList<String>(), placed("app-picker", null))
+        assertEquals("its own folder, said to the player", emptyList<String>(), placed("adb-only", "Android/data/com.example.port/files"))
+        assertTrue("the one of another app", placed("adb-only", "Android/data/com.example.portal/files").isNotEmpty())
+        assertTrue(placed("adb-only", "Android/data/com.example.port/files", packageName = null).isNotEmpty())
+    }
+
+    @Test
+    fun `a path with an empty part, a dot or a control character is refused everywhere`() {
+        for (path in listOf("./a", "a/.", "a//b", "a/", "a\tb", "a\nb")) {
+            assertFalse(path, ManifestValidator.isConfinedRelative(path))
+            assertTrue(path, ManifestValidator.problems(manifest(data = DataSpec(verify = listOf(VerifyFile(path))))).isNotEmpty())
+        }
+        assertTrue(ManifestValidator.problems(manifest(apk = ApkSpec(ApkSource("github-release", "../.."), "*.apk"))).isNotEmpty())
     }
 }

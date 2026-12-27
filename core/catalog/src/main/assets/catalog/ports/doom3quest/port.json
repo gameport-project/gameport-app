@@ -26,12 +26,13 @@
       "family": "meta",
       "models": [
         "Quest",
-        "Quest 2"
+        "Quest 2",
+        "Quest 3"
       ],
       "level": "announced",
       "note": {
-        "fr": "Le README annonce les Quest 1 et 2 uniquement.",
-        "en": "The README announces the Quest 1 and 2 only."
+        "fr": "Le README annonce les Quest 1 et 2. Le port contient aussi des réglages pour la Quest 3.",
+        "en": "The README announces the Quest 1 and 2. The port also holds settings for the Quest 3."
       }
     }
   ],

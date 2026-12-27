@@ -25,12 +25,14 @@
       "family": "meta",
       "models": [
         "Quest",
-        "Quest 2"
+        "Quest 2",
+        "Quest Pro",
+        "Quest 3"
       ],
       "level": "announced",
       "note": {
-        "fr": "Annoncé pour les Oculus Quest uniquement.",
-        "en": "Announced for the Oculus Quest only."
+        "fr": "Le README annonce les Quest, l'application déclare aussi les Quest 2, Quest Pro et Quest 3.",
+        "en": "The README announces the Quest, the app also declares the Quest 2, Quest Pro and Quest 3."
       }
     }
   ],
@@ -53,7 +55,8 @@
           "fr": "Fichiers WAD du jeu",
           "en": "WAD files of the game"
         },
-        "platform": "pc-other"
+        "platform": "pc-other",
+        "filenamePattern": "(?i).*\\.wad$"
       }
     ],
     "destination": {

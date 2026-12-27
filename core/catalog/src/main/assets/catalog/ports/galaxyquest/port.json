@@ -25,12 +25,13 @@
       "family": "meta",
       "models": [
         "Quest 2",
-        "Quest 3"
+        "Quest 3",
+        "Quest 3S"
       ],
       "level": "announced",
       "note": {
-        "fr": "Quest 2 et Quest 3 testés par l'auteur, la Quest 3S n'est pas essayée.",
-        "en": "Quest 2 and Quest 3 tested by the author, the Quest 3S is not tried."
+        "fr": "Quest 2, Quest 3 et Quest 3S testés par l'auteur.",
+        "en": "Quest 2, Quest 3 and Quest 3S tested by the author."
       }
     }
   ],

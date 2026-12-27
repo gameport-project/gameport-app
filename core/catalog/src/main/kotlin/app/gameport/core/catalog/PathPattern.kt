@@ -10,7 +10,8 @@ object PathPattern {
     /** Whether [path] is kept by at least one of [patterns]. No pattern keeps everything. */
     fun anyMatches(path: String, patterns: List<String>): Boolean = patterns.isEmpty() || patterns.any { matches(path, it) }
 
-    private fun regexOf(pattern: String): Regex {
+    /** [pattern], ready to be tried on many paths. */
+    fun regexOf(pattern: String): Regex {
         val out = StringBuilder("^")
         var i = 0
         while (i < pattern.length) {

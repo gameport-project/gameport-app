@@ -67,7 +67,8 @@
         },
         "platform": "pc-steam",
         "keyFiles": [
-          "id1/pak0.pak"
+          "id1/pak0.pak",
+          "id1/pak1.pak"
         ]
       }
     ],
@@ -78,6 +79,9 @@
     "verify": [
       {
         "path": "id1/pak0.pak"
+      },
+      {
+        "path": "id1/pak1.pak"
       }
     ]
   },

@@ -5,13 +5,13 @@
       "id": "doom3quest",
       "path": "ports/doom3quest/port.json",
       "revision": 1,
-      "sha256": "dcce5fb8c81df7a33e3485616e9b7f4ade9cefd1af694c17fb802b5d494d2079"
+      "sha256": "61af19d6efe6a002a6d40ec2109b06c82d05b49d2ec9d45b5b65e3be36e8c184"
     },
     {
       "id": "galaxyquest",
       "path": "ports/galaxyquest/port.json",
       "revision": 1,
-      "sha256": "441c475d7a1b11ab15fa2c861c34ffac5637e246a21d4213a07d2f248aa682b5"
+      "sha256": "a4eee7954aad74e7bbe76a3576f94a11652ba242957010f040c02fcc1e36ae24"
     },
     {
       "id": "goldeneye-vr",
@@ -23,31 +23,31 @@
       "id": "lambda1vr",
       "path": "ports/lambda1vr/port.json",
       "revision": 1,
-      "sha256": "cb28693af2f002d4229c5259fdd5b792eb6005c2adec8360a92cf744b5e71f09"
+      "sha256": "928e8bdc310cf1f9c3af5825f48217987bb0bc9520393c7c1ee3fb62c5997e3c"
     },
     {
       "id": "quake2quest",
       "path": "ports/quake2quest/port.json",
       "revision": 1,
-      "sha256": "d9aec8be250a9ecf29b1cc43124f6f9ba2546399c9275172fcc1a2b346e68bd9"
+      "sha256": "6f0b08b1e3eb7674b5067cfa18078b44bd85f1faef82d88d9049873161a9c79b"
     },
     {
       "id": "quakequest",
       "path": "ports/quakequest/port.json",
       "revision": 1,
-      "sha256": "28522a50eabd99280ae16b60be740619ad965c671a29d968d95bb4ec1047e838"
+      "sha256": "67ec04cc602cfa1c725bcbb1eef4f4d3fb4f578104815dd557cd936181917b13"
     },
     {
       "id": "questzdoom",
       "path": "ports/questzdoom/port.json",
       "revision": 1,
-      "sha256": "3643709aa472f87acc3a8814247e1082a47877473df17802b6879fb43606eb85"
+      "sha256": "7d4f286997fd406fd69ad7a36c501f185c6dd43314d9301301a4d8756db75e4c"
     },
     {
       "id": "sourcevr",
       "path": "ports/sourcevr/port.json",
       "revision": 1,
-      "sha256": "835a85388f4760b6c49c6ef1ebf44bb523acf376a112af6ac68e8effef723bbf"
+      "sha256": "c0b53ff36160f8e1cd0a35c790ff0514813be8a6bc4175ca4986696fd1d8a98f"
     }
   ]
 }
