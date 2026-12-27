@@ -42,10 +42,15 @@ class RunNotes @Inject constructor(
             val asked = read(given, RunChoices(appId, packageName, pid, System.currentTimeMillis(), sizePercent = sizePercent, optimized = optimized)).copy(
                 sharpening = word(appId), sharpenArea = area(appId), sharpenStopped = stopped(appId), sharpenUnavailable = settings.sharpeningUnavailable(appId),
                 offlineMode = auth.connection.value == SteamConnection.OFFLINE_MODE,
-            )
+            ).let { if (it.officialClient && installer.runsSteamDuo(appId) == false) it.copy(officialClientOutcome = RunChoices.CLIENT_NEEDS_PATCH) else it }
             val pluginOn = settings.get(appId).steamFramePlugin
             scope.launch { runCatching { records.started(withVersions(asked, pluginOn)) }.onFailure { Log.w(TAG, "$packageName: its start could not be noted", it) } }
         }.onFailure { Log.w(TAG, "$packageName: its start could not be noted", it) }
+    }
+
+    /** The game said whether Valve's Steam client is ready for it. After its start in the same queue, so that there is a run to note it on. */
+    fun officialClient(packageName: String, pid: Int, outcome: String) {
+        scope.launch { runCatching { records.changed(packageName, pid) { it.copy(officialClientOutcome = outcome) } }.onFailure { Log.w(TAG, "$packageName: the state of the Steam client could not be noted", it) } }
     }
 
     /** Asked every second by the running game: nothing is written unless something changed. */
@@ -88,7 +93,7 @@ class RunNotes @Inject constructor(
             sizeWidth = answer.getInt("xrResolution"), sizeHeight = answer.getInt("xrResolutionHeight"),
             refreshRate = answer.getInt("xrRefreshRate"), cpuLevel = answer.getInt("xrCpuLevel", -1), gpuLevel = answer.getInt("xrGpuLevel", -1),
             sharpenFlags = answer.getInt("xrImageFilter"), handTilt = answer.getString("xrHandTilt").orEmpty(), workarounds = answer.getString("xrWorkarounds").orEmpty(),
-            officialClient = answer.getBoolean("officialSteamClient"), seated = answer.getBoolean("seated"), eyeCm = answer.getInt("eyeCm"),
+            officialClient = answer.getBoolean("steamDuo"), seated = answer.getBoolean("seated"), eyeCm = answer.getInt("eyeCm"),
             recenter = answer.getString("xrRecenter").orEmpty(), eyeFoveation = answer.getString("xrEyeFoveation").orEmpty(), haptics = answer.getInt("xrHaptics", 100),
             present = answer.getString("xrPresent").orEmpty(), mapping = answer.getString("xrMap").orEmpty(),
         )

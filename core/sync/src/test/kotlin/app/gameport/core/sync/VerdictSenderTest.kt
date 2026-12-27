@@ -110,6 +110,16 @@ class VerdictSenderTest {
         assertTrue(said, said.contains("chosen 200% (3664x3840)") && said.contains("refreshRate=90") && said.contains("changed during the run: sharpening"))
     }
 
+    @Test
+    fun `a report says what came of the Steam client, not only that it was chosen`() {
+        fun said(chosen: Boolean, outcome: String = "") = runFacts(run.copy(officialClient = chosen, officialClientOutcome = outcome)).substringAfter("steamLobbiesByOfficialClient=").substringBefore(" steamFramePlugin")
+        assertEquals("off", said(false))
+        assertEquals("on (ready)", said(true, RunChoices.CLIENT_READY))
+        assertTrue(said(true, RunChoices.CLIENT_NEEDS_PATCH).startsWith("off (chosen, but the game was patched before"))
+        assertEquals("off (chosen, but not used: no_session)", said(true, "no_session"))
+        assertTrue(said(true).startsWith("asked for"))
+    }
+
     private var server: HttpServer? = null
 
     @After

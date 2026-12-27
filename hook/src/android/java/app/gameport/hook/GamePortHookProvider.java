@@ -48,7 +48,7 @@ public final class GamePortHookProvider extends ContentProvider {
     private volatile boolean catchUpMode;
     private boolean startedUp;
     private final Object startLock = new Object();
-    // The player turned on Valve's own Steam client for this game (see SteamHost).
+    // The player turned on Valve's own Steam client for the lobbies and the network of this game (see SteamHost).
     private boolean officialClient;
     // GamePort said it is off, which is not the same as GamePort not answering.
     private boolean officialClientOff;
@@ -170,12 +170,8 @@ public final class GamePortHookProvider extends ContentProvider {
             listingThread.start();
             applyXrSettings(context);
             // Early: signing in takes a few seconds, during which the saves are synced.
-            final boolean official = officialClient;
-            if (official) {
-                final Context asking = context;
-                SteamHost.begin(context, LIFE, new Runnable() {
-                    @Override public void run() { prepareSteamTicket(asking); }
-                });
+            if (officialClient) {
+                SteamHost.begin(context, LIFE);
             } else if (officialClientOff) {
                 SteamHost.forget(context);
             }
@@ -183,8 +179,7 @@ public final class GamePortHookProvider extends ContentProvider {
             sync.syncAtLaunch();
             Log.i(TAG, "launch sync finished after " + (SystemClock.elapsedRealtime() - start) + " ms");
             // The player cancelled the launch: nothing else is set up, the game closes.
-            // With the official client, the account must not be declared in the game by GamePort too: the ticket is asked for only if the client does not answer in the end.
-            if (!official && prepareSteamTicket(context)) return;
+            if (prepareSteamTicket(context)) return;
             watchTicketRequests(context);
             watchRelayRequests(context, "workshop");
             watchRelayRequests(context, "dlc");
@@ -212,7 +207,10 @@ public final class GamePortHookProvider extends ContentProvider {
                         sessionLog.noteExit();
                         sessionLog.flushNow();
                     }
+                    // Asked now, it leaves Steam while the saves are sent, and is waited for after them.
+                    SteamHost.end(0);
                     flushSavesBeforeExit();
+                    SteamHost.end(STEAM_EXIT_MS);
                     // After the saves are sent, and never for long: a walk of a big folder must not hold the end of the game.
                     Thread listing = new Thread(new Runnable() {
                         @Override public void run() { writeSavesWhere(closing); }
@@ -455,10 +453,14 @@ public final class GamePortHookProvider extends ContentProvider {
      * it again, as it would a process that died on its own), and the process leaves with it.
      */
     private void quitTheGame(Context context) {
+        // It leaves Steam while the screen closes, or does not sign in at all.
+        SteamHost.end(0);
         final Application application = (Application) context.getApplicationContext();
         final Handler main = new Handler(android.os.Looper.getMainLooper());
         final Runnable leave = new Runnable() {
             @Override public void run() {
+                // The handler of the end of the process is not registered yet: the Steam client is waited for here.
+                SteamHost.end(STEAM_EXIT_MS);
                 System.exit(0);
             }
         };
@@ -485,7 +487,7 @@ public final class GamePortHookProvider extends ContentProvider {
                 String choice = answer == null ? "PENDING" : answer.getString("choice", "PENDING");
                 if ("NONE".equals(choice)) {
                     // GamePort was stopped and started again since the question was put: it no longer knows it.
-                    Calls.call(context, Owner.cloud(context), "ticket", context.getPackageName(), ticketExtras());
+                    Calls.call(context, Owner.cloud(context), "ticket", context.getPackageName(), null);
                     new ProviderLink(context).showConflict();
                 } else if (!"PENDING".equals(choice)) {
                     return choice;
@@ -510,13 +512,6 @@ public final class GamePortHookProvider extends ContentProvider {
         }
     }
 
-    /** What every ticket request says: who has the hand now. A sign of life sent just before the official client failed can reach GamePort after the word that it did. */
-    private static Bundle ticketExtras() {
-        Bundle extras = new Bundle();
-        extras.putBoolean("officialClient", SteamHost.tellsSteam());
-        return extras;
-    }
-
     private boolean prepareSteamTicket(Context context) {
         long startedAt = SystemClock.elapsedRealtime();
         File files = context.getExternalFilesDir(null);
@@ -524,7 +519,7 @@ public final class GamePortHookProvider extends ContentProvider {
         File target = new File(dir, "steam_ticket.bin");
         target.delete();
         try {
-            Bundle result = Calls.call(context, Owner.cloud(context), "ticket", context.getPackageName(), ticketExtras());
+            Bundle result = Calls.call(context, Owner.cloud(context), "ticket", context.getPackageName(), null);
             if (result != null && "BLOCKED".equals(result.getString("status"))) {
                 noteTicket("session", "start", "", startedAt, "blocked", null);
                 // Steam says another device plays with the account: the player decides, in front of the game, before it goes on.
@@ -534,7 +529,7 @@ public final class GamePortHookProvider extends ContentProvider {
                     quitTheGame(context);
                     return true;
                 } else if ("KICK".equals(choice)) {
-                    Bundle takeOver = ticketExtras();
+                    Bundle takeOver = new Bundle();
                     takeOver.putBoolean("takeOver", true);
                     result = Calls.call(context, Owner.cloud(context), "ticket", context.getPackageName(), takeOver);
                 } else {
@@ -766,11 +761,6 @@ public final class GamePortHookProvider extends ContentProvider {
                             lastWarm = SystemClock.elapsedRealtime();
                             Calls.call(context, Owner.cloud(context), "warm", context.getPackageName(), null);
                         }
-                        // The stand-in just took over from the official client: GamePort gives a ticket only once it was told so.
-                        if (SteamHost.pending()) {
-                            Thread.sleep(80);
-                            continue;
-                        }
                         if (request.exists()) {
                             // The first line is the id of the request, the second (when there is one) the service a web ticket is for.
                             String[] lines = readLines(request, 2);
@@ -779,7 +769,7 @@ public final class GamePortHookProvider extends ContentProvider {
                             request.delete();
                             long begun = SystemClock.elapsedRealtime();
                             // A ticket asked for while the game runs never opens the question: it was put when the game started.
-                            Bundle quiet = ticketExtras();
+                            Bundle quiet = new Bundle();
                             quiet.putBoolean("quiet", true);
                             if (identity != null && !identity.isEmpty()) quiet.putString("identity", identity);
                             Bundle result = Calls.call(context, Owner.cloud(context), "ticket", context.getPackageName(), quiet);
@@ -803,7 +793,7 @@ public final class GamePortHookProvider extends ContentProvider {
                             EncryptedTicketRequest asked = EncryptedTicketRequest.of(lines[0], lines[1]);
                             byte[] ticket = null;
                             if (asked != null) {
-                                Bundle extras = ticketExtras();
+                                Bundle extras = new Bundle();
                                 extras.putByteArray("userdata", asked.userdata);
                                 Bundle result = Calls.call(context, Owner.cloud(context), "encryptedticket", context.getPackageName(), extras);
                                 ticket = result == null ? null : result.getByteArray("ticket");
@@ -1421,7 +1411,7 @@ public final class GamePortHookProvider extends ContentProvider {
                 try { Calls.call(context, Owner.cloud(context), "graphics_cache_cleared", context.getPackageName(), null); } catch (Throwable t) { Log.w(TAG, "GamePort could not be told that the shader caches were cleared", t); }
             }
             // Not kept for a start without GamePort: the client needs the session GamePort gives.
-            officialClient = config.getBoolean("officialSteamClient");
+            officialClient = config.getBoolean("steamDuo");
             officialClientOff = !officialClient;
             eyeCm = String.valueOf(config.getInt("eyeCm"));
             String map = config.getString("xrMap");
@@ -1656,6 +1646,7 @@ public final class GamePortHookProvider extends ContentProvider {
                 boolean returning = last && a.isFinishing() && !handOver && ("all".equals(returnMode) || ("app".equals(returnMode) && byGamePort) || ("library".equals(returnMode) && !byGamePort));
                 Log.i(TAG, "activity destroyed: last=" + last + " finishing=" + a.isFinishing() + " returnMode=" + returnMode
                         + " byGamePort=" + byGamePort + " handOver=" + handOver + " -> " + (returning ? "opening GamePort" : "staying away"));
+                if (last && a.isFinishing() && !handOver) SteamHost.closed();
                 if (returning) openGamePort(a);
             }
             @Override public void onActivityCreated(Activity a, Bundle b) {
@@ -1669,6 +1660,9 @@ public final class GamePortHookProvider extends ContentProvider {
     }
 
     private volatile int resumedActivities;
+
+    /** How long the end of the game waits for the official Steam client to leave Steam, once the saves are sent. */
+    private static final int STEAM_EXIT_MS = 800;
 
     /**
      * The game is ending (it quit by itself, or was closed): one last look at its saves, which are sent if they were not, for a few seconds
@@ -1734,7 +1728,6 @@ public final class GamePortHookProvider extends ContentProvider {
             if ("alive".equals(method) || "resumed".equals(method) || "paused".equals(method)) {
                 extras = new Bundle();
                 extras.putBinder("life", LIFE);
-                extras.putBoolean("officialClient", SteamHost.tellsSteam());
             }
             Calls.call(context, Owner.cloud(context), method, context.getPackageName(), extras);
         } catch (Throwable t) {

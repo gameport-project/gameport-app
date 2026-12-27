@@ -30,7 +30,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * Follows the runs of the games whose player turned on Valve's own Steam client: whether it answered, and when it did not, whether that says something of the client (the device had a network,
+ * Follows the runs of the games whose player turned on Valve's own Steam client: whether it was ready for the lobbies and the network of the game, and when it was not, whether that says something of the client (the device had a network,
  * GamePort's own session with Steam was up) or not. All of it happens aside: the game never waits for it.
  */
 @Singleton
@@ -69,7 +69,7 @@ class OfficialClientRuns @Inject constructor(
         }.onFailure { Log.w(TAG, "$packageName: its end cannot be followed", it) }
     }
 
-    /** The game says who answers it. One patched before gives no [reason], which is not counted. */
+    /** The game says whether the client is ready for it. One patched before gives no [reason], which is not counted. */
     fun ended(packageName: String, appId: Int, on: Boolean, reason: String?, result: Int) {
         if (on) {
             store.update { it.cleared(appId) }
@@ -91,14 +91,17 @@ class OfficialClientRuns @Inject constructor(
                 var why = reason
                 var answer = result
                 if (reason == NO_FILE) {
-                    // The first run after the option was turned on finds the file still on its way: only a download that fails is counted.
-                    answer = files.downloadFailure() ?: return@runCatching
-                    why = OfficialClientProblem.DOWNLOAD_FAILED.code
+                    // The first run after the option was turned on finds the file still on its way: the player is told so, only a download that fails is counted.
+                    files.downloadFailure()?.let {
+                        answer = it
+                        why = OfficialClientProblem.DOWNLOAD_FAILED.code
+                    }
                 }
                 val conditions = conditions(appId, network)
-                val problem = OfficialClientRule.problemOf(why, answer, conditions)
-                Log.i(TAG, "$packageName: the official Steam client was not used ($why, result $answer): ${if (problem == null) "not counted, $conditions" else "counted"}")
-                if (problem != null) store.update { it.failed(appId, problem, answer, files.build, System.currentTimeMillis(), LocalDate.now(ZoneOffset.UTC).toString(), send = verdicts.share.value) }
+                val counted = OfficialClientRule.problemOf(why, answer, conditions) != null
+                val told = OfficialClientRule.toldOf(why, conditions)
+                Log.i(TAG, "$packageName: the official Steam client was not used ($why, result $answer): ${if (counted) "counted" else "not counted, $conditions"}")
+                if (told != null) store.update { it.failed(appId, told, answer, files.build, System.currentTimeMillis(), LocalDate.now(ZoneOffset.UTC).toString(), send = verdicts.share.value && counted) }
             }.onFailure { Log.w(TAG, "$packageName: the run could not be judged", it) }
         }
     }

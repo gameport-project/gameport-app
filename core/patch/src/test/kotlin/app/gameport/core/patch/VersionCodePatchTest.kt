@@ -12,7 +12,11 @@ class VersionCodePatchTest {
     fun `a game never patched gets the offset`() = assertEquals(328 + offset, VersionCodePatch.raisedCode(328, 328, null))
 
     @Test
-    fun `a game patched before keeps its higher code`() = assertEquals(500, VersionCodePatch.raisedCode(328, 500, null))
+    fun `a game patched before keeps its higher code`() {
+        // Higher than what the offset gives, whatever it has grown to.
+        val before = 328 + offset + 1
+        assertEquals(before, VersionCodePatch.raisedCode(328, before, null))
+    }
 
     @Test
     fun `an update from Steam is never lower than the installed game`() {

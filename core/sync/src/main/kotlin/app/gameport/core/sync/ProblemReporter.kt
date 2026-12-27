@@ -438,7 +438,7 @@ class ProblemReporter @Inject constructor(
                 " refreshRate=${if (performance.refreshRate == 0) "default" else performance.refreshRate} cpuLevel=${if (performance.cpuLevel < 0) "default" else performance.cpuLevel} gpuLevel=${if (performance.gpuLevel < 0) "default" else performance.gpuLevel}" +
                 " sharpening=${sharpeningOf(appId).ifEmpty { "not offered" }}" + (sharpenAreaOf(appId).takeIf { it > 0 }?.let { " sharpenArea=$it%" } ?: "") +
                 " workarounds=${app.gameport.core.model.Workarounds.active(appId, gameSettings.get(appId).workarounds, gameDefaults.list.workaroundsFor(appId, device.vrPlatform?.id)).joinToString(",").ifEmpty { "none" }}" +
-                " officialSteamClient=${if (settings.officialClientAccount == 0L) "off" else if (app.gameport.core.model.OfficialSteamClient.allowed(settings, auth.knownAccount)) (if (gameDefaults.list.pausesOfficialClient(appId)) "on (paused from the console)" else "on") else "off (another account)"}" +
+                " steamLobbiesByOfficialClient=${if (settings.officialClientAccount == 0L) "off" else if (app.gameport.core.model.OfficialSteamClient.allowed(settings, auth.knownAccount)) (if (gameDefaults.list.pausesOfficialClient(appId)) "on (paused from the console)" else if (installer.runsSteamDuo(appId) == false) "on (without effect, the game was patched before the option existed)" else "on") else "off (another account)"}" +
                 " ovrPluginStandIn=${gameSettings.get(appId).ovrPluginStandIn.name.lowercase()} listed=${app.gameport.core.model.OvrPluginStandIn.listed(gameDefaults.list, appId, device.vrPlatform?.id)}"
         )
         // What the game carries at its next patch, where it comes from, and what the copy on the device really wears: the choice alone would not tell.
@@ -872,7 +872,7 @@ internal fun runFacts(run: app.gameport.core.model.RunChoices?): String {
         append(" refreshRate=${chosen(run.refreshRate, 0)}${if (run.rateNotApplied) " (not applied)" else ""} cpuLevel=${chosen(run.cpuLevel, -1)} gpuLevel=${chosen(run.gpuLevel, -1)}")
         append(" sharpening=${run.sharpening.ifEmpty { "not offered" }}${if (run.sharpenStopped) " (stopped)" else ""}${if (run.sharpenUnavailable) " (not possible)" else ""}")
         if (run.sharpenArea > 0) append(" sharpenArea=${run.sharpenArea}%")
-        appendLine(" workarounds=${run.workarounds.ifEmpty { "none" }} officialSteamClient=${run.officialClient} steamFramePlugin=${run.framePlugin ?: "none"}")
+        appendLine(" workarounds=${run.workarounds.ifEmpty { "none" }} steamLobbiesByOfficialClient=${run.officialClientSaid} steamFramePlugin=${run.framePlugin ?: "none"}")
         appendLine("seated=${run.seated} eyeCm=${run.eyeCm} recenter=${run.recenter} eyeFoveation=${run.eyeFoveation} haptics=${run.haptics}% handTilt=${run.handTilt} controllers=${run.present} offlineMode=${run.offlineMode}")
         appendLine("layer config: ${run.mapping.ifBlank { "(none)" }}")
         append("changed during the run: ${run.changed.sorted().joinToString(",").ifEmpty { "nothing" }}")

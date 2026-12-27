@@ -15,7 +15,7 @@ class OfficialClientBookTest {
 
     @Test
     fun `a failure counts only when the device and GamePort's own session were fine`() {
-        for (problem in OfficialClientProblem.entries) assertEquals(problem, OfficialClientRule.problemOf(problem.code, 0, fine))
+        for (problem in OfficialClientProblem.entries.filterNot { it.local }) assertEquals(problem, OfficialClientRule.problemOf(problem.code, 0, fine))
         val unfair = listOf(
             fine.copy(network = false), fine.copy(sessionAlive = false), fine.copy(takenElsewhere = true), fine.copy(allowed = false),
             fine.copy(connection = SteamConnection.OFFLINE_MODE), fine.copy(connection = SteamConnection.CONNECTING), fine.copy(connection = SteamConnection.UNREACHABLE),
@@ -25,12 +25,36 @@ class OfficialClientBookTest {
 
     @Test
     fun `what is not the client's doing is not counted`() {
-        for (reason in listOf(null, "", "late", "not_listed", "no_session", "storage", "no_file", "something new")) assertNull(OfficialClientRule.problemOf(reason, 0, fine))
+        for (reason in listOf(null, "", "late", "not_listed", "other_account", "no_session", "storage", "no_file", "something new")) assertNull(OfficialClientRule.problemOf(reason, 0, fine))
         // Steam could not answer right now, or gave the session to another device.
         for (result in listOf(3, 6, 10, 16, 20, 34, 48, 50)) assertNull(OfficialClientRule.problemOf("refused", result, fine))
         assertEquals(refused, OfficialClientRule.problemOf("refused", 5, fine))
         // The number of a download is the answer of a server, not one of Steam's results.
         assertEquals(OfficialClientProblem.DOWNLOAD_FAILED, OfficialClientRule.problemOf("download_failed", 404, fine))
+    }
+
+    @Test
+    fun `what says nothing of the client is told to the player and never sent`() {
+        val local = OfficialClientProblem.entries.filter { it.local }
+        assertEquals(listOf("late", "not_listed", "other_account", "storage", "no_session", "no_file"), local.map { it.code })
+        for (problem in local) {
+            assertFalse(problem.uncertain)
+            val book = OfficialClientBook().fails(problem = problem, send = !problem.local).runEnded(10)
+            assertEquals(setOf(10), book.toTell("a"))
+            assertTrue(book.unsent.isEmpty())
+        }
+    }
+
+    @Test
+    fun `the player is told whatever the cause, unless the choice is off, paused or of another account`() {
+        // GamePort without a connection has no session to give: that is told, though nothing is counted.
+        val alone = fine.copy(network = false, sessionAlive = false, connection = SteamConnection.UNREACHABLE)
+        for (problem in OfficialClientProblem.entries) {
+            assertEquals(problem, OfficialClientRule.toldOf(problem.code, alone))
+            assertNull(OfficialClientRule.problemOf(problem.code, 0, alone))
+            assertNull(OfficialClientRule.toldOf(problem.code, fine.copy(allowed = false)))
+        }
+        for (reason in listOf(null, "", "something new")) assertNull(OfficialClientRule.toldOf(reason, fine))
     }
 
     @Test

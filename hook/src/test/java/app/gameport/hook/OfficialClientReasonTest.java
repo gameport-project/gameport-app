@@ -14,18 +14,8 @@ public class OfficialClientReasonTest {
     @Rule public TemporaryFolder folder = new TemporaryFolder();
 
     @Test public void theNumbersOfTheStandIn() {
-        String[] expected = {"late", "not_started", "refused", "no_answer", "late", "not_listed", "late"};
-        for (int i = 0; i < expected.length; i++) assertEquals(expected[i], OfficialClientReason.of(i, OfficialClientReason.SILENCE_MS));
-    }
-
-    @Test public void aShortSilenceSaysNothing() {
-        for (long waited : new long[] {0, 5_000, OfficialClientReason.SILENCE_MS - 1}) {
-            assertEquals("late", OfficialClientReason.of(3, waited));
-            // What Steam or the client said is known at once.
-            assertEquals("refused", OfficialClientReason.of(2, waited));
-            assertEquals("not_started", OfficialClientReason.of(1, waited));
-        }
-        assertEquals("no_answer", OfficialClientReason.of(3, 10_000));
+        String[] expected = {"late", "not_started", "refused", "no_answer", "late", "not_listed", "other_account", "late"};
+        for (int i = 0; i < expected.length; i++) assertEquals(expected[i], OfficialClientReason.of(i));
     }
 
     @Test public void theCertificatesAreJoined() throws Exception {

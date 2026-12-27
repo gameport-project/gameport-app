@@ -146,6 +146,10 @@ class GameCompatViewModel @Inject constructor(
     val officialClientPaused: StateFlow<Boolean> = gameDefaults.lists.map { it.pausesOfficialClient(appId) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, gameDefaults.list.pausesOfficialClient(appId))
 
+    /** False when the game was patched before the official client could run next to the stand-in: the choice then waits for the next patch. */
+    val officialClientFits: StateFlow<Boolean> = installer.observeSteamDuo(appId).map { it != false }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), true)
+
     private val account: Long get() = auth.knownAccount
 
     /** On for the account that is signed in now: the agreement of another one does not count. */

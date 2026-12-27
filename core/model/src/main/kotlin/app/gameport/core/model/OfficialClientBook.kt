@@ -5,8 +5,8 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-/** Why Valve's own Steam client did not answer a game, in the words the relay knows. */
-enum class OfficialClientProblem(val code: String) {
+/** Why Valve's own Steam client was not used by a game, in the words the relay knows. [local]: it says nothing of the client itself, so the player is told and the relay is not. */
+enum class OfficialClientProblem(val code: String, val local: Boolean = false) {
     /** Valve's file could not be downloaded, or is no longer the one GamePort knows. */
     DOWNLOAD_FAILED("download_failed"),
 
@@ -21,6 +21,24 @@ enum class OfficialClientProblem(val code: String) {
 
     /** The game's process ended right after the client was started: it may be the client, the game, or the player who closed it. Kept apart, never a refusal. */
     ENDED_EARLY("ended_early"),
+
+    /** The game asked for a lobby or for the network before the client was ready. */
+    LATE("late", local = true),
+
+    /** Steam does not list the game among those of the account. */
+    NOT_LISTED("not_listed", local = true),
+
+    /** The game was prepared for another account. */
+    OTHER_ACCOUNT("other_account", local = true),
+
+    /** The client could not be written in the game's folder. */
+    STORAGE("storage", local = true),
+
+    /** GamePort had no session to give: not connected to Steam, or a download under way. */
+    NO_SESSION("no_session", local = true),
+
+    /** The client is still being downloaded. */
+    NO_FILE("no_file", local = true),
     ;
 
     val uncertain: Boolean get() = this == ENDED_EARLY
@@ -46,9 +64,12 @@ object OfficialClientRule {
     // The client gives the result of its first try, even when it was about to try again: one that passes says nothing of it.
     private val PASSING = SteamResults.TRANSIENT + SteamResults.SESSION_TAKEN
 
+    /** What the player is told of a run without the client, whatever caused it, or null when there is nothing to tell: the option is off or paused for this account, or [reason] is not known. */
+    fun toldOf(reason: String?, conditions: OfficialClientConditions): OfficialClientProblem? = OfficialClientProblem.entries.firstOrNull { it.code == reason }?.takeIf { conditions.allowed }
+
     /** What a run without the client is counted as, or null when it says nothing of the client: [reason] is one of [OfficialClientProblem], anything else is not known or is not the client's doing. */
     fun problemOf(reason: String?, result: Int, conditions: OfficialClientConditions): OfficialClientProblem? {
-        val problem = OfficialClientProblem.entries.firstOrNull { it.code == reason } ?: return null
+        val problem = OfficialClientProblem.entries.firstOrNull { it.code == reason && !it.local } ?: return null
         if (!conditions.telling || (problem == OfficialClientProblem.REFUSED && result in PASSING)) return null
         return problem
     }

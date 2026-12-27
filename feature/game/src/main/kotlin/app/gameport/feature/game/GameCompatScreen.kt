@@ -69,11 +69,12 @@ fun GameCompatScreen(onBack: () -> Unit, viewModel: GameCompatViewModel = hiltVi
     val showHandTilt by viewModel.showHandTilt.collectAsStateWithLifecycle()
     val officialClientOn by viewModel.officialClientOn.collectAsStateWithLifecycle()
     val officialClientState by viewModel.officialClientState.collectAsStateWithLifecycle()
+    val officialClientFits by viewModel.officialClientFits.collectAsStateWithLifecycle()
     val officialClientPaused by viewModel.officialClientPaused.collectAsStateWithLifecycle()
     GameCompatContent(mapping, settings, stageFallback, gameName, onBack, viewModel::onUseFrameChanged, viewModel::onRecenterChosen, showOpenInVr, viewModel::onOpenInVrChosen, viewModel.showOvrPluginStandIn, viewModel::onOvrPluginStandInChosen, viewModel::onPassthroughChosen, viewModel.passthroughListed, viewModel.showEyeFoveation, viewModel::onEyeFoveationChosen, viewModel.showHaptics, viewModel::onHapticsChosen, viewModel::onPackageNameChosen, viewModel.refusesReSignedGames, renameNeeded, viewModel.controllerDeviceFamily, showPicoDisguise = viewModel.showPicoDisguise, disguise = disguise, savesAsk = SavesAsk(viewModel.savesQuestion.collectAsStateWithLifecycle().value, viewModel::onSavesGoOn, viewModel::onSavesAskAgain, viewModel::onSavesLeave), onKeptCopyLook = (viewModel::onKeptCopyLook).takeIf { viewModel.keptCopy.collectAsStateWithLifecycle().value }, onPicoDisguiseChosen = viewModel::onPicoDisguiseChosen, onAllFilesAccessChosen = viewModel::onAllFilesAccessChosen,
         showHandTilt = showHandTilt, onHandTiltChosen = viewModel::onHandTiltChosen, onLanguageChosen = viewModel::onLanguageChosen,
         onWorkaroundChosen = viewModel::onWorkaroundChosen, workarounds = viewModel.workarounds, ovrPluginStandInHeld = ovrPluginStandInHeld,
-        officialClientOn = officialClientOn, officialClientState = officialClientState, officialClientRecommended = viewModel.officialClientRecommended, officialClientPaused = officialClientPaused, onOfficialClientChosen = viewModel::onOfficialClientChosen)
+        officialClientOn = officialClientOn, officialClientState = officialClientState, officialClientRecommended = viewModel.officialClientRecommended, officialClientPaused = officialClientPaused, officialClientFits = officialClientFits, onOfficialClientChosen = viewModel::onOfficialClientChosen)
 }
 
 /** The page of the options, from what it shows: the screen feeds it from the game, the tour of the page feeds it made-up values. */
@@ -114,6 +115,7 @@ internal fun GameCompatContent(
     officialClientState: app.gameport.core.install.OfficialClientFiles.State = app.gameport.core.install.OfficialClientFiles.State.NONE,
     officialClientRecommended: Boolean = false,
     officialClientPaused: Boolean = false,
+    officialClientFits: Boolean = true,
     onOfficialClientChosen: (Boolean) -> Unit = {},
 ) {
     val choice = ControllerChoiceState.of(mapping, deviceFamily)
@@ -183,7 +185,7 @@ internal fun GameCompatContent(
                         note = stringResource(R.string.gamecompat_workaround_auto).takeIf { row.listed && (settings.workarounds[row.id] ?: app.gameport.core.model.WorkaroundMode.AUTO) == app.gameport.core.model.WorkaroundMode.AUTO },
                     )
                 }
-                OfficialClientBox(officialClientOn, officialClientState, officialClientRecommended, officialClientPaused, onOfficialClientChosen)
+                OfficialClientBox(officialClientOn, officialClientState, officialClientRecommended, officialClientPaused, officialClientFits, onOfficialClientChosen)
                 LanguageBox(settings.language, onLanguageChosen)
                 if (showHandTilt) HandTiltBox(settings.handTilt, onHandTiltChosen)
                 if (showOpenInVr) ChoiceBox(
@@ -301,16 +303,17 @@ internal fun ChoiceBox(modifier: Modifier = Modifier, title: String, legend: Str
 }
 
 /**
- * Valve's own Steam client in place of GamePort's stand-in, for one game. Turning it on gives the game the session of the Steam account, so the player is told what that means and agrees first.
+ * Valve's own Steam client next to GamePort's stand-in, for the lobbies and the network of one game. Turning it on gives the game the session of the Steam account, so the player is told what
+ * that means and agrees first. [fits] is false for a game whose patch is older than the option: it is then told that the choice waits for the next patch.
  */
 @Composable
-private fun OfficialClientBox(on: Boolean, state: app.gameport.core.install.OfficialClientFiles.State, recommended: Boolean, paused: Boolean, onChosen: (Boolean) -> Unit) {
+private fun OfficialClientBox(on: Boolean, state: app.gameport.core.install.OfficialClientFiles.State, recommended: Boolean, paused: Boolean, fits: Boolean, onChosen: (Boolean) -> Unit) {
     var asking by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
     val words = app.gameport.core.model.OfficialSteamClient.TEXT
     val french = androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language == "fr"
     ChoiceBox(
         title = words.name(french),
-        legend = words.text(french),
+        legend = words.text(french) + if (fits) " " + stringResource(R.string.gamecompat_official_client_next_start) else "",
         labels = listOf(R.string.gamecompat_mode_off, R.string.gamecompat_mode_on).map { stringResource(it) },
         selected = if (on) 1 else 0,
         onSelect = { if (it == 1 && !on) asking = true else if (it == 0 && on) onChosen(false) },
@@ -322,6 +325,7 @@ private fun OfficialClientBox(on: Boolean, state: app.gameport.core.install.Offi
         },
         warning = when {
             paused -> stringResource(R.string.gamecompat_official_client_paused)
+            on && !fits -> stringResource(R.string.gamecompat_official_client_needs_patch)
             on && state == app.gameport.core.install.OfficialClientFiles.State.FAILED -> stringResource(R.string.gamecompat_official_client_failed)
             else -> null
         },

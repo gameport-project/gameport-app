@@ -96,7 +96,7 @@ internal interface CloudEntryPoint {
  * - `resumed`, `alive`, `paused` -> the game is on screen, still there, gone: its playing time
  * - `log` (its last log lines, how its last runs ended) -> kept for a problem report
  * - `achievement` (the names) -> the game unlocked achievements: they are announced
- * - `official_client` -> the session of the account for Valve's own client inside the game, only when the player turned it on for that game; `official_client_state` -> who answers the game in the end
+ * - `official_client` -> the session of the account for Valve's own client inside the game, only when the player turned it on for that game; `official_client_state` -> whether it is ready for the lobbies and the network of the game
  * - `closed` -> the game's process is ending
  * - `workshop` (the ids of Workshop items the game asks for) -> the state of each, started when new (see [app.gameport.core.install.WorkshopRepository])
  * - `dlc` (the ids of extra contents the game asks to install) -> the state of each, installing the ones that are not there
@@ -175,10 +175,9 @@ class CloudProvider : ContentProvider() {
             val settings = appId?.let { entryPoint.gameSettings().get(it) }
             // The developer can pause the official Steam client: the list is read again aside when it is old, for a game that has it on. This start uses the last one read.
             if (settings != null && app.gameport.core.model.OfficialSteamClient.allowed(settings, entryPoint.auth().knownAccount)) entryPoint.gameDefaults().start()
-            // A new start of the game: what was said of the one before no longer holds.
-            entryPoint.playtime().tellsSteamItself(packageName, false)
             Bundle().apply {
-                putBoolean("officialSteamClient", settings != null && app.gameport.core.model.OfficialSteamClient.runs(settings, entryPoint.auth().knownAccount, appId, entryPoint.gameDefaults().list))
+                // A name of its own: a game patched before, whose hook gave all its calls to Valve's client, reads another one and stays with GamePort's stand-in until it is patched again.
+                putBoolean("steamDuo", settings != null && app.gameport.core.model.OfficialSteamClient.runs(settings, entryPoint.auth().knownAccount, appId, entryPoint.gameDefaults().list))
                 // The extra contents that are on the device now (the ones the account has and whose files are placed): the game is told only these are installed.
                 putString("dlcInstalled", appId?.let { id -> runCatching { runBlocking { kotlinx.coroutines.withTimeoutOrNull(3_000) { entryPoint.installs().observeInstalledDlc(id).first().first } } }.getOrNull() }.orEmpty().sorted().joinToString(","))
                 putString("ownedApps", runCatching { runBlocking { entryPoint.inGameDlc().ownedApps() } }.getOrDefault(emptySet()).sorted().joinToString(","))
@@ -272,13 +271,12 @@ class CloudProvider : ContentProvider() {
         // The game came to the screen, is still there, or left it: the time it is on screen is counted (see PlaytimeTracker).
         "resumed" -> okAfter {
             watchLife(packageName, extras)
-            noteWhoTellsSteam(packageName, extras)
             noteRun(packageName)
             entryPoint.playtime().resumed(packageName, android.os.Binder.getCallingPid())
             // The game is on screen: what closing the apps in the background gave back can be announced over it.
             entryPoint.memoryNotice().gameShown(packageName)
         }
-        "alive" -> okAfter { watchLife(packageName, extras); noteWhoTellsSteam(packageName, extras); entryPoint.playtime().alive(packageName) }
+        "alive" -> okAfter { watchLife(packageName, extras); entryPoint.playtime().alive(packageName) }
         "paused" -> okAfter { watchLife(packageName, extras); entryPoint.playtime().paused(packageName) }
         // The game's process is ending (it quit by itself, or its last screen closed): how long it lasted shows a problem.
         // Saves it could not send are then sent by GamePort itself (see [SaveCatchUp]).
@@ -339,7 +337,7 @@ class CloudProvider : ContentProvider() {
             Bundle().apply { putString(STATUS, OK) }
         }
         // A fresh Steam session ticket, for games that log in to their own online services.
-        "ticket" -> if (!ticketAllowed(packageName, extras)) {
+        "ticket" -> if (!ticketAllowed(packageName)) {
             Bundle().apply { putString(STATUS, ERROR) }
         } else if (entryPoint.playDecisions().isSimulated(packageName) && !extras.getBoolean("takeOver", false) && !extras.getBoolean("quiet", false)) {
             // A test: the question is put as if another device played.
@@ -358,7 +356,7 @@ class CloudProvider : ContentProvider() {
         }
         // The real encrypted app ticket, for the games whose own service verifies it (mod.io): asked by the game's stand-in with what the game wants put in it.
         "encryptedticket" -> {
-            val ticket = if (!ticketAllowed(packageName, extras)) {
+            val ticket = if (!ticketAllowed(packageName)) {
                 null
             } else {
                 runBlocking { coordinator.encryptedTicket(packageName, extras.getByteArray("userdata")) }
@@ -376,7 +374,6 @@ class CloudProvider : ContentProvider() {
                 putString(STATUS, ERROR)
                 putString("why", if (appId == null) "not turned on for this game, or paused" else if (session == null) "not connected to Steam, or a download is under way" else "turned on by another account, or paused")
             } else {
-                entryPoint.playtime().tellsSteamItself(packageName, true)
                 entryPoint.officialClientRuns().started(packageName, appId, extras.getBinder("life"))
                 putString(STATUS, OK)
                 putString("token", session.token)
@@ -387,10 +384,12 @@ class CloudProvider : ContentProvider() {
         }
         "official_client_state" -> okAfter {
             val on = extras.getBoolean("on")
-            entryPoint.playtime().tellsSteamItself(packageName, on)
+            val pid = android.os.Binder.getCallingPid()
             entryPoint.officialClient().appIdFor(packageName)?.let {
                 val result = extras.getInt("result")
-                coordinator.noteOfficialClient(it, on, extras.getString("reason")?.take(40)?.let { why -> if (result != 0) "$why, result $result" else why })
+                val reason = extras.getString("reason")?.take(40)?.let { why -> if (result != 0) "$why, result $result" else why }
+                coordinator.noteOfficialClient(it, on, reason)
+                aside(packageName) { entryPoint.runNotes().officialClient(packageName, pid, if (on) app.gameport.core.model.RunChoices.CLIENT_READY else reason ?: "no reason given") }
                 entryPoint.officialClientRuns().ended(packageName, it, on, extras.getString("reason"), result)
             }
         }
@@ -480,19 +479,8 @@ class CloudProvider : ContentProvider() {
         extras.getBinder("life")?.let { entryPoint.lifeWatch().watch(packageName, it) }
     }
 
-    /** Said again at each sign of life: GamePort can have been stopped and started again while the game ran. */
-    private fun noteWhoTellsSteam(packageName: String, extras: Bundle) {
-        if (extras.containsKey("officialClient")) entryPoint.playtime().tellsSteamItself(packageName, extras.getBoolean("officialClient"))
-    }
-
-    /**
-     * Whether Steam is asked for a ticket for this game. Not when Valve's own client is in it: a ticket from here, encrypted or not, would declare the account in the game a second time. Nor when
-     * the player chose to play without it: it is not asked again. The request says itself who has the hand, as GamePort can have been started again since the last sign of life.
-     */
-    private fun ticketAllowed(packageName: String, extras: Bundle): Boolean {
-        noteWhoTellsSteam(packageName, extras)
-        return entryPoint.playtime().ticketAllowed(packageName, entryPoint.playDecisions().playsWithout(packageName))
-    }
+    /** Whether Steam is asked for a ticket for this game: not when the player chose to play without it, it is then not asked again. */
+    private fun ticketAllowed(packageName: String): Boolean = !entryPoint.playDecisions().playsWithout(packageName)
 
     private fun noteLaunch(packageName: String) {
         val appId = entryPoint.installedGames().all().entries.firstOrNull { it.value == packageName }?.key ?: return

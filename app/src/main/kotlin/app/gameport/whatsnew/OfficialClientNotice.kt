@@ -51,7 +51,7 @@ import kotlinx.coroutines.flow.stateIn
 data class OfficialClientFailure(val appId: Int, val name: String)
 
 /**
- * Tells the player, once a game has closed, that the official Steam client they turned on for it did not connect (see [app.gameport.core.model.OfficialClientBook]). One game at a time, and
+ * Tells the player, once a game has closed, that the official Steam client they turned on for its lobbies was not used (see [app.gameport.core.model.OfficialClientBook]). One game at a time, and
  * once for each until something changes. The option is only turned off by the player.
  */
 @HiltViewModel
