@@ -13,6 +13,7 @@ import app.gameport.core.install.DownloadMeter
 import app.gameport.core.install.ForegroundWork
 import app.gameport.core.install.PackageGateway
 import app.gameport.core.install.SpeedMeter
+import app.gameport.core.install.UpdateGate
 import app.gameport.core.steam.GameDownloader
 import app.gameport.core.steam.SteamAuthRepository
 import app.gameport.core.steam.session.DepotFile
@@ -29,8 +30,9 @@ import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -62,6 +64,9 @@ sealed interface PortInstallState {
     /** The downloaded files are being put where the port reads them. */
     data object PlacingData : PortInstallState
 
+    /** The files of the player's own copy are being copied where the port reads them. */
+    data class CopyingData(val progress: Float) : PortInstallState
+
     data class Failed(val error: PortError) : PortInstallState
 }
 
@@ -73,6 +78,9 @@ enum class PortError {
 
     /** The folder the port reads is out of reach until the access to all files is allowed. */
     NEEDS_STORAGE_ACCESS,
+
+    /** The installation Android asks to confirm was declined, or was not answered in time. */
+    NOT_CONFIRMED,
 
     /** Steam would not give the files of a game: the account does not own it. */
     NOT_OWNED,
@@ -87,6 +95,15 @@ enum class PortError {
 
     /** The folder holds the game, but not all of it. */
     MANUAL_INCOMPLETE,
+
+    /** The folder the player chose and the one the port reads are one inside the other, so that a copy would write over what it reads. */
+    MANUAL_OVERLAP,
+
+    /** GamePort is installing its own update. */
+    APP_UPDATING,
+
+    /** Anything that was not foreseen. */
+    UNEXPECTED,
 }
 
 /**
@@ -104,9 +121,12 @@ class PortInstaller @Inject constructor(
     private val dataStore: PortDataStore,
     private val catalog: app.gameport.core.catalog.PortCatalog,
     private val settings: app.gameport.core.settings.UserSettings,
+    private val gate: UpdateGate,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val jobs = HashMap<String, Job>()
+    private val jobs = PortJobs(scope, foreground, onFailed = ::failed, onStopped = ::stopped)
+    private val journal = PlacementJournal(File(context.filesDir, "ports-placing"))
+    private val placer = PortPlacer(journal, record = ::recordPlaced)
     private val _states = MutableStateFlow<Map<String, PortInstallState>>(emptyMap())
     private val client = OkHttpClient.Builder().followRedirects(true).build()
 
@@ -121,8 +141,8 @@ class PortInstaller @Inject constructor(
     /** The version the installed port says it is, or null when it is not installed. */
     fun installedVersion(manifest: PortManifest): String? = manifest.apk.packageName?.let(packages::versionNameOf)
 
-    /** Where the player can put the files of a game that do not come from Steam, for GamePort to find them and put them where the port reads them. */
-    fun dropFolder(manifest: PortManifest): File = File(Environment.getExternalStorageDirectory(), "Download/GamePort/${manifest.id}").also { it.mkdirs() }
+    /** Where the player can put the files of a game that do not come from Steam, for GamePort to find them and put them where the port reads them. Only made once it is looked into. */
+    fun dropFolder(manifest: PortManifest): File = File(Environment.getExternalStorageDirectory(), "Download/GamePort/${manifest.id}")
 
     /** Where the files of a game of the port came from, `steam` or `manual`, or null when not known. */
     fun originOf(portId: String, sourceId: String): String? =
@@ -149,8 +169,34 @@ class PortInstaller @Inject constructor(
         // The port makes folders of its own (its settings, its saves), often with the name of the game's: a folder that is not empty proves
         // nothing. A game is there when GamePort put it there and it is still there, or, for a port with one game, when a file only the game
         // has (the manifest's `verify`) is there.
+        // Neither says anything of a game whose files were still being placed when it was last worked on.
         val checked = data.verify.isNotEmpty() && data.verify.all { File(destination.folder, it.path).exists() }
-        return steam.filter { (it.id in fetched && intact(destination.folder, manifest.id, it)) || (steam.size == 1 && checked) }.map { it.id }.toSet()
+        return steam.filter { !journal.isUnfinished(manifest.id, it.id) && !cutBefore(manifest, it, destination.folder, checked) }
+            .filter { (it.id in fetched && intact(destination.folder, manifest.id, it)) || (steam.size == 1 && checked) }.map { it.id }.toSet()
+    }
+
+    private fun stagedRoot(): File = context.getExternalFilesDir("ports") ?: File(context.filesDir, "ports")
+
+    private fun stagedFolder(portId: String, sourceId: String): File = File(stagedRoot(), "$portId/$sourceId")
+
+    /**
+     * Whether the placement of [source] was cut off by a GamePort that did not write it down: the folder of the port has its file to verify, nothing was recorded as placed, and the
+     * rest of the game, which the port does not have, is still in the downloads. A download begun since then is written down, and is not that.
+     */
+    private fun cutBefore(manifest: PortManifest, source: DataSource, folder: File, checked: Boolean): Boolean {
+        if (manifest.data?.sources.orEmpty().count { it.type == "steam" } != 1) return false
+        return cutByEarlier(checked, source.id in dataStore.fetched(manifest.id), dataStore.isStaging(manifest.id, source.id), stagedFolder(manifest.id, source.id), folder, source)
+    }
+
+    /** Writes down the placement an earlier GamePort was cut off in, so that it is not taken for whole while it is repaired. */
+    private fun adoptCut(manifest: PortManifest) {
+        val data = manifest.data ?: return
+        val folder = PortDestination.resolve(data.destination, manifest.apk.packageName, Environment.getExternalStorageDirectory())?.folder ?: return
+        val checked = data.verify.isNotEmpty() && data.verify.all { File(folder, it.path).exists() }
+        data.sources.filter { it.type == "steam" && !journal.isUnfinished(manifest.id, it.id) && cutBefore(manifest, it, folder, checked) }.forEach {
+            android.util.Log.i(TAG, "${manifest.id}: the files of ${it.id} were still being placed when GamePort was stopped, they are fetched again")
+            journal.write(Placement(manifest.id, it.id, stagedFolder(manifest.id, it.id).path, manual = false, resumable = false))
+        }
     }
 
     /**
@@ -171,69 +217,112 @@ class PortInstaller @Inject constructor(
      * Installs the port (not with [filesOnly], for a port installed by other means), then fetches the files of the Steam games in [chosen] and puts them where the port reads them. Each step is only
      * done if it is not done already: a port that is installed goes straight to its files, and a game already fetched is not fetched again.
      */
-    fun install(manifest: PortManifest, platformId: String?, chosen: Set<String> = emptySet(), filesOnly: Boolean = false, refresh: Boolean = false) {
-        synchronized(jobs) {
-            if (jobs[manifest.id]?.isActive == true) {
-                // Another game of the port asked for while one is downloading: it follows, and what is already there (the game both need) is not
-                // downloaded again.
-                val before = queued[manifest.id]
-                queued[manifest.id] = QueuedInstall(manifest, platformId, before?.chosen.orEmpty() + chosen, refresh || before?.refresh == true)
-                dataStore.markPending(PortDataStore.Pending(manifest.id, platformId, before?.chosen.orEmpty() + chosen, true, refresh))
-                return
+    fun install(manifest: PortManifest, platformId: String?, chosen: Set<String> = emptySet(), filesOnly: Boolean = false, refresh: Boolean = false) =
+        start(PortDataStore.Pending(manifest.id, platformId, chosen, filesOnly, refresh), manifest, follows = true)
+
+    /** [follows]: when the port is being worked on, the request waits for the end of it. Otherwise it is dropped. */
+    private fun start(request: PortDataStore.Pending, manifest: PortManifest, follows: Boolean): Unit = synchronized(queued) {
+        val id = manifest.id
+        if (jobs.isActive(id)) {
+            if (!follows) return
+            // Another game of the port asked for while one is downloading: it follows, and what is already there (the game both need) is not
+            // downloaded again.
+            queued[id] = QueuedInstall(manifest, queued[id]?.request?.with(request) ?: request)
+            // Kept with what is going on, which is not done: closed now, GamePort goes on with both, the app of the port included.
+            dataStore.markPending(dataStore.pendingOf(id)?.with(request) ?: request)
+            return
+        }
+        again[id] = { start(request, manifest, follows = true) }
+        if (gate.updating.value) return set(id, PortInstallState.Failed(PortError.APP_UPDATING))
+        cancelled -= id
+        // Remembered until it ends: a download left half done goes on when GamePort is opened again, as those of games do.
+        dataStore.markPending(request)
+        jobs.start(id, then = { followUp(id) }) {
+            _states.update { it - id }
+            _requested.update { it + (id to request.chosen) }
+            try {
+                run(manifest, request.platformId, request.chosen, request.filesOnly, request.refresh)
+            } finally {
+                File(context.cacheDir, "ports/$id").deleteRecursively()
             }
-            foreground.begin()
-            // Remembered until it ends: a download left half done goes on when GamePort is opened again, as those of games do.
-            dataStore.markPending(PortDataStore.Pending(manifest.id, platformId, chosen, filesOnly, refresh))
-            _requested.update { it + (manifest.id to chosen) }
-            jobs[manifest.id] = scope.launch {
-                var next: QueuedInstall? = null
-                try {
-                    run(manifest, platformId, chosen, filesOnly, refresh)
-                    dataStore.clearPending(manifest.id)
-                    synchronized(jobs) { next = queued.remove(manifest.id) }
-                    // The next one only follows a success: after a failure the player sees why, and asks again.
-                    if (_states.value[manifest.id] is PortInstallState.Failed) next = null
-                } catch (e: CancellationException) {
-                    synchronized(jobs) { queued.remove(manifest.id) }
-                    clear(manifest.id)
-                    throw e
-                } finally {
-                    foreground.end()
-                    File(context.cacheDir, "ports/${manifest.id}").deleteRecursively()
-                }
-                next?.let { follow ->
-                    synchronized(jobs) { jobs.remove(manifest.id) }
-                    install(follow.manifest, follow.platformId, follow.chosen, filesOnly = true, refresh = follow.refresh)
-                }
-            }
+            // Stopped while it was asking something that takes a stop for a refusal: it did not fail, and goes on when GamePort is opened again.
+            currentCoroutineContext().ensureActive()
+            // One that waits is still in what is remembered.
+            if (_states.value[id] is PortInstallState.Failed) giveUp(id) else synchronized(queued) { if (id !in queued) dataStore.clearPending(id) }
         }
     }
 
-    private class QueuedInstall(val manifest: PortManifest, val platformId: String?, val chosen: Set<String>, val refresh: Boolean)
+    private class QueuedInstall(val manifest: PortManifest, val request: PortDataStore.Pending)
 
     private val queued = HashMap<String, QueuedInstall>()
 
-    fun cancel(id: String) {
-        dataStore.clearPending(id)
-        synchronized(jobs) { jobs[id]?.cancel() }
+    /** What to do again when the player asks for another try, by port. */
+    private val again = java.util.concurrent.ConcurrentHashMap<String, () -> Unit>()
+
+    /** The next one only follows a success: after a failure the player sees why, and asks again. */
+    private fun followUp(id: String): Unit = synchronized(queued) {
+        val next = queued.remove(id) ?: return
+        if (_states.value[id] is PortInstallState.Failed) return dataStore.clearPending(id)
+        start(next.request, next.manifest, follows = true)
     }
 
-    /** Goes on with the installs that were left half done, the ones GamePort was closed on. */
+    /** Nothing more is done by itself for the port: it is for the player to ask again. */
+    private fun giveUp(id: String) {
+        dataStore.clearPending(id)
+        journal.of(id).filter { it.automatic }.forEach { journal.write(it.copy(automatic = false)) }
+    }
+
+    /** Whatever stopped the work without being foreseen: said on the page of the port, where it can be tried again. */
+    private fun failed(id: String, error: Throwable) {
+        android.util.Log.w(TAG, "$id: the work stopped", error)
+        set(id, PortInstallState.Failed(errorOf(error)))
+        runCatching { giveUp(id) }
+    }
+
+    /** Tries again what failed. */
+    fun retry(id: String) {
+        clear(id)
+        again[id]?.invoke()
+    }
+
+    fun cancel(id: String) {
+        synchronized(queued) { queued.remove(id) }
+        dataStore.clearPending(id)
+        if (!jobs.isActive(id)) return
+        cancelled += id
+        jobs.stop(id)
+    }
+
+    /** The ports whose work the player stopped, until it has ended. */
+    private val cancelled = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+    private fun stopped(id: String) {
+        clear(id)
+        if (cancelled.remove(id)) runCatching { giveUp(id) }
+    }
+
+    /** Goes on with the work that was left half done, the one GamePort was closed on: a download, or files that were being placed. */
     fun resumePending() {
-        val requests = dataStore.pending().filter { synchronized(jobs) { jobs[it.portId]?.isActive != true } }
-        if (requests.isEmpty()) return
+        if (gate.updating.value) return
         scope.launch {
-            val manifests = catalog.load().ports.associateBy { it.id }
-            requests.forEach { request ->
-                val manifest = manifests[request.portId] ?: return@forEach dataStore.clearPending(request.portId)
-                install(manifest, request.platformId, request.chosen, request.filesOnly, request.refresh)
-            }
+            runCatching {
+                val manifests = catalog.load().ports.associateBy { it.id }
+                manifests.values.filter { isInstalled(it) && !jobs.isActive(it.id) }.forEach(::adoptCut)
+                val pending = dataStore.pending()
+                val placing = journal.all().filter { it.automatic && pending.none { request -> request.portId == it.portId } }.groupBy { it.portId }
+                    .map { (id, left) -> PortDataStore.Pending(id, null, left.filterNot { it.manual }.map { it.sourceId }.toSet(), filesOnly = true) }
+                (pending + placing).forEach { request ->
+                    val manifest = manifests[request.portId] ?: return@forEach giveUp(request.portId)
+                    start(request, manifest, follows = false)
+                }
+            }.onFailure { android.util.Log.w(TAG, "the work left half done could not be gone on with", it) }
         }
     }
 
-    /** The player left GamePort: what is being downloaded stops (a port is downloaded again from the start, it is one file). */
+    /** The player left GamePort: what is being done stops, and goes on when it is opened again. */
     fun stopForExit() {
-        synchronized(jobs) { jobs.values.forEach { it.cancel() } }
+        synchronized(queued) { queued.clear() }
+        jobs.stopAll()
     }
 
     fun dismiss(id: String) = clear(id)
@@ -253,20 +342,33 @@ class PortInstaller @Inject constructor(
         val pkg = manifest.apk.packageName
         val signer = manifest.apk.signerSha256
         if (!ManifestValidator.isInstallable(manifest) || pkg == null || signer == null) return set(id, PortInstallState.Failed(PortError.NOT_INSTALLABLE))
+        adoptCut(manifest)
+        finishPlacements(manifest)?.let { return set(id, PortInstallState.Failed(it)) }
+        val needsApp = !filesOnly && (!isInstalled(manifest) || refresh)
+        if (needsApp) set(id, PortInstallState.Resolving)
+        // Looked up before the games are downloaded, for the room its app takes to be counted with theirs.
+        val known = if (needsApp) latestAsset(manifest, platformId) else null
         // The files the port plays come first: a port whose game is not found is not installed, as it could not start. They are downloaded
         // to the downloads of GamePort, and put where the port reads them once it is installed.
-        val staged = downloadData(manifest, chosen, refresh) ?: run {
+        // An update repairs the games of Steam that were not all placed too, whether or not they have something newer.
+        val broken = if (refresh) journal.of(id).filterNot { it.manual }.map { it.sourceId } else emptyList()
+        val staged = downloadData(manifest, chosen + broken, refresh, known?.let(::roomForApp) ?: 0L) ?: run {
             // Steam would not give the game (not in the library, not signed in, no connection): files the player put in the drop folder are looked for.
             val failed = (_states.value[id] as? PortInstallState.Failed)?.error
-            if (failed in STEAM_FAILURES && fromDropFolder(manifest, chosen)) {
-                set(id, PortInstallState.Resolving)
-                emptyList()
-            } else return
+            if (failed !in STEAM_FAILURES) return
+            val problem = fromDropFolder(manifest, chosen)
+            if (problem != null) {
+                // A game that is there but does not fit is said as such; for the rest, what Steam answered says more.
+                set(id, PortInstallState.Failed(if (problem == PortError.NOT_ENOUGH_SPACE) problem else failed!!))
+                return
+            }
+            set(id, PortInstallState.Resolving)
+            emptyList()
         }
         // Already installed: only its files are left to do.
-        if (filesOnly || (isInstalled(manifest) && !refresh)) return placeData(manifest, staged)
+        if (!needsApp) return placeData(manifest, staged)
         set(id, PortInstallState.Resolving)
-        val asset = try {
+        val asset = known ?: try {
             val body = fetch("https://api.github.com/repos/${manifest.apk.source.repo}/releases/latest")
             ReleaseAssets.select(body, manifest.apk.assetPatternFor(platformId))
         } catch (e: IOException) {
@@ -274,12 +376,13 @@ class PortInstaller @Inject constructor(
         } ?: return set(id, PortInstallState.Failed(PortError.NO_RELEASE))
 
         val folder = File(context.cacheDir, "ports/$id").apply { mkdirs() }
+        if (roomForApp(asset) + SPACE_MARGIN > folder.usableSpace) return set(id, PortInstallState.Failed(PortError.NOT_ENOUGH_SPACE))
         val apk = File(folder, asset.name)
         set(id, PortInstallState.Downloading(0f, 0L))
         val sha = try {
             download(id, asset, apk)
         } catch (e: IOException) {
-            return set(id, PortInstallState.Failed(PortError.DOWNLOAD))
+            return set(id, PortInstallState.Failed(if (errorOf(e) == PortError.NOT_ENOUGH_SPACE) PortError.NOT_ENOUGH_SPACE else PortError.DOWNLOAD))
         }
 
         set(id, PortInstallState.Checking)
@@ -294,38 +397,89 @@ class PortInstaller @Inject constructor(
         }
 
         set(id, PortInstallState.Installing)
-        when (val outcome = packages.install(listOf(apk))) {
+        when (val outcome = packages.install(listOf(apk), confirmTimeoutMs = CONFIRM_MS)) {
             PackageGateway.Outcome.Success -> {
                 dataStore.setApkInstalled(id, releaseKey(asset))
                 dataStore.setApkLatest(id, releaseKey(asset))
                 placeData(manifest, staged)
             }
-            PackageGateway.Outcome.Cancelled -> clear(id)
+            PackageGateway.Outcome.Cancelled -> set(id, PortInstallState.Failed(PortError.NOT_CONFIRMED))
             PackageGateway.Outcome.Conflict -> set(id, PortInstallState.Failed(PortError.INSTALL_REFUSED))
             is PackageGateway.Outcome.Failure -> set(id, PortInstallState.Failed(PortError.INSTALL_REFUSED)).also { android.util.Log.w(TAG, "install refused: ${outcome.reason}") }
         }
     }
 
     /**
+     * Goes on with the files of the port that were being placed when GamePort was stopped. Null when there is nothing left of them, or when they have to be downloaded again;
+     * otherwise what is wrong.
+     */
+    private suspend fun finishPlacements(manifest: PortManifest): PortError? {
+        val left = journal.of(manifest.id).filter { it.resumable }
+        if (left.isEmpty()) return null
+        val destination = manifest.data?.let { PortDestination.resolve(it.destination, manifest.apk.packageName, Environment.getExternalStorageDirectory()) } ?: return null
+        if (destination.needsAllFilesAccess && !Environment.isExternalStorageManager()) return PortError.NEEDS_STORAGE_ACCESS
+        val work = currentCoroutineContext()
+        var error: PortError? = null
+        for (placement in left) {
+            set(manifest.id, if (placement.manual) PortInstallState.CopyingData(0f) else PortInstallState.PlacingData)
+            val done = placer.resume(placement, destination.folder, check = { work.ensureActive() }, onBytes = copyProgress(placement))
+            if (done) {
+                if (!placement.manual) File(placement.from).deleteRecursively()
+                continue
+            }
+            journal.write(placement.copy(resumable = false))
+            // The player's copy is no longer there: only they can bring it again.
+            if (placement.manual) error = PortError.MANUAL_NOT_FOUND
+        }
+        return error
+    }
+
+    /** Tells how far a copy of the player's files has got, a hundred times at most. */
+    private fun copyProgress(placement: Placement): (Long) -> Unit {
+        if (!placement.manual) return {}
+        val total = placement.files.sumOf { it.size }.coerceAtLeast(1L)
+        var shown = 0
+        return { bytes ->
+            val percent = (bytes * 100 / total).toInt().coerceIn(0, 99)
+            if (percent != shown) {
+                shown = percent
+                set(placement.portId, PortInstallState.CopyingData(percent / 100f))
+            }
+        }
+    }
+
+    /** What is kept about files that are all in place. */
+    private fun recordPlaced(placement: Placement, folder: File, files: List<Pair<String, Long>>) {
+        val (id, source) = placement.portId to placement.sourceId
+        // An update brings only what changed: the files that were there and still are stay in the record.
+        val names = files.map { it.first }.toSet()
+        val before = dataStore.placed(id, source).orEmpty().filter { (path, size) -> path !in names && File(folder, path).let { it.isFile && it.length() == size } }
+        dataStore.recordPlaced(id, source, before + files)
+        dataStore.setOrigin(id, source, if (placement.manual) "manual" else "steam")
+        if (placement.depots.isNotEmpty()) {
+            // What it was fetched from, to tell later when Steam has a newer build of it.
+            dataStore.setDepotsInstalled(id, source, dataStore.depotsInstalled(id, source) + placement.depots)
+            dataStore.setDepotsLatest(id, source, dataStore.depotsLatest(id, source) + placement.depots)
+        }
+        dataStore.setStaging(id, source, false)
+        dataStore.markFetched(id, source)
+    }
+
+    /**
      * Puts the game in the files the player brought where the port reads it: looks for it in the folder they chose, checks that it is all there
-     * (against Steam's list of its files when that can be read, else by its key files), then moves it. Returns what is wrong, or null when done.
+     * (against Steam's list of its files when that can be read, else by its key files), then copies it. The player's files are only read. A game that is where the port reads
+     * it already is only written down. Returns what is wrong, or null when done.
      */
     private suspend fun importManual(manifest: PortManifest, source: DataSource, folder: File): PortError? {
         val destination = manifest.data?.let { PortDestination.resolve(it.destination, manifest.apk.packageName, Environment.getExternalStorageDirectory()) } ?: return PortError.NO_FILES
         if (destination.needsAllFilesAccess && !Environment.isExternalStorageManager()) return PortError.NEEDS_STORAGE_ACCESS
-        val game = ManualFiles.locate(folder, source) ?: return PortError.MANUAL_NOT_FOUND
-        val check = ManualFiles.check(game, source, expectedFiles(source))
-        if (check is ManualFiles.Check.Missing) {
-            android.util.Log.w(TAG, "${source.id}: the copy at ${game.path} lacks ${check.files.size} file(s), e.g. ${check.files.first()}")
-            return PortError.MANUAL_INCOMPLETE
-        }
-        val placed = FilePlacement.place(game, destination.folder, source.include, source.rename)
-        if (placed.isEmpty()) return PortError.MANUAL_NOT_FOUND
-        dataStore.recordPlaced(manifest.id, source.id, placed.map { it to File(destination.folder, it).length() })
-        dataStore.markFetched(manifest.id, source.id)
-        dataStore.setOrigin(manifest.id, source.id, "manual")
-        android.util.Log.i(TAG, "${source.id}: ${placed.size} file(s) of the player's copy at ${game.path} put in place (${check::class.simpleName})")
-        return null
+        val work = currentCoroutineContext()
+        val listed = expectedFiles(source)
+        val error = ManualImport(journal, placer).run(
+            manifest.id, source, folder, destination.folder, listed, SPACE_MARGIN, check = { work.ensureActive() }, onBytes = ::copyProgress,
+        )
+        if (error == null) android.util.Log.i(TAG, "${source.id}: the player's copy in ${folder.path} is where the port reads it") else android.util.Log.w(TAG, "${source.id}: the copy in ${folder.path} was not taken ($error)")
+        return error
     }
 
     /** The files Steam lists for a game, to compare a copy of the player's with, when they can be read (the catalog names the depots, and the account may not need to own the game). */
@@ -346,13 +500,14 @@ class PortInstaller @Inject constructor(
         }
     }
 
-    /** The games of [chosen] that are not on the device and that the drop folder holds: moved in. True when every one of them is there after. */
-    private suspend fun fromDropFolder(manifest: PortManifest, chosen: Set<String>): Boolean {
-        val data = manifest.data ?: return false
-        val missing = data.sources.filter { it.type == "steam" && it.id in chosen && it.id !in gamesPresent(manifest) }
-        if (missing.isEmpty()) return false
-        val folder = dropFolder(manifest)
-        return missing.all { importManual(manifest, it, folder) == null }
+    /** The games of [chosen] that are not on the device and that the drop folder holds: copied in. Null when every one of them is there after, else what is wrong. */
+    private suspend fun fromDropFolder(manifest: PortManifest, chosen: Set<String>): PortError? {
+        val data = manifest.data ?: return PortError.MANUAL_NOT_FOUND
+        val present = gamesPresent(manifest)
+        val missing = data.sources.filter { it.type == "steam" && it.id in chosen && it.id !in present }
+        if (missing.isEmpty()) return PortError.MANUAL_NOT_FOUND
+        val folder = dropFolder(manifest).also { it.mkdirs() }
+        return missing.firstNotNullOfOrNull { importManual(manifest, it, folder) }
     }
 
     /**
@@ -361,21 +516,16 @@ class PortInstaller @Inject constructor(
      */
     fun importFolder(manifest: PortManifest, sourceId: String, folder: File?) {
         val source = manifest.data?.sources?.firstOrNull { it.id == sourceId } ?: return
-        synchronized(jobs) {
-            if (jobs[manifest.id]?.isActive == true) return
-            foreground.begin()
-            _requested.update { it + (manifest.id to setOf(sourceId)) }
-            jobs[manifest.id] = scope.launch {
-                try {
-                    set(manifest.id, PortInstallState.PlacingData)
-                    val error = importManual(manifest, source, folder ?: dropFolder(manifest))
-                    if (error != null) set(manifest.id, PortInstallState.Failed(error)) else clear(manifest.id)
-                } catch (e: CancellationException) {
-                    clear(manifest.id)
-                    throw e
-                } finally {
-                    foreground.end()
-                }
+        val id = manifest.id
+        synchronized(queued) {
+            if (jobs.isActive(id)) return
+            again[id] = { importFolder(manifest, sourceId, folder) }
+            if (gate.updating.value) return set(id, PortInstallState.Failed(PortError.APP_UPDATING))
+            jobs.start(id, then = { followUp(id) }) {
+                _requested.update { it + (id to setOf(sourceId)) }
+                set(id, PortInstallState.CopyingData(0f))
+                val error = importManual(manifest, source, folder ?: dropFolder(manifest).also { it.mkdirs() })
+                if (error != null) set(id, PortInstallState.Failed(error)).also { giveUp(id) } else clear(id)
             }
         }
     }
@@ -387,7 +537,7 @@ class PortInstaller @Inject constructor(
      * Downloads the Steam games of [chosen] that are not on the device yet to the downloads of GamePort. Returns what was downloaded (nothing when
      * there is nothing to do), or null when it failed: the reason is then the state of the port.
      */
-    private suspend fun downloadData(manifest: PortManifest, chosen: Set<String>, refresh: Boolean): List<Staged>? {
+    private suspend fun downloadData(manifest: PortManifest, chosen: Set<String>, refresh: Boolean, roomForApp: Long): List<Staged>? {
         val id = manifest.id
         val data = manifest.data
         val present = gamesPresent(manifest)
@@ -444,16 +594,26 @@ class PortInstaller @Inject constructor(
                 }
             }
             // A game already there only takes what is new or changed: a depot it was fetched from, in the same version, is not fetched again.
-            if (!full || (refresh && recorded.isNotEmpty())) wanted = wanted.filter { recorded[it.id] != it.manifestId }
+            // One whose files were not all placed takes everything: what was recorded no longer says what is there.
+            if (!full || (refresh && recorded.isNotEmpty() && !journal.isUnfinished(id, source.id))) wanted = wanted.filter { recorded[it.id] != it.manifestId }
             if (wanted.isEmpty()) {
                 if (full && recorded.isEmpty()) return fail(id, PortError.NO_FILES)
                 continue
             }
             if (full) fullDone++
             android.util.Log.i(TAG, "${source.id}: app $appId branch $branch, depots to download ${wanted.map { it.id }} of ${depots.map { it.id }}")
-            val folder = File(context.getExternalFilesDir("ports") ?: context.filesDir, "$id/${source.id}").apply { mkdirs() }
-            val needed = wanted.sumOf { it.installBytes }
+            val folder = stagedFolder(id, source.id).apply { mkdirs() }
+            // Steam's list of the files, by path: the same path can be in several depots, with one size in each.
+            val expected = try { SteamAppFiles.files(session, appId, wanted, branch) } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+            val sizes = expected?.takeIf { lists -> lists.values.none { it == null } }?.values?.filterNotNull()?.flatten()
+                ?.filter { it.size > 0 && PathPattern.anyMatches(it.path, source.include) }?.groupBy({ it.path }, { it.size })
+            // The largest file once more: moved from one storage to another, a file is there twice for a moment.
+            val largest = sizes?.values?.maxOfOrNull { it.max() } ?: 0L
+            val needed = (wanted.sumOf { it.installBytes } - DownloadMeter.bytesOnDisk(folder)).coerceAtLeast(0L) + largest + roomForApp
             if (needed + SPACE_MARGIN > folder.usableSpace) return fail(id, PortError.NOT_ENOUGH_SPACE)
+            // From here on what is in the downloads is not what an earlier placement left there.
+            dataStore.setStaging(id, source.id, true)
+            journal.get(id, source.id)?.takeIf { it.resumable }?.let { journal.write(it.copy(resumable = false)) }
             // The same reading of a download as for the games: checking what is already there (with how far it has read), then downloading.
             val meter = DownloadMeter(DownloadMeter.bytesOnDisk(folder))
             step(meter.start.progress, meter.start.bytesPerSecond, meter.start.verifying)
@@ -480,15 +640,15 @@ class PortInstaller @Inject constructor(
             } catch (e: Exception) {
                 android.util.Log.w(TAG, "download of ${source.id} failed", e)
                 // Steam refuses a game the account has no licence for: said as it is, not as a download that failed.
-                return fail(id, if (e.message.orEmpty().contains("not available from this account")) PortError.NOT_OWNED else PortError.DATA_FAILED)
+                return fail(id, when {
+                    e.message.orEmpty().contains("not available from this account") -> PortError.NOT_OWNED
+                    errorOf(e) == PortError.NOT_ENOUGH_SPACE -> PortError.NOT_ENOUGH_SPACE
+                    else -> PortError.DATA_FAILED
+                })
             }
             // What the downloader says is done is checked against the manifest: a file missing or of another size means the download is not
             // finished (a placeholder is created before its content), and nothing incomplete is ever put where the port reads it.
-            val expected = try { SteamAppFiles.files(session, appId, wanted, branch) } catch (e: Exception) { null }
-            if (expected != null && expected.values.none { it == null }) {
-                // The same path can be in several depots (a patch depot over the base one): the file is right when it has the size of one of them.
-                val sizes = expected.values.filterNotNull().flatten().filter { it.size > 0 && PathPattern.anyMatches(it.path, source.include) }
-                    .groupBy({ it.path }, { it.size })
+            if (sizes != null) {
                 val bad = sizes.filter { (path, accepted) ->
                     // Folders are in the manifest too, with no size: only files are looked at.
                     val file = File(folder, path)
@@ -539,23 +699,26 @@ class PortInstaller @Inject constructor(
     }
 
     /** Puts what was downloaded where the port reads it, and forgets the downloads. */
-    private fun placeData(manifest: PortManifest, staged: List<Staged>) {
+    private suspend fun placeData(manifest: PortManifest, staged: List<Staged>) {
         val id = manifest.id
         val data = manifest.data
         val destination = data?.let { PortDestination.resolve(it.destination, manifest.apk.packageName, Environment.getExternalStorageDirectory()) }
         if (staged.isEmpty() || destination == null) return clear(id)
         set(id, PortInstallState.PlacingData)
-        for (item in staged) {
-            val placed = FilePlacement.place(item.folder, destination.folder, item.source.include, item.source.rename)
-            item.folder.deleteRecursively()
-            if (placed.isEmpty()) return set(id, PortInstallState.Failed(PortError.NO_FILES))
-            dataStore.recordPlaced(id, item.source.id, placed.map { it to File(destination.folder, it).length() })
-            dataStore.markFetched(id, item.source.id)
-            dataStore.setOrigin(id, item.source.id, "steam")
-            // What it was fetched from, to tell later when Steam has a newer build of it.
-            val before = dataStore.depotsInstalled(id, item.source.id)
-            dataStore.setDepotsInstalled(id, item.source.id, before + item.depots)
-            dataStore.setDepotsLatest(id, item.source.id, dataStore.depotsLatest(id, item.source.id) + item.depots)
+        val work = currentCoroutineContext()
+        val placements = staged.map { item ->
+            val files = FilePlacement.plan(item.folder, destination.folder, item.source.include, item.source.rename)
+            if (files.isEmpty()) {
+                item.folder.deleteRecursively()
+                return set(id, PortInstallState.Failed(PortError.NO_FILES))
+            }
+            Placement(id, item.source.id, item.folder.path, manual = false, files.map { PlannedFile(it.source, it.path, it.size) }, item.depots)
+        }
+        // All written down before the first file is moved: whatever happens from here on, GamePort goes on with them.
+        placements.forEach(placer::begin)
+        for (placement in placements) {
+            placer.carryOut(placement, destination.folder, check = { work.ensureActive() })
+            File(placement.from).deleteRecursively()
         }
         clear(id)
     }
@@ -609,9 +772,28 @@ class PortInstaller @Inject constructor(
     }
 
     companion object {
+        /**
+         * Whether [staged] is what a placement in [folder] left when it was cut off. Each file left it once it was placed, one after the other, so none that is still there is in
+         * [folder] too, but for the one being copied. Otherwise the downloads are those of another try, and the game in [folder] came by other means: it is left alone.
+         */
+        internal fun cutByEarlier(verified: Boolean, fetched: Boolean, staging: Boolean, staged: File, folder: File, source: DataSource): Boolean {
+            if (!verified || fetched || staging || !staged.isDirectory) return false
+            val left = FilePlacement.plan(staged, folder, source.include, source.rename)
+            val both = left.filter { File(folder, it.path).exists() }
+            return left.isNotEmpty() && (both.isEmpty() || (both.size == 1 && FilePlacement.isBeginningOf(File(folder, both[0].path), File(staged, both[0].source))))
+        }
+
+        /** How long the confirmation of an install is waited for: meanwhile the other installs, and GamePort's own update, wait too. */
+        private const val CONFIRM_MS = 5 * 60_000L
+
+        /** The room an app takes to be installed: its file, the copy handed to the system, and the app itself. */
+        internal fun roomForApp(asset: ReleaseAsset): Long = asset.size * 3
+
+        /** What to tell the player of an error nothing foresaw. */
+        internal fun errorOf(error: Throwable): PortError = if (generateSequence(error) { it.cause }.take(8).any { it is NoRoomException || it.message.orEmpty().let { text -> "ENOSPC" in text || "No space left" in text } }) PortError.NOT_ENOUGH_SPACE else PortError.UNEXPECTED
+
         /** What tells one release file from another: its SHA-256 when GitHub gives it, else its tag and size. */
         fun releaseKey(asset: ReleaseAsset): String = asset.sha256 ?: "${asset.tag}:${asset.size}"
-
 
         const val TAG = "GPPorts"
         const val SPACE_MARGIN = 256L * 1024 * 1024

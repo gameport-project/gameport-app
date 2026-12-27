@@ -18,7 +18,7 @@ enum class Compatibility {
 object CompatibilityRules {
     /**
      * [platformId] is the id of the VR platform of the device ("meta", "pico", "openxr"), or null on a phone or a tablet; [model] is the model
-     * name the device reports. A headset sees the VR ports, a phone or a tablet the flat ones. An entry for "openxr" is for every headset.
+     * of the device, as [app.gameport.core.model.DeviceModels] gives it: some Quests report the name of the first one. A headset sees the VR ports, a phone or a tablet the flat ones. An entry for "openxr" is for every headset.
      */
     fun assess(manifest: PortManifest, platformId: String?, model: String): Compatibility {
         val headset = platformId != null

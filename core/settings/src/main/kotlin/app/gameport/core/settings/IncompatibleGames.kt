@@ -32,13 +32,13 @@ class IncompatibleGames @Inject constructor(@ApplicationContext private val cont
     private val _acknowledged = MutableStateFlow(prefs.getStringSet(ACKNOWLEDGED, emptySet()).orEmpty().mapNotNull(String::toIntOrNull).toSet())
 
     private val debuggable = context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0
-    private val kept = File(context.cacheDir, "incompatible-relay.json")
+    private val kept = File(context.noBackupFilesDir, "incompatible-relay.json")
     private val lock = Mutex()
     internal var fetch: suspend () -> String? = { download(if (debuggable) "$RELAY/test/incompatible?v=2" else "$RELAY/incompatible?v=2") }
     internal var now: () -> Long = System::currentTimeMillis
 
     /** What this device is called, to tell the games limited to some devices from the others: its kind, what it calls itself and its codename. The relay says which codes a named device has. */
-    private val deviceNames: Set<String> by lazy { setOfNotNull(device.kind, device.model, device.codename) }
+    private val deviceNames: Set<String> by lazy { setOfNotNull(device.kind, device.countedModel, device.codename) }
 
     /** The list as it holds for this device: a game limited to other devices (a game that fails on a Quest only) is not in it. */
     private fun mine(list: IncompatibleList): IncompatibleList = list.forDevice(deviceNames)

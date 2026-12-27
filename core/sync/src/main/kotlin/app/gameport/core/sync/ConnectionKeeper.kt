@@ -20,6 +20,36 @@ internal fun isQuit(inUse: Boolean, quitForMs: Long, graceMs: Long): Boolean = !
 internal fun shouldRelease(quit: Boolean, working: Boolean): Boolean = quit && !working
 
 /**
+ * The windows of GamePort that are open. The system also destroys a window it keeps in the background, to free memory or to build it again: that is not the player closing it, so
+ * the downloads go on without it. But it may never build it again: such a window only counts while there is work to go on with and GamePort is still among the apps of the device.
+ */
+internal class OpenWindows {
+    private var open = 0
+    private val putAside = mutableSetOf<String>()
+
+    /** True when it is the first one open. */
+    @Synchronized
+    fun opened(name: String): Boolean {
+        putAside -= name
+        return ++open == 1
+    }
+
+    @Synchronized
+    fun destroyed(name: String, closedByPlayer: Boolean) {
+        open = (open - 1).coerceAtLeast(0)
+        if (!closedByPlayer) putAside += name
+    }
+
+    /** [working]: something is being downloaded or installed. [listed]: GamePort is among the apps open on the device; asked only when it matters. */
+    @Synchronized
+    fun inUse(working: Boolean, listed: () -> Boolean): Boolean {
+        if (open > 0) return true
+        if (putAside.isNotEmpty() && (!working || !listed())) putAside.clear()
+        return putAside.isNotEmpty()
+    }
+}
+
+/**
  * Quitting GamePort quits it: Android keeps the process of a closed app for a while, and with it the downloads and the connection to Steam,
  * which another GamePort on the device (the released one next to a test build) would then fight for. So once no screen of GamePort is open
  * (a few seconds, so a dialog of the system does not count as leaving) and no game runs, the downloads stop, keeping their files, and the
@@ -28,6 +58,7 @@ internal fun shouldRelease(quit: Boolean, working: Boolean): Boolean = quit && !
  */
 @Singleton
 class ConnectionKeeper @Inject constructor(
+    @dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context,
     private val auth: SteamAuthRepository,
     private val playtime: PlaytimeTracker,
     private val gate: UpdateGate,
@@ -36,8 +67,7 @@ class ConnectionKeeper @Inject constructor(
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
-    private val open = mutableSetOf<String>()
-    @Volatile private var screens = 0
+    private val windows = OpenWindows()
     @Volatile private var inUseAt = SystemClock.elapsedRealtime()
     private var started = false
     private var lastWhy = ""
@@ -47,8 +77,7 @@ class ConnectionKeeper @Inject constructor(
      * player closes it, and what it started goes on. Only closing the last one is quitting.
      */
     fun screenOpened(name: String) {
-        val first = synchronized(open) { open.add(name) && open.size == 1 }
-        screens = open.size
+        val first = windows.opened(name)
         inUseAt = SystemClock.elapsedRealtime()
         if (first) scope.launch {
             // Opened again: connected at once, even if another GamePort had taken the session a moment ago, and the downloads go on.
@@ -58,16 +87,14 @@ class ConnectionKeeper @Inject constructor(
         }
     }
 
-    /**
-     * A window of GamePort was destroyed. It only counts as closed when it was finished, that is when the player closed it: the system also
-     * destroys a window it keeps in the background to free memory, or to build it again, and that is not quitting.
-     */
+    /** A window of GamePort was destroyed; [finishing] when it was closed, not put aside by the system (see [OpenWindows]). */
     fun screenClosed(name: String, finishing: Boolean) {
-        if (!finishing) return
-        synchronized(open) { open.remove(name) }
-        screens = open.size
-        if (screens == 0) inUseAt = SystemClock.elapsedRealtime()
+        windows.destroyed(name, finishing)
+        inUseAt = SystemClock.elapsedRealtime()
     }
+
+    /** GamePort has a place among the apps open on the device: it loses it when the player closes it there. Taken as such when the system does not say. */
+    private fun isListed(): Boolean = runCatching { context.getSystemService(android.app.ActivityManager::class.java).appTasks.isNotEmpty() }.getOrDefault(true)
 
     /** A window of GamePort is shown again (it was hidden behind another): what was left half done goes on. */
     fun screenShown() {
@@ -86,9 +113,10 @@ class ConnectionKeeper @Inject constructor(
                 val now = SystemClock.elapsedRealtime()
                 val gameThere = playtime.hasActiveGame()
                 installer.holdForRunningGame(gameThere)
-                val inUse = screens > 0 || gameThere
+                val windowThere = windows.inUse(working = gate.currentBlocker() != null, listed = ::isListed)
+                val inUse = windowThere || gameThere
                 if (inUse) inUseAt = now
-                val why = if (inUse) "screens=$screens, game=${playtime.hasActiveGame()}" else "nothing"
+                val why = if (inUse) "window=$windowThere, game=${playtime.hasActiveGame()}" else "nothing"
                 if (why != lastWhy) {
                     lastWhy = why
                     Log.i(TAG, "GamePort is kept by: $why")

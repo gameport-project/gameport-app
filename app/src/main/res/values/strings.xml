@@ -9,16 +9,16 @@
         <item quantity="other">%1$d games of the library are confirmed as incompatible. They are hidden from the home and can be shown again in Settings > Incompatible games.</item>
     </plurals>
     <string name="verdict_title">%1$s: did it work?</string>
-    <string name="verdict_shared">The answer helps to know which games work, and is sent to the project without any name.</string>
+    <string name="verdict_shared">The answer helps to know which games work, and is sent to the project.</string>
     <string name="verdict_kept">The answer stays on this device: sending is off in Settings.</string>
-    <string name="verdict_where">Only the game, the answer, the version of GamePort, the kind of device and the launch arguments in use are sent. After \"It did not work\" or \"Works offline only\", a technical report is sent too. The choice is in Settings > Account.</string>
+    <string name="verdict_where">When the answer is sent, it goes with the game, the versions in use, the model of the device, its system, memory and free space, the settings, the launch arguments, the length of the run and how smoothly it went, and whether the game used Steam\'s lobbies or network. A Discord name goes too if one was given. After \"It did not work\", \"Works offline only\" or \"Works, but not the controls\", a technical report is sent too. After \"Works, but not the controls\", if a Discord name was given, some of the game\'s libraries go with the report and that name. The choice is in Settings > Account.</string>
     <string name="verdict_worked">It worked</string>
     <string name="verdict_failed">It did not work</string>
     <string name="verdict_offline_only">Works offline only</string>
     <string name="verdict_no_controls">Works, but not the controls</string>
     <string name="verdict_incompatible_title">%1$s: known as incompatible</string>
     <string name="verdict_incompatible_body">This game is known not to work. If it worked anyway, saying so helps. Otherwise, this window can simply be closed.</string>
-    <string name="verdict_incompatible_sent">Only that it worked is sent to the project, without any name. No report is sent.</string>
+    <string name="verdict_incompatible_sent">That it worked is sent to the project, with the same details as any other answer. No report is sent.</string>
     <string name="verdict_close">Close</string>
     <string name="stale_update_title">%1$s: GamePort not up to date</string>
     <string name="stale_update_body">A newer GamePort fixes many problems.</string>
@@ -30,6 +30,11 @@
     <string name="stale_patch_action">Patch the game</string>
     <string name="stale_patch_failed">The patch could not start now.</string>
     <string name="stale_progress_action">See progress</string>
+    <string name="official_client_title">%1$s: official Steam client not connected</string>
+    <string name="official_client_body">The official Steam client did not connect for this game. The game ran with GamePort\'s own handling of Steam instead.</string>
+    <string name="official_client_choice">The option can be turned off for this game, or kept: it is then tried again at each start.</string>
+    <string name="official_client_turn_off">Turn off for this game</string>
+    <string name="official_client_keep">Keep the option</string>
     <string name="verdict_later">Not now</string>
     <string name="report_title">Thanks for the answer</string>
     <string name="report_short_run">The game ran for only a few seconds. A description of what appeared on screen, or of the problem after playing a little longer, makes the report much more useful.</string>

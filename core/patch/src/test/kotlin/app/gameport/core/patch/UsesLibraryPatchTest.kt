@@ -57,6 +57,15 @@ class UsesLibraryPatchTest {
     }
 
     @Test
+    fun `Android XR is told of the system's runtime, once, whatever the number of passes`() {
+        val root = manifest(declaration("uses-native-library", "libopenxr.google.so", true))
+        repeat(2) { UsesLibraryPatch.declareAndroidXr(root) }
+        val declared = declarationsOf(root)
+        assertEquals(listOf("uses-native-library", "property"), declared.map { it.getString("name") })
+        assertEquals(false, attributesOf(declared.first()).single { it.named("required") }.opt("data"))
+    }
+
+    @Test
     fun `only a device that is not a Meta one is concerned`() {
         assertFalse(UsesLibraryPatch.wanted(PatchContext(1, 1L, "p", deviceFamily = "meta")))
         assertTrue(UsesLibraryPatch.wanted(PatchContext(1, 1L, "p", deviceFamily = "pico")))

@@ -76,11 +76,11 @@ class GameIssuesRepository @Inject constructor(
             )
     }
 
-    /** Said when the catalog saw the game leave the store, or Steam refused its ownership ticket; nothing when neither is known. */
+    /** Said when the catalog saw the store page or the Android version of the game withdrawn, or Steam refused its ownership ticket; nothing when neither is known. */
     private fun noLongerOnSteam(appId: Int, ticketRefused: Boolean): GameIssue? {
         if (installed.all()[appId] == null) return null
-        val listingGone = catalog.isDelisted(appId)
-        return GameIssue.NoLongerOnSteam(listingGone, ticketRefused).takeIf { listingGone || ticketRefused }
+        val withdrawal = catalog.withdrawalOf(appId)
+        return GameIssue.NoLongerOnSteam(withdrawal, ticketRefused).takeIf { withdrawal != null || ticketRefused }
     }
 
     /** Ids of the installed games with at least one issue that needs attention. A newer version is good news and is not one. */

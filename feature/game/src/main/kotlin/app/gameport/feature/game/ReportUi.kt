@@ -50,8 +50,8 @@ internal sealed interface ReportProgress {
 internal class ReportActions(
     val suspicion: Suspicion?,
     val progress: ReportProgress,
-    /** The description, what was ticked, the Discord name (empty for none), and whether the game's libraries go with the report. */
-    val onSend: (String, Set<Symptom>, String, Boolean, Boolean) -> Unit,
+    /** The description, what was ticked, the Discord name (empty for none), and whether the game's libraries go with the report, whether the game works, and the paths of the game's files that go beside it. */
+    val onSend: (String, Set<Symptom>, String, Boolean, Boolean, Set<String>) -> Unit,
     val onTicket: () -> Unit,
     val onDismissProblem: () -> Unit,
     val onResetProgress: () -> Unit,
@@ -65,9 +65,14 @@ internal class ReportActions(
     val onCloseResolutionAdvice: () -> Unit = {},
     /** The libraries that would go with the report (null while not known, or when the game is not installed). */
     val librariesPlan: suspend () -> app.gameport.core.model.LibraryChoice.Pick? = { null },
+    /** The files of the game the player can choose to send (null while not known, or when the game is not installed), and where the ones already chosen stand. */
+    val filesOffer: suspend () -> app.gameport.core.sync.GameFilesOffer? = { null },
+    val filesState: app.gameport.core.sync.GameFilesState = app.gameport.core.sync.GameFilesState.Idle,
+    val onSendFiles: (Set<String>) -> Unit = {},
+    val onFilesSeen: () -> Unit = {},
 ) {
     companion object {
-        val None = ReportActions(null, ReportProgress.Idle, { _, _, _, _, _ -> }, {}, {}, {})
+        val None = ReportActions(null, ReportProgress.Idle, { _, _, _, _, _, _ -> }, {}, {}, {})
     }
 }
 
@@ -81,10 +86,23 @@ internal fun ReportDialog(gameName: String, report: ReportActions, onClose: () -
     // The game's libraries can go in the same report; the project then needs a Discord name to talk about them.
     val plan by produceState<app.gameport.core.model.LibraryChoice.Pick?>(null) { value = report.librariesPlan() }
     var withLibraries by rememberSaveable { mutableStateOf(false) }
+    // Files of the game can follow the report: the list is open at once, with its boxes ticked, when the project asked for some. Not again while a first sending is under way.
+    // Read again once files have gone, so the ones the project has are no longer ticked when the report itself has to be sent again from this window.
+    val filesSent = (report.filesState as? app.gameport.core.sync.GameFilesState.Done)?.result == app.gameport.core.sync.GameFilesResult.SENT
+    val offer by produceState<app.gameport.core.sync.GameFilesOffer?>(null, filesSent) { value = report.filesOffer() }
+    var filesOpened by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    var filesChosen by rememberSaveable { mutableStateOf<List<String>?>(null) }
+    androidx.compose.runtime.LaunchedEffect(filesSent) { if (filesSent) filesChosen = null }
+    val filesBusy = report.filesState is app.gameport.core.sync.GameFilesState.Sending
+    val filesOpen = !filesBusy && offer != null && (filesOpened ?: (offer?.wanted?.isNotEmpty() == true))
+    val chosen = filesChosen?.toSet() ?: offer?.wanted.orEmpty()
+    val files = if (filesOpen) offer?.files.orEmpty().filter { it.path in chosen } else emptyList()
+    val filesTooLarge = app.gameport.core.model.GameFileChoice.tooLarge(files)
     // A report is not always a failure: a game that works can still send one (its controls, a detail). Said here, the answer stays "it works" instead of becoming "it did not work".
     var works by rememberSaveable { mutableStateOf(false) }
-    val libraries = withLibraries && plan?.included?.isNotEmpty() == true
-    val nameMissing = libraries && app.gameport.core.model.DiscordName.clean(discord).isEmpty()
+    val libraries = withLibraries && !filesOpen && plan?.included?.isNotEmpty() == true
+    val nameNeeded = libraries || files.isNotEmpty()
+    val nameMissing = nameNeeded && app.gameport.core.model.DiscordName.clean(discord).isEmpty()
     // Once the report has reached the project the window stays, so the Discord button can be reached: the close button ends it.
     val progress = report.progress
     val sent = progress is ReportProgress.Done && progress.status == ReportStatus.SENT
@@ -95,6 +113,7 @@ internal fun ReportDialog(gameName: String, report: ReportActions, onClose: () -
             if (sent) Column(verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
                 app.gameport.core.designsystem.ReportSentMark()
                 Text(stringResource(R.string.report_sent_discord))
+                GameFilesOutcome(report.filesState, report.onSendFiles)
                 app.gameport.core.designsystem.DiscordButton()
             } else Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(stringResource(R.string.report_message, gameName))
@@ -127,8 +146,9 @@ internal fun ReportDialog(gameName: String, report: ReportActions, onClose: () -
                     modifier = Modifier.fillMaxWidth(),
                 )
                 // Optional, and kept for the next time: the way for the project to talk to the player about their answers.
-                app.gameport.core.designsystem.LibrariesTick(plan, withLibraries, onCheckedChange = { withLibraries = it })
-                if (libraries) app.gameport.core.designsystem.DiscordNameField(discord, { discord = it }, label = app.gameport.core.designsystem.R.string.discord_name_label_required)
+                if (!filesOpen) app.gameport.core.designsystem.LibrariesTick(plan, withLibraries, onCheckedChange = { withLibraries = it })
+                offer?.takeIf { !filesBusy }?.let { GameFilesStep(it, filesOpen, chosen, onOpen = { open -> filesOpened = open }, onChosen = { paths -> filesChosen = paths.toList() }) }
+                if (nameNeeded) app.gameport.core.designsystem.DiscordNameField(discord, { discord = it }, label = app.gameport.core.designsystem.R.string.discord_name_label_required)
                 else app.gameport.core.designsystem.DiscordNameField(discord, { discord = it })
             }
         },
@@ -137,6 +157,7 @@ internal fun ReportDialog(gameName: String, report: ReportActions, onClose: () -
         pinned = if (sent) null else {
             {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    GameFilesOutcome(report.filesState, report.onSendFiles)
                     when (val progress = report.progress) {
                         ReportProgress.Idle -> Unit
                         ReportProgress.Working -> {
@@ -149,9 +170,12 @@ internal fun ReportDialog(gameName: String, report: ReportActions, onClose: () -
                             app.gameport.core.designsystem.DiscordButton()
                         }
                     }
+                    // Said next to the button, whatever part of the form is in view: files never leave without being told, and a button that waits says for what.
+                    GameFilesRecap(files, filesTooLarge)
+                    if (nameMissing) Text(stringResource(R.string.report_name_missing), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                     // The two buttons share the width of the window.
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
-                        Button(onClick = { report.onSend(description, symptoms, discord, libraries, works) }, enabled = report.progress != ReportProgress.Working && !nameMissing, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.report_send)) }
+                        Button(onClick = { report.onSend(description, symptoms, discord, libraries, works, files.map { it.path }.toSet()) }, enabled = report.progress != ReportProgress.Working && !nameMissing && !filesTooLarge, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.report_send)) }
                         OutlinedButton(onClick = report.onTicket, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.report_ticket)) }
                     }
                 }

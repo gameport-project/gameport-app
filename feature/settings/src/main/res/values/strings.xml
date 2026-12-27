@@ -20,6 +20,22 @@
     <string name="settings_games_description">What every game uses when seated mode is on. A game that has its own setting keeps it.</string>
     <string name="settings_games_height">Height: %1$d cm</string>
     <string name="settings_games_height_description">Each game can override this from its own settings, and go back to this value with one button.</string>
+    <string name="settings_disguise">Always install games under a name of GamePort\'s own</string>
+    <string name="settings_disguise_description">This device can block a game its store also sells, sometimes days after it worked. With this on, each newly installed game gets a package name of GamePort\'s own, “GamePort” in its name and GamePort\'s logo on its icon. The games already installed do not change. The choice made on the Compatibility page of a game comes first.</string>
+    <string name="settings_disguise_installed">Games already installed</string>
+    <string name="settings_disguise_installed_running">The games are being installed again.</string>
+    <plurals name="settings_disguise_installed_description">
+        <item quantity="one">%1$d game does not have this name yet.</item>
+        <item quantity="other">%1$d games do not have this name yet.</item>
+    </plurals>
+    <string name="settings_disguise_installed_button">Install them again</string>
+    <plurals name="settings_disguise_confirm_title">
+        <item quantity="one">Install %1$d game again?</item>
+        <item quantity="other">Install %1$d games again?</item>
+    </plurals>
+    <string name="settings_disguise_confirm_text">Each game is installed again under a name of GamePort\'s own. What it kept only on this device starts again from zero, and the saves Steam syncs come back. The system may ask for confirmations for each game.</string>
+    <string name="settings_disguise_confirm_kept">A game that is still open, or whose saves are not known to be on Steam, is left as it is.</string>
+    <string name="settings_disguise_confirm_button">Install again</string>
     <string name="settings_category_appearance">Appearance</string>
     <string name="settings_backdrop">Game artwork in the background</string>
     <string name="settings_backdrop_description">Shows the artwork of the selected game behind the library.</string>
@@ -81,8 +97,8 @@
     <string name="settings_continue_scope_all">All</string>
     <string name="settings_continue_scope_tab">Shown tab</string>
     <string name="settings_continue_scope_description">All: the VR and the flat games started most recently. Shown tab: only those of the tab selected, VR or Flat.</string>
-    <string name="settings_send_achievements">Sync achievements with Steam</string>
-    <string name="settings_send_achievements_description">Achievements unlocked in a game are added to the Steam account, and the ones the account already has (earned on a PC, for example) are given to the game when it starts. This writes to the account and GamePort cannot take an achievement back. Only achievements unlocked while this is on are sent, and one that cannot be sent right away waits for a connection.</string>
+    <string name="settings_send_achievements">Sync achievements and scores with Steam</string>
+    <string name="settings_send_achievements_description">Achievements unlocked in a game are added to the Steam account, and the ones the account already has (earned on a PC, for example) are given to the game when it starts. Scores go to the game\'s Steam leaderboards, and the game shows the real ones. This writes to the account and GamePort cannot take back an achievement or a score. Only what is earned while this is on is sent, and what cannot be sent right away waits for a connection.</string>
     <string name="settings_category_performance">Performance</string>
     <string name="settings_performance_description">Options that give a game more room to run.</string>
     <string name="settings_free_memory">Free up memory before starting a game</string>
@@ -113,7 +129,7 @@
     <string name="settings_updates_failed_other">The update could not be installed.</string>
     <string name="settings_updates_whats_new">What\'s new</string>
     <string name="settings_updates_dev_build">This is a development build: it cannot be replaced by a release. Releases are installed on the normal build only.</string>
-    <string name="settings_updates_blocked_games">A game is being downloaded, patched or installed. The update waits until it is done, and games cannot be installed while GamePort updates.</string>
+    <string name="settings_updates_blocked_games">A game or a port is being downloaded or installed. The update waits until it is done, and nothing can be installed while GamePort updates.</string>
     <string name="settings_updates_blocked_sync">Saves are being synchronised. The update waits until it is done.</string>
     <string name="settings_updates_update">Update to %1$s</string>
     <string name="settings_updates_check">Check for updates</string>
@@ -134,7 +150,7 @@
     <string name="settings_hidden_empty">No game is hidden from the app.</string>
     <string name="settings_hidden_show">Show again</string>
     <string name="settings_share_verdicts">Share whether games work</string>
-    <string name="settings_share_verdicts_description">After a game closes, GamePort asks whether it worked. The answer stays on this device, and when this is on it is also sent to the project to show which games work. It carries only the game, the answer, the version of GamePort, the kind of device and the launch arguments in use, with a random number that identifies nobody. No name, address or account. After \"It did not work\" or \"Works offline only\", a technical report is sent too: the versions, files and logs of the game, without any name, e-mail address or account.</string>
+    <string name="settings_share_verdicts_description">After a game closes, GamePort asks whether it worked. The answer stays on this device, and when this is on it is also sent to the project to show which games work. It carries the game, the answer, the versions in use, the model of the device, its system, memory and free space, the settings, the launch arguments, the length of the run and how smoothly it went, and whether the game used Steam\'s lobbies or network, with a random number that identifies nobody. A Discord name goes too if one was given. No e-mail address or account. After \"It did not work\", \"Works offline only\" or \"Works, but not the controls\", a technical report is sent too: the versions, files and logs of the game, without any name, e-mail address or account. After \"Works, but not the controls\", if a Discord name was given, some of the game\'s libraries go with the report and that name.</string>
     <string name="settings_category_incompatible">Incompatible games</string>
     <string name="settings_incompatible_description">Games confirmed as not running through GamePort. They are left out of the home and stay in the Steam library, where nothing changes.</string>
     <string name="settings_incompatible_show_title">Show them anyway</string>
@@ -209,7 +225,7 @@
     <string name="help_option_passthrough_title">Let the game show the real world</string>
     <string name="help_option_passthrough_text">Automatic, On or Off. For a game with a passthrough setting that does not work on this device. Automatic does it for the games known to need it. A change patches the game again so it declares that it uses the passthrough.</string>
     <string name="help_option_ovrplugin_title">Smooth out a game that stutters</string>
-    <string name="help_option_ovrplugin_text">Shown only for a game patched for it. Automatic or Off. Useful when a game stutters without losing frames. Off patches the game again without it.</string>
+    <string name="help_option_ovrplugin_text">Shown only for a game patched for it. Automatic or Off. Useful when a game stutters without losing frames, or loses its controls. Off patches the game again without it.</string>
     <string name="help_option_recenter_title">Follow the recentering of the device</string>
     <string name="help_option_recenter_text">Automatic, On or Off. Useful when recentering does not bring the game back in front. Automatic turns it on for a device without a play area.</string>
     <string name="help_option_mapping_title">Controller mapping</string>
@@ -298,7 +314,7 @@
     <string name="help_features_text">The Performance and the controller pages, shown again with a picture and a few lines.</string>
     <string name="help_features_perf">Performance</string>
     <string name="help_features_pad">Controllers</string>
-    <string name="help_notice_no_longer_on_steam">Steam no longer serves this game to the account: it was taken off the store, or the account never held a license of it. It stays installed, but it cannot sign in with Steam, so its online services may not work.</string>
+    <string name="help_notice_no_longer_on_steam">Steam no longer offers this game in full to the account: it was taken off the store, its Android version was withdrawn, or the account never held a license of it. It stays installed, but it may be unable to sign in with Steam, so its online services may not work.</string>
     <string name="settings_sharpening">Sharpening, for every game</string>
     <string name="settings_sharpening_description">Makes the image crisper, done by the device\'s compositor on the final image, at next to no cost to a game. Each game can choose its own from its Performance page. A change reaches a running game.</string>
     <string name="settings_filter_off">Off</string>

@@ -35,7 +35,8 @@ class InstallForegroundService : Service() {
         startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
         if (intent?.action == ACTION_STOP) {
             stopForeground(STOP_FOREGROUND_REMOVE)
-            stopSelf()
+            // Not when work that began since asked for the service again.
+            stopSelf(startId)
             return START_NOT_STICKY
         }
         holdLocks()

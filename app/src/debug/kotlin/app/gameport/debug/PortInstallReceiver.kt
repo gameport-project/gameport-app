@@ -29,7 +29,7 @@ class PortInstallReceiver : BroadcastReceiver() {
         CoroutineScope(Dispatchers.IO).launch {
             val load = catalog.load()
             Log.i(TAG, "catalog: ${load.ports.size} ports, ${load.skipped.size} left out ${load.skipped}")
-            val entry = load.forDevice(device.vrPlatform?.id, device.modelName).firstOrNull { it.manifest.id == id }
+            val entry = load.forDevice(device.vrPlatform?.id, device.countedModel).firstOrNull { it.manifest.id == id }
             if (entry == null) { Log.w(TAG, "no port $id for this device"); return@launch }
             Log.i(TAG, "${entry.manifest.name}: ${entry.compatibility}, installable=${entry.installable}, installed=${installer.isInstalled(entry.manifest)}")
             launch {

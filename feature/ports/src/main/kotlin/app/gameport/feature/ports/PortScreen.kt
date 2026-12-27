@@ -23,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -155,6 +156,7 @@ private fun PortPage(ui: PortUi, entry: PortEntry, viewModel: PortViewModel) {
                     },
                     onInstall = viewModel::onInstall,
                     onCancel = viewModel::onCancel,
+                    onRetry = viewModel::onRetry,
                     onDismissError = viewModel::onDismissError,
                     onUninstall = viewModel::onUninstall,
                     onUpdate = viewModel::onUpdate,
@@ -189,6 +191,7 @@ private fun Actions(
     github: (@Composable () -> Unit)?,
     onInstall: () -> Unit,
     onCancel: () -> Unit,
+    onRetry: () -> Unit,
     onDismissError: () -> Unit,
     onUninstall: () -> Unit,
     onUpdate: () -> Unit,
@@ -206,7 +209,12 @@ private fun Actions(
                     // What is missing is one tap away: the account, or the permission.
                     PortError.NOT_SIGNED_IN -> Button(onClick = onSignIn, modifier = Modifier.height(ACTION_HEIGHT)) { Text(stringResource(R.string.port_sign_in)) }
                     PortError.NEEDS_STORAGE_ACCESS -> Button(onClick = onAllowFiles, modifier = Modifier.height(ACTION_HEIGHT)) { Text(stringResource(R.string.port_allow_files)) }
-                    else -> Unit
+                    // Another folder has to be chosen, or nothing can be done from here.
+                    PortError.NOT_INSTALLABLE, PortError.MANUAL_NOT_FOUND, PortError.MANUAL_OVERLAP -> Unit
+                    else -> Button(onClick = onRetry, modifier = Modifier.height(ACTION_HEIGHT)) {
+                        Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(20.dp))
+                        Text(stringResource(R.string.port_retry), modifier = Modifier.padding(start = 8.dp))
+                    }
                 }
                 GlassButton(onClick = onDismissError) { Text(stringResource(R.string.port_cancel)) }
             }

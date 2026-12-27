@@ -39,8 +39,8 @@ data class GameNoticeList(val notices: List<GameNotice> = emptyList()) {
     /** The list as it holds for a device that goes by these names: a message limited to other devices is left out. */
     fun forDevice(names: Set<String>): GameNoticeList = GameNoticeList(notices.filter { it.appliesTo(names) })
 
-    /** The first message of the game the player has not been told yet when starting it, or null. [told] holds [toldKey] of each one acknowledged. */
-    fun pending(appId: Int, told: Set<String>): GameNotice? = forGame(appId).firstOrNull { it.toldKey !in told }
+    /** The messages of the game the player has not been told yet when starting it, in the order the relay gives them, all at once. [told] holds [toldKey] of each one acknowledged. */
+    fun pending(appId: Int, told: Set<String>): List<GameNotice> = forGame(appId).filter { it.toldKey !in told }
 
     /** What is wrong with the list, one sentence each: a missing language, a semicolon (the texts are written with commas and periods). Empty when it is fine. */
     fun problems(languages: List<String>): List<String> {

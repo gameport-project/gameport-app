@@ -28,9 +28,12 @@ class SteadierNotifier @Inject constructor(
         runCatching {
             val stats = reports.runs.value[packageName] ?: return
             val prefs = context.getSharedPreferences(TAG, Context.MODE_PRIVATE)
+            // The choices the run was started with; a run of before they were kept has those of the moment.
+            val run = reports.choicesOfRun(packageName)
             val chosen = settings.get(appId)
-            val choices = "${chosen.resolutionPercent}/${chosen.refreshRate}"
+            val choices = if (run != null) "${run.sizePercent}/${run.refreshRate}" else "${chosen.resolutionPercent}/${chosen.refreshRate}"
             if (prefs.getString(packageName, null) == choices) return
+            if (run?.optimized == true) return
             val platform = app.gameport.core.model.vr.VrPlatforms.byId(device.vrPlatform?.id)
             if (settings.optimizerState(platform, packageName) != app.gameport.core.settings.OptimizerState.NONE) return
             val exposed = reports.acceptedRates().ifEmpty { settings.displayRates().rates }

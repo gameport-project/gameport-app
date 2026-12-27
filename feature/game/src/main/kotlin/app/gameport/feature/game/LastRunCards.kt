@@ -89,7 +89,10 @@ internal fun lastRunFlow(
     val stats = runs[packageName] ?: return@combine null
     val seconds = ((reports.lastSessionMillis(packageName) ?: 0L) / 1000L).toInt()
     val crashed = suspected[packageName] == Suspicion.CRASH
-    val advise = RunRules.adviseLowerResolution(stats, seconds, deviceModel, own.resolutionPercent, crashed)
+    // Judged by the size the run was started with. The choice of the moment only takes the advice away, once it has been followed.
+    val run = reports.choicesOfRun(packageName)
+    fun adviseFor(percent: Int) = RunRules.adviseLowerResolution(stats, seconds, deviceModel, percent, crashed)
+    val advise = adviseFor(own.resolutionPercent) && (run == null || adviseFor(run.sizePercent))
     val screen = settings.eyeSides(null).screen
     val drawn = stats.shownImage
     LastRun(
@@ -105,7 +108,7 @@ internal fun lastRunFlow(
             val exposed = reports.acceptedRates().ifEmpty { settings.displayRates().rates }
             RunRules.adviseSteadier(stats, app.gameport.core.model.PerformanceTuning.offeredRates(exposed, emptyList()), crashed)
                 // Nothing to advise when something else sets the graphics of this game: the Performance page's choices are not the ones applied.
-                ?.takeIf { settings.optimizerState(platform, packageName) == app.gameport.core.settings.OptimizerState.NONE }
+                ?.takeIf { run?.optimized != true && settings.optimizerState(platform, packageName) == app.gameport.core.settings.OptimizerState.NONE }
         },
         drewOther = RunRules.drewOtherThanChosen(stats),
     )

@@ -20,16 +20,17 @@ class BaselineStore @Inject constructor(
     private val json = Json { ignoreUnknownKeys = true }
 
     @Synchronized
-    fun load(accountId: Long, appId: Int): Baseline? = runCatching {
-        val stored = json.decodeFromString<StoredBaseline>(file(accountId, appId).readText())
-        Baseline(stored.changeNumber, stored.files)
-    }.getOrNull()
+    fun load(accountId: Long, appId: Int): Baseline? = read(file(accountId, appId))
 
     @Synchronized
-    fun save(accountId: Long, appId: Int, baseline: Baseline) {
-        directory.mkdirs()
-        file(accountId, appId).writeText(json.encodeToString(StoredBaseline.serializer(), StoredBaseline(baseline.changeNumber, baseline.files)))
-    }
+    fun save(accountId: Long, appId: Int, baseline: Baseline) = write(file(accountId, appId), baseline)
+
+    /** What Steam held of one copy of a game when that copy was last asked for its saves, kept by package name: it says nothing of the game's other copy. */
+    @Synchronized
+    fun loadCopy(accountId: Long, packageName: String): Baseline? = read(copyFile(accountId, packageName))
+
+    @Synchronized
+    fun saveCopy(accountId: Long, packageName: String, baseline: Baseline) = write(copyFile(accountId, packageName), baseline)
 
     /**
      * Forgets what the device and the Windows saves of a game agreed on, whoever the account. The Windows saves are kept under the app id
@@ -50,6 +51,18 @@ class BaselineStore @Inject constructor(
     fun clear() {
         directory.deleteRecursively()
     }
+
+    private fun read(file: File): Baseline? = runCatching {
+        val stored = json.decodeFromString<StoredBaseline>(file.readText())
+        Baseline(stored.changeNumber, stored.files)
+    }.getOrNull()
+
+    private fun write(file: File, baseline: Baseline) {
+        directory.mkdirs()
+        file.writeText(json.encodeToString(StoredBaseline.serializer(), StoredBaseline(baseline.changeNumber, baseline.files)))
+    }
+
+    private fun copyFile(accountId: Long, packageName: String) = File(directory, "${accountId}_copy_$packageName.json")
 
     private fun file(accountId: Long, appId: Int) = File(directory, "${accountId}_$appId.json")
 }

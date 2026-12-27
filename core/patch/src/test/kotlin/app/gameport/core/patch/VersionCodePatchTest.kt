@@ -16,8 +16,9 @@ class VersionCodePatchTest {
 
     @Test
     fun `an update from Steam is never lower than the installed game`() {
-        // Installed with a code of 500; Steam's next build is 329, which would only reach 329 + offset.
-        assertEquals(500, VersionCodePatch.raisedCode(329, 329, 500L))
+        // Steam's next build is 329, which would only reach 329 + offset: one less than what is installed, whatever the offset has grown to.
+        val installed = 329 + offset + 1
+        assertEquals(installed, VersionCodePatch.raisedCode(329, 329, installed.toLong()))
     }
 
     @Test

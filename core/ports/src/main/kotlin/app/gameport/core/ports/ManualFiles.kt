@@ -6,7 +6,7 @@ import java.io.File
 
 /**
  * The files of a game the player brings, from a copy of their own (another launcher, a disc, a computer): finding the game in the folder they
- * point at, and telling whether it is all there, before anything is moved.
+ * point at, and telling whether it is all there, before anything is copied.
  */
 object ManualFiles {
     sealed interface Check {
@@ -21,9 +21,10 @@ object ManualFiles {
 
     /**
      * The folder, [root] or one under it (down to [depth] levels), that holds the game as the manifest lays it out: the one where the most files
-     * the source keeps are, as the player may point at the game, at a folder around it, or at one of its own folders (`hl2`).
+     * the source keeps are, as the player may point at the game, at a folder around it, or at one of its own folders (`hl2`). [portFolder] is the one the port reads, where a
+     * folder of the game may have another name.
      */
-    fun locate(root: File, source: DataSource, depth: Int = 3): File? {
+    fun locate(root: File, source: DataSource, depth: Int = 3, portFolder: File? = null): File? {
         if (!root.isDirectory) return null
         val candidates = mutableListOf<File>()
         fun collect(dir: File, level: Int) {
@@ -33,9 +34,13 @@ object ManualFiles {
         }
         collect(root, 0)
         // Pointed at one of the game's own folders (`hl2`): the folder around it is the game.
-        val first = source.include.map { it.substringBefore('/') }.toSet()
+        val first = source.include.map { it.substringBefore('/') }.toSet() + source.rename.values
         root.parentFile?.takeIf { root.name in first && it.isDirectory }?.let { candidates += it }
-        val scored = candidates.filter { FilePlacement.isPresent(it, source.include) }.map { it to matching(it, source).size }.filter { it.second > 0 }
+        val scored = candidates.mapNotNull { folder ->
+            val inPlace = portFolder != null && FilePlacement.same(folder, portFolder)
+            if (!FilePlacement.isPresent(folder, source.include, if (inPlace) source.rename else emptyMap())) return@mapNotNull null
+            folder to if (inPlace) FilePlacement.planInPlace(folder, source.include, source.rename).size else matching(folder, source).size
+        }.filter { it.second > 0 }
         return scored.maxByOrNull { it.second }?.first
     }
 
@@ -46,17 +51,22 @@ object ManualFiles {
 
     /**
      * Whether the copy at [game] is complete: the key files of the source, and, when there is a list, every file Steam lists (a size other than
-     * Steam's is another edition of the game, not a missing file). A copy with neither is taken as it is.
+     * Steam's is another edition of the game, not a missing file). A copy with neither is taken as it is. [rename]: the names the folders of the game have in [game], when it is
+     * the folder the port reads. [exact]: another size is a file that is not whole.
      */
-    fun check(game: File, source: DataSource, expected: Map<String, Set<Long>>?): Check {
+    fun check(game: File, source: DataSource, expected: Map<String, Set<Long>>?, rename: Map<String, String> = emptyMap(), exact: Boolean = false): Check {
+        fun fileOf(path: String): File {
+            val first = path.substringBefore('/')
+            return File(game, if ('/' in path && first in rename) rename.getValue(first) + path.removePrefix(first) else path)
+        }
         val missing = mutableListOf<String>()
-        source.keyFiles.filterNot { File(game, it).isFile }.forEach { missing += it }
+        source.keyFiles.filterNot { fileOf(it).isFile }.forEach { missing += it }
         if (expected != null) {
             for ((path, sizes) in expected) {
                 if (sizes.none { it > 0L } || !PathPattern.anyMatches(path, source.include)) continue
-                val file = File(game, path)
+                val file = fileOf(path)
                 // A file missing or empty is missing; another size is another edition of the game, which is not refused.
-                if (!file.isFile || file.length() == 0L) missing += path
+                if (!file.isFile || file.length() == 0L || (exact && file.length() !in sizes)) missing += path
             }
         }
         return when {

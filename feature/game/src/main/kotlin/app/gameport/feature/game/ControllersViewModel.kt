@@ -42,7 +42,7 @@ class ControllersViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), "")
 
     /** The VR family of this device (`meta`, `pico`, `openxr`), null without VR: it decides how the device's controllers are drawn. */
-    val deviceFamily: String? = device.vrPlatform?.id
+    val deviceFamily: String? = device.controllerFamily
 
     /** What the installed game says of Valve's Unreal plugin for the Steam Frame: whether it carries it, and whether the extensions that expose the Frame's d-pad are offered to it. */
     val framePlugin: StateFlow<app.gameport.core.model.SteamFramePluginState> = installer.observeSteamFramePlugin(appId)

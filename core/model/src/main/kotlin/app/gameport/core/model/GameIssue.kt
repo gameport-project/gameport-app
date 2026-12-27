@@ -25,10 +25,10 @@ sealed interface GameIssue {
     data object StoragePermissionMissing : GameIssue
 
     /**
-     * Steam no longer serves this game to the account: the catalog saw it taken off the store ([listingGone]), or Steam refused the ownership ticket for lack of a license. The game stays
-     * installed, but it cannot sign in with Steam, so its online services may not work and it may wait on a loading screen. A notice when only the store says so, a problem once a ticket was refused.
+     * Steam no longer serves this game to the account: the catalog saw its store page or its Android version withdrawn ([withdrawal]), or Steam refused the ownership ticket for lack of a license. The game stays
+     * installed, but it cannot sign in with Steam, so its online services may not work and it may wait on a loading screen. A notice when only the catalog says so, a problem once a ticket was refused.
      */
-    data class NoLongerOnSteam(val listingGone: Boolean, val ticketRefused: Boolean) : GameIssue
+    data class NoLongerOnSteam(val withdrawal: Withdrawal?, val ticketRefused: Boolean) : GameIssue
 
     /** The saves on the headset and in Steam Cloud differ and the player has not chosen yet. */
     data object SaveConflict : GameIssue

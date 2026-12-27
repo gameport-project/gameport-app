@@ -1,0 +1,96 @@
+package app.gameport.core.sync
+
+import android.content.Context
+import android.os.Bundle
+import android.util.Log
+import app.gameport.core.device.DeviceProfile
+import app.gameport.core.install.GameInstallRepository
+import app.gameport.core.model.RunChoices
+import app.gameport.core.model.Sharpening
+import app.gameport.core.model.SteamConnection
+import app.gameport.core.settings.GameSettingsStore
+import app.gameport.core.settings.RunRecords
+import app.gameport.core.steam.SteamAuthRepository
+import dagger.hilt.android.qualifiers.ApplicationContext
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+
+/**
+ * Writes down what a game was given when it started (see [RunChoices]), aside: the game never waits for it, and nothing that goes wrong here reaches it. What a running game is told afterwards
+ * (the sharpening, the tilt of the hands) is written too, when it is not what it had.
+ */
+@Singleton
+class RunNotes @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val records: RunRecords,
+    private val settings: GameSettingsStore,
+    private val installer: GameInstallRepository,
+    private val device: DeviceProfile,
+    private val auth: SteamAuthRepository,
+) {
+    // One at a time, so that what a running game is told never comes before its start.
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
+
+    /** [given] is the answer the game gets; [sizePercent] the size behind its pixels, 0 when none was asked. */
+    fun started(appId: Int, packageName: String, pid: Int, given: Bundle, sizePercent: Int, optimized: Boolean) {
+        runCatching {
+            val asked = read(given, RunChoices(appId, packageName, pid, System.currentTimeMillis(), sizePercent = sizePercent, optimized = optimized)).copy(
+                sharpening = word(appId), sharpenArea = area(appId), sharpenStopped = stopped(appId), sharpenUnavailable = settings.sharpeningUnavailable(appId),
+                offlineMode = auth.connection.value == SteamConnection.OFFLINE_MODE,
+            )
+            val pluginOn = settings.get(appId).steamFramePlugin
+            scope.launch { runCatching { records.started(withVersions(asked, pluginOn)) }.onFailure { Log.w(TAG, "$packageName: its start could not be noted", it) } }
+        }.onFailure { Log.w(TAG, "$packageName: its start could not be noted", it) }
+    }
+
+    /** Asked every second by the running game: nothing is written unless something changed. */
+    fun live(appId: Int, packageName: String, pid: Int, flags: Int, tilt: String) {
+        runCatching {
+            val stopped = stopped(appId)
+            val unavailable = settings.sharpeningUnavailable(appId)
+            records.changed(packageName, pid) { run ->
+                (if (flags == run.sharpenFlags && tilt == run.handTilt) run else run.live(flags, word(appId), area(appId), tilt)).copy(sharpenStopped = stopped, sharpenUnavailable = unavailable)
+            }
+        }.onFailure { Log.w(TAG, "$packageName: a change could not be noted", it) }
+    }
+
+    private fun withVersions(run: RunChoices, pluginOn: Boolean): RunChoices {
+        val info = runCatching { context.packageManager.getPackageInfo(run.packageName, 0) }.getOrNull()
+        val patch = runCatching { installer.patchStateOf(run.appId) }.getOrNull()
+        return run.copy(
+            app = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull().orEmpty(),
+            gameBuild = info?.versionName, gameCode = info?.longVersionCode ?: 0, patch = patch?.first ?: 0, patchUpToDate = patch?.second,
+            framePlugin = runCatching { installer.steamFramePluginOf(run.appId).vote }.getOrNull()?.let { it && pluginOn },
+            android = android.os.Build.VERSION.RELEASE.orEmpty(), sdk = android.os.Build.VERSION.SDK_INT, systemBuild = systemLabelOf(device),
+            freeMb = runCatching { freeSpaceMb() }.getOrDefault(-1), ramMb = memoryMb(context),
+        )
+    }
+
+    private fun level(appId: Int) = settings.get(appId).sharpening ?: settings.defaults.value.sharpening
+
+    private fun word(appId: Int): String = Sharpening.reported(level(appId), device.vrPlatform?.id)
+
+    private fun area(appId: Int): Int =
+        if (!Sharpening.byGamePort(device.vrPlatform?.id) || word(appId) == "off") 0 else Sharpening.area(settings.get(appId).sharpenArea ?: settings.defaults.value.sharpenArea)
+
+    private fun stopped(appId: Int): Boolean = settings.sharpeningStopped(appId) && !settings.get(appId).sharpeningForced
+
+    private companion object {
+        const val TAG = "GPRunNotes"
+
+        /** What the answer to the game says, under the names the game reads. */
+        fun read(answer: Bundle, run: RunChoices) = run.copy(
+            sizeWidth = answer.getInt("xrResolution"), sizeHeight = answer.getInt("xrResolutionHeight"),
+            refreshRate = answer.getInt("xrRefreshRate"), cpuLevel = answer.getInt("xrCpuLevel", -1), gpuLevel = answer.getInt("xrGpuLevel", -1),
+            sharpenFlags = answer.getInt("xrImageFilter"), handTilt = answer.getString("xrHandTilt").orEmpty(), workarounds = answer.getString("xrWorkarounds").orEmpty(),
+            officialClient = answer.getBoolean("officialSteamClient"), seated = answer.getBoolean("seated"), eyeCm = answer.getInt("eyeCm"),
+            recenter = answer.getString("xrRecenter").orEmpty(), eyeFoveation = answer.getString("xrEyeFoveation").orEmpty(), haptics = answer.getInt("xrHaptics", 100),
+            present = answer.getString("xrPresent").orEmpty(), mapping = answer.getString("xrMap").orEmpty(),
+        )
+    }
+}

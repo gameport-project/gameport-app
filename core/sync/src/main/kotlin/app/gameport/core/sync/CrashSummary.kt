@@ -58,10 +58,12 @@ object CrashSummary {
 
     private data class Signal(val number: Long, val name: String, val code: Long, val codeName: String, val fault: Long?)
 
-    private data class Frame(val relativePc: Long, val function: String?, val offset: Long, val file: String?) {
+    private data class Frame(val relativePc: Long, val function: String?, val offset: Long, val file: String?, val buildId: String? = null) {
         fun describe(): String {
             val library = file?.substringAfterLast('/').orEmpty().ifEmpty { "?" }
-            val where = if (function.isNullOrEmpty()) "$library+0x${relativePc.toString(16)}" else "$library ($function+$offset)"
+            // The module-relative address is always given: with the library's build id it is what a symbol file resolves.
+            val where = (if (function.isNullOrEmpty()) "$library+0x${relativePc.toString(16)}" else "$library ($function+$offset), pc 0x${relativePc.toString(16)}") +
+                (if (buildId.isNullOrEmpty()) "" else " BuildId: $buildId")
             return where
         }
     }
@@ -107,13 +109,15 @@ object CrashSummary {
         var function: String? = null
         var offset = 0L
         var file: String? = null
+        var buildId: String? = null
         for (field in Fields(bytes)) when (field.number) {
             1 -> relative = field.number()
             4 -> function = field.text()
             5 -> offset = field.number()
             6 -> file = field.text()
+            8 -> buildId = field.text()
         }
-        return Frame(relative, function, offset, file)
+        return Frame(relative, function, offset, file, buildId)
     }
 
     /** One field of a protobuf message: its number, and its value as a number or as bytes. */

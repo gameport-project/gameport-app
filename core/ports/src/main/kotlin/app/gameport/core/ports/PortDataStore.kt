@@ -13,13 +13,19 @@ class PortDataStore @Inject constructor(@ApplicationContext context: Context) {
     fun fetched(portId: String): Set<String> = prefs.getStringSet(portId, emptySet()).orEmpty()
 
     fun markFetched(portId: String, sourceId: String) {
-        prefs.edit().putStringSet(portId, fetched(portId) + sourceId).apply()
+        // Written at once: what says that the files were still being placed is removed right after.
+        prefs.edit().putStringSet(portId, fetched(portId) + sourceId).commit()
     }
 
     private val pending = context.getSharedPreferences("gameport_ports_pending", Context.MODE_PRIVATE)
 
     /** An install the player asked for, kept until it ends, so it goes on after GamePort was closed. */
-    data class Pending(val portId: String, val platformId: String?, val chosen: Set<String>, val filesOnly: Boolean, val refresh: Boolean = false)
+    data class Pending(val portId: String, val platformId: String?, val chosen: Set<String>, val filesOnly: Boolean, val refresh: Boolean = false) {
+        /** This request, not done yet, and [other], asked for meanwhile: the app of the port is left out only if neither wants it. */
+        fun with(other: Pending) = copy(platformId = platformId ?: other.platformId, chosen = chosen + other.chosen, filesOnly = filesOnly && other.filesOnly, refresh = refresh || other.refresh)
+    }
+
+    fun pendingOf(portId: String): Pending? = pending().firstOrNull { it.portId == portId }
 
     fun markPending(request: Pending) {
         pending.edit().putString(request.portId, listOf(request.platformId.orEmpty(), request.chosen.joinToString(","), request.filesOnly.toString(), request.refresh.toString()).joinToString("|")).apply()
@@ -40,6 +46,11 @@ class PortDataStore @Inject constructor(@ApplicationContext context: Context) {
     }
 
     private val versions = context.getSharedPreferences("gameport_ports_versions", Context.MODE_PRIVATE)
+
+    /** The files of the game were downloaded, or began to be, by a GamePort that writes down what it places (see [PlacementJournal]), and are not all placed yet. */
+    fun isStaging(portId: String, sourceId: String): Boolean = versions.getBoolean("staging.$portId.$sourceId", false)
+
+    fun setStaging(portId: String, sourceId: String, staging: Boolean) = versions.edit().putBoolean("staging.$portId.$sourceId", staging).apply()
 
     /** What the app of a port was installed from (the identity of its release file on GitHub), and the latest one seen since. */
     fun apkInstalled(portId: String): String? = versions.getString("apk.$portId", null)

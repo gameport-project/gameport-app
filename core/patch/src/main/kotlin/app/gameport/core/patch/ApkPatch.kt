@@ -23,8 +23,10 @@ data class PatchContext(
     val keepVersionCode: Boolean = false,
     /** The player did not turn off the VR entry of the game's own activity ([app.gameport.core.patch.patches.VrGameActivityPatch]). */
     val vrGameActivity: Boolean = true,
-    /** The player did not turn off the stand-in for Meta's OVRPlugin ([app.gameport.core.patch.patches.OvrPluginStandInPatch]). */
-    val ovrPluginStandIn: Boolean = true,
+    /** The player's choice about the stand-in for Meta's OVRPlugin ([app.gameport.core.patch.patches.OvrPluginStandInPatch]). */
+    val ovrPluginStandIn: app.gameport.core.model.WorkaroundMode = app.gameport.core.model.WorkaroundMode.AUTO,
+    /** The developer's list says this game needs that stand-in on this device, though nothing in its files tells it. */
+    val ovrPluginListed: Boolean = false,
     /** The player turned on the declaration of the passthrough feature for this game ([app.gameport.core.patch.patches.PassthroughFeaturePatch]). */
     val allowPassthrough: Boolean = false,
     /** The patch version to record in the game ([PatchVersioning.current]). */

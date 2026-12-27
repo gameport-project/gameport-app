@@ -20,6 +20,22 @@
     <string name="settings_games_description">Ce que tous les jeux utilisent en mode assis. Un jeu qui a son propre réglage le garde.</string>
     <string name="settings_games_height">Taille : %1$d cm</string>
     <string name="settings_games_height_description">Chaque jeu peut la remplacer dans ses réglages, et revenir à cette valeur d\'un seul bouton.</string>
+    <string name="settings_disguise">Toujours installer les jeux sous un nom propre à GamePort</string>
+    <string name="settings_disguise_description">Cet appareil peut bloquer un jeu que sa boutique vend aussi, parfois des jours après qu\'il a fonctionné. Activé, chaque jeu nouvellement installé reçoit un nom de paquet propre à GamePort, « GamePort » dans son nom et le logo de GamePort sur son icône. Les jeux déjà installés ne changent pas. Le choix fait sur la page Compatibilité d\'un jeu passe avant.</string>
+    <string name="settings_disguise_installed">Jeux déjà installés</string>
+    <string name="settings_disguise_installed_running">Les jeux sont en cours de réinstallation.</string>
+    <plurals name="settings_disguise_installed_description">
+        <item quantity="one">%1$d jeu n\'a pas encore ce nom.</item>
+        <item quantity="other">%1$d jeux n\'ont pas encore ce nom.</item>
+    </plurals>
+    <string name="settings_disguise_installed_button">Les réinstaller</string>
+    <plurals name="settings_disguise_confirm_title">
+        <item quantity="one">Réinstaller %1$d jeu ?</item>
+        <item quantity="other">Réinstaller %1$d jeux ?</item>
+    </plurals>
+    <string name="settings_disguise_confirm_text">Chaque jeu est réinstallé sous un nom propre à GamePort. Ce qu\'il gardait seulement sur cet appareil repart de zéro, et les sauvegardes que Steam synchronise reviennent. Le système peut demander des confirmations pour chaque jeu.</string>
+    <string name="settings_disguise_confirm_kept">Un jeu encore ouvert, ou dont rien ne montre que Steam détient les sauvegardes, est laissé tel quel.</string>
+    <string name="settings_disguise_confirm_button">Réinstaller</string>
     <string name="settings_category_appearance">Apparence</string>
     <string name="settings_backdrop">Illustration du jeu en arrière-plan</string>
     <string name="settings_backdrop_description">Affiche l\'illustration du jeu sélectionné derrière la bibliothèque.</string>
@@ -81,8 +97,8 @@
     <string name="settings_continue_scope_all">Tous</string>
     <string name="settings_continue_scope_tab">Onglet affiché</string>
     <string name="settings_continue_scope_description">Tous : les jeux VR et plats lancés le plus récemment. Onglet affiché : seulement ceux de l\'onglet sélectionné, VR ou Plat.</string>
-    <string name="settings_send_achievements">Synchroniser les succès avec Steam</string>
-    <string name="settings_send_achievements_description">Un succès débloqué dans un jeu est ajouté au compte Steam, et ceux que le compte a déjà (obtenus sur un PC, par exemple) sont donnés au jeu quand il démarre. Cela écrit sur le compte et GamePort ne peut pas retirer un succès. Seuls les succès débloqués pendant que cette option est activée sont envoyés, et celui qui ne peut pas partir tout de suite attend une connexion.</string>
+    <string name="settings_send_achievements">Synchroniser les succès et les scores avec Steam</string>
+    <string name="settings_send_achievements_description">Un succès débloqué dans un jeu est ajouté au compte Steam, et ceux que le compte a déjà (obtenus sur un PC, par exemple) sont donnés au jeu quand il démarre. Les scores vont dans les classements Steam du jeu, et le jeu affiche les vrais classements. Cela écrit sur le compte et GamePort ne peut pas retirer un succès ni un score. Seul ce qui est obtenu pendant que cette option est activée est envoyé, et ce qui ne peut pas partir tout de suite attend une connexion.</string>
     <string name="settings_category_performance">Performances</string>
     <string name="settings_performance_description">Options qui laissent plus de place à un jeu pour tourner.</string>
     <string name="settings_free_memory">Libérer la mémoire avant de lancer un jeu</string>
@@ -113,7 +129,7 @@
     <string name="settings_updates_failed_other">La mise à jour n\'a pas pu être installée.</string>
     <string name="settings_updates_whats_new">Nouveautés</string>
     <string name="settings_updates_dev_build">Ceci est une version de développement : elle ne peut pas être remplacée par une release. Les releases s\'installent sur la version normale uniquement.</string>
-    <string name="settings_updates_blocked_games">Un jeu est en cours de téléchargement, de patch ou d\'installation. La mise à jour attend la fin, et aucun jeu ne peut être installé pendant que GamePort se met à jour.</string>
+    <string name="settings_updates_blocked_games">Un jeu ou un port est en cours de téléchargement ou d\'installation. La mise à jour attend la fin, et rien ne peut être installé pendant que GamePort se met à jour.</string>
     <string name="settings_updates_blocked_sync">Des sauvegardes sont en cours de synchronisation. La mise à jour attend la fin.</string>
     <string name="settings_updates_update">Mettre à jour vers %1$s</string>
     <string name="settings_updates_check">Rechercher des mises à jour</string>
@@ -134,7 +150,7 @@
     <string name="settings_hidden_empty">Aucun jeu n\'est caché de l\'application.</string>
     <string name="settings_hidden_show">Réafficher</string>
     <string name="settings_share_verdicts">Partager si les jeux fonctionnent</string>
-    <string name="settings_share_verdicts_description">Quand un jeu se ferme, GamePort demande s\'il a fonctionné. La réponse reste sur cet appareil, et quand cette option est activée elle est aussi envoyée au projet pour montrer quels jeux fonctionnent. Elle ne contient que le jeu, la réponse, la version de GamePort, le type d\'appareil et les arguments de lancement utilisés, avec un nombre aléatoire qui n\'identifie personne. Ni nom, ni adresse, ni compte. Après « Ça n\'a pas marché » ou « Marche hors ligne seulement », un rapport technique est aussi envoyé : les versions, les fichiers et les journaux du jeu, sans nom, adresse e-mail ni compte.</string>
+    <string name="settings_share_verdicts_description">Quand un jeu se ferme, GamePort demande s\'il a fonctionné. La réponse reste sur cet appareil, et quand cette option est activée elle est aussi envoyée au projet pour montrer quels jeux fonctionnent. Elle contient le jeu, la réponse, les versions utilisées, le modèle de l\'appareil, son système, sa mémoire et son espace libre, les réglages, les arguments de lancement, la durée et la fluidité de la partie, et l\'usage par le jeu des salons ou du réseau de Steam, avec un nombre aléatoire qui n\'identifie personne. Un nom Discord part aussi s\'il a été donné. Ni adresse e-mail, ni compte. Après « Ça n\'a pas marché », « Marche hors ligne seulement » ou « Marche, mais pas les manettes », un rapport technique est aussi envoyé : les versions, les fichiers et les journaux du jeu, sans nom, adresse e-mail ni compte. Après « Marche, mais pas les manettes », si un nom Discord a été donné, des bibliothèques du jeu partent avec le rapport et ce nom.</string>
     <string name="settings_category_incompatible">Jeux incompatibles</string>
     <string name="settings_incompatible_description">Jeux confirmés comme ne fonctionnant pas avec GamePort. Ils sont écartés de l\'accueil et restent dans la bibliothèque Steam, où rien ne change.</string>
     <string name="settings_incompatible_show_title">Les afficher quand même</string>
@@ -209,7 +225,7 @@
     <string name="help_option_passthrough_title">Laisser le jeu montrer le monde réel</string>
     <string name="help_option_passthrough_text">Automatique, Oui ou Non. Pour un jeu dont le réglage de transparence ne fonctionne pas sur cet appareil. Automatique le fait pour les jeux connus pour en avoir besoin. Un changement patche de nouveau le jeu pour qu\'il déclare utiliser la transparence.</string>
     <string name="help_option_ovrplugin_title">Adoucir un jeu qui saccade</string>
-    <string name="help_option_ovrplugin_text">Affiché seulement pour un jeu patché pour cela. Automatique ou Désactivé. Utile quand un jeu saccade sans perdre d\'images. Désactivé patche de nouveau le jeu sans cela.</string>
+    <string name="help_option_ovrplugin_text">Affiché seulement pour un jeu patché pour cela. Automatique ou Désactivé. Utile quand un jeu saccade sans perdre d\'images, ou perd ses commandes. Désactivé patche de nouveau le jeu sans cela.</string>
     <string name="help_option_recenter_title">Suivre le recentrage de l\'appareil</string>
     <string name="help_option_recenter_text">Automatique, Oui ou Non. Utile quand le recentrage ne remet pas le jeu en face. Automatique l\'active pour un appareil sans zone de jeu.</string>
     <string name="help_option_mapping_title">Mapping des manettes</string>
@@ -298,7 +314,7 @@
     <string name="help_features_text">Les pages Performance et manettes, montrées à nouveau avec une image et quelques lignes.</string>
     <string name="help_features_perf">Performance</string>
     <string name="help_features_pad">Manettes</string>
-    <string name="help_notice_no_longer_on_steam">Steam ne propose plus ce jeu au compte : il a été retiré de la boutique, ou le compte n\'en a jamais eu la licence. Il reste installé, mais il ne peut pas se connecter avec Steam, donc ses services en ligne peuvent ne pas fonctionner.</string>
+    <string name="help_notice_no_longer_on_steam">Steam ne propose plus entièrement ce jeu au compte : il a été retiré de la boutique, sa version Android a été retirée, ou le compte n\'en a jamais eu la licence. Il reste installé, mais il peut ne pas réussir à se connecter avec Steam, donc ses services en ligne peuvent ne pas fonctionner.</string>
     <string name="settings_sharpening">Netteté, pour tous les jeux</string>
     <string name="settings_sharpening_description">Rend l\'image plus nette, par le compositeur de l\'appareil sur l\'image finale, pour un coût quasi nul pour un jeu. Chaque jeu peut choisir la sienne depuis sa page Performances. Un changement s\'applique pendant qu\'un jeu tourne.</string>
     <string name="settings_filter_off">Désactivée</string>

@@ -37,6 +37,17 @@ data class InstalledBuild(
      * depots: it is read again.
      */
     val expansionPlanSource: String? = null,
+    /**
+     * The game's original signing certificates (Base64 of the DER bytes, one per signer), read from the Steam-downloaded APK before GamePort re-signed it. The hook gives
+     * these back to the game when it asks for its own signatures, so a check of the APK's fingerprint does not stop it. Null for an install made before this was written
+     * down, or a game whose certificates could not be read: the fingerprint check then sees the re-signed APK, as it did before.
+     */
+    val originalSigningCerts: List<String>? = null,
+    /**
+     * The serialised SigningInfo of the original APK (Base64 of the Parcel bytes, through its own Parcelable writer): rebuilt by the hook with SigningInfo.CREATOR, so the
+     * modern `signingInfo` field of PackageInfo reads back as it would from the original APK. Null when the APK had no signingInfo or when the install could not read it.
+     */
+    val originalSigningInfoBytes: String? = null,
 ) {
     companion object {
         const val PLAN_FROM_INSTALL = "install"

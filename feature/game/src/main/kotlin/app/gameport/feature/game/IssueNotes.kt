@@ -5,6 +5,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import app.gameport.core.model.GameIssue
+import app.gameport.core.model.Withdrawal
 
 /**
  * One line of the card of the notifications: its words, the colour of its dot and words, what tapping the line does (nothing when null), and up to two buttons: [action] (and
@@ -56,7 +57,14 @@ internal fun issueNotes(
         // A game this device refused to start has a card of its own on the page, with the way out: the bell does not repeat it.
         GameIssue.RefusedByDevice -> null
         is GameIssue.NoLongerOnSteam -> NoteItem(
-            stringResource(if (issue.ticketRefused) R.string.issue_no_longer_on_steam_refused else R.string.issue_no_longer_on_steam),
+            stringResource(
+                if (issue.ticketRefused) R.string.issue_no_longer_on_steam_refused else when (issue.withdrawal) {
+                    Withdrawal.STORE -> R.string.issue_no_longer_on_store
+                    Withdrawal.ANDROID -> R.string.issue_android_withdrawn
+                    Withdrawal.BOTH -> R.string.issue_store_and_android_withdrawn
+                    Withdrawal.UNKNOWN, null -> R.string.issue_no_longer_on_steam
+                },
+            ),
             if (issue.ticketRefused) NoteColors.Orange else NoteColors.Info, if (issue.ticketRefused) NoteColors.OrangeText else NoteColors.InfoText,
         )
         GameIssue.ReinstallMayHelp -> NoteItem(

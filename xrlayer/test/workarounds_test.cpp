@@ -15,5 +15,9 @@ int main() {
     CHECK(!HasWorkaround("", "presence"));
     CHECK(!HasWorkaround(nullptr, "presence"));
     CHECK(!HasWorkaround("presence,", ""));
+    // The names of the Steam Frame are given for its own workaround only.
+    CHECK(gp::ShowsSteamFrame("presence,steam_frame_identity"));
+    CHECK(!gp::ShowsSteamFrame("steam_frame_gpu"));
+    CHECK(!gp::ShowsSteamFrame(nullptr));
     puts("workarounds_test: all checks passed");
 }

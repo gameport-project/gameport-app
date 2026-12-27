@@ -48,6 +48,10 @@ public final class GamePortHookProvider extends ContentProvider {
     private volatile boolean catchUpMode;
     private boolean startedUp;
     private final Object startLock = new Object();
+    // The player turned on Valve's own Steam client for this game (see SteamHost).
+    private boolean officialClient;
+    // GamePort said it is off, which is not the same as GamePort not answering.
+    private boolean officialClientOff;
 
     @Override
     public boolean onCreate() {
@@ -150,6 +154,8 @@ public final class GamePortHookProvider extends ContentProvider {
         }
         long start = SystemClock.elapsedRealtime();
         try {
+            // First: the game can ask from its very beginning.
+            answerGameCalls(context);
             // Before the engine opens its expansion files: their names, by the rule GamePort runs too (on devices where only the game can write its folder).
             ObbAtLaunch.run(context);
             final Context listing = context.getApplicationContext();
@@ -163,11 +169,22 @@ public final class GamePortHookProvider extends ContentProvider {
             listingThread.setDaemon(true);
             listingThread.start();
             applyXrSettings(context);
+            // Early: signing in takes a few seconds, during which the saves are synced.
+            final boolean official = officialClient;
+            if (official) {
+                final Context asking = context;
+                SteamHost.begin(context, LIFE, new Runnable() {
+                    @Override public void run() { prepareSteamTicket(asking); }
+                });
+            } else if (officialClientOff) {
+                SteamHost.forget(context);
+            }
             // Before the game reads its saves.
             sync.syncAtLaunch();
             Log.i(TAG, "launch sync finished after " + (SystemClock.elapsedRealtime() - start) + " ms");
             // The player cancelled the launch: nothing else is set up, the game closes.
-            if (prepareSteamTicket(context)) return;
+            // With the official client, the account must not be declared in the game by GamePort too: the ticket is asked for only if the client does not answer in the end.
+            if (!official && prepareSteamTicket(context)) return;
             watchTicketRequests(context);
             watchRelayRequests(context, "workshop");
             watchRelayRequests(context, "dlc");
@@ -293,12 +310,15 @@ public final class GamePortHookProvider extends ContentProvider {
         if (context == null || sync == null || !calledByGamePort(context)) return null;
         Bundle out = new Bundle();
         try {
-            sync.uploadIfChanged();
+            // Before it removes this copy, GamePort asks for a whole look at Steam Cloud.
+            if (extras != null && extras.getBoolean("look")) sync.uploadAndLook(); else sync.uploadIfChanged();
             out.putString("status", "OK");
         } catch (Throwable t) {
             Log.w(TAG, "could not send the saves", t);
             out.putString("status", "ERROR");
         }
+        // This process is more than an errand of GamePort: the player may have left the game open.
+        out.putBoolean("open", !catchUpMode);
         if (catchUpMode) {
             tellGamePort(context, "catchup_done");
             exitIfNobodyPlays();
@@ -465,7 +485,7 @@ public final class GamePortHookProvider extends ContentProvider {
                 String choice = answer == null ? "PENDING" : answer.getString("choice", "PENDING");
                 if ("NONE".equals(choice)) {
                     // GamePort was stopped and started again since the question was put: it no longer knows it.
-                    Calls.call(context, Owner.cloud(context), "ticket", context.getPackageName(), null);
+                    Calls.call(context, Owner.cloud(context), "ticket", context.getPackageName(), ticketExtras());
                     new ProviderLink(context).showConflict();
                 } else if (!"PENDING".equals(choice)) {
                     return choice;
@@ -479,14 +499,34 @@ public final class GamePortHookProvider extends ContentProvider {
         return "PLAY";
     }
 
+    /** One line in the log for each ticket the game asked for (never the ticket): the report reads them (see TicketEvents). */
+    private static final TicketEvents ticketEvents = new TicketEvents();
+
+    private static void noteTicket(String kind, String id, String identity, long begunMs, String answer, byte[] ticket) {
+        try {
+            long took = SystemClock.elapsedRealtime() - begunMs;
+            Log.i(TAG, ticketEvents.line(kind, id, identity, System.currentTimeMillis(), took, answer, ticket));
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** What every ticket request says: who has the hand now. A sign of life sent just before the official client failed can reach GamePort after the word that it did. */
+    private static Bundle ticketExtras() {
+        Bundle extras = new Bundle();
+        extras.putBoolean("officialClient", SteamHost.tellsSteam());
+        return extras;
+    }
+
     private boolean prepareSteamTicket(Context context) {
+        long startedAt = SystemClock.elapsedRealtime();
         File files = context.getExternalFilesDir(null);
         File dir = new File(files != null ? files : context.getFilesDir(), "gameport");
         File target = new File(dir, "steam_ticket.bin");
         target.delete();
         try {
-            Bundle result = Calls.call(context, Owner.cloud(context), "ticket", context.getPackageName(), null);
+            Bundle result = Calls.call(context, Owner.cloud(context), "ticket", context.getPackageName(), ticketExtras());
             if (result != null && "BLOCKED".equals(result.getString("status"))) {
+                noteTicket("session", "start", "", startedAt, "blocked", null);
                 // Steam says another device plays with the account: the player decides, in front of the game, before it goes on.
                 String choice = askAboutOtherDevice(context);
                 if ("QUIT".equals(choice)) {
@@ -494,7 +534,7 @@ public final class GamePortHookProvider extends ContentProvider {
                     quitTheGame(context);
                     return true;
                 } else if ("KICK".equals(choice)) {
-                    Bundle takeOver = new Bundle();
+                    Bundle takeOver = ticketExtras();
                     takeOver.putBoolean("takeOver", true);
                     result = Calls.call(context, Owner.cloud(context), "ticket", context.getPackageName(), takeOver);
                 } else {
@@ -505,6 +545,7 @@ public final class GamePortHookProvider extends ContentProvider {
             byte[] ticket = result == null ? null : result.getByteArray("ticket");
             if (ticket == null || ticket.length == 0) {
                 Log.i(TAG, "no Steam ticket (GamePort offline, or Steam gave none)");
+                noteTicket("session", "start", "", startedAt, result == null ? "no-answer" : "none", null);
                 return false;
             }
             dir.mkdirs();
@@ -512,6 +553,7 @@ public final class GamePortHookProvider extends ContentProvider {
             out.write(ticket);
             out.close();
             Log.i(TAG, "Steam session ticket ready (" + ticket.length + " bytes)");
+            noteTicket("session", "start", "", startedAt, "ok", ticket);
         } catch (Throwable t) {
             Log.w(TAG, "could not get a Steam ticket", t);
         }
@@ -675,6 +717,29 @@ public final class GamePortHookProvider extends ContentProvider {
         watcher.start();
     }
 
+    /** Answers what the game's Steam stand-in cannot do by itself: web requests and leaderboards (see GameCalls). */
+    private void answerGameCalls(Context context) {
+        try {
+            java.util.Map<String, GameCalls.Kind> kinds = new java.util.HashMap<>();
+            kinds.put("http", new WebCall());
+            kinds.put("board", new BoardCall(context.getApplicationContext() != null ? context.getApplicationContext() : context));
+            final GameCalls calls = new GameCalls(new File(context.getCacheDir(), "gameport-calls"), kinds);
+            if (!calls.open(android.os.Process.myPid())) {
+                Log.w(TAG, "the game's calls to Steam are not answered: their folder cannot be used");
+                return;
+            }
+            Thread listener = new Thread(new Runnable() {
+                @Override public void run() {
+                    calls.listen();
+                }
+            }, "gameport-calls");
+            listener.setDaemon(true);
+            listener.start();
+        } catch (Throwable t) {
+            Log.w(TAG, "the game's calls to Steam are not answered", t);
+        }
+    }
+
     /**
      * A session ticket is good for one use and goes stale, so the shim asks for a fresh one each time
      * the game does: it drops a request file with an id, and this thread answers by leaving a new
@@ -701,6 +766,11 @@ public final class GamePortHookProvider extends ContentProvider {
                             lastWarm = SystemClock.elapsedRealtime();
                             Calls.call(context, Owner.cloud(context), "warm", context.getPackageName(), null);
                         }
+                        // The stand-in just took over from the official client: GamePort gives a ticket only once it was told so.
+                        if (SteamHost.pending()) {
+                            Thread.sleep(80);
+                            continue;
+                        }
                         if (request.exists()) {
                             // The first line is the id of the request, the second (when there is one) the service a web ticket is for.
                             String[] lines = readLines(request, 2);
@@ -709,7 +779,7 @@ public final class GamePortHookProvider extends ContentProvider {
                             request.delete();
                             long begun = SystemClock.elapsedRealtime();
                             // A ticket asked for while the game runs never opens the question: it was put when the game started.
-                            Bundle quiet = new Bundle();
+                            Bundle quiet = ticketExtras();
                             quiet.putBoolean("quiet", true);
                             if (identity != null && !identity.isEmpty()) quiet.putString("identity", identity);
                             Bundle result = Calls.call(context, Owner.cloud(context), "ticket", context.getPackageName(), quiet);
@@ -717,9 +787,11 @@ public final class GamePortHookProvider extends ContentProvider {
                             if (ticket != null && ticket.length > 0) {
                                 writeAll(ticketFile, ticket);
                                 Log.i(TAG, "fresh Steam session ticket for request " + id + " (" + ticket.length + " bytes, " + (SystemClock.elapsedRealtime() - begun) + " ms)");
+                                noteTicket(identity != null && !identity.isEmpty() ? "web" : "session", id, identity, begun, "ok", ticket);
                             } else {
                                 ticketFile.delete();
                                 Log.i(TAG, "no fresh Steam ticket for request " + id);
+                                noteTicket(identity != null && !identity.isEmpty() ? "web" : "session", id, identity, begun, result == null ? "no-answer" : "none", null);
                             }
                             writeAll(ready, (id == null ? "" : id).getBytes("UTF-8"));
                         }
@@ -731,7 +803,7 @@ public final class GamePortHookProvider extends ContentProvider {
                             EncryptedTicketRequest asked = EncryptedTicketRequest.of(lines[0], lines[1]);
                             byte[] ticket = null;
                             if (asked != null) {
-                                Bundle extras = new Bundle();
+                                Bundle extras = ticketExtras();
                                 extras.putByteArray("userdata", asked.userdata);
                                 Bundle result = Calls.call(context, Owner.cloud(context), "encryptedticket", context.getPackageName(), extras);
                                 ticket = result == null ? null : result.getByteArray("ticket");
@@ -739,9 +811,11 @@ public final class GamePortHookProvider extends ContentProvider {
                             if (ticket != null && ticket.length > 0) {
                                 writeAll(encryptedFile, ticket);
                                 Log.i(TAG, "real encrypted app ticket for request " + lines[0] + " (" + ticket.length + " bytes, " + (SystemClock.elapsedRealtime() - begun) + " ms)");
+                                noteTicket("encrypted", lines[0], "", begun, "ok", ticket);
                             } else {
                                 encryptedFile.delete();
                                 Log.i(TAG, "no real encrypted app ticket for request " + lines[0]);
+                                noteTicket("encrypted", lines[0], "", begun, asked == null ? "bad-request" : "none", null);
                             }
                             writeAll(encryptedReady, (lines[0] == null ? "" : lines[0].trim()).getBytes("UTF-8"));
                         }
@@ -1274,6 +1348,33 @@ public final class GamePortHookProvider extends ContentProvider {
     }
 
     /**
+     * Reads only the two signature lines (19 and 20) from the cache, so the cache is not overwritten with empty certificates when a config answer did not carry them. Returns
+     * {@code [certsJoined, signingInfoBytes]} (each possibly empty), or null when the cache does not exist or is too short to hold them.
+     */
+    private static String[] readCachedSignature(File cache) {
+        if (!cache.isFile()) return null;
+        try {
+            java.io.BufferedReader in = new java.io.BufferedReader(new java.io.FileReader(cache));
+            try {
+                String certsLine = null;
+                String signingLine = null;
+                for (int i = 1; i <= 20; i++) {
+                    String line = in.readLine();
+                    if (line == null) break;
+                    if (i == 19) certsLine = line;
+                    else if (i == 20) signingLine = line;
+                }
+                if (certsLine == null && signingLine == null) return null;
+                return new String[]{certsLine == null ? "" : certsLine, signingLine == null ? "" : signingLine};
+            } finally {
+                in.close();
+            }
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    /**
      * Hands the player's seated-mode settings to GamePort's OpenXR layer, which reads them from the
      * environment when the game creates its OpenXR instance. The last answer is kept, so the setting
      * still applies when GamePort cannot be reached.
@@ -1292,6 +1393,11 @@ public final class GamePortHookProvider extends ContentProvider {
         String imageFilter = "0";
         // The ids of the workarounds on for this game (the 18th line of the cache, so that a start without GamePort keeps them).
         String workarounds = "";
+        // The game's original signing certificates, Base64 (one per signer, joined by commas on line 19): empty for an old install or a game whose certificate could not be
+        // read. Kept in the cache so a start without GamePort still gives the game back its original signature.
+        String originalSigningCertsJoined = "";
+        // The serialised SigningInfo (Base64 of the Parcel bytes, line 20): the hook rebuilds a SigningInfo through SigningInfo.CREATOR for the modern `signingInfo` field.
+        String originalSigningInfoBytes = "";
         String localFloor = "auto";
         String eyeFov = "auto";
         String haptics = "100";
@@ -1314,6 +1420,9 @@ public final class GamePortHookProvider extends ContentProvider {
                 }
                 try { Calls.call(context, Owner.cloud(context), "graphics_cache_cleared", context.getPackageName(), null); } catch (Throwable t) { Log.w(TAG, "GamePort could not be told that the shader caches were cleared", t); }
             }
+            // Not kept for a start without GamePort: the client needs the session GamePort gives.
+            officialClient = config.getBoolean("officialSteamClient");
+            officialClientOff = !officialClient;
             eyeCm = String.valueOf(config.getInt("eyeCm"));
             String map = config.getString("xrMap");
             controls = map == null ? "" : map;
@@ -1342,6 +1451,23 @@ public final class GamePortHookProvider extends ContentProvider {
             // The workarounds on for this game, by id: only well formed ids reach the environment, the layer does nothing for one it does not know.
             String asked = config.getString("xrWorkarounds");
             workarounds = asked == null ? "" : asked;
+            String[] certs = config.getStringArray(OriginalSignature.BUNDLE_KEY);
+            if (certs != null && certs.length > 0) {
+                StringBuilder joined = new StringBuilder();
+                for (int i = 0; i < certs.length; i++) joined.append(i == 0 ? "" : ",").append(certs[i] == null ? "" : certs[i]);
+                originalSigningCertsJoined = joined.toString();
+            }
+            String signingInfo = config.getString(OriginalSignature.BUNDLE_KEY_SIGNING_INFO);
+            if (signingInfo != null && !signingInfo.isEmpty()) originalSigningInfoBytes = signingInfo;
+            // The bundle did not carry the certificates (GamePort's own data cleared, a newer install that lost the record): keep what the cache already has, so a game that
+            // was playing keeps playing. The field stays empty only when nothing has ever been captured for this game.
+            if (originalSigningCertsJoined.isEmpty() || originalSigningInfoBytes.isEmpty()) {
+                String[] kept = readCachedSignature(cache);
+                if (kept != null) {
+                    if (originalSigningCertsJoined.isEmpty()) originalSigningCertsJoined = kept[0];
+                    if (originalSigningInfoBytes.isEmpty()) originalSigningInfoBytes = kept[1];
+                }
+            }
             resolution = String.valueOf(config.getInt("xrResolution", 0));
             resolutionHeight = String.valueOf(config.getInt("xrResolutionHeight", 0));
             refresh = String.valueOf(config.getInt("xrRefreshRate", 0));
@@ -1351,7 +1477,7 @@ public final class GamePortHookProvider extends ContentProvider {
             // A GamePort from before the choice only says whether to come back for a game it started.
             returnMode = mode != null ? mode : (config.getBoolean("returnToGamePort") ? "app" : "never");
             java.io.FileWriter out = new java.io.FileWriter(cache);
-            out.write(seated + "\n" + eyeCm + "\n" + controls + "\n" + family + "\n" + preferFrame + "\n" + localFloor + "\n" + eyeFov + "\n" + haptics + "\n" + resolution + "\n" + refresh + "\n" + cpuLevel + "\n" + gpuLevel + "\n" + resolutionHeight + "\n" + present + "\n" + framePlugin + "\n" + systemName + "\n" + imageFilter + "\n" + workarounds + "\n");
+            out.write(seated + "\n" + eyeCm + "\n" + controls + "\n" + family + "\n" + preferFrame + "\n" + localFloor + "\n" + eyeFov + "\n" + haptics + "\n" + resolution + "\n" + refresh + "\n" + cpuLevel + "\n" + gpuLevel + "\n" + resolutionHeight + "\n" + present + "\n" + framePlugin + "\n" + systemName + "\n" + imageFilter + "\n" + workarounds + "\n" + originalSigningCertsJoined + "\n" + originalSigningInfoBytes + "\n");
             out.close();
         } catch (Throwable t) {
             try {
@@ -1389,6 +1515,10 @@ public final class GamePortHookProvider extends ContentProvider {
                 imageFilter = filter == null || filter.isEmpty() ? "0" : filter;
                 String kept = in.readLine();
                 workarounds = kept == null ? "" : kept;
+                String certsLine = in.readLine();
+                originalSigningCertsJoined = certsLine == null ? "" : certsLine;
+                String signingLine = in.readLine();
+                originalSigningInfoBytes = signingLine == null ? "" : signingLine;
                 in.close();
             } catch (Throwable ignored) {
                 // No earlier answer either: seated mode stays off.
@@ -1399,6 +1529,32 @@ public final class GamePortHookProvider extends ContentProvider {
             android.system.Os.setenv("GAMEPORT_XR_EYE_CM", eyeCm, true);
             // Only well formed ids reach the environment, the layer does nothing for one it does not know.
             if (workarounds.matches("[a-z][a-z0-9_]{0,31}(,[a-z][a-z0-9_]{0,31}){0,15}")) android.system.Os.setenv("GAMEPORT_XR_WORKAROUNDS", workarounds, true);
+            // The Steam Frame's names for a game that is on for it (the workaround is off unless the developer's list or the player turns it on): written before the game reads the device's name.
+            try {
+                if (SteamFrameIdentity.asked(workarounds)) {
+                    int written = SteamFrameIdentity.apply(android.os.Build.class);
+                    Log.i(TAG, "device identity: the game is shown a Steam Frame (" + written + " of " + SteamFrameIdentity.FIELDS.length + " names written)");
+                }
+            } catch (Throwable t) {
+                Log.w(TAG, "could not show the game a Steam Frame", t);
+            }
+            // Gives back the game its original signing certificate, so a check of the APK's fingerprint does not see that GamePort re-signed the APK. The absence of a certificate
+            // (an older install, a game whose certificate could not be read, or a config call that did not carry it) is written down: without this line the report of a crash on a
+            // signature check says nothing about why the facade did not take over.
+            try {
+                if (originalSigningCertsJoined.isEmpty()) {
+                    Log.i(TAG, "signature: no original certificate for " + context.getPackageName() + ", the re-signed APK is what the game will see");
+                } else {
+                    String[] certs = originalSigningCertsJoined.split(",");
+                    byte[] signingInfo = null;
+                    if (!originalSigningInfoBytes.isEmpty()) {
+                        try { signingInfo = android.util.Base64.decode(originalSigningInfoBytes, android.util.Base64.NO_WRAP); } catch (Throwable ignored) { /* a bad entry does not stop the certs */ }
+                    }
+                    PackageManagerFacade.install(context.getPackageName(), OriginalSignature.decode(certs), signingInfo);
+                }
+            } catch (Throwable t) {
+                Log.w(TAG, "could not install the signature facade", t);
+            }
             // The player's controller mapping for this game (empty: the layer's defaults).
             android.system.Os.setenv("GAMEPORT_XR_MAP", controls, true);
             // The kind of controllers this device has, from GamePort's own platform detection.
@@ -1578,6 +1734,7 @@ public final class GamePortHookProvider extends ContentProvider {
             if ("alive".equals(method) || "resumed".equals(method) || "paused".equals(method)) {
                 extras = new Bundle();
                 extras.putBinder("life", LIFE);
+                extras.putBoolean("officialClient", SteamHost.tellsSteam());
             }
             Calls.call(context, Owner.cloud(context), method, context.getPackageName(), extras);
         } catch (Throwable t) {

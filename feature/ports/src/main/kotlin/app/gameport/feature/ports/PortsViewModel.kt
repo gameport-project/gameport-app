@@ -72,7 +72,7 @@ class PortsViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             val load = catalog.load()
-            loaded.value = Loaded(load.forDevice(device.vrPlatform?.id, device.modelName), load.skipped.size)
+            loaded.value = Loaded(load.forDevice(device.vrPlatform?.id, device.countedModel), load.skipped.size)
         }
     }
 
@@ -184,7 +184,7 @@ class PortViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            entry.value = catalog.load().forDevice(device.vrPlatform?.id, device.modelName).firstOrNull { it.manifest.id == id }
+            entry.value = catalog.load().forDevice(device.vrPlatform?.id, device.countedModel).firstOrNull { it.manifest.id == id }
             loading.value = false
             // Whether the account has the games the port plays, so the page says it before anything is tried.
             entry.value?.manifest?.data?.sources.orEmpty().filter { it.type == "steam" }.forEach { source ->
@@ -228,7 +228,7 @@ class PortViewModel @Inject constructor(
         installer.install(entry.manifest, device.vrPlatform?.id, neededOf(entry))
     }
 
-    /** The player chose the folder of a game of their own: it is looked for there, checked, and moved where the port reads it. */
+    /** The player chose the folder of a game of their own: it is looked for there, checked, and copied where the port reads it, the original left as it is. */
     fun onImportFolder(sourceId: String, tree: android.net.Uri?) {
         val entry = entry.value ?: return
         if (tree == null) return installer.importFolder(entry.manifest, sourceId, null)
@@ -256,6 +256,8 @@ class PortViewModel @Inject constructor(
     fun onGameLanguage(language: String) = settings.setGameLanguage(language)
 
     fun onCancel() = installer.cancel(id)
+
+    fun onRetry() = installer.retry(id)
 
     fun onDismissError() = installer.dismiss(id)
 

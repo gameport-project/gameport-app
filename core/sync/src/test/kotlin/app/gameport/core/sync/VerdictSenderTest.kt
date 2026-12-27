@@ -1,7 +1,9 @@
 package app.gameport.core.sync
 
 import app.gameport.core.model.Answer
+import app.gameport.core.model.RunChoices
 import app.gameport.core.model.Verdict
+import app.gameport.core.model.VoteContext
 import app.gameport.core.model.VoteMessage
 import com.sun.net.httpserver.HttpServer
 import java.net.InetSocketAddress
@@ -62,6 +64,50 @@ class VerdictSenderTest {
         var calls = 0
         sendAnswers(emptyList(), ::message, { calls++; Delivery.SENT }) { }
         assertEquals(0, calls)
+    }
+
+    private val sender = VoteMessage(0, Verdict.WORKS, "0.11.2", "quest", voter, context = VoteContext(android = "14", sdk = 34, systemBuild = "v81", ramMb = 5632))
+    private val run = RunChoices(
+        7, "a.game", 10, 1_000, refreshRate = 90, cpuLevel = 3, app = "0.11.1", gameBuild = "1.0", patch = 15012, patchUpToDate = true, android = "12", sdk = 32, systemBuild = "v72",
+        freeMb = 2048, ramMb = 5632, framePlugin = true,
+    )
+
+    @Test
+    fun `an answer that goes late says what its run was started with, not what the device and GamePort are when it goes`() {
+        val sent = voteOf(Answer(7, Verdict.WORKS, false, run = run, runSeconds = 312), sender, "0.11.2").toJson()
+        for (said in listOf("\"app\":\"0.11.1\"", "\"game\":\"1.0\"", "\"hz\":90", "\"cpu\":3", "\"pat\":15012", "\"osb\":\"v72\"", "\"run\":312", "\"free\":2048", "\"framePlugin\":true")) assertTrue("$said in $sent", said in sent)
+        assertFalse(sent.contains("\"gpu\""))
+    }
+
+    @Test
+    fun `an answer says which of Steam's online functions its own run used, as known when it goes`() {
+        val answer = Answer(7, Verdict.WORKS, false, run = run)
+        fun said(now: RunChoices?, of: Answer = answer) = voteOf(of, sender, "0.11.2", now).steamOnline
+        assertEquals(emptySet<String>(), said(run))
+        assertFalse(voteOf(answer, sender, "0.11.2", run).toJson().contains("steamOnline"))
+        // The calls came after the answer: the record of the run knows them when it goes.
+        assertEquals(setOf("lobby"), said(run.copy(steamOnline = setOf("lobby"))))
+        // Another run, or another process that was given the same number later: never its calls.
+        assertEquals(emptySet<String>(), said(run.copy(pid = 11, steamOnline = setOf("lobby"))))
+        assertEquals(emptySet<String>(), said(run.copy(at = 2_000, steamOnline = setOf("lobby"))))
+        // The record is gone: what was known at the answer.
+        assertEquals(setOf("p2p"), said(null, answer.copy(run = run.copy(steamOnline = setOf("p2p")))))
+        // The run of the answer is not known: nothing.
+        assertEquals(emptySet<String>(), said(run.copy(steamOnline = setOf("lobby")), answer.copy(run = null)))
+    }
+
+    @Test
+    fun `an answer whose run is not known says nothing of its settings and versions`() {
+        val sent = voteOf(Answer(7, Verdict.WORKS, false), sender, "0.10.0").toJson()
+        for (key in listOf("game", "hz", "cpu", "gpu", "pat", "cur", "free", "run", "framePlugin")) assertFalse("$key in $sent", sent.contains("\"$key\":"))
+        assertTrue(sent.contains("\"osb\":\"v81\"") && sent.contains("\"app\":\"0.10.0\""))
+    }
+
+    @Test
+    fun `a report says what the last run was started with, or that it is not known`() {
+        assertTrue(runFacts(null).contains("not known"))
+        val said = runFacts(run.copy(sizePercent = 200, sizeWidth = 3664, sizeHeight = 3840, changed = setOf(RunChoices.SHARPENING)))
+        assertTrue(said, said.contains("chosen 200% (3664x3840)") && said.contains("refreshRate=90") && said.contains("changed during the run: sharpening"))
     }
 
     private var server: HttpServer? = null

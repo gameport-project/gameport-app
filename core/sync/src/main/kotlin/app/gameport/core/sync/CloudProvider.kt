@@ -35,6 +35,8 @@ internal interface CloudEntryPoint {
     fun playHistory(): app.gameport.core.settings.PlayHistoryStore
     fun launchRecords(): app.gameport.core.settings.LaunchRecords
 
+    fun runNotes(): RunNotes
+
     fun playtime(): PlaytimeTracker
 
     fun userSettings(): app.gameport.core.settings.UserSettings
@@ -58,6 +60,14 @@ internal interface CloudEntryPoint {
 
     fun steamAchievements(): SteamAchievementSync
 
+    fun steamScores(): SteamScoreSync
+
+    fun officialClient(): app.gameport.core.install.OfficialClientFiles
+
+    fun officialClientRuns(): OfficialClientRuns
+
+    fun auth(): app.gameport.core.steam.SteamAuthRepository
+
     fun expansionHandoff(): app.gameport.core.install.ExpansionHandoff
 
     fun workshop(): app.gameport.core.install.WorkshopRepository
@@ -65,6 +75,8 @@ internal interface CloudEntryPoint {
     fun inGameDlc(): app.gameport.core.install.InGameDlc
 
     fun installs(): app.gameport.core.install.GameInstallRepository
+
+    fun installedBuilds(): app.gameport.core.install.InstalledBuilds
 }
 
 /**
@@ -84,6 +96,7 @@ internal interface CloudEntryPoint {
  * - `resumed`, `alive`, `paused` -> the game is on screen, still there, gone: its playing time
  * - `log` (its last log lines, how its last runs ended) -> kept for a problem report
  * - `achievement` (the names) -> the game unlocked achievements: they are announced
+ * - `official_client` -> the session of the account for Valve's own client inside the game, only when the player turned it on for that game; `official_client_state` -> who answers the game in the end
  * - `closed` -> the game's process is ending
  * - `workshop` (the ids of Workshop items the game asks for) -> the state of each, started when new (see [app.gameport.core.install.WorkshopRepository])
  * - `dlc` (the ids of extra contents the game asks to install) -> the state of each, installing the ones that are not there
@@ -160,7 +173,12 @@ class CloudProvider : ContentProvider() {
         "config" -> {
             val appId = entryPoint.installedGames().all().entries.firstOrNull { it.value == packageName }?.key
             val settings = appId?.let { entryPoint.gameSettings().get(it) }
+            // The developer can pause the official Steam client: the list is read again aside when it is old, for a game that has it on. This start uses the last one read.
+            if (settings != null && app.gameport.core.model.OfficialSteamClient.allowed(settings, entryPoint.auth().knownAccount)) entryPoint.gameDefaults().start()
+            // A new start of the game: what was said of the one before no longer holds.
+            entryPoint.playtime().tellsSteamItself(packageName, false)
             Bundle().apply {
+                putBoolean("officialSteamClient", settings != null && app.gameport.core.model.OfficialSteamClient.runs(settings, entryPoint.auth().knownAccount, appId, entryPoint.gameDefaults().list))
                 // The extra contents that are on the device now (the ones the account has and whose files are placed): the game is told only these are installed.
                 putString("dlcInstalled", appId?.let { id -> runCatching { runBlocking { kotlinx.coroutines.withTimeoutOrNull(3_000) { entryPoint.installs().observeInstalledDlc(id).first().first } } }.getOrNull() }.orEmpty().sorted().joinToString(","))
                 putString("ownedApps", runCatching { runBlocking { entryPoint.inGameDlc().ownedApps() } }.getOrDefault(emptySet()).sorted().joinToString(","))
@@ -208,12 +226,12 @@ class CloudProvider : ContentProvider() {
                 putBoolean("xrFramePlugin", settings?.steamFramePlugin != false)
                 // Which controllers the player asked the game to be given: auto (the default, and what a hook that does not know the key assumes), frame or touch.
                 // The player's choice, else what the developer's list names for this game.
-                val presentation = ControllerPresentation.of(appId?.let { entryPoint.controllerMappings().get(it).forLayer(entryPoint.deviceProfile().vrPlatform?.id) })
+                val presentation = ControllerPresentation.of(appId?.let { entryPoint.controllerMappings().get(it).forLayer(entryPoint.deviceProfile().controllerFamily) })
                 putString("xrPresent", presentation.present)
                 // Kept for the hooks that only know this one: the Steam Frame's controls for a game that also has its own (off by default).
                 putBoolean("xrPreferFrame", presentation.preferFrame)
                 // The kind of headset (meta, pico, openxr), so the layer knows which controllers to translate onto.
-                putString("xrFamily", entryPoint.deviceProfile().vrPlatform?.id.orEmpty())
+                putString("xrFamily", entryPoint.deviceProfile().controllerFamily.orEmpty())
                 // The sharpening of this game (see Sharpening.flags; 0 asks for nothing): its own choice, else the default.
                 val defaults = entryPoint.gameSettings().defaults.value
                 val family = entryPoint.deviceProfile().vrPlatform?.id
@@ -224,6 +242,16 @@ class CloudProvider : ContentProvider() {
                 val mode = entryPoint.userSettings().returnMode.value
                 putString("returnMode", mode.id)
                 putBoolean("returnToGamePort", mode == app.gameport.core.model.ReturnMode.APP || mode == app.gameport.core.model.ReturnMode.ALL)
+                // The game's original signing certificates, kept at install time: given back to the game so a check of the APK's fingerprint does not see the re-signed APK (see
+                // PackageManagerFacade in the hook). An install made before this was written down carries no list; nothing is placed in the bundle.
+                val installedBuild = appId?.let { entryPoint.installedBuilds().get(it) }
+                installedBuild?.originalSigningCerts?.takeIf { it.isNotEmpty() }?.let { putStringArray(/* matches app.gameport.hook.OriginalSignature.BUNDLE_KEY */ "originalSigningCerts", it.toTypedArray()) }
+                // The serialised SigningInfo (Base64 of the Parcel bytes): the hook rebuilds a SigningInfo through SigningInfo.CREATOR for the modern `signingInfo` field,
+                // avoiding the hidden `mSigningDetails` field that Android 13+ blocks from non-system apps.
+                installedBuild?.originalSigningInfoBytes?.let { putString(/* matches app.gameport.hook.OriginalSignature.BUNDLE_KEY_SIGNING_INFO */ "originalSigningInfoBytes", it) }
+                // What was just given is kept for this run: what is said of it later comes from there.
+                val pid = android.os.Binder.getCallingPid()
+                if (appId != null) aside(packageName) { entryPoint.runNotes().started(appId, packageName, pid, this, if (sizes != null) percent else 0, optimized) }
             }
         }
         // The Steam Frame controls the game used the last time it ran (left by the OpenXR layer).
@@ -237,23 +265,25 @@ class CloudProvider : ContentProvider() {
             if (appId != null) {
                 // What a newer hook adds (the profiles the game proposed, which table was used, what became of the player's choice) is optional and read apart: a malformed extra is ignored.
                 val extra = runCatching { ControllerProfileExtras.read(extras) }.getOrDefault(ControllerProfileExtras())
-                entryPoint.controllerMappings().setDetected(appId, controls, extras.getString("source").orEmpty(), extras.getBoolean("both"), extras.getBoolean("silent"), extra.profiles, extra.used, extra.presented, extra.present, extra.table, extra.tableControls, extra.frameControls, extra.touchControls, extra.nativeControls, entryPoint.deviceProfile().vrPlatform?.id)
+                entryPoint.controllerMappings().setDetected(appId, controls, extras.getString("source").orEmpty(), extras.getBoolean("both"), extras.getBoolean("silent"), extra.profiles, extra.used, extra.presented, extra.present, extra.table, extra.tableControls, extra.frameControls, extra.touchControls, extra.nativeControls, entryPoint.deviceProfile().controllerFamily)
             }
             Bundle().apply { putString(STATUS, OK) }
         }
         // The game came to the screen, is still there, or left it: the time it is on screen is counted (see PlaytimeTracker).
         "resumed" -> okAfter {
             watchLife(packageName, extras)
+            noteWhoTellsSteam(packageName, extras)
             noteRun(packageName)
             entryPoint.playtime().resumed(packageName, android.os.Binder.getCallingPid())
             // The game is on screen: what closing the apps in the background gave back can be announced over it.
             entryPoint.memoryNotice().gameShown(packageName)
         }
-        "alive" -> okAfter { watchLife(packageName, extras); entryPoint.playtime().alive(packageName) }
+        "alive" -> okAfter { watchLife(packageName, extras); noteWhoTellsSteam(packageName, extras); entryPoint.playtime().alive(packageName) }
         "paused" -> okAfter { watchLife(packageName, extras); entryPoint.playtime().paused(packageName) }
         // The game's process is ending (it quit by itself, or its last screen closed): how long it lasted shows a problem.
         // Saves it could not send are then sent by GamePort itself (see [SaveCatchUp]).
         "closed" -> okAfter {
+            entryPoint.officialClientRuns().closed(packageName)
             entryPoint.verdictAsker().gameClosed(packageName)
             entryPoint.playDecisions().clear(packageName)
             entryPoint.reports().left(packageName)
@@ -264,7 +294,7 @@ class CloudProvider : ContentProvider() {
         // What the game wrote to the system log lately and how it last ended, for a problem report.
         "log" -> okAfter {
             val appId = entryPoint.installedGames().all().entries.firstOrNull { it.value == packageName }?.key
-            entryPoint.reports().saveGameData(packageName, extras, trustedRates = !needsSupportedDevices(appId))
+            entryPoint.reports().saveGameData(packageName, extras, trustedRates = !needsSupportedDevices(appId), pid = android.os.Binder.getCallingPid())
             // What the game wrote about its expansion files (mounted, not found, downloader started): observations kept with the rule's journal.
             extras.getString("obbSignals")?.takeIf { it.isNotBlank() }?.let { app.gameport.core.install.ObbJournal.write(context!!, packageName, app.gameport.core.install.ObbJournal.SIGNALS, it) }
             resetRefusedRate(packageName)
@@ -284,6 +314,8 @@ class CloudProvider : ContentProvider() {
                 if (merged != null) putString("merged", merged)
             }
         }
+        // What the game asks about one of its leaderboards on Steam: to find it, to send a score, to read rows (see [SteamScoreSync]).
+        "board" -> runBlocking { entryPoint.steamScores().answer(packageName, extras) }
         // The sharpening chosen for the game now, asked every second by the running game so that a change made in GamePort reaches it at once.
         "image_filter" -> {
             val appId = entryPoint.installedGames().all().entries.firstOrNull { it.value == packageName }?.key
@@ -297,6 +329,8 @@ class CloudProvider : ContentProvider() {
             val flags = appId?.let { entryPoint.gameSettings().get(it).sharpeningFlags(defaults, family) } ?: app.gameport.core.model.Sharpening.flags(defaults.sharpening, family, area = defaults.sharpenArea)
             // The tilt of the hands too, read by the game at the same moment: a change made in GamePort reaches a running game.
             val tilt = appId?.let { entryPoint.gameSettings().get(it).handTilt } ?: app.gameport.core.model.HandTilt.NONE
+            val pid = android.os.Binder.getCallingPid()
+            if (appId != null) aside(packageName) { entryPoint.runNotes().live(appId, packageName, pid, flags, tilt.layerText) }
             Bundle().apply { putString(STATUS, OK); putInt("flags", flags); putString("handTilt", tilt.layerText) }
         }
         // Sent regularly by the running game so GamePort stays connected to Steam (see `ticket`).
@@ -305,8 +339,7 @@ class CloudProvider : ContentProvider() {
             Bundle().apply { putString(STATUS, OK) }
         }
         // A fresh Steam session ticket, for games that log in to their own online services.
-        "ticket" -> if (entryPoint.playDecisions().playsWithout(packageName)) {
-            // The player chose to play this game without its ticket: it is not asked again.
+        "ticket" -> if (!ticketAllowed(packageName, extras)) {
             Bundle().apply { putString(STATUS, ERROR) }
         } else if (entryPoint.playDecisions().isSimulated(packageName) && !extras.getBoolean("takeOver", false) && !extras.getBoolean("quiet", false)) {
             // A test: the question is put as if another device played.
@@ -325,12 +358,41 @@ class CloudProvider : ContentProvider() {
         }
         // The real encrypted app ticket, for the games whose own service verifies it (mod.io): asked by the game's stand-in with what the game wants put in it.
         "encryptedticket" -> {
-            val ticket = if (entryPoint.playDecisions().playsWithout(packageName)) {
+            val ticket = if (!ticketAllowed(packageName, extras)) {
                 null
             } else {
                 runBlocking { coordinator.encryptedTicket(packageName, extras.getByteArray("userdata")) }
             }
             if (ticket != null) Bundle().apply { putByteArray("ticket", ticket) } else Bundle().apply { putString(STATUS, ERROR) }
+        }
+        // The session of the account, for Valve's own client inside this game. It goes to a game this GamePort signed and whose player turned the option on, in the answer only: it is
+        // never written nor logged on the way.
+        "official_client" -> Bundle().apply {
+            val appId = entryPoint.officialClient().appIdFor(packageName)
+            val session = if (appId == null) null else runBlocking { kotlinx.coroutines.withTimeoutOrNull(OFFICIAL_CLIENT_WAIT_MS) { entryPoint.auth().sessionForGame(mayReconnect = !entryPoint.installs().anyWork()) } }
+            // Looked at again after the wait: the list of the developer may have been read meanwhile.
+            val allowed = appId != null && session != null && app.gameport.core.model.OfficialSteamClient.runs(entryPoint.gameSettings().get(appId), session.steamId, appId, entryPoint.gameDefaults().list)
+            if (appId == null || session == null || !allowed) {
+                putString(STATUS, ERROR)
+                putString("why", if (appId == null) "not turned on for this game, or paused" else if (session == null) "not connected to Steam, or a download is under way" else "turned on by another account, or paused")
+            } else {
+                entryPoint.playtime().tellsSteamItself(packageName, true)
+                entryPoint.officialClientRuns().started(packageName, appId, extras.getBinder("life"))
+                putString(STATUS, OK)
+                putString("token", session.token)
+                putString("account", session.accountName)
+                putLong("steamId", session.steamId)
+                putInt("appId", appId)
+            }
+        }
+        "official_client_state" -> okAfter {
+            val on = extras.getBoolean("on")
+            entryPoint.playtime().tellsSteamItself(packageName, on)
+            entryPoint.officialClient().appIdFor(packageName)?.let {
+                val result = extras.getInt("result")
+                coordinator.noteOfficialClient(it, on, extras.getString("reason")?.take(40)?.let { why -> if (result != 0) "$why, result $result" else why })
+                entryPoint.officialClientRuns().ended(packageName, it, on, extras.getString("reason"), result)
+            }
         }
         // The player's answer to that question: PENDING while it is open, then QUIT, KICK or PLAY.
         "playchoice" -> Bundle().apply { putString(CHOICE, entryPoint.playDecisions().answerFor(packageName)) }
@@ -418,6 +480,20 @@ class CloudProvider : ContentProvider() {
         extras.getBinder("life")?.let { entryPoint.lifeWatch().watch(packageName, it) }
     }
 
+    /** Said again at each sign of life: GamePort can have been stopped and started again while the game ran. */
+    private fun noteWhoTellsSteam(packageName: String, extras: Bundle) {
+        if (extras.containsKey("officialClient")) entryPoint.playtime().tellsSteamItself(packageName, extras.getBoolean("officialClient"))
+    }
+
+    /**
+     * Whether Steam is asked for a ticket for this game. Not when Valve's own client is in it: a ticket from here, encrypted or not, would declare the account in the game a second time. Nor when
+     * the player chose to play without it: it is not asked again. The request says itself who has the hand, as GamePort can have been started again since the last sign of life.
+     */
+    private fun ticketAllowed(packageName: String, extras: Bundle): Boolean {
+        noteWhoTellsSteam(packageName, extras)
+        return entryPoint.playtime().ticketAllowed(packageName, entryPoint.playDecisions().playsWithout(packageName))
+    }
+
     private fun noteLaunch(packageName: String) {
         val appId = entryPoint.installedGames().all().entries.firstOrNull { it.value == packageName }?.key ?: return
         entryPoint.playHistory().markPlayed(appId)
@@ -435,6 +511,11 @@ class CloudProvider : ContentProvider() {
         val manager = context!!.packageManager
         manager.getApplicationInfo(packageName, 0).loadLabel(manager).toString()
     }.getOrDefault(packageName)
+
+    /** What is only kept for later never costs the game its answer, whatever goes wrong, even while its keeper is being made. */
+    private inline fun aside(packageName: String, note: () -> Unit) {
+        runCatching(note).onFailure { Log.w(TAG, "$packageName: the run could not be noted", it) }
+    }
 
     private inline fun okAfter(action: () -> Unit): Bundle {
         action()
@@ -480,6 +561,11 @@ class CloudProvider : ContentProvider() {
                     ?: throw FileNotFoundException("workshop file unavailable")
                 ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
             }
+            // Valve's own Steam client, for a game whose player turned it on.
+            "steam_client" -> {
+                val file = entryPoint.officialClient().forGame(packageName, uri.getQueryParameter("sha256").orEmpty()) ?: throw FileNotFoundException("the client is not there")
+                ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
+            }
             // The expansion files of this game, served to the game only while GamePort asked it to place them.
             "obb" -> {
                 val file = entryPoint.expansionHandoff().fileForGame(packageName, uri.getQueryParameter("name").orEmpty())
@@ -522,6 +608,9 @@ class CloudProvider : ContentProvider() {
         const val OFFLINE = "OFFLINE"
         const val UNSUPPORTED = "UNSUPPORTED"
         const val OK = "OK"
+
+        // The game waits 15 s for the whole of it.
+        const val OFFICIAL_CLIENT_WAIT_MS = 10_000L
         const val ERROR = "ERROR"
     }
 }

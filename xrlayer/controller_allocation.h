@@ -141,7 +141,11 @@ inline std::map<std::string, Targets> Allocate(const std::set<std::string>& used
 // A control of the game that has no control of its own on the device, and whose actions are ALL bound to controls that do keep their own, is a copy for the device: it takes no control, so
 // that the device's face buttons do not also fire the actions of the buttons they stand in for (Red Matter 2 binds the Steam Frame's X to the action of B and Y to the one of A: left X would press B
 // too, next to the d-pad's own action). [actionsOf]: for each control of the game, the actions it is bound to. What a player chose for a control ([overrides], when [useOverrides]) is kept.
-inline void DropCopies(std::map<std::string, Targets>& allocation, const std::map<std::string, std::set<unsigned long long>>& actionsOf, const std::map<std::string, Targets>& overrides, bool useOverrides) {
+// [handed]: the actions the game made for each hand apart (it named both hands when it made them). For those, only a control of the same hand makes a copy: a game that asks the action for the
+// left hand never hears the right hand's button. Vertigo's games (Budget Cuts, Arizona Sunshine) bind each face button's action to a button of the right hand and a direction of the left d-pad
+// ("bottom": right A, left d-pad down), and wait for both halves ("press A and d-pad down"): the left half is not a copy of the right one.
+inline void DropCopies(std::map<std::string, Targets>& allocation, const std::map<std::string, std::set<unsigned long long>>& actionsOf, const std::map<std::string, Targets>& overrides, bool useOverrides,
+                       const std::set<unsigned long long>& handed = {}) {
     bool dpad = false;
     for (const auto& [source, targets] : allocation) if (source.rfind("left:dpad_", 0) == 0) dpad = true;
     if (!dpad) return;
@@ -151,10 +155,12 @@ inline void DropCopies(std::map<std::string, Targets>& allocation, const std::ma
         if (targets.empty() || own.count(source) || (useOverrides && overrides.count(source))) continue;
         auto found = actionsOf.find(source);
         if (found == actionsOf.end() || found->second.empty()) continue;
+        const std::string hand = source.substr(0, source.find(':'));
         bool copy = true;
         for (unsigned long long action : found->second) {
             bool reached = false;
             for (const std::string& other : own) {
+                if (handed.count(action) && other.compare(0, hand.size() + 1, hand + ":") != 0) continue;
                 auto theirs = actionsOf.find(other);
                 if (theirs != actionsOf.end() && theirs->second.count(action)) { reached = true; break; }
             }

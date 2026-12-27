@@ -6,6 +6,7 @@ import android.util.Log
 import app.gameport.core.install.InstalledGames
 import app.gameport.core.model.AuthState
 import app.gameport.core.model.SaveRule
+import app.gameport.core.model.SavesProof
 import app.gameport.core.steam.SteamAuthRepository
 import app.gameport.core.steam.cache.LibraryCacheStore
 import app.gameport.core.steam.session.CloudUpload
@@ -90,9 +91,13 @@ class CloudSyncCoordinator @Inject constructor(
         var changeNumber: Long,
         /** Which place of Steam Cloud this pass looks at (see [SavePass]). */
         val pass: SavePass = SavePass.ANDROID,
+        /** How many files Steam holds for the game that no rule covers. */
+        val uncovered: Int = 0,
+        /** GamePort asked for this look, before it moves the game or removes a copy of it. */
+        val asked: Boolean = false,
+        /** Where what is learnt is kept: nowhere for a copy left behind (see [recordsOf]). */
+        val records: SyncRecords,
     ) {
-        /** The Windows saves have a record of their own: what was agreed with them says nothing about the Android saves, and the other way round. */
-        val baselineKey: Int get() = if (pass.isPc) -appId else appId
         var local: Map<String, LocalFile> = emptyMap()
         var plan: SyncAction = SyncAction.None
         val pushed = ConcurrentHashMap<String, File>()
@@ -107,8 +112,23 @@ class CloudSyncCoordinator @Inject constructor(
     // Games whose process GamePort started itself, only to send their saves (see [SaveCatchUp]): the hook asks before it starts.
     private val catchUps = ConcurrentHashMap<String, Long>()
 
-    /** GamePort is about to start [packageName]'s process to send its saves, not to play it. */
-    fun requestCatchUp(packageName: String) {
+    // What the last look at Steam Cloud said of the saves of each copy, by package name (see [savesProof]). Nothing is written for a look that did not come to its end.
+    private val proofs = ConcurrentHashMap<String, SavesProof>()
+
+    // The game a copy asked for its saves belongs to: the copy left under the old name of a game installed under another one is recorded nowhere.
+    private val askedFor = ConcurrentHashMap<String, Int>()
+
+    /** What is known of the saves of the copy installed as [packageName] since [forgetProof]; null when it did not look at Steam Cloud to the end. */
+    fun proofOf(packageName: String): SavesProof? = proofs[packageName]
+
+    /** What was known of an earlier look no longer counts. */
+    fun forgetProof(packageName: String) {
+        proofs.remove(packageName)
+    }
+
+    /** GamePort is about to start [packageName]'s process to send its saves, not to play it. [appId] is its game, when it may be a copy left behind. */
+    fun requestCatchUp(packageName: String, appId: Int? = null) {
+        if (appId != null) askedFor[packageName] = appId
         catchUps[packageName] = System.currentTimeMillis()
     }
 
@@ -117,6 +137,7 @@ class CloudSyncCoordinator @Inject constructor(
 
     fun finishCatchUp(packageName: String) {
         catchUps.remove(packageName)
+        askedFor.remove(packageName)
     }
     private val _conflicts = MutableStateFlow<Map<String, PendingConflict>>(emptyMap())
 
@@ -191,6 +212,9 @@ class CloudSyncCoordinator @Inject constructor(
             TicketOutcome.None
         }
     }
+
+    /** Kept among the game's events, for a problem report: who answers the game's calls to Steam when the official client is on. */
+    fun noteOfficialClient(appId: Int, on: Boolean, why: String? = null) = events.note(appId, if (on) "the official Steam client answers the game" else "the official Steam client was asked for but did not answer${why?.let { " ($it)" }.orEmpty()}: GamePort's stand-in does")
 
     /**
      * The real encrypted app ticket of the game (`ISteamUser::RequestEncryptedAppTicket`), for the games whose own service verifies it: mod.io answers `STEAM_APP_TICKET_INVALID` to the placeholder
@@ -300,19 +324,27 @@ class CloudSyncCoordinator @Inject constructor(
      * when [BeginResult.Ready.more] says so (a hook from before only looks once, at the Android saves).
      */
     suspend fun begin(packageName: String, launch: Boolean = true, pass: Int = 0, knowsPasses: Boolean = false): BeginResult {
-        val appId = installed.all().entries.firstOrNull { it.value == packageName }?.key ?: return BeginResult.Unsupported
+        // Known again only at the end of this look (see [plan] and [commitUpload]).
+        forgetProof(packageName)
+        val recorded = installed.all().entries.firstOrNull { it.value == packageName }?.key
+        val copy = askedCopy(recorded, askedFor[packageName], launch, isCatchUp(packageName)) ?: return BeginResult.Unsupported
+        val appId = copy.appId
+        val records = recordsOf(copy, game = { GameRecords(it, syncStatus, snapshots, baselines, pending) }, left = { LeftCopyRecords({ pending.peek(copy.appId) }) { accountId -> baselines.loadCopy(accountId, packageName) } })
+        fun offline(): BeginResult {
+            proofs[packageName] = SavesProof.OFFLINE
+            records.status(SyncStatus.OFFLINE)
+            return BeginResult.Offline
+        }
         runCatching { auth.restoreSession() }
-        if (auth.offline.value) return BeginResult.Offline.also { syncStatus.record(appId, SyncStatus.OFFLINE) }
-        val session = withTimeoutOrNull(SESSION_WAIT_MS) { sessions.current.filterNotNull().first() }
-            ?: return BeginResult.Offline.also { syncStatus.record(appId, SyncStatus.OFFLINE) }
-        val account = (auth.authState.value as? AuthState.SignedIn)?.account
-            ?: return BeginResult.Offline.also { syncStatus.record(appId, SyncStatus.OFFLINE) }
+        if (auth.offline.value) return offline()
+        val session = withTimeoutOrNull(SESSION_WAIT_MS) { sessions.current.filterNotNull().first() } ?: return offline()
+        val account = (auth.authState.value as? AuthState.SignedIn)?.account ?: return offline()
         val cache = library.load(session.accountId)
         val game = cache?.games?.firstOrNull { it.appId == appId } ?: return BeginResult.Unsupported
         val published = publishedRulesOf(game, packageName)
         // The places of Steam Cloud to look at, in order: the Android saves, and the Windows ones before them when the player chose to use them.
-        noticeSavesChange(appId, published, readDifferently = appId in cache.rulesChanged)
-        val passes = SavePasses.of(spaces.get(appId), published.any { it.pcCloudPrefix != null }, launch, knowsPasses)
+        if (!copy.leftBehind) noticeSavesChange(appId, published, readDifferently = appId in cache.rulesChanged)
+        val passes = if (copy.leftBehind) listOf(SavePass.ANDROID) else SavePasses.of(spaces.get(appId), published.any { it.pcCloudPrefix != null }, launch, knowsPasses)
         val thisPass = passes.getOrNull(pass) ?: return BeginResult.Unsupported
         if (thisPass.isPc && pass == 0) events.note(appId, if (thisPass == SavePass.PC_DOWNLOAD) "saves: the Windows saves are brought in" else "saves: synced with the Windows saves")
         val rules = rulesFor(packageName, appId, if (thisPass.isPc) published.map(::onPcSpace) else published)
@@ -322,8 +354,7 @@ class CloudSyncCoordinator @Inject constructor(
             session.fetchCloud(appId)
         } catch (e: Exception) {
             Log.w(TAG, "cloud listing failed", e)
-            syncStatus.record(appId, SyncStatus.OFFLINE)
-            return BeginResult.Offline
+            return offline()
         }
         val (stray, real) = snapshot.files.filterNot { it.deleted }.partition { OwnFiles.isOwn(it.name) }
         val covered = real.mapNotNull { file ->
@@ -334,6 +365,9 @@ class CloudSyncCoordinator @Inject constructor(
         if (covered.size < real.size && unseen.add(appId)) {
             events.note(appId, "saves: ${real.size - covered.size} of the ${real.size} file(s) Steam holds are in a place no rule of the game covers: they are not synced")
         }
+        // The Windows copy of the saves is in a place of its own, which the Android rules do not cover and are not meant to.
+        val pcPaths = published.filter { it.pcCloudPrefix != null }.map(::onPcSpace).takeIf { it.isNotEmpty() }?.let { CloudPaths(it, account.steamId, session.accountId) }
+        val uncovered = real.count { paths.toLocal(it.name) == null && pcPaths?.toLocal(it.name) == null }
         var changeNumber = snapshot.changeNumber
         if (stray.isNotEmpty()) {
             Log.i(TAG, "removing ${stray.size} stray GamePort file(s) from the cloud")
@@ -341,10 +375,10 @@ class CloudSyncCoordinator @Inject constructor(
                 .also { Log.i(TAG, "stray file cleanup returned change number $it") }
                 ?.let { changeNumber = it }
         }
-        active[packageName] = Active(packageName, appId, game.name, session, paths, cloud, changeNumber, thisPass)
+        active[packageName] = Active(packageName, appId, game.name, session, paths, cloud, changeNumber, thisPass, uncovered, asked = !launch && isCatchUp(packageName) && askedFor.containsKey(packageName), records = records)
         gate.setSyncing(true)
-        showCloud(appId, thisPass, cloud.values.map { SnapFile(it.rel, it.size, it.timestamp, it.sha1) })
-        syncStatus.record(appId, SyncStatus.OK)
+        records.cloud(thisPass, cloud.values.map { SnapFile(it.rel, it.size, it.timestamp, it.sha1) })
+        records.status(SyncStatus.OK)
         return BeginResult.Ready(paths.expandedRules(), more = pass < passes.size - 1)
     }
 
@@ -366,23 +400,32 @@ class CloudSyncCoordinator @Inject constructor(
         val sync = active[packageName] ?: return SyncAction.None
         // A game patched by an early version still lists GamePort's own folders; they are not saves.
         sync.local = local.filterNot { OwnFiles.isOwn("/" + it.rel) }.associateBy { it.rel }
-        snapshots.saveLocal(sync.appId, sync.local.values.map { SnapFile(it.rel, it.size, it.mtime, it.sha1) })
-        val baseline = baselines.load(sync.accountId, sync.baselineKey)
-        // The player's choice on the saves page counts as one made at the conflict screen.
-        // The player's choice on the saves page is for the Android saves, which it shows.
-        val choice = force ?: if (sync.pass == SavePass.ANDROID) pending.take(sync.appId) else null
+        sync.records.local(sync.local.values.map { SnapFile(it.rel, it.size, it.mtime, it.sha1) })
+        val baseline = sync.records.agreed(sync.accountId, sync.pass)
+        // The player's choice on the saves page counts as one made at the conflict screen, for the Android saves, which that page shows.
+        val choice = force ?: if (sync.pass == SavePass.ANDROID) sync.records.waitingChoice(sync.asked) else null
         val planned = SyncPlanner.plan(sync.local, sync.cloud, sync.changeNumber, baseline, choice)
         // The Windows saves are only read: sending what this device holds is not done, and is remembered as seen so it is not asked again.
         val action = if (sync.pass == SavePass.PC_DOWNLOAD) readOnly(sync, planned) else planned
         sync.plan = action
+        // The Windows saves say nothing of the Android ones, which are looked at after them.
+        if (sync.pass == SavePass.ANDROID) keepProof(sync, sync.cloud.mapValues { it.value.sha1 }, baseline?.files, steamChosen = sync.asked && choice == Side.CLOUD)
         when (action) {
-            is SyncAction.Conflict -> _conflicts.update {
+            is SyncAction.Conflict -> if (sync.records.asksPlayer) _conflicts.update {
                 it + (packageName to PendingConflict(packageName, sync.gameName, action.local, action.cloud, it[packageName]?.choice))
             }
             SyncAction.None -> recordAgreement(sync)
             else -> Unit
         }
         return action
+    }
+
+    /** Writes down what this look says of the saves of the copy. When Steam holds them all, that is kept for a copy left behind: Steam's side moves on without it. */
+    private fun keepProof(sync: Active, cloud: Map<String, String>, agreed: Map<String, String>?, steamChosen: Boolean = false) {
+        val local = sync.local.mapValues { it.value.sha1 }
+        val proof = savesProof(local, cloud, agreed, sync.uncovered, steamChosen)
+        proofs[sync.packageName] = proof
+        if (proof == SavesProof.HELD && isCatchUp(sync.packageName)) baselines.saveCopy(sync.accountId, sync.packageName, Baseline(sync.changeNumber, local))
     }
 
     /** The answer to a pending conflict: PENDING while open, then LOCAL, CLOUD or LATER. */
@@ -425,8 +468,8 @@ class CloudSyncCoordinator @Inject constructor(
     fun acknowledgeDownload(packageName: String, local: List<LocalFile>) {
         val sync = active[packageName] ?: return
         sync.local = local.filterNot { OwnFiles.isOwn("/" + it.rel) }.associateBy { it.rel }
-        baselines.save(sync.accountId, sync.baselineKey, Baseline(sync.changeNumber, sync.local.mapValues { it.value.sha1 }))
-        snapshots.saveLocal(sync.appId, sync.local.values.map { SnapFile(it.rel, it.size, it.mtime, it.sha1) })
+        sync.records.agree(sync.accountId, sync.pass, Baseline(sync.changeNumber, sync.local.mapValues { it.value.sha1 }))
+        sync.records.local(sync.local.values.map { SnapFile(it.rel, it.size, it.mtime, it.sha1) })
         sync.plan = SyncAction.None
         clearConflict(packageName)
     }
@@ -437,15 +480,10 @@ class CloudSyncCoordinator @Inject constructor(
      */
     private fun readOnly(sync: Active, planned: SyncAction): SyncAction = when (planned) {
         is SyncAction.Upload -> {
-            baselines.save(sync.accountId, sync.baselineKey, Baseline(sync.changeNumber, sync.cloud.mapValues { it.value.sha1 }))
+            sync.records.agree(sync.accountId, sync.pass, Baseline(sync.changeNumber, sync.cloud.mapValues { it.value.sha1 }))
             SyncAction.None
         }
         else -> planned
-    }
-
-    /** Where the page of the saves shows the cloud: the Android saves, or the Windows copy while a pass reads that. */
-    private fun showCloud(appId: Int, pass: SavePass, files: List<SnapFile>) {
-        if (pass.isPc) snapshots.savePc(appId, files) else snapshots.saveCloud(appId, files)
     }
 
     /**
@@ -620,17 +658,18 @@ class CloudSyncCoordinator @Inject constructor(
                 clientId = clientId(),
             )
         } ?: return false.also {
-            syncStatus.record(sync.appId, SyncStatus.FAILED)
+            sync.records.status(SyncStatus.FAILED)
             events.note(sync.appId, "saves: Steam did not accept the upload of ${planned.size} file(s)")
         }
         if (sent.round > 0) events.note(sync.appId, "saves: Steam took the saves under another name than the first one tried")
         val newChange = sent.change
 
-        syncStatus.record(sync.appId, SyncStatus.OK)
-        // The cloud now holds what this device does.
-        showCloud(sync.appId, sync.pass, sync.local.values.map { SnapFile(it.rel, it.size, it.mtime, it.sha1) })
         sync.changeNumber = newChange
-        baselines.save(sync.accountId, sync.baselineKey, Baseline(newChange, sync.local.mapValues { it.value.sha1 }))
+        // The cloud now holds what this device does.
+        sync.records.status(SyncStatus.OK)
+        sync.records.cloud(sync.pass, sync.local.values.map { SnapFile(it.rel, it.size, it.mtime, it.sha1) })
+        sync.records.agree(sync.accountId, sync.pass, Baseline(newChange, sync.local.mapValues { it.value.sha1 }))
+        if (sync.pass == SavePass.ANDROID) keepProof(sync, sync.local.mapValues { it.value.sha1 }, agreed = null)
         sync.pushed.values.forEach { it.delete() }
         sync.pushed.clear()
         sync.plan = SyncAction.None
@@ -664,7 +703,7 @@ class CloudSyncCoordinator @Inject constructor(
     private fun recordAgreement(sync: Active) {
         if (sync.local.isEmpty() && sync.cloud.isEmpty()) return
         val identical = sync.local.keys == sync.cloud.keys && sync.local.all { (rel, file) -> sync.cloud.getValue(rel).sha1 == file.sha1 }
-        if (identical) baselines.save(sync.accountId, sync.baselineKey, Baseline(sync.changeNumber, sync.local.mapValues { it.value.sha1 }))
+        if (identical) sync.records.agree(sync.accountId, sync.pass, Baseline(sync.changeNumber, sync.local.mapValues { it.value.sha1 }))
     }
 
     private suspend fun backupCloudFiles(sync: Active, files: List<CloudFile>) {

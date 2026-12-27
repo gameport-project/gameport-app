@@ -38,6 +38,14 @@
     <string name="patch_all_waiting">En attente</string>
     <string name="patch_all_close">Fermer</string>
     <string name="patch_all_stop">Arrêter</string>
+    <string name="disguise_all_title">Installation sous un nom propre à GamePort</string>
+    <string name="disguise_all_running">Jeu %1$d sur %2$d</string>
+    <string name="disguise_all_background">Fermer cette fenêtre n\'arrête pas les installations. Le système peut demander des confirmations pour chaque jeu.</string>
+    <string name="disguise_all_done">Tous ces jeux portent un nom propre à GamePort.</string>
+    <string name="disguise_all_partial">Laissés tels quels : %1$d.</string>
+    <string name="disguise_all_moved">Réinstallé</string>
+    <string name="disguise_all_failed">Laissé tel quel</string>
+    <string name="disguise_all_failed_hint">Un jeu reste tel quel s\'il est encore ouvert, si une confirmation manque, si la place manque, ou si rien ne montre que Steam détient ses sauvegardes. Il reste jouable, et peut être déplacé depuis sa propre page.</string>
     <string name="install_step_download">Télécharger</string>
     <string name="install_step_patch">Patcher</string>
     <string name="install_step_install">Installer</string>
@@ -89,4 +97,11 @@
     <string name="libraries_tick_size_mb">%1$.1f Mo</string>
     <string name="storemedia_mute">Couper le son</string>
     <string name="storemedia_unmute">Activer le son</string>
+    <string name="reached_label">Jusqu\u2019où le jeu est allé</string>
+    <string name="reached_hint">Choisir une réponse</string>
+    <string name="reached_never_started">Il ne s\u2019est jamais lancé</string>
+    <string name="reached_menu">Il a atteint un menu</string>
+    <string name="reached_in_game">Il était dans une partie ou un niveau</string>
+    <string name="reached_offline_only">Il fonctionnait, mais pas en ligne</string>
+    <string name="reached_other">Il fonctionnait, mais quelque chose semblait anormal</string>
 </resources>

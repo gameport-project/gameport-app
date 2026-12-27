@@ -62,4 +62,21 @@ class AndroidCatalogTest {
         assertNull(AndroidCatalog.parse("""{"v":2,"apps":[{"appid":5,"name":"A"}]}"""))
         assertNull(AndroidCatalog.parse("""{"v":1,"apps":[]}"""))
     }
+
+    @Test
+    fun `a withdrawn app says what is gone, and is never one to come`() {
+        fun read(fields: String) = AndroidCatalog.parse("""{"v":1,"apps":[{"appid":5,"name":"A","android":"ready","installable":false$fields}]}""")!!.of(5)!!
+        val expected = mapOf("store" to Withdrawal.STORE, "android" to Withdrawal.ANDROID, "both" to Withdrawal.BOTH, "later" to Withdrawal.UNKNOWN, "" to Withdrawal.UNKNOWN)
+        for ((reason, withdrawal) in expected) {
+            val app = read(""","delisted":"2026-12-20","delistedReason":"$reason"""")
+            assertEquals(withdrawal, app.withdrawal)
+            assertEquals(false, app.isComing)
+        }
+        // A file from before the reason was kept.
+        assertEquals(Withdrawal.UNKNOWN, read(""","delisted":"2026-12-20"""").withdrawal)
+        assertEquals(false, read(""","delisted":"2026-12-20"""").isComing)
+        assertNull(read("").withdrawal)
+        assertTrue(read("").isComing)
+        assertEquals(false, app(1, null).isComing)
+    }
 }

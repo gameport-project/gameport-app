@@ -4,8 +4,16 @@ import app.gameport.core.model.AuthState
 import app.gameport.core.model.SteamConnection
 import kotlinx.coroutines.flow.StateFlow
 
+/** What Valve's own client needs to sign in inside a game. Never written down nor logged, hence no words of its own. */
+class GameSession(val steamId: Long, val accountName: String, val token: String) {
+    override fun toString() = "GameSession"
+}
+
 interface SteamAuthRepository {
     val authState: StateFlow<AuthState>
+
+    /** The account of this device (its SteamID), known from the moment GamePort starts and before it reaches Steam; 0 when nobody is signed in. */
+    val knownAccount: Long get() = (authState.value as? AuthState.SignedIn)?.account?.steamId ?: 0L
 
     /**
      * True while GamePort runs without a connection to Steam: by the player's choice (offline mode) or because
@@ -39,6 +47,15 @@ interface SteamAuthRepository {
      * screen coming back) opens it again.
      */
     suspend fun release() {}
+
+    /**
+     * The session for Valve's own client inside a game whose player turned it on, and for nothing else. Null when signed out or offline, or when GamePort's own
+     * connection would first have to be made again and [mayReconnect] says not to (a download is on it).
+     */
+    suspend fun sessionForGame(mayReconnect: Boolean): GameSession? = null
+
+    /** From now on GamePort's connections take a number of their own, so that Valve's client in a game and GamePort do not close each other's. The present connection is left as it is. */
+    fun leaveUsualLoginId() {}
 
     /** Starts a QR sign-in; returns when the flow succeeded, failed or was cancelled. */
     suspend fun beginQrSignIn()

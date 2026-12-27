@@ -212,31 +212,42 @@ fun GameScreen(onBack: () -> Unit, onOpenSettings: () -> Unit, onOpenSaves: () -
     // The message of this game (kept in the relay, apart from its compatibility) that the player has not been told yet comes first: the game starts when they say they understood it.
     // It stays on the page after, as a card.
     val notices by viewModel.notices.collectAsStateWithLifecycle()
-    val pendingNotice by viewModel.pendingNotice.collectAsStateWithLifecycle()
+    val pendingNotices by viewModel.pendingNotices.collectAsStateWithLifecycle()
+    val playerRequests by viewModel.playerRequestCards.collectAsStateWithLifecycle()
     var showingNotice by remember { mutableStateOf(false) }
     val noticeLanguage = LocalConfiguration.current.locales[0].language
-    val play = { if (pendingNotice != null) showingNotice = true else launch() }
-    pendingNotice?.takeIf { showingNotice }?.let { notice ->
+    val play = { if (pendingNotices.isNotEmpty()) showingNotice = true else launch() }
+    pendingNotices.takeIf { showingNotice && it.isNotEmpty() }?.let { notices ->
+        // One message is the header of the window; several are one block each, so the player reads every one before playing.
+        val single = notices.singleOrNull()
         BackdropDialog(
             onDismissRequest = { showingNotice = false },
-            // In the colour of the card of the message: orange for a warning, the accent of the app for an information.
-            title = {
-                val tint = if (notice.isInfo) MaterialTheme.colorScheme.primary else CompatOrange
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Icon(if (notice.isInfo) Icons.Filled.Info else Icons.Filled.Warning, contentDescription = null, tint = tint, modifier = Modifier.size(26.dp))
-                    Text(notice.title.pick(noticeLanguage), color = tint, fontWeight = FontWeight.Bold)
+            title = single?.let { n -> @Composable { NoticeHeader(n, noticeLanguage) } },
+            text = {
+                if (single != null) {
+                    Text(single.text.pick(noticeLanguage).replaceFirstChar { it.uppercase() })
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                        notices.forEach { notice ->
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                NoticeHeader(notice, noticeLanguage)
+                                Text(notice.text.pick(noticeLanguage).replaceFirstChar { it.uppercase() })
+                            }
+                        }
+                    }
                 }
             },
-            text = { Text(notice.text.pick(noticeLanguage).replaceFirstChar { it.uppercase() }) },
             confirmButton = {
-                val tint = if (notice.isInfo) MaterialTheme.colorScheme.primary else CompatOrange
+                // Orange as soon as one of the messages is a warning, the accent of the app when they are all information.
+                val allInfo = notices.all { it.isInfo }
+                val tint = if (allInfo) MaterialTheme.colorScheme.primary else CompatOrange
                 Button(
                     onClick = {
                         showingNotice = false
                         viewModel.onNoticeAcknowledged()
                         launch()
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = tint, contentColor = if (notice.isInfo) MaterialTheme.colorScheme.onPrimary else Color(0xFF1A1206)),
+                    colors = ButtonDefaults.buttonColors(containerColor = tint, contentColor = if (allInfo) MaterialTheme.colorScheme.onPrimary else Color(0xFF1A1206)),
                 ) {
                     Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
@@ -295,11 +306,16 @@ fun GameScreen(onBack: () -> Unit, onOpenSettings: () -> Unit, onOpenSaves: () -
     val discordName by viewModel.discordName.collectAsStateWithLifecycle()
     val rateReset by viewModel.rateReset.collectAsStateWithLifecycle()
     val lastRun by viewModel.lastRun.collectAsStateWithLifecycle()
+    val filesState by viewModel.filesState.collectAsStateWithLifecycle()
     val report = ReportActions(
         suspicion = suspicion,
         progress = reportProgress,
-        onSend = { text, symptoms, discord, libraries, works -> shownGame?.let { viewModel.onSendReport(it, text, symptoms, discord, libraries, works) } },
+        onSend = { text, symptoms, discord, libraries, works, files -> shownGame?.let { viewModel.onSendReport(it, text, symptoms, discord, libraries, works, files) } },
         librariesPlan = { shownGame?.let { viewModel.librariesPlan(it) } },
+        filesOffer = { shownGame?.let { viewModel.filesOffer(it) } },
+        filesState = filesState,
+        onFilesSeen = viewModel::onFilesSeen,
+        onSendFiles = { paths -> shownGame?.let { viewModel.onSendFiles(it, paths) } },
         onTicket = { shownGame?.let { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, viewModel.ticketUri(it))) } } },
         onDismissProblem = viewModel::onDismissProblem,
         onResetProgress = viewModel::onResetReport,
@@ -312,6 +328,9 @@ fun GameScreen(onBack: () -> Unit, onOpenSettings: () -> Unit, onOpenSaves: () -
     GameContent(
         uiState = uiState,
         notices = notices,
+        playerRequests = playerRequests,
+        onRequestUnderstood = viewModel::onRequestUnderstood,
+        onRequestCannotTest = viewModel::onRequestCannotTest,
         connection = connection,
         onOpenSteamSettings = onOpenSteamSettings,
         report = report,
@@ -356,6 +375,7 @@ fun GameScreen(onBack: () -> Unit, onOpenSettings: () -> Unit, onOpenSaves: () -
         onOpenPermissions = openPermissions,
         onRepatch = viewModel::onRepatch,
         onReinstallRenamed = viewModel::onReinstallRenamed,
+        savesAsk = SavesAsk(viewModel.savesQuestion.collectAsStateWithLifecycle().value, viewModel::onSavesGoOn, viewModel::onSavesAskAgain, viewModel::onSavesLeave),
         storeDisguise = viewModel.storeDisguise,
         onTurnOffPerformance = viewModel::onTurnOffPerformance,
         onUpdate = viewModel::onUpdate,
@@ -406,6 +426,7 @@ internal fun GameContent(
     onResolveConflict: () -> Unit,
     onRepatch: () -> Unit,
     onReinstallRenamed: () -> Unit = {},
+    savesAsk: SavesAsk = SavesAsk(),
     storeDisguise: Boolean = false,
     onTurnOffPerformance: () -> Unit = {},
 
@@ -425,6 +446,10 @@ internal fun GameContent(
     controllerFeedback: ControllerFeedbackAsk = ControllerFeedbackAsk(),
     /** The messages of the game (kept in the relay, apart from its compatibility): cards on its page, told or not. */
     notices: List<app.gameport.core.model.GameNotice> = emptyList(),
+    /** The developer's requests to the player about this game, shown as plain text. */
+    playerRequests: List<app.gameport.core.model.PlayerRequest> = emptyList(),
+    onRequestUnderstood: (Int) -> Unit = {},
+    onRequestCannotTest: (Int) -> Unit = {},
 ) {
     Scaffold { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
@@ -441,6 +466,7 @@ internal fun GameContent(
                     repatch = uiState.repatch,
                     onRepatch = onRepatch,
                     onReinstallRenamed = onReinstallRenamed,
+                    savesAsk = savesAsk,
                     storeDisguise = storeDisguise,
                     onTurnOffPerformance = onTurnOffPerformance,
                     performanceChoices = uiState.performanceChoices,
@@ -472,6 +498,9 @@ internal fun GameContent(
                     incompatible = uiState.incompatible,
                     caution = uiState.warning,
                     notices = notices,
+                    playerRequests = playerRequests,
+                    onRequestUnderstood = onRequestUnderstood,
+                    onRequestCannotTest = onRequestCannotTest,
                     compatDetail = CompatDetailInfo(uiState.compatCounts, uiState.deviceKind, uiState.deviceModel, uiState.appVersion, compatReports, onCompatDetailsOpened),
                     vrDevice = uiState.vrDevice,
                     performanceDevice = uiState.performanceDevice,
@@ -532,6 +561,7 @@ private fun GameDetails(
     repatch: Repatch,
     onRepatch: () -> Unit,
     onReinstallRenamed: () -> Unit = {},
+    savesAsk: SavesAsk = SavesAsk(),
     storeDisguise: Boolean = false,
     onTurnOffPerformance: () -> Unit = {},
     onUpdate: () -> Unit,
@@ -566,6 +596,9 @@ private fun GameDetails(
     caution: app.gameport.core.model.IncompatibleReason? = null,
     /** The messages of the game, apart from its compatibility: a card each under the compatibility, in orange for a warning, blue for an information. */
     notices: List<app.gameport.core.model.GameNotice> = emptyList(),
+    playerRequests: List<app.gameport.core.model.PlayerRequest> = emptyList(),
+    onRequestUnderstood: (Int) -> Unit = {},
+    onRequestCannotTest: (Int) -> Unit = {},
     /** What the details behind the compatibility label show besides the verdict. */
     compatDetail: CompatDetailInfo = CompatDetailInfo(),
     favorite: Boolean,
@@ -685,7 +718,7 @@ private fun GameDetails(
             dismissButton = { GlassButton(onClick = { confirmingHide = false }) { Text(stringResource(R.string.game_hide_cancel)) } },
         )
     }
-    if (reporting) ReportDialog(game.name, report) { reporting = false; report.onResetProgress() }
+    if (reporting) ReportDialog(game.name, report) { reporting = false; report.onResetProgress(); report.onFilesSeen() }
     // Owned extra content is offered when installing; what the account lacks cannot be installed.
     val ownedDlc = game.androidBuild?.dlc.orEmpty().filter { it.owned }
     var choosingDlc by remember { mutableStateOf(false) }
@@ -1047,6 +1080,7 @@ private fun GameDetails(
                         playLabel = if (playChannel != null) stringResource(R.string.game_play_channel, playChannel) else stringResource(R.string.game_play),
                         playEnabled = repatch !is Repatch.Running,
                     )
+                    PlayerRequestCards(playerRequests, onRequestUnderstood, onRequestCannotTest)
                 }
                 if (gone) GoneCard(onUninstall)
                 else if (playInRed || playInCaution) Column(Modifier.tourTarget(TourIds.GAME_ACTIONS), verticalArrangement = Arrangement.spacedBy(14.dp)) { compatCards() } else compatCards()
@@ -1101,7 +1135,10 @@ private fun GameDetails(
                     }
                 }
                 // A game this device refused to start cannot run as it is: a card says what was seen and installs it again under a name the device accepts, and Play is held back until then.
-                if (refused && !gone) {
+                // Before a copy of the game goes with saves that may be only there: why it was stopped, and the choice. It takes the place of the card of a refused game, which led to it.
+                val asksAboutSaves = savesAsk.question != null && install is InstallState.Installed && repatch !is Repatch.Running
+                if (asksAboutSaves && !gone) SavesQuestionCard(savesAsk)
+                if (refused && !gone && !(asksAboutSaves && savesAsk.question?.oldCopy == false)) {
                     // Installing it again under a name of GamePort's own is the way past a device that refuses the name the game carries: the button asks for that
                     // name, and not for whatever the game's own choice of name happens to be.
                     Box(if (actionsEmpty && expansionMissing == null) Modifier.tourTarget(TourIds.GAME_ACTIONS) else Modifier) {
@@ -2087,8 +2124,8 @@ private fun compatSubject(compat: app.gameport.core.model.Compat): String = if (
     // Only some kinds of device answered: they are named, never "all devices".
     compat.kinds.map { deviceName(it) }.joinToString(", ")
 } else when (compat.scope) {
-    app.gameport.core.model.CompatScope.MODEL -> compat.name ?: deviceName(compat.device)
-    app.gameport.core.model.CompatScope.KIND -> deviceName(compat.device)
+    app.gameport.core.model.CompatScope.MODEL -> compat.name ?: deviceName(compat.device, mine = true)
+    app.gameport.core.model.CompatScope.KIND -> deviceName(compat.device, mine = true)
     app.gameport.core.model.CompatScope.ALL -> stringResource(R.string.game_compat_subject_all)
 }
 
@@ -2150,6 +2187,16 @@ private fun CompatDetails(
     warning?.let { WarningNote(it.title.pick(language), it.text.pick(language), onPlay.takeIf { incompatible == null }, playLabel, playEnabled) }
 }
 
+/** The title of a message in the colour of its card: orange with a warning sign, the accent of the app with an information sign. */
+@Composable
+private fun NoticeHeader(notice: app.gameport.core.model.GameNotice, language: String) {
+    val tint = if (notice.isInfo) MaterialTheme.colorScheme.primary else CompatOrange
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Icon(if (notice.isInfo) Icons.Filled.Info else Icons.Filled.Warning, contentDescription = null, tint = tint, modifier = Modifier.size(26.dp))
+        Text(notice.title.pick(language), color = tint, fontWeight = FontWeight.Bold)
+    }
+}
+
 /** The messages of the game, apart from its compatibility: a card each, always on the page of the game they are about. */
 @Composable
 private fun NoticeCards(notices: List<app.gameport.core.model.GameNotice>, onPlay: (() -> Unit)? = null, playLabel: String = "", playEnabled: Boolean = true) {
@@ -2157,6 +2204,41 @@ private fun NoticeCards(notices: List<app.gameport.core.model.GameNotice>, onPla
     // The button of Play stands in the last card, under what the messages say, like in the card of a warning.
     notices.forEachIndexed { index, notice ->
         WarningNote(notice.title.pick(language), notice.text.pick(language), onPlay.takeIf { index == notices.lastIndex }, playLabel, playEnabled, info = notice.isInfo)
+    }
+}
+
+/**
+ * What the developer asks of this player about the game, through the relay: a card each, the text shown as plain text (never a link, nothing on it reacts to a touch), and two buttons,
+ * "Understood" (hides it here) and "Cannot test" (hides it and tells the relay). The player's next answer or report about the game is the reply.
+ */
+@Composable
+private fun PlayerRequestCards(requests: List<app.gameport.core.model.PlayerRequest>, onUnderstood: (Int) -> Unit, onCannotTest: (Int) -> Unit) {
+    val shape = RoundedCornerShape(16.dp)
+    val tint = MaterialTheme.colorScheme.primary
+    requests.forEach { request ->
+        Column(
+            Modifier.fillMaxWidth().glass(shape).border(1.dp, tint.copy(alpha = 0.7f), shape).padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Filled.Info, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
+                Text(stringResource(R.string.request_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = tint)
+            }
+            // Plain text: a Text with no link detection and no click handling, whatever the text holds.
+            Text(request.text, style = MaterialTheme.typography.bodyMedium)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { onUnderstood(request.id) }, modifier = Modifier.height(ACTION_HEIGHT)) {
+                    Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.request_understood))
+                }
+                OutlinedButton(onClick = { onCannotTest(request.id) }, modifier = Modifier.height(ACTION_HEIGHT)) {
+                    Icon(Icons.Filled.Close, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.request_cannot))
+                }
+            }
+        }
     }
 }
 
@@ -2219,10 +2301,11 @@ private fun IncompatibleNote(title: String, text: String, onPlay: (() -> Unit)? 
 
 /** The kind of device as it is written, in the words of the player's language. */
 @Composable
-private fun deviceName(kind: String): String = stringResource(
+private fun deviceName(kind: String, mine: Boolean = false): String = if ((kind == "samsung" || kind == "other") && mine) app.gameport.core.model.DeviceNames.of(android.os.Build.MANUFACTURER, android.os.Build.MODEL) else stringResource(
     when (kind) {
         "quest" -> R.string.game_device_quest
         "pico" -> R.string.game_device_pico
+        "samsung" -> R.string.game_device_samsung
         "phone" -> R.string.game_device_phone
         "tablet" -> R.string.game_device_tablet
         else -> R.string.game_device_other

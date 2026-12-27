@@ -318,10 +318,11 @@ data class GameSettings(
      */
     val openInVr: Boolean = true,
     /**
-     * A game that carries Meta's mixed reality scripts without the native library they call stutters, as it raises an exception at every update: on (automatic), the patch
-     * gives it a stand-in that answers "not initialized"; off keeps it from doing so. A change needs the game to be patched again.
+     * A game that carries Meta's mixed reality scripts without the native library they call stutters, as it raises an exception at every update: automatic, the patch
+     * gives it a stand-in that answers "not initialized" when its files or the developer's list ([OvrPluginStandIn]) say it needs one; on gives it to any game that has no such
+     * library; off keeps it from doing so. A change needs the game to be patched again.
      */
-    val ovrPluginStandIn: Boolean = true,
+    val ovrPluginStandIn: WorkaroundMode = WorkaroundMode.AUTO,
     /**
      * A game built with Valve's Unreal plugin for the Steam Frame hides the Frame's d-pad unless the runtime offers the plugin's extensions: on (automatic), a Pico is made to offer them,
      * so that the table the game exposes has the d-pad; off leaves the game as it was. A change needs the game to be patched again. Only means something for a game that carries the plugin.
@@ -329,6 +330,8 @@ data class GameSettings(
     val steamFramePlugin: Boolean = true,
     /** The workarounds the player switched on or off by hand ([Workarounds]); one that is not there is automatic. Applies at the next start of the game. */
     val workarounds: Map<String, WorkaroundMode> = emptyMap(),
+    /** The Steam account (its SteamID) whose player gave this game access to it, for Valve's own client ([OfficialSteamClient]); 0 when off. Applies at the next start of the game. */
+    val officialClientAccount: Long = 0,
     /** The language the game is told to speak, as Steam names it (see [SteamLanguage]); empty (automatic) for the device's own. Applies at the next start. */
     val language: String = "",
     /** The game declares that it uses the headset's passthrough, so the headset lets it show the real world behind it. A change needs the game to be patched again. */
@@ -340,9 +343,10 @@ data class GameSettings(
     val packageName: PackageNameMode = PackageNameMode.AUTO,
     /**
      * On a Pico, the game carries GamePort in its name and its logo in its icon, so that the store's own recognition of the games it sells does not take it for one of them
-     * and close it. Off unless the player turns it on, or the game was refused at its start. A change needs the game to be patched again.
+     * and close it. Automatic is no choice: off, unless the general setting gave it to the game ([StoreDisguise]). On when the player turns it on, or when the game was refused
+     * at its start; off is a no that the general setting respects. A change needs the game to be patched again.
      */
-    val picoDisguise: Boolean = false,
+    val picoDisguise: WorkaroundMode = WorkaroundMode.AUTO,
     /**
      * The game may ask for access to all the files of the device (for the content it keeps in shared storage). Off unless the player turns it on: the permission is then added
      * to the game's manifest. A change needs the game to be patched again.

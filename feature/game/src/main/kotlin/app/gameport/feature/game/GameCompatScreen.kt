@@ -63,12 +63,17 @@ fun GameCompatScreen(onBack: () -> Unit, viewModel: GameCompatViewModel = hiltVi
     val stageFallback by viewModel.stageFallback.collectAsStateWithLifecycle()
     val gameName by viewModel.gameName.collectAsStateWithLifecycle()
     val showOpenInVr by viewModel.showOpenInVr.collectAsStateWithLifecycle()
-    val showOvrPluginStandIn by viewModel.showOvrPluginStandIn.collectAsStateWithLifecycle()
+    val ovrPluginStandInHeld by viewModel.ovrPluginStandInHeld.collectAsStateWithLifecycle()
+    val disguise by viewModel.disguise.collectAsStateWithLifecycle()
     val renameNeeded by viewModel.renameNeeded.collectAsStateWithLifecycle()
     val showHandTilt by viewModel.showHandTilt.collectAsStateWithLifecycle()
-    GameCompatContent(mapping, settings, stageFallback, gameName, onBack, viewModel::onUseFrameChanged, viewModel::onRecenterChosen, showOpenInVr, viewModel::onOpenInVrChosen, showOvrPluginStandIn, viewModel::onOvrPluginStandInChosen, viewModel::onPassthroughChosen, viewModel.passthroughListed, viewModel.showEyeFoveation, viewModel::onEyeFoveationChosen, viewModel.showHaptics, viewModel::onHapticsChosen, viewModel::onPackageNameChosen, viewModel.refusesReSignedGames, renameNeeded, viewModel.controllerDeviceFamily, showPicoDisguise = viewModel.showPicoDisguise, onPicoDisguiseChosen = viewModel::onPicoDisguiseChosen, onAllFilesAccessChosen = viewModel::onAllFilesAccessChosen,
+    val officialClientOn by viewModel.officialClientOn.collectAsStateWithLifecycle()
+    val officialClientState by viewModel.officialClientState.collectAsStateWithLifecycle()
+    val officialClientPaused by viewModel.officialClientPaused.collectAsStateWithLifecycle()
+    GameCompatContent(mapping, settings, stageFallback, gameName, onBack, viewModel::onUseFrameChanged, viewModel::onRecenterChosen, showOpenInVr, viewModel::onOpenInVrChosen, viewModel.showOvrPluginStandIn, viewModel::onOvrPluginStandInChosen, viewModel::onPassthroughChosen, viewModel.passthroughListed, viewModel.showEyeFoveation, viewModel::onEyeFoveationChosen, viewModel.showHaptics, viewModel::onHapticsChosen, viewModel::onPackageNameChosen, viewModel.refusesReSignedGames, renameNeeded, viewModel.controllerDeviceFamily, showPicoDisguise = viewModel.showPicoDisguise, disguise = disguise, savesAsk = SavesAsk(viewModel.savesQuestion.collectAsStateWithLifecycle().value, viewModel::onSavesGoOn, viewModel::onSavesAskAgain, viewModel::onSavesLeave), onKeptCopyLook = (viewModel::onKeptCopyLook).takeIf { viewModel.keptCopy.collectAsStateWithLifecycle().value }, onPicoDisguiseChosen = viewModel::onPicoDisguiseChosen, onAllFilesAccessChosen = viewModel::onAllFilesAccessChosen,
         showHandTilt = showHandTilt, onHandTiltChosen = viewModel::onHandTiltChosen, onLanguageChosen = viewModel::onLanguageChosen,
-        onWorkaroundChosen = viewModel::onWorkaroundChosen, workarounds = viewModel.workarounds)
+        onWorkaroundChosen = viewModel::onWorkaroundChosen, workarounds = viewModel.workarounds, ovrPluginStandInHeld = ovrPluginStandInHeld,
+        officialClientOn = officialClientOn, officialClientState = officialClientState, officialClientRecommended = viewModel.officialClientRecommended, officialClientPaused = officialClientPaused, onOfficialClientChosen = viewModel::onOfficialClientChosen)
 }
 
 /** The page of the options, from what it shows: the screen feeds it from the game, the tour of the page feeds it made-up values. */
@@ -84,7 +89,7 @@ internal fun GameCompatContent(
     showOpenInVr: Boolean = false,
     onOpenInVrChosen: (Boolean) -> Unit = {},
     showOvrPluginStandIn: Boolean = false,
-    onOvrPluginStandInChosen: (Boolean) -> Unit = {},
+    onOvrPluginStandInChosen: (app.gameport.core.model.WorkaroundMode) -> Unit = {},
     onPassthroughChosen: (PassthroughMode) -> Unit = {},
     passthroughListed: Boolean = false,
     showEyeFoveation: Boolean = false,
@@ -96,6 +101,7 @@ internal fun GameCompatContent(
     renameNeeded: Boolean = false,
     deviceFamily: String? = null,
     showPicoDisguise: Boolean = false,
+    savesAsk: SavesAsk = SavesAsk(), onKeptCopyLook: (() -> Unit)? = null, disguise: app.gameport.core.model.DisguiseState = app.gameport.core.model.DisguiseState(),
     onPicoDisguiseChosen: (Boolean) -> Unit = {},
     onAllFilesAccessChosen: (Boolean) -> Unit = {},
     showHandTilt: Boolean = false,
@@ -103,6 +109,12 @@ internal fun GameCompatContent(
     onLanguageChosen: (String) -> Unit = {},
     onWorkaroundChosen: (String, app.gameport.core.model.WorkaroundMode) -> Unit = { _, _ -> },
     workarounds: List<WorkaroundRow> = emptyList(),
+    ovrPluginStandInHeld: Boolean = false,
+    officialClientOn: Boolean = false,
+    officialClientState: app.gameport.core.install.OfficialClientFiles.State = app.gameport.core.install.OfficialClientFiles.State.NONE,
+    officialClientRecommended: Boolean = false,
+    officialClientPaused: Boolean = false,
+    onOfficialClientChosen: (Boolean) -> Unit = {},
 ) {
     val choice = ControllerChoiceState.of(mapping, deviceFamily)
     Scaffold { padding ->
@@ -111,6 +123,9 @@ internal fun GameCompatContent(
                 Icon(Icons.Filled.Build, contentDescription = null, tint = app.gameport.core.designsystem.KindBlue, modifier = Modifier.size(52.dp))
             }
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                // A change of name that was stopped: said where the choice was made.
+                SavesQuestionCard(savesAsk)
+                if (onKeptCopyLook != null && savesAsk.question == null) KeptCopyCard(onKeptCopyLook)
                 ChoiceBox(
                     modifier = Modifier.tourTarget(TourIds.GAMECOMPAT_RECENTER),
                     title = stringResource(R.string.gamecompat_recenter),
@@ -168,6 +183,7 @@ internal fun GameCompatContent(
                         note = stringResource(R.string.gamecompat_workaround_auto).takeIf { row.listed && (settings.workarounds[row.id] ?: app.gameport.core.model.WorkaroundMode.AUTO) == app.gameport.core.model.WorkaroundMode.AUTO },
                     )
                 }
+                OfficialClientBox(officialClientOn, officialClientState, officialClientRecommended, officialClientPaused, onOfficialClientChosen)
                 LanguageBox(settings.language, onLanguageChosen)
                 if (showHandTilt) HandTiltBox(settings.handTilt, onHandTiltChosen)
                 if (showOpenInVr) ChoiceBox(
@@ -180,16 +196,22 @@ internal fun GameCompatContent(
                 if (showOvrPluginStandIn) ChoiceBox(
                     title = stringResource(R.string.gamecompat_ovrplugin),
                     legend = stringResource(R.string.gamecompat_ovrplugin_legend),
-                    labels = listOf(R.string.gamecompat_mode_auto, R.string.gamecompat_mode_off).map { stringResource(it) },
-                    selected = if (settings.ovrPluginStandIn) 0 else 1,
-                    onSelect = { onOvrPluginStandInChosen(it == 0) },
+                    labels = listOf(R.string.gamecompat_mode_auto, R.string.gamecompat_mode_on, R.string.gamecompat_mode_off).map { stringResource(it) },
+                    selected = settings.ovrPluginStandIn.ordinal,
+                    onSelect = { onOvrPluginStandInChosen(app.gameport.core.model.WorkaroundMode.entries[it]) },
+                    note = stringResource(R.string.gamecompat_workaround_auto).takeIf { ovrPluginStandInHeld && settings.ovrPluginStandIn == app.gameport.core.model.WorkaroundMode.AUTO },
                 )
                 if (showPicoDisguise) ChoiceBox(
                     title = stringResource(R.string.gamecompat_pico_disguise),
                     legend = stringResource(R.string.gamecompat_pico_disguise_legend),
                     labels = listOf(R.string.gamecompat_mode_off, R.string.gamecompat_mode_on).map { stringResource(it) },
-                    selected = if (settings.picoDisguise) 1 else 0,
+                    selected = if (disguise.on) 1 else 0,
                     onSelect = { onPicoDisguiseChosen(it == 1) },
+                    note = when {
+                        disguise.byGeneral -> stringResource(R.string.gamecompat_pico_disguise_general)
+                        disguise.keptOff -> stringResource(R.string.gamecompat_pico_disguise_kept_off)
+                        else -> null
+                    },
                 )
                 ChoiceBox(
                     title = stringResource(R.string.gamecompat_all_files),
@@ -276,6 +298,48 @@ internal fun ChoiceBox(modifier: Modifier = Modifier, title: String, legend: Str
         // What goes with the choice, inside the same card.
         extra?.invoke(this)
     }
+}
+
+/**
+ * Valve's own Steam client in place of GamePort's stand-in, for one game. Turning it on gives the game the session of the Steam account, so the player is told what that means and agrees first.
+ */
+@Composable
+private fun OfficialClientBox(on: Boolean, state: app.gameport.core.install.OfficialClientFiles.State, recommended: Boolean, paused: Boolean, onChosen: (Boolean) -> Unit) {
+    var asking by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    val words = app.gameport.core.model.OfficialSteamClient.TEXT
+    val french = androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language == "fr"
+    ChoiceBox(
+        title = words.name(french),
+        legend = words.text(french),
+        labels = listOf(R.string.gamecompat_mode_off, R.string.gamecompat_mode_on).map { stringResource(it) },
+        selected = if (on) 1 else 0,
+        onSelect = { if (it == 1 && !on) asking = true else if (it == 0 && on) onChosen(false) },
+        note = when {
+            paused -> null
+            !on -> stringResource(R.string.gamecompat_official_client_recommended).takeIf { recommended }
+            state == app.gameport.core.install.OfficialClientFiles.State.DOWNLOADING -> stringResource(R.string.gamecompat_official_client_downloading)
+            else -> null
+        },
+        warning = when {
+            paused -> stringResource(R.string.gamecompat_official_client_paused)
+            on && state == app.gameport.core.install.OfficialClientFiles.State.FAILED -> stringResource(R.string.gamecompat_official_client_failed)
+            else -> null
+        },
+    )
+    if (asking) app.gameport.core.designsystem.BackdropDialog(
+        onDismissRequest = { asking = false },
+        // A long text: it scrolls, and the buttons stay in view in a small window too.
+        maxHeight = app.gameport.core.designsystem.dialogMaxHeight(),
+        title = { Text(stringResource(R.string.gamecompat_official_client_ask_title)) },
+        text = { Text(stringResource(R.string.gamecompat_official_client_ask_text)) },
+        confirmButton = {
+            GlassButton(onClick = { asking = false; onChosen(true) }) {
+                Icon(androidx.compose.material.icons.Icons.Filled.Build, contentDescription = null, modifier = Modifier.size(20.dp))
+                Text(stringResource(R.string.gamecompat_official_client_ask_yes))
+            }
+        },
+        dismissButton = { GlassButton(onClick = { asking = false }) { Text(stringResource(R.string.game_settings_cancel)) } },
+    )
 }
 
 /**

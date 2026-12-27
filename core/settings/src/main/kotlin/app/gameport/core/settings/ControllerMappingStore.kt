@@ -36,7 +36,7 @@ class ControllerMappingStore @Inject constructor(
 
     /** What is kept for the game, with what the developer's list says of it now. */
     private fun listed(appId: Int, kept: ControllerMapping?, list: GameDefaultsList): ControllerMapping =
-        list.mappingFor(appId, device.vrPlatform?.id).let { mapping ->
+        list.mappingFor(appId, device.controllerFamily).let { mapping ->
             // Mappings only exist on the Steam Frame's controls: naming one for this family asks for them here, whatever is said for the others.
             (kept ?: ControllerMapping()).withListed(if (mapping.isEmpty()) list.controlsFor(appId) else PresentedControllers.FRAME).copy(listedMapping = mapping)
         }

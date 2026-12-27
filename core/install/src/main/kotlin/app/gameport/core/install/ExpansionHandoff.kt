@@ -56,6 +56,9 @@ internal class HandoffStaging(private val root: File) {
     private fun isAllowedName(name: String): Boolean =
         name.isNotEmpty() && '\\' !in name && name.split('/').all { it.isNotEmpty() && !it.startsWith(".") }
 
+    /** Moves what waits for [packageName]'s game to [target], for it to be deleted there. */
+    fun moveAway(packageName: String, target: File): Boolean = folder(packageName)?.renameTo(target) == true
+
     fun clear(packageName: String) {
         folder(packageName)?.deleteRecursively()
     }
@@ -92,6 +95,8 @@ class ExpansionHandoff @Inject constructor(
 
     /** The staged files with their path under the game's folder, for the list the game is given. */
     fun stagedNamed(packageName: String): List<Pair<String, File>> = staging.stagedNamed(packageName)
+
+    internal fun moveAway(packageName: String, target: File): Boolean = staging.moveAway(packageName, target)
 
     fun clear(packageName: String) {
         requests.remove(packageName)

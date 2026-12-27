@@ -48,6 +48,14 @@ class InterruptedWorkTest {
     }
 
     @Test
+    fun `a confirmation asked for again goes on with the download of an update or of a game without its data`() {
+        assertTrue(InterruptedWork.confirmationIsOfAPatch(installed = true, incomplete = false, hasUpdateMarker = false))
+        assertFalse(InterruptedWork.confirmationIsOfAPatch(installed = true, incomplete = true, hasUpdateMarker = false))
+        assertFalse(InterruptedWork.confirmationIsOfAPatch(installed = true, incomplete = false, hasUpdateMarker = true))
+        assertFalse(InterruptedWork.confirmationIsOfAPatch(installed = false, incomplete = false, hasUpdateMarker = false))
+    }
+
+    @Test
     fun `an update is going on while it downloads, patches or installs, or while it waits to go on again`() {
         assertTrue(InterruptedWork.updating(InstallState.Downloading(0.4f), hasUpdateMarker = true, paused = false, failed = false))
         assertTrue(InterruptedWork.updating(InstallState.Patching, true, false, false))

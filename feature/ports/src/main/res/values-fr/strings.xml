@@ -53,6 +53,7 @@
     <string name="port_error_wrong_package">L\'application téléchargée n\'est pas celle attendue. Rien n\'a été installé.</string>
     <string name="port_error_wrong_signer">L\'application téléchargée n\'est pas signée par l\'auteur attendu. Rien n\'a été installé.</string>
     <string name="port_error_refused">Android ne l\'a pas installée.</string>
+    <string name="port_error_not_confirmed">L\'installation n\'a pas été confirmée, rien n\'a donc été installé. Un nouvel essai est possible.</string>
     <string name="port_error_not_installable">Cette fiche ne peut pas encore être installée.</string>
     <string name="choose_games_title">Quels jeux télécharger depuis Steam ?</string>
     <string name="choose_games_text">%1$s lit les fichiers de ces jeux. Seuls ceux possédés sur Steam peuvent être téléchargés.</string>
@@ -94,7 +95,7 @@
     <string name="choose_games_yours">Déjà sur cet appareil, rien à télécharger</string>
     <string name="port_status_fetching">Téléchargement des fichiers de %1$s depuis Steam…</string>
     <string name="port_status_checking_files">Vérification des fichiers de %1$s déjà téléchargés…</string>
-    <string name="port_status_placing">Déplacement des fichiers du jeu dans le dossier que le port lit…</string>
+    <string name="port_status_placing">Mise en place des fichiers du jeu dans le dossier que le port lit…</string>
     <string name="port_step_games">Jeu</string>
     <string name="port_step_place">Finalisation</string>
     <string name="port_error_not_signed_in">Les fichiers viennent de Steam, un compte doit donc être connecté.</string>
@@ -136,9 +137,13 @@
     <string name="port_error_manual_not_found">Ce dossier ne contient pas les fichiers du jeu.</string>
     <string name="port_error_manual_incomplete">Le dossier contient le jeu, mais pas en entier : des fichiers manquent.</string>
     <string name="port_manual_title">Copie personnelle du jeu</string>
-    <string name="port_manual_text">Une copie du jeu qui ne vient pas de Steam (un autre lanceur, un disque) peut être copiée n\'importe où sur cet appareil, puis choisie avec le bouton dossier du jeu : GamePort y trouve le jeu, vérifie qu\'il est entier et le place là où le port le lit. Quand Steam ne peut pas donner un jeu, le dossier %1$s est aussi regardé.</string>
+    <string name="port_manual_text">Une copie du jeu qui ne vient pas de Steam (un autre lanceur, un disque) peut être copiée n\'importe où sur cet appareil, puis choisie avec le bouton dossier du jeu : GamePort y trouve le jeu, vérifie qu\'il est entier et le copie là où le port le lit. L\'original reste tel quel, le jeu prend donc sa taille une deuxième fois. Quand Steam ne peut pas donner un jeu, le dossier %1$s est aussi regardé.</string>
     <string name="port_pick_folder">Choisir le dossier du jeu</string>
     <string name="game_origin_steam">Depuis Steam</string>
     <string name="game_origin_manual">Copie personnelle</string>
     <string name="ports_filter_owned">Jeux possédés</string>
+    <string name="port_status_copying">Copie des fichiers du jeu dans le dossier que le port lit. La copie personnelle reste telle quelle.</string>
+    <string name="port_error_manual_overlap">Ce dossier et celui que le port lit sont l\'un dans l\'autre, rien n\'a donc été copié. Une copie gardée dans un dossier à part peut être choisie.</string>
+    <string name="port_error_app_updating">GamePort est en train de se mettre à jour. Le port pourra être installé ensuite.</string>
+    <string name="port_error_unexpected">Un problème inattendu a arrêté le travail sur ce port. Un nouvel essai est possible.</string>
 </resources>

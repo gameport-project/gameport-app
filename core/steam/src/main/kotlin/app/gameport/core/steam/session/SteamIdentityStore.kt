@@ -39,6 +39,16 @@ class SteamIdentityStore @Inject constructor(
         prefs.edit().putLong(KEY_STEAM_ID, identity.steamId).putString(KEY_NAME, identity.displayName).apply()
     }
 
+    /**
+     * The number that tells this connection from the account's others on the same network, or null for the usual one, made from the address of the device. Steam's own client uses that one
+     * too: with both on one device, each sign-in would close the other's.
+     */
+    fun ownLoginId(): Int? = prefs.getInt(KEY_LOGIN_ID, 0).takeIf { it != 0 }
+
+    fun makeOwnLoginId() {
+        if (ownLoginId() == null) prefs.edit().putInt(KEY_LOGIN_ID, java.security.SecureRandom().nextInt(Int.MAX_VALUE - 1) + 1).commit()
+    }
+
     fun clear() {
         prefs.edit().clear().apply()
         _offlineMode.value = false
@@ -48,5 +58,6 @@ class SteamIdentityStore @Inject constructor(
         const val KEY_OFFLINE = "offline_mode"
         const val KEY_STEAM_ID = "steam_id"
         const val KEY_NAME = "display_name"
+        const val KEY_LOGIN_ID = "own_login_id"
     }
 }

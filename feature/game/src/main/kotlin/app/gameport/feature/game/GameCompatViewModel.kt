@@ -34,6 +34,9 @@ class GameCompatViewModel @Inject constructor(
     private val settings: GameSettingsStore,
     private val gameDefaults: GameDefaults,
     private val installer: GameInstallRepository,
+    private val auth: app.gameport.core.steam.SteamAuthRepository,
+    private val officialClientFiles: app.gameport.core.install.OfficialClientFiles,
+    private val officialClientStore: app.gameport.core.settings.OfficialClientStore,
     device: app.gameport.core.device.DeviceProfile,
 ) : ViewModel() {
     private val appId = savedStateHandle.toRoute<GameCompatRoute>().appId
@@ -62,20 +65,48 @@ class GameCompatViewModel @Inject constructor(
     val showOpenInVr: StateFlow<Boolean> = combine(installer.observeVrGameActivityEntry(appId), gameSettings) { entry, chosen -> entry || !chosen.openInVr }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), false)
 
-    /** Whether to offer the choice of the stand-in for Meta's OVRPlugin: when the game holds it, or when the player turned it off (to turn it on again). */
-    val showOvrPluginStandIn: StateFlow<Boolean> = combine(installer.observeOvrPluginStandIn(appId), gameSettings) { held, chosen -> held || !chosen.ovrPluginStandIn }
+    /** The choice of the stand-in for Meta's OVRPlugin is offered on any headset, as the other workarounds. */
+    val showOvrPluginStandIn: Boolean = device.isHeadset
+
+    /** True when the installed game holds the stand-in GamePort gave it: said on the page when it was given by itself. */
+    val ovrPluginStandInHeld: StateFlow<Boolean> = installer.observeOvrPluginStandIn(appId)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), false)
+
+    /** Set when a copy of the game would go with saves that are not known to be on Steam: nothing was done, and the player decides. */
+    val savesQuestion: StateFlow<app.gameport.core.model.SavesQuestion?> = installer.savesQuestions.map { it[appId] }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
+
+    fun onSavesGoOn() = installer.goOnWithoutSaves(appId)
+
+    fun onSavesAskAgain() = installer.askSavesAgain(appId)
+
+    /** True when the player chose to leave an older copy of the game beside it. */
+    val keptCopy: StateFlow<Boolean> = installer.observeKeptCopies().map { appId in it }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), false)
+
+    fun onKeptCopyLook() = installer.askAboutLeftCopy(appId)
+
+    fun onSavesLeave() = installer.leaveCopyAsItIs(appId)
 
     /** The disguise of the name and the logo is offered where the system can block a game it takes for one of its store's: a Pico, a Quest from Horizon OS 2.10. */
     val showPicoDisguise: Boolean = installer.storeDisguiseAvailable
 
-    /** On gives the game GamePort's name and logo (a change patches it again, which applies it). */
+    /** The state of the disguise in force, whether it was chosen for this game or given by the general setting. */
+    val disguise: StateFlow<app.gameport.core.model.DisguiseState> = installer.observeDisguise(appId)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, app.gameport.core.model.DisguiseState(on = gameSettings.value.picoDisguise == app.gameport.core.model.WorkaroundMode.ON))
+
+    /**
+     * On gives the game GamePort's name and logo (a change patches it again, which applies it). Off is written down even for a game that has no disguise: the general setting then
+     * leaves it alone. A choice that is already in force patches nothing.
+     */
     fun onPicoDisguiseChosen(on: Boolean) {
-        if (gameSettings.value.picoDisguise == on) return
+        val chosen = if (on) app.gameport.core.model.WorkaroundMode.ON else app.gameport.core.model.WorkaroundMode.OFF
+        if (gameSettings.value.picoDisguise == chosen) return
+        val before = installer.disguiseState(appId).on
         // The disguise goes with a name of GamePort's own, as on the card of a blocked game: with its own name the game would only be patched in place, and still be known by the system.
         val current = gameSettings.value
-        settings.set(appId, current.copy(picoDisguise = on, packageName = if (on) app.gameport.core.model.PackageNameMode.ON else current.packageName))
-        installer.repatch(appId)
+        settings.set(appId, current.copy(picoDisguise = chosen, packageName = if (on) app.gameport.core.model.PackageNameMode.ON else current.packageName))
+        if (before != on) installer.repatch(appId)
     }
 
     /** On adds the permission to reach all the files of the device to the game's manifest, off takes away the one GamePort added: the game is patched again either way. */
@@ -105,13 +136,38 @@ class GameCompatViewModel @Inject constructor(
     fun onWorkaroundChosen(id: String, mode: app.gameport.core.model.WorkaroundMode) =
         settings.set(appId, gameSettings.value.copy(workarounds = gameSettings.value.workarounds + (id to mode)))
 
+    /** Whether Valve's own Steam client is on this device yet, for the games that have it on. */
+    val officialClientState: StateFlow<app.gameport.core.install.OfficialClientFiles.State> = officialClientFiles.state
+
+    /** True when the developer's list names this game among those the official client helps: it is only said, the player turns it on. */
+    val officialClientRecommended: Boolean get() = app.gameport.core.model.OfficialSteamClient.ID in gameDefaults.list.workaroundsFor(appId, deviceFamily)
+
+    /** The developer paused the official client, for every game or for this one: the player's choice is kept, and does nothing meanwhile. */
+    val officialClientPaused: StateFlow<Boolean> = gameDefaults.lists.map { it.pausesOfficialClient(appId) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, gameDefaults.list.pausesOfficialClient(appId))
+
+    private val account: Long get() = auth.knownAccount
+
+    /** On for the account that is signed in now: the agreement of another one does not count. */
+    val officialClientOn: StateFlow<Boolean> = combine(gameSettings, auth.authState) { chosen, _ -> app.gameport.core.model.OfficialSteamClient.allowed(chosen, account) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    /** On hands the game the session of the Steam account: called once the player agreed to it on the page. */
+    fun onOfficialClientChosen(on: Boolean) {
+        settings.set(appId, gameSettings.value.copy(officialClientAccount = if (on) account else 0L))
+        // What was said of the runs before no longer holds: a failure is told again.
+        officialClientStore.update { it.cleared(appId) }
+        if (on) auth.leaveUsualLoginId()
+        officialClientFiles.settle()
+    }
+
     /** The workarounds this version can do and the developer's console describes, each with whether the list switches it on for this game here. */
     val workarounds: List<WorkaroundRow>
         get() {
             if (deviceFamily != "meta" && deviceFamily != "pico") return emptyList()
             val list = gameDefaults.list
             val listed = list.workaroundsFor(appId, deviceFamily)
-            return app.gameport.core.model.Workarounds.KNOWN.filter { it in app.gameport.core.model.Workarounds.PLAYER_CHOICE }.mapNotNull { id -> list.workarounds[id]?.let { WorkaroundRow(id, it, id in listed) } }
+            return app.gameport.core.model.Workarounds.KNOWN.filter { it in app.gameport.core.model.Workarounds.PLAYER_CHOICE }.mapNotNull { id -> (list.workarounds[id] ?: app.gameport.core.model.Workarounds.DEFAULT_TEXT[id])?.let { WorkaroundRow(id, it, id in listed) } }
         }
 
     fun onLanguageChosen(key: String) = settings.set(appId, gameSettings.value.copy(language = key))
@@ -119,7 +175,7 @@ class GameCompatViewModel @Inject constructor(
     fun onUseFrameChanged(useFrame: Boolean) = controllers.setUseFrame(appId, useFrame)
 
     /** The VR platform of this device (`pico`, `meta`, `openxr`), null where there is no VR: the section about the controllers offered to the game depends on it. */
-    val controllerDeviceFamily: String? get() = deviceFamily
+    val controllerDeviceFamily: String? = device.controllerFamily
 
     /** The controllers the player asks the game to be given, from its next start. */
 
@@ -162,10 +218,10 @@ class GameCompatViewModel @Inject constructor(
         if (installer.renamedPackageFor(appId) != before) installer.repatch(appId)
     }
 
-    /** Automatic gives the game the stand-in when it needs one, off takes away the one GamePort gave. Either way the game is patched again, which applies the choice. */
-    fun onOvrPluginStandInChosen(automatic: Boolean) {
-        if (gameSettings.value.ovrPluginStandIn == automatic) return
-        settings.set(appId, gameSettings.value.copy(ovrPluginStandIn = automatic))
+    /** Automatic gives the game the stand-in when it needs one, on gives it anyway, off takes away the one GamePort gave. The game is patched again, which applies the choice. */
+    fun onOvrPluginStandInChosen(mode: app.gameport.core.model.WorkaroundMode) {
+        if (gameSettings.value.ovrPluginStandIn == mode) return
+        settings.set(appId, gameSettings.value.copy(ovrPluginStandIn = mode))
         installer.repatch(appId)
     }
 

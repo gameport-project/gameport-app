@@ -29,13 +29,13 @@ class GameNotices @Inject constructor(@ApplicationContext private val context: C
     private val _told = MutableStateFlow(prefs.getStringSet(TOLD, emptySet()).orEmpty().toSet())
 
     private val debuggable = context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0
-    private val kept = File(context.cacheDir, "notices-relay.json")
+    private val kept = File(context.noBackupFilesDir, "notices-relay.json")
     private val lock = Mutex()
     internal var fetch: suspend () -> String? = { download(if (debuggable) "$RELAY/test/notices" else "$RELAY/notices") }
     internal var now: () -> Long = System::currentTimeMillis
 
     /** What this device is called, to tell the messages limited to some devices from the others: its kind, what it calls itself and its codename. */
-    private val deviceNames: Set<String> by lazy { setOfNotNull(device.kind, device.model, device.codename) }
+    private val deviceNames: Set<String> by lazy { setOfNotNull(device.kind, device.countedModel, device.codename) }
 
     private fun mine(list: GameNoticeList): GameNoticeList = list.forDevice(deviceNames)
 
@@ -50,11 +50,11 @@ class GameNotices @Inject constructor(@ApplicationContext private val context: C
     /** The messages the player pressed "Understood" on, each as [GameNotice.toldKey]. */
     val told: StateFlow<Set<String>> = _told.asStateFlow()
 
-    /** The message of [appId] still to tell when the game starts, or null. */
-    fun pending(appId: Int): GameNotice? = list.pending(appId, _told.value)
+    /** The messages of [appId] still to tell when the game starts, all of them. */
+    fun pending(appId: Int): List<GameNotice> = list.pending(appId, _told.value)
 
-    fun acknowledge(notice: GameNotice) {
-        val updated = _told.value + notice.toldKey
+    fun acknowledge(notices: List<GameNotice>) {
+        val updated = _told.value + notices.map { it.toldKey }
         prefs.edit().putStringSet(TOLD, updated).apply()
         _told.value = updated
     }

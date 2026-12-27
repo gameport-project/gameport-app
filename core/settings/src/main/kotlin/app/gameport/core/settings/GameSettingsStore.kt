@@ -8,6 +8,7 @@ import app.gameport.core.model.PlayerDefaults
 import app.gameport.core.model.PassthroughMode
 import app.gameport.core.model.PackageNameMode
 import app.gameport.core.model.RecenterMode
+import app.gameport.core.model.StoreDisguise
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -63,17 +64,34 @@ class GameSettingsStore @Inject constructor(
         gpuLevel = app.gameport.core.model.PerformanceTuning.level(prefs.getInt("perf_gpu_$appId", -1)),
         performanceChangedAt = prefs.getLong("perf_changed_$appId", 0),
         openInVr = prefs.getBoolean("open_in_vr_$appId", true),
-        ovrPluginStandIn = prefs.getBoolean("ovrplugin_stand_in_$appId", true),
+        ovrPluginStandIn = when {
+            !prefs.contains("ovrplugin_stand_in_$appId") -> app.gameport.core.model.WorkaroundMode.AUTO
+            prefs.getBoolean("ovrplugin_stand_in_$appId", false) -> app.gameport.core.model.WorkaroundMode.ON
+            else -> app.gameport.core.model.WorkaroundMode.OFF
+        },
         steamFramePlugin = prefs.getBoolean("steam_frame_plugin_$appId", true),
+        officialClientAccount = prefs.getLong("official_client_$appId", 0),
         passthrough = passthroughOf(appId),
         packageName = packageNameOf(appId),
-        picoDisguise = prefs.getBoolean("pico_disguise_$appId", false),
+        picoDisguise = StoreDisguise.choiceOf(if (prefs.contains("pico_disguise_$appId")) prefs.getBoolean("pico_disguise_$appId", false) else null),
         allFilesAccess = prefs.getBoolean("all_files_$appId", false),
         launchArguments = if (prefs.contains("launchargs_$appId")) prefs.getStringSet("launchargs_$appId", emptySet()).orEmpty().toSet() else null,
         channel = prefs.getString("channel_$appId", null)?.takeIf { it.isNotBlank() },
     )
 
     fun observe(appId: Int): Flow<GameSettings> = changes.map { get(appId) }
+
+    /** The general setting gave this game the disguise for the store of the device, when it was installed or when the player had the installed games moved (see [StoreDisguise]). */
+    fun disguiseGiven(appId: Int): Boolean = prefs.getBoolean("disguise_given_$appId", false)
+
+    fun setDisguiseGiven(appId: Int, given: Boolean) {
+        if (disguiseGiven(appId) == given) return
+        if (given) prefs.edit().putBoolean("disguise_given_$appId", true).apply() else prefs.edit().remove("disguise_given_$appId").apply()
+        changes.value += 1
+    }
+
+    /** Emits at every change of the settings of any game. */
+    fun observeChanges(): Flow<Unit> = changes.map { }
 
     /** Whether the running game said GamePort cannot sharpen it at all on this device. */
     fun observeSharpeningUnavailable(appId: Int): Flow<Boolean> = changes.map { prefs.getBoolean("sharpening_unavailable_$appId", false) }
@@ -253,6 +271,7 @@ class GameSettingsStore @Inject constructor(
             val mode = settings.workarounds[id]
             if (mode == null || mode == app.gameport.core.model.WorkaroundMode.AUTO) editor.remove("workaround_${id}_$appId") else editor.putString("workaround_${id}_$appId", mode.name.lowercase())
         }
+        if (settings.officialClientAccount == 0L) editor.remove("official_client_$appId") else editor.putLong("official_client_$appId", settings.officialClientAccount)
         when (settings.recenter) {
             RecenterMode.AUTO -> editor.remove("recenter_$appId")
             RecenterMode.ON -> editor.putString("recenter_$appId", "on")
@@ -286,7 +305,8 @@ class GameSettingsStore @Inject constructor(
         settings.launchArguments?.let { editor.putStringSet("launchargs_$appId", it) } ?: editor.remove("launchargs_$appId")
         // Automatic is the absence of a choice: only a no is written.
         if (settings.openInVr) editor.remove("open_in_vr_$appId") else editor.putBoolean("open_in_vr_$appId", false)
-        if (settings.ovrPluginStandIn) editor.remove("ovrplugin_stand_in_$appId") else editor.putBoolean("ovrplugin_stand_in_$appId", false)
+        if (settings.ovrPluginStandIn == app.gameport.core.model.WorkaroundMode.AUTO) editor.remove("ovrplugin_stand_in_$appId")
+        else editor.putBoolean("ovrplugin_stand_in_$appId", settings.ovrPluginStandIn == app.gameport.core.model.WorkaroundMode.ON)
         if (settings.steamFramePlugin) editor.remove("steam_frame_plugin_$appId") else editor.putBoolean("steam_frame_plugin_$appId", false)
         // Automatic is the absence of a choice.
         when (settings.passthrough) {
@@ -300,8 +320,9 @@ class GameSettingsStore @Inject constructor(
             PackageNameMode.ON -> editor.putString("package_name_$appId", "on")
             PackageNameMode.OFF -> editor.putString("package_name_$appId", "off")
         }
+        // Automatic is the absence of a choice; a no is written, so that the general setting leaves the game alone.
+        StoreDisguise.storedOf(settings.picoDisguise)?.let { editor.putBoolean("pico_disguise_$appId", it) } ?: editor.remove("pico_disguise_$appId")
         // Off is the absence of a choice: only a yes is written.
-        if (settings.picoDisguise) editor.putBoolean("pico_disguise_$appId", true) else editor.remove("pico_disguise_$appId")
         if (settings.allFilesAccess) editor.putBoolean("all_files_$appId", true) else editor.remove("all_files_$appId")
         // The normal channel is the absence of a choice.
         settings.channel?.let { editor.putString("channel_$appId", it) } ?: editor.remove("channel_$appId")

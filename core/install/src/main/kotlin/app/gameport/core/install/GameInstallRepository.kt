@@ -18,6 +18,11 @@ import app.gameport.core.model.TroubleshootAdvice
 import app.gameport.core.model.Troubleshooting
 import app.gameport.core.model.RenamedPackages
 import app.gameport.core.model.PackageNameMode
+import app.gameport.core.model.DisguiseState
+import app.gameport.core.model.SavesProof
+import app.gameport.core.model.SavesQuestion
+import app.gameport.core.model.StoreDisguise
+import app.gameport.core.model.WorkaroundMode
 import app.gameport.core.model.StorageAccess
 import app.gameport.core.model.VersionOption
 import app.gameport.core.model.AuthState
@@ -37,7 +42,6 @@ import app.gameport.core.steam.GameDownloader
 import app.gameport.core.steam.SteamAuthRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
-import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
@@ -56,6 +60,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -92,6 +97,7 @@ class GameInstallRepository @Inject constructor(
     private val gameSettings: app.gameport.core.settings.GameSettingsStore,
     private val gameDefaults: GameDefaults,
     private val launchRecords: app.gameport.core.settings.LaunchRecords,
+    private val runRecords: app.gameport.core.settings.RunRecords,
     private val reinstallNotice: app.gameport.core.settings.ReinstallNoticeStore,
     private val userSettings: app.gameport.core.settings.UserSettings,
     private val memoryNotice: MemoryNotice,
@@ -103,17 +109,23 @@ class GameInstallRepository @Inject constructor(
     /** What is being done with an extra content (DLC) of an installed game, by game: one at a time. */
     private val dlcWork = MutableStateFlow<Map<Int, app.gameport.core.model.DlcWork>>(emptyMap())
     private val jobs = HashMap<Int, Job>()
+
+    /** An install under another name that waits for the player's word (see [savesQuestions]): what it was asked with. */
+    private class HeldMove(val patches: List<ApkPatch>, val disguise: Boolean)
+
+    private val heldMoves = java.util.concurrent.ConcurrentHashMap<Int, HeldMove>()
+    private val _savesQuestions = MutableStateFlow<Map<Int, SavesQuestion>>(emptyMap())
+    private val keptCopies = KeptCopiesStore(context)
+    private val leftCopies = LeftCopies(savesBeforeRemoval, keptCopies, ask = ::askAboutSaves, note = events::note, isInstalled = packages::isInstalled, remove = ::removeCopyNow)
+
     /** The extra content chosen for the game being installed, by game: what the page shows from the start of the install. Gone when the install is over. */
     private val extrasPlan = MutableStateFlow<Map<Int, List<app.gameport.core.model.ExtraPlanItem>>>(emptyMap())
     /** The games whose installation goes on with the extra content chosen with them: they are not offered to play yet, nor taken for installed, until it is in place. */
     private val installingExtra: MutableSet<Int> = java.util.concurrent.ConcurrentHashMap.newKeySet()
     private val paused = java.util.Collections.synchronizedSet(HashSet<Int>())
     private val repatching = java.util.Collections.synchronizedSet(HashSet<Int>())
-    private val activeJobs = AtomicInteger()
-    private val _isBusy = MutableStateFlow(false)
-
-    /** True while a game is being downloaded, patched or installed. */
-    val isBusy: StateFlow<Boolean> = _isBusy.asStateFlow()
+    /** True while a game, or a port, is being downloaded, patched or installed. */
+    val isBusy: StateFlow<Boolean> = foreground.busy
     private val _uninstalled = kotlinx.coroutines.flow.MutableSharedFlow<String>(extraBufferCapacity = 8)
 
     /** The package name of each game that was just uninstalled, for what is kept about it elsewhere. */
@@ -122,6 +134,7 @@ class GameInstallRepository @Inject constructor(
     /** Games being installed over right now: their copy kept aside belongs to that install, which puts it back itself. */
     private val steppingAside = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
     private val realignPrefs = context.getSharedPreferences("gameport_apk_realign", android.content.Context.MODE_PRIVATE)
+    private val signatureRepairPrefs = context.getSharedPreferences("gameport_signature_repair", android.content.Context.MODE_PRIVATE)
 
     init {
         // Closing GamePort stops "patch all": nobody is looking at it any more.
@@ -131,6 +144,8 @@ class GameInstallRepository @Inject constructor(
         scope.launch { packages.packageChanges().collect { alignAllObbVersions(); runCatching { detectFlatInstalled() } } }
         // The games already installed are looked at too, once for each version: the ones found to be flat are listed and started as such without any move from the player.
         scope.launch { kotlinx.coroutines.delay(RESUME_DELAY_MS); runCatching { detectFlatInstalled() } }
+        // What a work cut short left behind for good is removed, connected or not: it can weigh as much as the game.
+        scope.launch { kotlinx.coroutines.delay(RESUME_DELAY_MS); runCatching { removeLeftovers() } }
         // Downloads that were cut short (GamePort closed, the system stopped it, the connection lost) go on by themselves once signed in.
         scope.launch {
             auth.authState.first { it is AuthState.SignedIn }
@@ -144,6 +159,9 @@ class GameInstallRepository @Inject constructor(
             runCatching { realignApksWithFiles() }
             // Then the expansion files of every installed game are named by the rule with the plan of their build, and only the files still missing are downloaded.
             runCatching { repairExpansionFiles() }
+            // A game whose APK carries a fingerprint check needs its original signing certificate kept at install time: on an install made before this was written down, the APK is
+            // downloaded again and the game is repaired here.
+            runCatching { repairMissingSignatures() }
         }
     }
 
@@ -181,7 +199,7 @@ class GameInstallRepository @Inject constructor(
         withContext(Dispatchers.IO) { runCatching { expansionRepairRoot().deleteRecursively() } }
         for ((appId, packageName) in installed.all()) {
             if (auth.offline.value || gate.updating.value) return
-            if (!packages.isInstalled(packageName) || belongsToOtherGamePort(packageName) || jobs[appId]?.isActive == true) continue
+            if (!packages.isInstalled(packageName) || belongsToOtherGamePort(packageName) || jobs[appId]?.isActive == true || appId in incomplete.all()) continue
             val build = builds.get(appId) ?: continue
             if (build.manifests.isEmpty() || build.expansionBytes == 0L) continue
             val trusted = build.expansionPlan != null && build.expansionPlanSource in setOf(InstalledBuild.PLAN_FROM_INSTALL, InstalledBuild.PLAN_FROM_STEAM)
@@ -274,7 +292,7 @@ class GameInstallRepository @Inject constructor(
     private suspend fun realignApksWithFiles() {
         if (auth.offline.value || gate.updating.value) return
         for ((appId, packageName) in installed.all()) {
-            if (!packages.isInstalled(packageName) || belongsToOtherGamePort(packageName) || jobs[appId]?.isActive == true) continue
+            if (!packages.isInstalled(packageName) || belongsToOtherGamePort(packageName) || jobs[appId]?.isActive == true || appId in incomplete.all()) continue
             val releaseInfo = runCatching { File(obbFolder(packageName), "ReleaseInfo.txt").takeIf { it.isFile }?.readText() }.getOrNull() ?: continue
             val installedName = packages.versionNameOf(packageName)
             if (!ExpansionRelease.apkBehindFiles(installedName, releaseInfo)) continue
@@ -287,6 +305,36 @@ class GameInstallRepository @Inject constructor(
             events.note(appId, "the APK on the device is build $installedName and its expansion files are build $wanted: the APK of the files' build is installed, nothing else is downloaded")
             installApkOnly(game, ApkRealign(manifests, wanted))
         }
+    }
+
+    /**
+     * An installed game whose APK carries a fingerprint check ([SignatureSensitiveGames]) and whose record has no original signing certificate: downloaded once more from the
+     * same build to read and keep the certificate (the installed APK is the re-signed one, so it is the Steam depots' copy that holds the original). The prefs are written at the
+     * end of the install (see [markSignatureRepairDone]), not here, so a run that was cut short (GamePort closed, download cancelled) is tried again at the next start instead of
+     * leaving the game in a bad state for ever; an install that finished without a certificate is marked so the download is not made again and again.
+     */
+    private suspend fun repairMissingSignatures() {
+        if (auth.offline.value || gate.updating.value) return
+        for ((appId, packageName) in installed.all()) {
+            if (appId !in SignatureSensitiveGames.APP_IDS) continue
+            if (!packages.isInstalled(packageName) || belongsToOtherGamePort(packageName) || jobs[appId]?.isActive == true || appId in incomplete.all()) continue
+            val recorded = builds.get(appId) ?: continue
+            if (recorded.originalSigningCerts != null) continue
+            val installedName = packages.versionNameOf(packageName) ?: continue
+            if (signatureRepairPrefs.getString(appId.toString(), null) == installedName) continue
+            val manifests = recorded.manifests.takeIf { it.isNotEmpty() } ?: continue
+            val game = kotlinx.coroutines.withTimeoutOrNull(RESUME_LOOKUP_MS) { library.observeGame(appId).first() } ?: continue
+            events.note(appId, "the game's APK carries a fingerprint check and no original signing certificate was kept: the APK of build $installedName is downloaded again to read the certificate")
+            installApkOnly(game, ApkRealign(manifests, installedName))
+        }
+    }
+
+    /**
+     * Writes the record that the signature repair has run to its end for this installed build, so [repairMissingSignatures] does not download the game again at every start. Called
+     * from [installUnlocked] once the realign install has succeeded, whether a certificate could be read or not: only an install that was cut short or failed is tried again.
+     */
+    private fun markSignatureRepairDone(appId: Int, installedName: String) {
+        signatureRepairPrefs.edit().putString(appId.toString(), installedName).apply()
     }
 
     /** How many games download at once is the player's choice (2 unless changed); the installs that follow go one after the other, see [PackageGateway.install]. */
@@ -326,7 +374,10 @@ class GameInstallRepository @Inject constructor(
         ops[appId]
             // The APK is on the device but the game's data is not in place: not installed, and said so until it is put right or removed. Looked at before the
             // list of installed games, which can still hold the entry of the version this one replaced.
-            ?: incomplete.all()[appId]?.takeIf(packages::isInstalled)?.let { InstallState.Failed(InstallError.ExpansionFiles) }
+            ?: incomplete.all()[appId]?.takeIf(packages::isInstalled)?.let {
+                // Stopped half way, with its download there: it goes on, nothing failed.
+                if (hasLeftovers(appId) && !File(downloadDirectory(appId), FAILED_FILE).exists()) InstallState.Interrupted else InstallState.Failed(InstallError.ExpansionFiles)
+            }
             ?: installed.all()[appId]?.takeIf(packages::isInstalled)?.let { InstallState.Installed(it, otherGamePortOf(it)) }
             ?: if (hasLeftovers(appId)) InstallState.Interrupted else InstallState.NotInstalled
 
@@ -347,8 +398,11 @@ class GameInstallRepository @Inject constructor(
      */
     fun install(game: Game, dlc: Set<Int>? = null) {
         if (isGone(game)) return
-        synchronized(jobs) { installUnlocked(game, dlc, null) }
+        install(game, dlc, disguised = false)
     }
+
+    /** [disguised]: the copy this install replaces, removed just before, had been given the disguise by the general setting: the new one keeps it. */
+    private fun install(game: Game, dlc: Set<Int>?, disguised: Boolean) = synchronized(jobs) { installUnlocked(game, dlc, null, disguised) }
 
     /** No licence grants the game any more: nothing of it is downloaded, resumed, updated or reinstalled. */
     private fun isGone(game: Game) = game.ownership == app.gameport.core.model.Ownership.GONE
@@ -361,12 +415,17 @@ class GameInstallRepository @Inject constructor(
 
     private fun installApkOnly(game: Game, realign: ApkRealign) {
         if (isGone(game)) return
-        synchronized(jobs) { installUnlocked(game, builds.get(game.appId)?.dlc.orEmpty(), realign) }
+        synchronized(jobs) {
+            // A game without its data has the rest of it in the download folder this would use: its install goes on instead (see [resumeInterrupted]).
+            if (game.appId !in incomplete.all()) installUnlocked(game, builds.get(game.appId)?.dlc.orEmpty(), realign)
+        }
     }
 
     /** What a patch of [game], downloaded in [directory], is told. */
-    private fun patchContext(game: Game, account: app.gameport.core.model.SteamAccount, directory: File, realign: ApkRealign?, shimFiles: Pair<String?, String?>, ownedDlc: List<Int>?, flat: Boolean): PatchContext =
-        PatchContext(game.appId, account.steamId, account.displayName, if (flat) false else game.androidBuild?.isVr?.let { it && packages.isHeadset }, gameName = game.name, installedVersionCode = installed.all()[game.appId]?.let(packages::versionCodeOf), keepVersionCode = downloadHasExpansion(directory) || installed.all()[game.appId]?.let { planHasExpansion(game.appId, it) } == true, vrGameActivity = gameSettings.get(game.appId).openInVr, ovrPluginStandIn = gameSettings.get(game.appId).ovrPluginStandIn, allowPassthrough = app.gameport.core.model.PassthroughGames.declared(gameSettings.get(game.appId).passthrough, game.appId, packages.vrFamily, gameDefaults.list.passthrough), achievementDefinitions = shimFiles.first, achievementsEarned = shimFiles.second, ownedDlc = ownedDlc, missingDlc = missingDlcOf(game), familyShared = familySharedOf(game), hasExpansionFiles = downloadHasExpansion(directory) || realign != null, deviceFamily = packages.vrFamily, deviceSdk = packages.deviceSdk, metaHighRefresh = gameSettings.get(game.appId).refreshRate != 0, renamedPackage = renamedPackageFor(game.appId), restorePackageName = restorePackageNameFor(game.appId), owner = context.packageName, storeDisguise = packages.storeDisguise && gameSettings.get(game.appId).picoDisguise, allFilesAccess = gameSettings.get(game.appId).allFilesAccess)
+    private fun patchContext(game: Game, account: app.gameport.core.model.SteamAccount, directory: File, realign: ApkRealign?, shimFiles: Pair<String?, String?>, ownedDlc: List<Int>?, flat: Boolean, apk: File): PatchContext {
+        settleGivenDisguise(game.appId, apk, flat)
+        return PatchContext(game.appId, account.steamId, account.displayName, if (flat) false else game.androidBuild?.isVr?.let { it && packages.isHeadset }, gameName = game.name, installedVersionCode = installed.all()[game.appId]?.let(packages::versionCodeOf), keepVersionCode = downloadHasExpansion(directory) || installed.all()[game.appId]?.let { planHasExpansion(game.appId, it) } == true, vrGameActivity = gameSettings.get(game.appId).openInVr, ovrPluginStandIn = gameSettings.get(game.appId).ovrPluginStandIn, ovrPluginListed = app.gameport.core.model.OvrPluginStandIn.listed(gameDefaults.list, game.appId, packages.vrFamily), allowPassthrough = app.gameport.core.model.PassthroughGames.declared(gameSettings.get(game.appId).passthrough, game.appId, packages.vrFamily, gameDefaults.list.passthrough), achievementDefinitions = shimFiles.first, achievementsEarned = shimFiles.second, ownedDlc = ownedDlc, missingDlc = missingDlcOf(game), familyShared = familySharedOf(game), hasExpansionFiles = downloadHasExpansion(directory) || realign != null, deviceFamily = packages.vrFamily, deviceSdk = packages.deviceSdk, metaHighRefresh = gameSettings.get(game.appId).refreshRate != 0, renamedPackage = renamedPackageFor(game.appId), restorePackageName = restorePackageNameFor(game.appId), owner = context.packageName, storeDisguise = disguiseInForce(game.appId), allFilesAccess = gameSettings.get(game.appId).allFilesAccess)
+    }
 
     /** The head start of [game]'s patch: its APK, patched while the files beside it are still downloading (see [EarlyPatch]). Ends with [job]. */
     private fun earlyPatchFor(game: Game, directory: File, realign: ApkRealign?, installBytes: Long, job: kotlinx.coroutines.Job): EarlyPatch<PatchContext> {
@@ -381,7 +440,7 @@ class GameInstallRepository @Inject constructor(
                 if (findApks(directory).singleOrNull()?.canonicalFile != apk.canonicalFile) return@key null
                 val account = (auth.authState.value as? AuthState.SignedIn)?.account ?: return@key null
                 runCatching { gameDefaults.refreshIfStale(GameDefaults.FOR_A_PATCH_MS) }
-                patchContext(game, account, directory, realign, shimAchievements(game.appId), ownedDlcOf(game), detectFlat(game.appId, listOf(apk)))
+                patchContext(game, account, directory, realign, shimAchievements(game.appId), ownedDlcOf(game), detectFlat(game.appId, listOf(apk)), apk)
             },
             patch = { input, output, told ->
                 // The files still coming down have their size but not their room yet: what they will take is not to be spent on the patch.
@@ -397,7 +456,7 @@ class GameInstallRepository @Inject constructor(
 
     // Looking whether a job runs and registering the new one must not be separated: two callers at once (the resume at start and the one when a
     // window is shown again) would both find none and download the same game twice into the same folder.
-    private fun installUnlocked(game: Game, dlc: Set<Int>?, realign: ApkRealign?) {
+    private fun installUnlocked(game: Game, dlc: Set<Int>?, realign: ApkRealign?, disguised: Boolean = false) {
         if (jobs[game.appId]?.isActive == true) return
         if (gate.updating.value) return fail(game.appId, InstallError.AppUpdating)
         if (auth.offline.value) return fail(game.appId, InstallError.Offline)
@@ -418,6 +477,7 @@ class GameInstallRepository @Inject constructor(
         discardPatchAgainLeftover(game.appId, directory)
         // An APK alone is small: the room for the whole game is not asked for.
         if (realign == null) notEnoughSpace(game.appId, depots)?.let { return fail(game.appId, it) }
+        giveDisguise(game, resumed = hasLeftovers(game.appId), disguised)
         directory.mkdirs()
         // The player asks for it: it is not paused nor failed any more.
         File(directory, PAUSED_FILE).delete()
@@ -428,7 +488,13 @@ class GameInstallRepository @Inject constructor(
             try {
                 // A previous run may have got as far as the patched APK; then nothing is left to fetch.
                 var apks = patchedApks(directory).let { patched -> if (patched.isEmpty()) patched else chooseBuild(game.appId, patched) ?: return@launch clearState(game.appId) }
+                // The signing certificates of the first original APK, read in the patching loop below and kept to give the game back its original signature at start, so an
+                // APK fingerprint check does not fail. When the patched APK is already there (a resumed install), the sidecar written during the earlier try is read back.
+                // The sidecar is read from the install work directory, not from `patched/`: a wipe of `patched/` (on the lines below) must not take the certificates with it.
+                var captured = OriginalApkSignatures.readSidecar(directory).takeIf { !it.isEmpty() } ?: OriginalApkSignatures.EMPTY
                 if (apks.isEmpty()) {
+                    // The list of an earlier download says nothing of this one.
+                    PlacementPlan.forget(directory)
                     val early = earlyPatchFor(game, directory, realign, depots.sumOf { it.installBytes }, coroutineContext[kotlinx.coroutines.Job]!!)
                     // Only a couple of games download at once, the rest wait their turn: several
                     // at a time would each keep buffers in memory and starve the app.
@@ -569,8 +635,19 @@ class GameInstallRepository @Inject constructor(
                         // Written under another name and renamed when complete, so an interrupted
                         // patch is never mistaken for a finished one.
                         val partial = File(patched.parentFile, original.name + ".part")
+                        // The signing certificates of the original APK, read before patching and kept to give back to the game at start (see PackageManagerFacade): only the base
+                        // APK carries them, the splits share them. Read once per install, then persisted in a sidecar file so a resumed install still has them.
+                        if (captured.certs.isEmpty()) {
+                            captured = OriginalApkSignatures.read(original, context.packageManager)
+                            if (!captured.isEmpty()) {
+                                OriginalApkSignatures.writeSidecar(directory, captured)
+                                events.note(game.appId, "the original signing certificate was kept (${captured.certs.size} signer(s), signingInfo " + (captured.signingInfoBytes?.length ?: 0) + " B)")
+                            } else {
+                                events.note(game.appId, "the original signing certificate could not be read from ${original.name}: an APK fingerprint check will see the re-signed APK")
+                            }
+                        }
                         if (patchedEarly && early.moveTo(original, partial)) events.note(game.appId, "${original.name} was patched while the game was downloading")
-                        else patcher.patch(original, partial, patchContext(game, account, directory, realign, shimFiles, ownedDlc, flatByFiles))
+                        else patcher.patch(original, partial, patchContext(game, account, directory, realign, shimFiles, ownedDlc, flatByFiles, original))
                         check(partial.renameTo(patched)) { "Could not finish the patched APK." }
                         // Keep only one copy of a multi-gigabyte game on disk.
                         original.delete()
@@ -604,11 +681,17 @@ class GameInstallRepository @Inject constructor(
                         if (!alreadyOnDevice) events.note(game.appId, "installed $packageName")
                         // Not playable yet: the expansion files have to be in place, under the name the game looks for.
                         setState(game.appId, InstallState.Finishing)
-                        // Measured before the files move: once placed, the download no longer holds them. A retry after a failed try finds them still there.
-                        val expansionBytes = if (realign != null) 0L else ExpansionFiles.bytesToPlace(directory, packageName, PATCHED_DIR, originalPackageOf(packageName)).takeIf { it > 0 } ?: handoff.staged(packageName).sumOf { it.length() }
-                        // The files of this build as the naming rule reads them, kept for every later run of the rule (see [runObbRule]).
-                        val expansionPlan = if (realign != null) null else ExpansionFiles.planOf(directory, packageName, PATCHED_DIR, originalPackageOf(packageName)).takeIf { it.isNotEmpty() }
+                        // Read before the files move: once placed, the download no longer holds them. A try that was cut short or failed left the whole list in the folder, since what
+                        // it had already placed is no longer there to be seen. The naming rule reads this list at every later run (see [runObbRule]).
+                        val expansionPlan = if (realign != null) null else PlacementPlan.read(directory)
+                            ?: ExpansionFiles.planOf(directory, packageName, PATCHED_DIR, originalPackageOf(packageName)).takeIf { it.isNotEmpty() }
                             ?: handoff.stagedNamed(packageName).map { (name, file) -> app.gameport.hook.ObbRule.PlanFile(name, file.length(), null) }
+                        val expansionBytes = expansionPlan.orEmpty().sumOf { it.size }
+                        // Written before the files move: if GamePort is stopped meanwhile, the game is known to be without its data, and the download is kept and goes on.
+                        if (!expansionPlan.isNullOrEmpty()) {
+                            PlacementPlan.write(directory, expansionPlan)
+                            incomplete.put(game.appId, packageName)
+                        }
                         // An APK put right alone has no file to place: the files are where they were.
                         if (realign == null && !placeExpansionFiles(game.appId, directory, packageName)) {
                             // Not installed, not removed: the game is incomplete, its download is kept to place the files again, and the player chooses to try again or to remove it.
@@ -622,22 +705,41 @@ class GameInstallRepository @Inject constructor(
                             events.note(game.appId, "the game is incomplete: its expansion files could not be placed, the download is kept" + if (offerAccess) " (access to all files may help)" else "")
                             return@launch fail(game.appId, if (offerAccess) InstallError.ExpansionStoragePermission else InstallError.ExpansionFiles)
                         }
-                        incomplete.remove(game.appId)
                         verdicts.forget(game.appId)
                         installed.put(game.appId, packageName)
+                        if (realign == null) incomplete.remove(game.appId)
                         // The arguments Steam lists for starting it, kept for when it is started without a connection.
                         scope.launch { launchOptions.refresh(game.appId) }
                         // What this install came from, to recognise a newer build later.
                         // An APK put right alone leaves the record as it is (the files did not change), and does not say the game is up to date with the depot.
                         if (realign == null) {
-                            builds.put(game.appId, InstalledBuild(depots.associate { it.id to (downloadedManifests[it.id] ?: it.manifestId) }, chosen - separately.map { it.appId }.toSet(), expansionBytes, expansionPlan = expansionPlan?.map { it.encode() }, expansionPlanSource = expansionPlan?.let { InstalledBuild.PLAN_FROM_INSTALL }))
+                            // The capture may be empty on a resumed install that did not read a fresh original APK: keep the certificates the previous build record already held.
+                            val previous = builds.get(game.appId)
+                            val keptCerts = captured.certs.takeIf { it.isNotEmpty() } ?: previous?.originalSigningCerts
+                            val keptSigningInfo = captured.signingInfoBytes ?: previous?.originalSigningInfoBytes
+                            builds.put(game.appId, InstalledBuild(manifests = depots.associate { it.id to (downloadedManifests[it.id] ?: it.manifestId) }, dlc = chosen - separately.map { it.appId }.toSet(), expansionBytes = expansionBytes, expansionPlan = expansionPlan?.map { it.encode() }, expansionPlanSource = expansionPlan?.let { InstalledBuild.PLAN_FROM_INSTALL }, originalSigningCerts = keptCerts, originalSigningInfoBytes = keptSigningInfo))
                             updates.markCurrent(game.appId)
                         } else {
                             events.note(game.appId, "the APK of build ${realign.version} is installed: the game and its expansion files are of the same build")
+                            // An APK put right re-downloads the original APK: the certificates are captured here too, so a game installed before they were kept is still repaired, as
+                            // long as it goes through this path. Only the fields that were missing are filled, the rest of the build record is left as it is.
+                            if (!captured.isEmpty()) builds.get(game.appId)?.let { existing ->
+                                if (existing.originalSigningCerts == null || existing.originalSigningInfoBytes == null) {
+                                    builds.put(game.appId, existing.copy(
+                                        originalSigningCerts = existing.originalSigningCerts ?: captured.certs.takeIf { it.isNotEmpty() },
+                                        originalSigningInfoBytes = existing.originalSigningInfoBytes ?: captured.signingInfoBytes,
+                                    ))
+                                }
+                            }
+                            // A realign that was a signature repair: the prefs are marked so the download is not tried again at every start. Marked even when the capture was
+                            // empty (an APK that could not be read): without this, the game would be re-downloaded each time with no hope of succeeding.
+                            if (game.appId in SignatureSensitiveGames.APP_IDS) markSignatureRepairDone(game.appId, realign.version)
                         }
                         // The game is ready: Play shows now. Clearing the work folder (possibly gigabytes) is not waited for.
                         if (separately.isEmpty()) clearState(game.appId) else installingExtra.add(game.appId)
-                        directory.deleteRecursively()
+                        // Renamed first: whatever happens during the deletion, what is left is known to be of no use and goes at the next start.
+                        val finished = leftoverFolder(game.appId)
+                        (if (directory.renameTo(finished)) finished else directory).deleteRecursively()
                         // The extra content chosen with the game that its own app declares, one after the other, in the same place as the install: the game is offered to play only
                         // when it is all in place. One that fails does not stop the others; its message waits in the game's settings.
                         if (separately.isNotEmpty()) {
@@ -676,9 +778,12 @@ class GameInstallRepository @Inject constructor(
     /** Installs Steam's newer build of an installed game over it, with the DLC it was installed with. Saves stay. */
     fun update(game: Game) {
         if (isGone(game)) return
-        // The marker goes in before the work starts: if GamePort stops meanwhile, the update is told apart from the leftovers of something else.
-        runCatching { downloadDirectory(game.appId).apply { mkdirs() }.let { File(it, UPDATE_FILE).createNewFile() } }
-        install(game, builds.get(game.appId)?.dlc.orEmpty())
+        // The marker goes in before the work starts: if GamePort stops meanwhile, the update is told apart from the leftovers of something else. Both at once: the removal of
+        // the leftovers must not come between the two (see [removeLeftovers]).
+        synchronized(jobs) {
+            runCatching { downloadDirectory(game.appId).apply { mkdirs() }.let { File(it, UPDATE_FILE).createNewFile() } }
+            install(game, builds.get(game.appId)?.dlc.orEmpty())
+        }
     }
 
     private val gameRunHeld = java.util.concurrent.atomic.AtomicBoolean(false)
@@ -704,17 +809,7 @@ class GameInstallRepository @Inject constructor(
         }
     }
 
-    private fun keepAlive(start: Boolean) {
-        if (start) {
-            activeJobs.incrementAndGet()
-            foreground.begin()
-        } else {
-            activeJobs.decrementAndGet()
-            foreground.end()
-        }
-        _isBusy.value = activeJobs.get() > 0
-        gate.setGamesBusy(_isBusy.value)
-    }
+    private fun keepAlive(start: Boolean) = if (start) foreground.begin() else foreground.end()
 
     /** When the game was last installed or updated on this device, in milliseconds, or null if it is not installed. */
     fun installedAt(appId: Int): Long? = installed.all()[appId]?.let(packages::lastUpdateTimeOf)
@@ -734,7 +829,7 @@ class GameInstallRepository @Inject constructor(
     /** Dismisses the error of the last try on an extra content. */
     fun clearDlcError(appId: Int) = dlcWork.update { work -> if (work[appId]?.error != null) work - appId else work }
 
-    private fun dlcDirectory(appId: Int, dlcAppId: Int): File = File(downloadsRoot().parentFile ?: context.filesDir, "dlc-downloads/$appId-$dlcAppId")
+    private fun dlcDirectory(appId: Int, dlcAppId: Int): File = File(downloadsRoot().parentFile ?: context.filesDir, "$DLC_DOWNLOADS/$appId-$dlcAppId")
 
     private fun dlcError(appId: Int, dlcAppId: Int, message: String) {
         events.note(appId, "extra content $dlcAppId: $message")
@@ -894,10 +989,12 @@ class GameInstallRepository @Inject constructor(
     fun renamedPackageFor(appId: Int): String? {
         val mode = gameSettings.get(appId).packageName
         val installedNow = installedPackage(appId)
+        // The disguise the general setting gave the game goes with the name of GamePort's own, like the one chosen for a game.
+        if (mode == PackageNameMode.AUTO && packages.storeDisguise && StoreDisguise.givenHolds(gameSettings.disguiseGiven(appId), gameSettings.get(appId), copyOnDevice(appId))) return RenamedPackages.nameFor(appId)
         // Automatic decides for a game that is not on the device yet. One that is already there is left as it is, whichever name it carries: a game that works is never
         // moved by a patch that runs by itself, and one that does not start is moved by the player's own choice (its page offers it).
         // A game disguised for its store (GamePort's name and logo) is also under a name of GamePort's own, as the card of a blocked game does it: one that carries the disguise but still its own name is moved.
-        if (mode == PackageNameMode.AUTO && installedNow != null && gameSettings.get(appId).picoDisguise && packages.storeDisguise && packages.originalPackageOf(installedNow) == null) return RenamedPackages.nameFor(appId)
+        if (mode == PackageNameMode.AUTO && installedNow != null && gameSettings.get(appId).picoDisguise == WorkaroundMode.ON && packages.storeDisguise && packages.originalPackageOf(installedNow) == null) return RenamedPackages.nameFor(appId)
         if (mode == PackageNameMode.AUTO && installedNow != null) return installedNow.takeIf { packages.originalPackageOf(it) != null }
         return RenamedPackages.chosen(mode, appId, VrPlatforms.refusesReSignedGames(packages.vrFamily))
     }
@@ -907,6 +1004,85 @@ class GameInstallRepository @Inject constructor(
 
     /** True when the copy of the game installed now carries GamePort's name or logo. */
     fun carriesStoreDisguise(packageName: String): Boolean = packages.carriesStoreDisguise(packageName)
+
+    /** The name the game has on this device, whether it is complete or was left without its data; null when it is not there. */
+    private fun copyOnDevice(appId: Int): String? =
+        (installed.all()[appId] ?: incomplete.all()[appId])?.takeIf(packages::isInstalled) ?: incomplete.all()[appId]?.takeIf(packages::isInstalled)
+
+    /** Whether the game carries the disguise for the store of this device at its next patch (see [StoreDisguise]). */
+    private fun disguiseInForce(appId: Int): Boolean =
+        StoreDisguise.inForce(packages.storeDisguise, gameSettings.disguiseGiven(appId), gameSettings.get(appId), copyOnDevice(appId))
+
+    /**
+     * Writes down whether the general setting gives the disguise to the game about to be installed. Nothing changes for a game that is on the device: an update, a repair or a patch
+     * goes by what was written when it was installed. An install that goes on ([resumed]) keeps what it began with.
+     */
+    private fun giveDisguise(game: Game, resumed: Boolean, disguised: Boolean) {
+        if (copyOnDevice(game.appId) != null) return
+        // Already patched, and only left to install: what it carries is settled.
+        if (patchedApks(downloadDirectory(game.appId)).isNotEmpty()) return
+        val given = StoreDisguise.givenAtInstall(packages.storeDisguise, userSettings.alwaysDisguise.value, gameSettings.get(game.appId), there = false, isVr = game.androidBuild?.isVr)
+        gameSettings.setDisguiseGiven(game.appId, given || disguised || (resumed && gameSettings.disguiseGiven(game.appId)))
+    }
+
+    /**
+     * Takes the disguise back from a game about to be patched for its install, when its files tell what was not known before the download: it is a flat game, or a copy of it that this
+     * GamePort installed is on the device without being recorded. That copy is installed over, as it always was, and keeps its saves.
+     */
+    private fun settleGivenDisguise(appId: Int, apk: File, flat: Boolean) {
+        if (!gameSettings.disguiseGiven(appId) || copyOnDevice(appId) != null) return
+        val own = packages.packageNameOf(apk)
+        val unrecorded = own != null && packages.isInstalled(own) && packages.ownerOf(own) == context.packageName && installed.all().none { it.value == own }
+        if (!flat && !unrecorded) return
+        events.note(appId, if (flat) "a flat game: the general setting does not disguise it" else "$own is on the device already: it is installed over, under its own name")
+        gameSettings.setDisguiseGiven(appId, false)
+    }
+
+    /** What the page of the game tells of the disguise. A game that is not on the device is told what its install would give it. */
+    fun observeDisguise(appId: Int): Flow<DisguiseState> =
+        combine(gameSettings.observe(appId), userSettings.alwaysDisguise, packages.packageChanges(), operations.map { it[appId]?.javaClass }.distinctUntilChanged()) { settings, always, _, _ ->
+            disguiseStateOf(appId, settings, always)
+        }.distinctUntilChanged().flowOn(Dispatchers.IO)
+
+    /** The same, once: a report says it. */
+    fun disguiseState(appId: Int): DisguiseState = disguiseStateOf(appId, gameSettings.get(appId), userSettings.alwaysDisguise.value)
+
+    private fun disguiseStateOf(appId: Int, settings: app.gameport.core.model.GameSettings, always: Boolean): DisguiseState {
+        val toCome = copyOnDevice(appId) == null && StoreDisguise.givenAtInstall(packages.storeDisguise, always, settings, there = false, isVr = null)
+        val on = disguiseInForce(appId) || toCome
+        return DisguiseState(on = on, byGeneral = on && settings.picoDisguise == WorkaroundMode.AUTO, keptOff = !on && packages.storeDisguise && always && StoreDisguise.refused(settings))
+    }
+
+    /** The copy on the device has all of the disguise: the name of GamePort's own, and GamePort in its name or on its icon. */
+    private fun wearsDisguise(appId: Int): Boolean {
+        val name = RenamedPackages.nameFor(appId)
+        return copyOnDevice(appId) == name && packages.carriesStoreDisguise(name)
+    }
+
+    /**
+     * The installed games the player may have disguised all at once: not the ones that are already, the ones they said no for, the flat ones, the ones with no licence any more, the
+     * ones another GamePort installed or whose patch was taken off, nor the ones left without their data. A game whose original certificate is still to be read is put right first
+     * (see [repairMissingSignatures]).
+     */
+    fun observeGamesToDisguise(): Flow<List<Int>> =
+        if (!packages.storeDisguise) kotlinx.coroutines.flow.flowOf(emptyList())
+        else combine(packages.packageChanges(), gameSettings.observeChanges(), library.observeLibrary()) { _, _, loaded -> loaded.games.filter(::canBeDisguised).map { it.appId } }
+            .distinctUntilChanged().flowOn(Dispatchers.IO)
+
+    private fun canBeDisguised(game: Game): Boolean {
+        val appId = game.appId
+        val packageName = installed.all()[appId]?.takeIf(packages::isInstalled) ?: return false
+        if (isGone(game) || appId in incomplete.all() || belongsToOtherGamePort(packageName)) return false
+        if (appId in SignatureSensitiveGames.APP_IDS && builds.get(appId)?.originalSigningCerts == null) return false
+        val patch = packages.metaDataInt(packageName, PatchVersionPatch.META_KEY) ?: 0
+        return StoreDisguise.movable(
+            available = packages.storeDisguise,
+            settings = gameSettings.get(appId),
+            worn = disguiseInForce(appId) && wearsDisguise(appId),
+            patched = patch > 0 && patch != PatchVersionPatch.REMOVED,
+            isVr = if (flatByContent.isFlat(appId)) false else game.androidBuild?.isVr,
+        )
+    }
 
     /**
      * The name a game that did not start may be installed again under, which the card on its page offers: its name of GamePort's own, or null when the player chose to keep
@@ -1011,6 +1187,44 @@ class GameInstallRepository @Inject constructor(
         }
     }
 
+    /**
+     * Gives the disguise to the installed games [requested], one after the other, in the same run and window as "patch all". Each goes through the usual patch again
+     * ([reinstallUnlocked]), more carefully as nobody looks at each: see [GameMove]. A game that cannot be moved keeps its copy as it was, and the others go on.
+     */
+    fun disguiseAll(requested: List<Int>) {
+        if (patchAllJob?.isActive == true || !packages.storeDisguise) return
+        fun state(done: Int, current: Int?, failed: List<Int>, finished: Boolean) = app.gameport.core.model.PatchAllState(requested.size, done, current, failed, finished, ids = requested, disguise = true)
+        _patchAll.value = state(0, null, emptyList(), finished = requested.isEmpty())
+        patchAllJob = scope.launch {
+            val failed = mutableListOf<Int>()
+            var done = 0
+            try {
+                for ((index, appId) in requested.withIndex()) {
+                    done = index
+                    _patchAll.value = state(index, appId, failed.toList(), finished = false)
+                    if (disguiseInForce(appId) && wearsDisguise(appId)) continue
+                    val packageName = installed.all()[appId]?.takeIf(packages::isInstalled)
+                    // Looked at before anything starts: a game that is played, or that something else is being done with, is left alone.
+                    if (packageName == null || isBusy(appId) || savesBeforeRemoval.isOpen(packageName) || auth.offline.value || StoreDisguise.refused(gameSettings.get(appId))) {
+                        failed += appId
+                        continue
+                    }
+                    synchronized(jobs) { reinstallUnlocked(appId, PatchCatalog.recommended, RUN_CONFIRM_TIMEOUT_MS, disguise = true, unattended = true) }
+                    jobs[appId]?.join()
+                    if (!wearsDisguise(appId)) {
+                        failed += appId
+                        // The copy that was there is still there: its page offers to play, not to try an install again.
+                        if (operations.value[appId].let { it is InstallState.Failed || it is InstallState.Installing }) clearState(appId)
+                    }
+                }
+                done = requested.size
+            } finally {
+                val left = requested.drop(done).filterNot(::wearsDisguise)
+                _patchAll.value = state(done, null, (failed + left).distinct(), finished = true)
+            }
+        }
+    }
+
     /** Stops "patch all": the game being patched is stopped too, the ones after it are not started. */
     fun cancelPatchAll() {
         val current = _patchAll.value?.current
@@ -1043,7 +1257,7 @@ class GameInstallRepository @Inject constructor(
     private fun keepsImmersiveEntry(appId: Int, packageName: String) = flatByContent.isFlat(appId) && packages.declaresImmersiveLauncher(packageName)
 
     private fun isPatchOutdated(appId: Int): Boolean {
-        val packageName = installed.all()[appId]?.takeIf(packages::isInstalled) ?: return false
+        val packageName = installed.all()[appId]?.takeIf { packages.isInstalled(it) && appId !in incomplete.all() } ?: return false
         val version = packages.metaDataInt(packageName, PatchVersionPatch.META_KEY) ?: 0
         // A player who took the patch off did so on purpose: nothing to update.
         return version != PatchVersionPatch.REMOVED && (PatchVersioning.isOutdated(version, context) || keepsImmersiveEntry(appId, packageName))
@@ -1127,11 +1341,111 @@ class GameInstallRepository @Inject constructor(
     private fun reinstall(appId: Int, patches: List<ApkPatch>, confirmTimeoutMs: Long? = null, disguise: Boolean = false) =
         synchronized(jobs) { reinstallUnlocked(appId, patches, confirmTimeoutMs, disguise) }
 
-    private fun reinstallUnlocked(appId: Int, patches: List<ApkPatch>, confirmTimeoutMs: Long?, disguise: Boolean) {
+    /** The games whose copy would go with saves that are not known to be on Steam: nothing was installed or removed, and the player decides. */
+    val savesQuestions: StateFlow<Map<Int, SavesQuestion>> = _savesQuestions.asStateFlow()
+
+    private fun askAboutSaves(appId: Int, question: SavesQuestion?) = _savesQuestions.update { if (question == null) it - appId else it + (appId to question) }
+
+    /** The player agrees to lose the progress that is only on this device: the install, or the removal of the copy left behind, goes on. */
+    fun goOnWithoutSaves(appId: Int) {
+        val question = _savesQuestions.value[appId] ?: return
+        if (question.oldCopy) return withLeftCopy(appId) { leftCopies.endAgreed(appId, it, question.packageName) }
+        val held = heldMoves[appId]
+        synchronized(jobs) { reinstallUnlocked(appId, held?.patches ?: PatchCatalog.recommended, null, held?.disguise == true, agreedFor = question.packageName) }
+    }
+
+    /** The saves are looked at again: the connection may be back. */
+    fun askSavesAgain(appId: Int) {
+        val question = _savesQuestions.value[appId] ?: return
+        if (question.oldCopy) return lookAtLeftCopy(appId, LeftCopies.Reason.PLAYER)
+        val held = heldMoves[appId]
+        reinstall(appId, held?.patches ?: PatchCatalog.recommended, disguise = held?.disguise == true)
+    }
+
+    /** The games beside which the player chose to leave an older copy: it is looked at again only when they ask ([askAboutLeftCopy]). */
+    fun observeKeptCopies(): Flow<Set<Int>> = combine(keptCopies.all, packages.packageChanges()) { kept, _ -> kept.filterValues(packages::isInstalled).keys }.distinctUntilChanged().flowOn(Dispatchers.IO)
+
+    fun askAboutLeftCopy(appId: Int) = lookAtLeftCopy(appId, LeftCopies.Reason.PLAYER)
+
+    /** The player leaves the game as it is. The choice of another name is taken back too, or the next patch would ask the same again. */
+    fun leaveCopyAsItIs(appId: Int) {
+        val question = _savesQuestions.value[appId] ?: return
+        if (question.oldCopy) {
+            leftCopyOf(appId)?.takeIf { it == question.packageName }?.let { leftCopies.leave(appId, it) } ?: leftCopies.forget(appId)
+            return
+        }
+        askAboutSaves(appId, null)
+        heldMoves.remove(appId)
+        val current = installedPackage(appId) ?: return
+        gameSettings.set(appId, StoreDisguise.leftAsItIs(gameSettings.get(appId), renamed = packages.originalPackageOf(current) != null, worn = packages.carriesStoreDisguise(current)))
+    }
+
+    /**
+     * [unattended]: several games are moved at once, with nobody looking at each. [agreedFor]: the copy whose progress, only on this device, the player agreed to lose (see [GameMove]).
+     */
+    private fun reinstallUnlocked(appId: Int, patches: List<ApkPatch>, confirmTimeoutMs: Long?, disguise: Boolean, unattended: Boolean = false, agreedFor: String? = null) {
         if (jobs[appId]?.isActive == true) return
+        // A question about a copy left behind stays: this is about the game's own copy.
+        if (_savesQuestions.value[appId]?.oldCopy == false) askAboutSaves(appId, null)
+        heldMoves.remove(appId)
+        // What is left of its data waits in the folder a patch works in, and deletes: its install goes on first, and brings the new patch or leaves the game to be patched after.
+        if (appId in incomplete.all()) return events.note(appId, "re-patch left for later: the game is without some of its data, its install has to go on first")
         if (gate.updating.value) return fail(appId, InstallError.AppUpdating)
         val packageName = installed.all()[appId]?.takeIf(packages::isInstalled) ?: return
         events.note(appId, "re-patch requested for $packageName (${patches.joinToString { it.id }})")
+        // A game whose APK carries a fingerprint check and whose record has no original signing certificate: re-patching the installed APK reads the re-signed one and the
+        // certificate is lost for ever. The original APK is re-downloaded instead, so the certificate is captured and the signature facade can be installed at launch.
+        // A placeholder state is set right away so the page does not look silent while the library is read; the job is registered under [appId] so a second click finds it
+        // active. Once the game is known, this lookup job gives the install slot back under the [jobs] lock, then calls [installApkOnly] which registers its own job (the lock
+        // is reentrant for the next synchronized block, so no second caller can slip in). When the library does not answer in time, the state goes back to Installed without
+        // marking a report-worthy failure; [repairMissingSignatures] tries again at the next start. [invokeOnCompletion] clears the placeholder state if the lookup was cancelled
+        // before its body ran: without this, Queued would stay for ever.
+        if (appId in SignatureSensitiveGames.APP_IDS) {
+            val recorded = builds.get(appId)
+            if (recorded?.originalSigningCerts == null) {
+                val installedName = packages.versionNameOf(packageName)
+                val manifests = recorded?.manifests?.takeIf { it.isNotEmpty() }
+                if (installedName != null && manifests != null && !auth.offline.value) {
+                    events.note(appId, "the game's APK carries a fingerprint check and no original signing certificate was kept: the APK of build $installedName is downloaded again instead of a re-patch, so the certificate is captured")
+                    setState(appId, InstallState.Queued)
+                    val lookupJob = scope.launch(start = CoroutineStart.LAZY) {
+                        try {
+                            val game = kotlinx.coroutines.withTimeoutOrNull(RESUME_LOOKUP_MS) { library.observeGame(appId).first() }
+                            if (game != null) {
+                                synchronized(jobs) {
+                                    // Gives the install slot back so [installApkOnly]'s own [installUnlocked] does not find [jobs][appId] active and return at once.
+                                    if (jobs[appId] === coroutineContext[kotlinx.coroutines.Job]) jobs.remove(appId)
+                                    installApkOnly(game, ApkRealign(manifests, installedName))
+                                    // Nothing was started after all: the page does not wait for it.
+                                    if (jobs[appId] == null) clearState(appId)
+                                }
+                            } else {
+                                events.note(appId, "the game could not be found in the library in time: the signature repair is tried again at the next start")
+                                clearState(appId)
+                            }
+                        } catch (e: CancellationException) {
+                            clearState(appId)
+                            throw e
+                        } catch (e: Exception) {
+                            events.failure(appId, "signature repair lookup", e)
+                            fail(appId, InstallError.Other(e.message))
+                        }
+                    }
+                    lookupJob.invokeOnCompletion { cause ->
+                        synchronized(jobs) {
+                            if (jobs[appId] === lookupJob) {
+                                jobs.remove(appId)
+                                // The lookup job never ran its body (cancelled before the dispatcher picked it up): the placeholder state would stay on the page for ever.
+                                if (cause != null) clearState(appId)
+                            }
+                        }
+                    }
+                    jobs[appId] = lookupJob
+                    lookupJob.start()
+                    return
+                }
+            }
+        }
         val account = (auth.authState.value as? AuthState.SignedIn)?.account ?: return fail(appId, InstallError.NotSignedIn)
         val sources = packages.apkFilesOf(packageName).filter { it.isFile }
         if (sources.isEmpty()) return fail(appId, InstallError.UnreadableApk)
@@ -1142,9 +1456,24 @@ class GameInstallRepository @Inject constructor(
             return fail(appId, InstallError.NotEnoughSpace(neededBytes = needed, freeBytes = directory.usableSpace))
         }
         keepAlive(start = true)
+        val move = GameMove(savesBeforeRemoval, leftCopies, appId, packageName, unattended, agreedFor)
+        fun stopped(result: GameMove.Result) {
+            events.note(appId, "the game is left as it is: " + if (result is GameMove.Result.SavesAtRisk) "its saves are not known to be on Steam (${result.proof})" else "it is open")
+            clearState(appId)
+            // Several games at once: the window of the run lists the ones left as they were.
+            if (unattended || result !is GameMove.Result.SavesAtRisk) return
+            heldMoves[appId] = HeldMove(patches, disguise)
+            askAboutSaves(appId, SavesQuestion(result.proof, oldCopy = false, packageName))
+        }
         val job = scope.launch(start = CoroutineStart.LAZY) {
             try {
                 setState(appId, InstallState.Patching)
+                // The saves are looked at before the patch when the game is about to change its name: the player is asked at once, and nothing is patched for nothing.
+                val nameToCome = GameMove.nameToCome(packageName, packages.originalPackageOf(packageName), if (unattended) RenamedPackages.nameFor(appId) else renamedPackageFor(appId), restorePackageNameFor(appId))
+                if (nameToCome != packageName && !move.accepted && patches.any { it.id == PackageRenamePatch.id }) move.stoppedBy()?.let {
+                    stopped(it)
+                    return@launch
+                }
                 // Whether the game is VR decides which patches apply (a flat game gets none of the VR ones).
                 val game = kotlinx.coroutines.withTimeoutOrNull(3_000) { library.observeGame(appId).first() }
                 val flatByFiles = detectFlat(appId, sources, packages.versionCodeOf(packageName) ?: 0L)
@@ -1158,7 +1487,7 @@ class GameInstallRepository @Inject constructor(
                         val result = File(patchedDirectory(directory), original.name)
                         result.parentFile?.mkdirs()
                         val partial = File(result.parentFile, original.name + ".part")
-                        patcher.patch(original, partial, PatchContext(appId, account.steamId, account.displayName, isVr, gameName = game?.name, installedVersionCode = packageName.let(packages::versionCodeOf), keepVersionCode = downloadHasExpansion(directory) || planHasExpansion(appId, packageName) || atOriginalCode(packageName), vrGameActivity = gameSettings.get(appId).openInVr, ovrPluginStandIn = gameSettings.get(appId).ovrPluginStandIn, allowPassthrough = app.gameport.core.model.PassthroughGames.declared(gameSettings.get(appId).passthrough, appId, packages.vrFamily, gameDefaults.list.passthrough), achievementDefinitions = shimFiles.first, achievementsEarned = shimFiles.second, ownedDlc = ownedDlc, missingDlc = game?.let(::missingDlcOf).orEmpty(), familyShared = game?.let(::familySharedOf) == true, hasExpansionFiles = deviceHasExpansion(packageName), deviceFamily = packages.vrFamily, deviceSdk = packages.deviceSdk, metaHighRefresh = gameSettings.get(appId).refreshRate != 0, renamedPackage = renamedPackageFor(appId), restorePackageName = restorePackageNameFor(appId), owner = context.packageName, storeDisguise = packages.storeDisguise && (disguise || gameSettings.get(appId).picoDisguise), allFilesAccess = gameSettings.get(appId).allFilesAccess), patches)
+                        patcher.patch(original, partial, PatchContext(appId, account.steamId, account.displayName, isVr, gameName = game?.name, installedVersionCode = packageName.let(packages::versionCodeOf), keepVersionCode = downloadHasExpansion(directory) || planHasExpansion(appId, packageName) || atOriginalCode(packageName), vrGameActivity = gameSettings.get(appId).openInVr, ovrPluginStandIn = gameSettings.get(appId).ovrPluginStandIn, ovrPluginListed = app.gameport.core.model.OvrPluginStandIn.listed(gameDefaults.list, appId, packages.vrFamily), allowPassthrough = app.gameport.core.model.PassthroughGames.declared(gameSettings.get(appId).passthrough, appId, packages.vrFamily, gameDefaults.list.passthrough), achievementDefinitions = shimFiles.first, achievementsEarned = shimFiles.second, ownedDlc = ownedDlc, missingDlc = game?.let(::missingDlcOf).orEmpty(), familyShared = game?.let(::familySharedOf) == true, hasExpansionFiles = deviceHasExpansion(packageName), deviceFamily = packages.vrFamily, deviceSdk = packages.deviceSdk, metaHighRefresh = gameSettings.get(appId).refreshRate != 0, renamedPackage = if (unattended) RenamedPackages.nameFor(appId) else renamedPackageFor(appId), restorePackageName = restorePackageNameFor(appId), owner = context.packageName, storeDisguise = packages.storeDisguise && (disguise || disguiseInForce(appId)), allFilesAccess = gameSettings.get(appId).allFilesAccess), patches)
                         check(partial.renameTo(result)) { "Could not finish the patched APK." }
                         result
                     }
@@ -1168,49 +1497,64 @@ class GameInstallRepository @Inject constructor(
                 val installName = packages.packageNameOf(patched.first()) ?: packageName
                 val renamed = installName != packageName
                 if (renamed) events.note(appId, "the game is installed as $installName, to start on this device")
-                // The copy under the old name is removed once the new one is in: what it kept goes with it, so its saves are sent to Steam first.
-                var savesSent = false
-                if (renamed) {
-                    events.note(appId, "the saves of $packageName are sent before the copy is removed")
-                    savesSent = savesBeforeRemoval.sendBeforeRemoval(packageName)
-                    if (!savesSent) events.note(appId, "the saves of $packageName could not be sent now (offline, or not in time)")
-                }
-                // Under a new name the old copy is the one the device refuses (or the one the player asked to leave): it is removed first, with its big files kept aside and its saves
-                // already sent. Two copies would take the room of two APKs, which an almost full device does not have, and removing the old one afterwards deletes what it holds (Android
-                // deletes a package's expansion folder with it). A removal that is declined leaves the old copy, and the new one is installed beside it as before.
-                // Only when the saves went: without them sent (offline), the old copy is the only one that holds them and stays until the new one is in, as before.
-                if (renamed && savesSent) removeOldCopyFirst(appId, packageName)
                 // Installing over the game can leave its expansion folder empty: the files wait aside, and come back whatever the outcome. Put aside when the turn of the install
                 // comes, not while it waits behind another one: the game keeps its files meanwhile.
-                var placedUnder: String? = null
-                val outcome = try {
-                    packages.install(
-                        patched,
-                        note = { events.note(appId, it) },
-                        confirmTimeoutMs = confirmTimeoutMs,
-                        onStep = { step, progress -> setState(appId, InstallState.Installing(step, progress)) },
-                        onTurn = { stashExpansionFiles(appId, packageName) },
-                    ).also { if (it == PackageGateway.Outcome.Success) placedUnder = installName }
-                } finally {
-                    // They go back under the name the game has now: the new one only when it really was installed.
-                    withContext(NonCancellable) { restoreExpansionFiles(appId, packageName, into = placedUnder ?: packageName) }
+                suspend fun place(onTurn: () -> Unit): PackageGateway.Outcome {
+                    var placedUnder: String? = null
+                    return try {
+                        packages.install(
+                            patched,
+                            note = { events.note(appId, it) },
+                            confirmTimeoutMs = confirmTimeoutMs,
+                            onStep = { step, progress -> setState(appId, InstallState.Installing(step, progress)) },
+                            onTurn = {
+                                onTurn()
+                                stashExpansionFiles(appId, packageName)
+                            },
+                        ).also { if (it == PackageGateway.Outcome.Success) placedUnder = installName }
+                    } finally {
+                        // They go back under the name the game has now: the new one only when it really was installed.
+                        withContext(NonCancellable) { restoreExpansionFiles(appId, packageName, into = placedUnder ?: packageName) }
+                    }.also { events.note(appId, "re-patch install outcome: $it") }
                 }
-                events.note(appId, "re-patch install outcome: $outcome")
-                when (outcome) {
+                suspend fun settle(outcome: PackageGateway.Outcome) = when (outcome) {
                     PackageGateway.Outcome.Success -> {
-                        // The new copy is the game from now on: it is written down before anything else, so that a removal that never finishes does not leave GamePort on the old one.
-                        if (renamed) {
-                            installed.put(appId, installName)
-                            incomplete.remove(appId)
-                        }
                         alignObbVersion(installName)
                         clearState(appId)
-                        if (renamed) removeLeftoverCopy(appId, packageName)
                     }
                     // The player closed Android's window: the patch was not applied. The card stays where it was, waiting for that confirmation, so the page offers to bring it back.
                     PackageGateway.Outcome.Cancelled -> setState(appId, InstallState.Installing(app.gameport.core.model.InstallStep.AWAITING_CONFIRMATION, 1f))
                     PackageGateway.Outcome.Conflict -> fail(appId, InstallError.VersionConflict)
                     is PackageGateway.Outcome.Failure -> fail(appId, InstallError.Other(outcome.reason))
+                }
+                if (!renamed) {
+                    settle(place {})
+                    return@launch
+                }
+                // Under a new name the old copy goes, and what it kept with it: see [GameMove] for the order.
+                val steps = object : GameMove.Steps {
+                    override suspend fun removeOldFirst() = removeOldCopyFirst(appId, packageName)
+
+                    override suspend fun install(onTurn: () -> Unit): Boolean {
+                        val outcome = place(onTurn)
+                        if (outcome != PackageGateway.Outcome.Success) settle(outcome)
+                        return outcome == PackageGateway.Outcome.Success
+                    }
+
+                    override fun keepDisguise(kept: Boolean): Boolean = gameSettings.disguiseGiven(appId).also { gameSettings.setDisguiseGiven(appId, kept) }
+
+                    override suspend fun recordNewCopy() {
+                        // Written down before anything else, so that a removal that never finishes does not leave GamePort on the old copy.
+                        installed.put(appId, installName)
+                        incomplete.remove(appId)
+                        // What was answered about an earlier copy is not about this one.
+                        leftCopies.forget(appId)
+                        settle(PackageGateway.Outcome.Success)
+                    }
+                }
+                when (val result = move.run(steps)) {
+                    GameMove.Result.Moved, GameMove.Result.NotInstalled -> Unit
+                    else -> stopped(result)
                 }
             } catch (e: CancellationException) {
                 clearState(appId)
@@ -1244,24 +1588,14 @@ class GameInstallRepository @Inject constructor(
     /**
      * Removes the copy of a game that a renamed install left under its old name: two of the same game would be on the device, and the old one is the one the device refuses.
      * It waits for the turn of the installs so its window is not lost behind another one. A removal nobody confirms is not forgotten: [removeLeftoverCopy] is asked again whenever
-     * the game's page is opened.
+     * the game's page is opened. What the copy kept goes with it: see [LeftCopies] for when it may.
      */
-    private suspend fun removeLeftoverCopy(appId: Int, oldName: String) {
-        if (!packages.isInstalled(oldName)) return
-        if (!leftoverRemovals.add(appId)) return
-        try {
-            carryExpansionFilesToCurrentCopy(appId, oldName)
-            events.note(appId, "the copy installed as $oldName is removed")
-            val removal = packages.uninstallInTurn(oldName)
-            if (removal != PackageGateway.Outcome.Success) {
-                events.note(appId, "$oldName could not be removed ($removal), it stays on the device")
-                leftoverDeclined.add(appId)
-            } else {
-                leftoverDeclined.remove(appId)
-            }
-        } finally {
-            leftoverRemovals.remove(appId)
-        }
+    private suspend fun removeCopyNow(appId: Int, oldName: String): Boolean {
+        carryExpansionFilesToCurrentCopy(appId, oldName)
+        events.note(appId, "the copy installed as $oldName is removed")
+        val removal = packages.uninstallInTurn(oldName)
+        if (removal != PackageGateway.Outcome.Success) events.note(appId, "$oldName could not be removed ($removal), it stays on the device")
+        return removal == PackageGateway.Outcome.Success
     }
 
     /**
@@ -1306,41 +1640,46 @@ class GameInstallRepository @Inject constructor(
         }
     }
 
-    /** The games whose removal is under way, and the ones whose last try was not answered: those are not asked again by themselves, only when their page is opened. */
-    private val leftoverRemovals: MutableSet<Int> = java.util.concurrent.ConcurrentHashMap.newKeySet()
-    private val leftoverDeclined: MutableSet<Int> = java.util.concurrent.ConcurrentHashMap.newKeySet()
-
     /**
      * Looks for the copy a renamed install left behind under the game's own name, and removes it. Does nothing for a game that was never renamed, or whose old copy is gone.
-     * [asked] is true when the player opened the page of the game: a removal that was not answered before is then tried again.
+     * Called when the page of the game is opened: a removal that was not answered before is then tried again.
      */
-    fun removeLeftoverCopy(appId: Int, asked: Boolean = true) {
-        if (!asked && appId in leftoverDeclined) return
+    fun removeLeftoverCopy(appId: Int) = lookAtLeftCopy(appId, LeftCopies.Reason.PAGE)
+
+    private fun lookAtLeftCopy(appId: Int, reason: LeftCopies.Reason) = withLeftCopy(appId) { leftCopies.end(appId, it, reason) }
+
+    private fun withLeftCopy(appId: Int, act: suspend (packageName: String) -> Unit) {
         if (jobs[appId]?.isActive == true) return
-        if (adoptRenamedCopy(appId)) return
-        val current = installedPackage(appId) ?: return
-        val old = packages.originalPackageOf(current) ?: return
-        if (old == current || !packages.isInstalled(old) || jobs[appId]?.isActive == true) return
+        val old = adoptRenamedCopy(appId) ?: leftCopyOf(appId) ?: return
+        scope.launch { act(old) }
+    }
+
+    /** The copy of the game a renamed install left on the device under its other name, or null. */
+    private fun leftCopyOf(appId: Int): String? {
+        val current = installedPackage(appId) ?: return null
+        // A demo and its game can share a package: the copy under that name may be the other one's.
+        val old = LeftCopies.leftBehind(
+            appId, current, packages.originalPackageOf(current), RenamedPackages.nameFor(appId),
+            keepsOwnName = gameSettings.get(appId).packageName == PackageNameMode.OFF, recorded = installed.all(),
+        ) ?: return null
         // Only a copy this GamePort installed goes: the same name may be the store's own copy of the game, which is not GamePort's to remove.
-        if (packages.ownerOf(old) != context.packageName) return
-        scope.launch { removeLeftoverCopy(appId, old) }
+        return old.takeIf { packages.isInstalled(it) && packages.ownerOf(it) == context.packageName }
     }
 
     /**
      * A renamed install whose record was not written (GamePort was left before it, or an earlier version wrote it after a removal that never ended) leaves the game recorded
-     * under its old name while its copy under GamePort's name is on the device and is the one that starts. That copy is taken as the game, and the old one is removed.
-     * Returns true when it did.
+     * under its old name while its copy under GamePort's name is on the device and is the one that starts. That copy is taken as the game, and the name
+     * of the old one, to be removed, is returned; null when there is nothing to correct.
      */
-    private fun adoptRenamedCopy(appId: Int): Boolean {
-        val recorded = installed.all()[appId] ?: return false
+    private fun adoptRenamedCopy(appId: Int): String? {
+        val recorded = installed.all()[appId] ?: return null
         val renamedName = RenamedPackages.nameFor(appId)
-        if (recorded == renamedName || gameSettings.get(appId).packageName == PackageNameMode.OFF) return false
-        if (!packages.isInstalled(renamedName) || packages.ownerOf(renamedName) != context.packageName) return false
-        if (!packages.isInstalled(recorded) || packages.ownerOf(recorded) != context.packageName) return false
+        if (recorded == renamedName || gameSettings.get(appId).packageName == PackageNameMode.OFF) return null
+        if (!packages.isInstalled(renamedName) || packages.ownerOf(renamedName) != context.packageName) return null
+        if (!packages.isInstalled(recorded) || packages.ownerOf(recorded) != context.packageName) return null
         events.note(appId, "the copy installed as $renamedName is the game: the record, still on $recorded, is corrected")
         installed.put(appId, renamedName)
-        scope.launch { removeLeftoverCopy(appId, recorded) }
-        return true
+        return recorded
     }
 
     /**
@@ -1348,7 +1687,7 @@ class GameInstallRepository @Inject constructor(
      * a renamed install left a copy of is looked at, one at a time through the turn of the installs.
      */
     fun removeLeftoverCopies() {
-        installed.all().keys.forEach { removeLeftoverCopy(it, asked = false) }
+        installed.all().keys.forEach { lookAtLeftCopy(it, LeftCopies.Reason.FRONT) }
     }
 
     /**
@@ -1357,7 +1696,17 @@ class GameInstallRepository @Inject constructor(
      */
     fun askConfirmationAgain(appId: Int, game: Game?) {
         if (reopenInstallConfirmation()) return
-        if (installedPackage(appId) != null) repatch(appId) else game?.let { install(it, null) }
+        val patchAgain = InterruptedWork.confirmationIsOfAPatch(
+            installed = installedPackage(appId) != null,
+            incomplete = appId in incomplete.all(),
+            hasUpdateMarker = File(downloadDirectory(appId), UPDATE_FILE).exists(),
+        )
+        when {
+            patchAgain -> repatch(appId)
+            game != null -> install(game, null)
+            // Nothing can be started without the game's entry: the page goes back to what is on the device, which offers to go on.
+            else -> clearState(appId)
+        }
     }
 
     /** True while the confirmation window Android asked for can still be brought back; false once the player closed it and the install has to be asked for again. */
@@ -1415,6 +1764,9 @@ class GameInstallRepository @Inject constructor(
             if (leftOnDevice != null && packages.isInstalled(leftOnDevice)) {
                 if (packages.uninstall(leftOnDevice) != PackageGateway.Outcome.Success) return@launch
                 _uninstalled.tryEmit(leftOnDevice)
+                obbStash(leftOnDevice).deleteRecursively()
+                installed.remove(appId)
+                builds.remove(appId)
             }
             leftOnDevice?.let(handoff::clear)
             incomplete.remove(appId)
@@ -1434,13 +1786,19 @@ class GameInstallRepository @Inject constructor(
             if (packages.uninstall(packageName) != PackageGateway.Outcome.Success) return false
         }
         installed.remove(appId)
+        incomplete.remove(appId)
         events.forget(appId)
         packageName?.let(handoff::clear)
+        packageName?.let { obbStash(it).deleteRecursively() }
         packageName?.let { _uninstalled.tryEmit(it) }
         playHistory.forget(appId)
         launchRecords.forget(appId)
+        packageName?.let(runRecords::forget)
         builds.remove(appId)
+        gameSettings.setDisguiseGiven(appId, false)
         reinstallNotice.forget(appId)
+        leftCopies.forget(appId)
+        heldMoves.remove(appId)
         downloadDirectory(appId).deleteRecursively()
         clearState(appId)
         return true
@@ -1455,7 +1813,8 @@ class GameInstallRepository @Inject constructor(
         if (isGone(game)) return
         scope.launch {
             val dlc = builds.get(game.appId)?.dlc
-            if (uninstallNow(game.appId)) install(game, dlc)
+            val disguised = gameSettings.disguiseGiven(game.appId)
+            if (uninstallNow(game.appId)) install(game, dlc, disguised)
         }
     }
 
@@ -1742,7 +2101,8 @@ class GameInstallRepository @Inject constructor(
             val directory = downloadDirectory(appId)
             if (jobs[appId]?.isActive != true && discardPatchAgainLeftover(appId, directory)) continue
             val action = InterruptedWork.resume(
-                installed = installed.all()[appId]?.let(packages::isInstalled) == true,
+                // A game left without its data is not installed yet, even when the list still holds the version it replaces.
+                installed = installed.all()[appId]?.let(packages::isInstalled) == true && appId !in incomplete.all(),
                 hasUpdateMarker = File(directory, UPDATE_FILE).exists(),
                 paused = File(directory, PAUSED_FILE).exists(),
                 failed = File(directory, FAILED_FILE).exists(),
@@ -1753,6 +2113,86 @@ class GameInstallRepository @Inject constructor(
             events.note(appId, if (action == InterruptedWork.Resume.UPDATE) "update left half done: going on with it" else "download left half done: going on with it")
             if (action == InterruptedWork.Resume.UPDATE) update(game) else install(game, null)
         }
+    }
+
+    /** A work on the game is under way, or was stopped and is still putting its things away. */
+    private fun isBusy(appId: Int): Boolean = synchronized(jobs) { jobs[appId]?.isCompleted == false }
+
+    /** Whether a game, or a port, is being downloaded or installed now: the connection to Steam must not be changed under it. */
+    fun anyWork(): Boolean = foreground.isRunning || synchronized(jobs) { jobs.values.any { !it.isCompleted } }
+
+    /** Where a folder that is of no use any more is moved before it is deleted, on the same disk: whatever is found under this name goes at the next start. */
+    private fun leftoverFolder(appId: Int): File = File(downloadsRoot().apply { mkdirs() }, "$LEFTOVER_PREFIX$appId-${System.nanoTime()}")
+
+    /**
+     * Deletes the files of a finished work that GamePort was stopped before it could delete (see [LeftoverCleanup]): the download of a game that is installed, that of an extra
+     * content, the files that waited for a game to place them, and the copy kept aside while a game was installed over. Nothing of the game itself is touched, and what may be
+     * the only copy of a game's data stays.
+     */
+    private fun removeLeftovers() {
+        val root = downloadsRoot()
+        root.listFiles { file -> file.isDirectory && file.name.startsWith(LEFTOVER_PREFIX) }?.forEach { it.deleteRecursively() }
+        root.listFiles { file -> file.isDirectory && file.name.startsWith(EARLY_PREFIX) }?.forEach { left ->
+            val appId = left.name.removePrefix(EARLY_PREFIX).substringBefore('-').toIntOrNull() ?: return@forEach
+            removeLeftover(appId, "the patch of a download", { left.renameTo(it) }) { !isBusy(appId) }
+        }
+        File(root.parentFile ?: context.filesDir, DLC_DOWNLOADS).listFiles { file -> file.isDirectory }?.forEach { left ->
+            val appId = left.name.substringBefore('-').toIntOrNull() ?: return@forEach
+            removeLeftover(appId, "the download of an extra content", { left.renameTo(it) }) { !isBusy(appId) }
+        }
+        for ((appId, packageName) in installed.all()) {
+            val directory = downloadDirectory(appId)
+            if (hasLeftovers(appId)) removeLeftover(appId, "the download of the installed game", { directory.renameTo(it) }) {
+                LeftoverCleanup.download(
+                    installed = packages.isInstalled(packageName),
+                    incomplete = appId in incomplete.all(),
+                    hasUpdateMarker = File(directory, UPDATE_FILE).exists(),
+                    running = isBusy(appId),
+                    nothingToPlace = !handoff.hasStaged(packageName) && ExpansionFiles.bytesToPlace(directory, packageName, PATCHED_DIR, originalPackageOf(packageName)) == 0L,
+                    complete = saidComplete(appId, packageName),
+                )
+            }
+            if (handoff.hasStaged(packageName)) removeLeftover(appId, "the expansion files that waited for the game", { handoff.moveAway(packageName, it) }) {
+                LeftoverCleanup.staged(appId in incomplete.all(), hasLeftovers(appId), handoff.isRequested(packageName), isBusy(appId), saidComplete(appId, packageName))
+            }
+        }
+        // What was kept aside goes back first; only what could not is looked at.
+        restoreLeftExpansionFiles()
+        for ((appId, packageName) in installed.all()) {
+            val stash = obbStash(packageName).takeIf { it.isDirectory } ?: continue
+            removeLeftover(appId, "the expansion files kept aside", { stash.renameTo(it) }) {
+                LeftoverCleanup.aside(packageName in steppingAside, isBusy(appId), saidComplete(appId, packageName), LeftoverCleanup.allPresent(stash, obbFolder(packageName)))
+            }
+        }
+    }
+
+    /** GamePort still has files of this installed game that a work cut short left: they go once the game says, since it was last installed, that it has everything. */
+    fun holdsFilesFor(appId: Int): Boolean {
+        val packageName = installed.all()[appId] ?: return false
+        return !isBusy(appId) && (handoff.hasStaged(packageName) || obbStash(packageName).isDirectory || hasLeftovers(appId))
+    }
+
+    private fun saidComplete(appId: Int, packageName: String): Boolean =
+        LeftoverCleanup.complete(verdicts.all.value[appId], builds.get(appId)?.manifests, packages.lastUpdateTimeOf(packageName))
+
+    /**
+     * Moves the folder away while no work can start, and only if it is [useless]; it is measured and deleted after, without holding anything back: that can take a while, and
+     * the pages wait for the same lock.
+     */
+    private fun removeLeftover(appId: Int, what: String, moveTo: (File) -> Boolean, useless: () -> Boolean) {
+        val aside = leftoverFolder(appId)
+        if (!synchronized(jobs) { useless() && moveTo(aside) }) return
+        val bytes = LeftoverCleanup.bytesOf(aside)
+        val done = aside.deleteRecursively()
+        events.note(appId, "left by a work that was cut short: $what, ${bytes / 1_000_000} MB, ${if (done) "removed" else "could not be removed whole"}")
+    }
+
+    /** The room GamePort's own work folders take, for a problem report: all near zero when nothing is being installed. */
+    fun workFoldersReport(): String {
+        val root = downloadsRoot()
+        val parent = root.parentFile ?: context.filesDir
+        return listOf("downloads" to root, DLC_DOWNLOADS to File(parent, DLC_DOWNLOADS), "obb-handoff" to File(parent, "obb-handoff"), "obb-stash" to File(parent, "obb-stash"), "expansion-repair" to expansionRepairRoot(), "workshop" to File(parent, "workshop"))
+            .joinToString(" ") { (name, folder) -> "$name=${runCatching { LeftoverCleanup.bytesOf(folder) / 1_000_000 }.getOrDefault(-1)}MB" }
     }
 
     /** Throws away what a "patch again" cut short left in [directory] (see [InterruptedWork.patchAgainLeftover]). Only when no work on the game is running. */
@@ -1861,10 +2301,10 @@ class GameInstallRepository @Inject constructor(
     private suspend fun settleDuplicate(appId: Int, packageName: String): Boolean {
         if (!packages.isInstalled(packageName) || installed.all()[appId] == packageName || incomplete.all()[appId] == packageName) return true
         // A copy this GamePort installed itself carries its name: its record may be behind (a name change it did not write down), but the copy is its own and signed the
-        // same way, so installing over it is what the record meant to say. Nothing is asked: the copy is taken back into the record.
+        // same way, so installing over it is what the record meant to say. Nothing is asked. The record is written once the install is over, not here: the copy may be one whose
+        // install was cut short, without its data.
         if (packages.ownerOf(packageName) == context.packageName) {
-            events.note(appId, "$packageName is a copy this GamePort installed, its record was behind: it is taken back")
-            installed.put(appId, packageName)
+            events.note(appId, "$packageName is a copy this GamePort installed, its record was behind: it is installed over")
             return true
         }
         // Another GamePort on the device (the released one next to a test build) keeps its games: the player is told whose it is.
@@ -2201,6 +2641,10 @@ private const val BACKWARDS_TOLERANCE = 0.002f
 /** The figure shown while a game downloads never reaches 100 %: that is for when it is done. */
 /** How the folder of a patch made during a download is named, beside the downloads and never inside one. */
 private const val EARLY_PREFIX = "early-"
+
+/** How a download that is of no use any more is named while it is being deleted. */
+private const val LEFTOVER_PREFIX = "leftover-"
+private const val DLC_DOWNLOADS = "dlc-downloads"
 
 /** Below this much to download beside the APK, the download ends before a patch would: there is nothing to gain by starting early. */
 private const val MIN_BYTES_BESIDE_FOR_AN_EARLY_PATCH = 200L * 1024 * 1024

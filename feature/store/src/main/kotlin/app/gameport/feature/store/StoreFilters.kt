@@ -14,7 +14,7 @@ enum class StoreFilter {
     /** A build is published: the game can be installed. */
     INSTALLABLE,
 
-    /** An Android depot exists with nothing to install yet. */
+    /** An Android depot exists with nothing to install yet. A game that was withdrawn is not one: it is only in the whole list. */
     FUTURE,
 
     /** The Android version arrived this week. */
@@ -181,7 +181,7 @@ internal fun storeList(
                     StoreFilter.VR -> app.vr
                     StoreFilter.FLAT -> !app.vr
                     StoreFilter.INSTALLABLE -> app.installable
-                    StoreFilter.FUTURE -> !app.installable
+                    StoreFilter.FUTURE -> app.isComing
                     StoreFilter.NEW -> app.appid in newIds
                     StoreFilter.OWNED -> app.appid in ownedIds
                     StoreFilter.NOT_OWNED -> app.appid !in ownedIds

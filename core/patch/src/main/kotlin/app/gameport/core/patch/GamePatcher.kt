@@ -39,7 +39,14 @@ import kotlinx.coroutines.withContext
 class GamePatcher @Inject constructor(
     @ApplicationContext private val context: Context,
 ) {
-    private val engine = ApkPatchEngine(SigningKeyStore(File(context.filesDir, "patching/signing.p12")))
+    private val keys = SigningKeyStore(File(context.filesDir, "patching/signing.p12"))
+    private val engine = ApkPatchEngine(keys)
+
+    /** Whether the installed [packageName] is signed with the key of this GamePort, and with it alone: nobody else can make such an app. */
+    fun signedHere(packageName: String): Boolean = runCatching {
+        val signers = context.packageManager.getPackageInfo(packageName, android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES).signingInfo?.apkContentsSigners
+        signers?.size == 1 && signers[0].toByteArray().contentEquals(keys.credentials().second.encoded)
+    }.getOrDefault(false)
 
     suspend fun patch(
         input: File,

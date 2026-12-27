@@ -57,6 +57,7 @@ fun PortInstallProgress(state: PortInstallState, hasSteamData: Boolean, onCancel
             is PortInstallState.Downloading -> state.progress
             // The check of the files already there shows how far it has read, as for the games.
             is PortInstallState.FetchingData -> state.progress
+            is PortInstallState.CopyingData -> state.progress
             else -> null
         }
         if (fraction != null) LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth())
@@ -72,6 +73,7 @@ fun PortInstallProgress(state: PortInstallState, hasSteamData: Boolean, onCancel
                     if (state.checking) stringResource(app.gameport.core.designsystem.R.string.install_verifying, (state.progress * 100).toInt())
                     else stringResource(R.string.port_status_fetching, state.source, state.index, state.total) + "\n${(state.progress * 100).toInt()}%" +
                         if (state.bytesPerSecond > 0) " · " + speedText(state.bytesPerSecond, speedUnit) else ""
+                is PortInstallState.CopyingData -> stringResource(R.string.port_status_copying) + "\n${(state.progress * 100).toInt()}%"
                 else -> stringResource(R.string.port_status_placing)
             },
             style = MaterialTheme.typography.bodyMedium,
@@ -90,6 +92,7 @@ fun portErrorText(error: PortError): Int = when (error) {
     PortError.WRONG_PACKAGE -> R.string.port_error_wrong_package
     PortError.WRONG_SIGNER -> R.string.port_error_wrong_signer
     PortError.INSTALL_REFUSED -> R.string.port_error_refused
+    PortError.NOT_CONFIRMED -> R.string.port_error_not_confirmed
     PortError.NOT_SIGNED_IN -> R.string.port_error_not_signed_in
     PortError.NEEDS_STORAGE_ACCESS -> R.string.port_error_storage
     PortError.NOT_OWNED -> R.string.port_error_not_owned
@@ -98,5 +101,8 @@ fun portErrorText(error: PortError): Int = when (error) {
     PortError.DATA_FAILED -> R.string.port_error_data
     PortError.MANUAL_NOT_FOUND -> R.string.port_error_manual_not_found
     PortError.MANUAL_INCOMPLETE -> R.string.port_error_manual_incomplete
+    PortError.MANUAL_OVERLAP -> R.string.port_error_manual_overlap
+    PortError.APP_UPDATING -> R.string.port_error_app_updating
+    PortError.UNEXPECTED -> R.string.port_error_unexpected
 }
 

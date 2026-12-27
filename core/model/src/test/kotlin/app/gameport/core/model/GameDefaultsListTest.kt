@@ -7,6 +7,46 @@ import org.junit.Test
 
 class GameDefaultsListTest {
     @Test
+    fun `the Steam Frame identity is off unless the list names the game or the player turns it on, and the player has the last word`() {
+        val id = "steam_frame_identity"
+        assertEquals(emptyList<String>(), Workarounds.active(10, emptyMap(), emptySet()))
+        assertEquals(emptyList<String>(), Workarounds.active(10, mapOf(id to WorkaroundMode.AUTO), emptySet()))
+        assertEquals(listOf(id), Workarounds.active(10, emptyMap(), setOf(id)))
+        assertEquals(listOf(id), Workarounds.active(10, mapOf(id to WorkaroundMode.AUTO), setOf(id)))
+        assertEquals(emptyList<String>(), Workarounds.active(10, mapOf(id to WorkaroundMode.OFF), setOf(id)))
+        assertEquals(listOf(id), Workarounds.active(10, mapOf(id to WorkaroundMode.ON), emptySet()))
+        assertTrue(id in Workarounds.PLAYER_CHOICE)
+    }
+
+    @Test
+    fun `the options of the Steam microphone are off for every game unless the list or the player turns it on`() {
+        for (id in listOf("steam_voice_call", "steam_voice_off")) {
+            assertEquals(emptyList<String>(), Workarounds.active(3504270, emptyMap(), emptySet()))
+            assertEquals(listOf(id), Workarounds.active(10, mapOf(id to WorkaroundMode.ON), emptySet()))
+            assertEquals(listOf(id), Workarounds.active(10, emptyMap(), setOf(id)))
+            assertEquals(emptyList<String>(), Workarounds.active(10, mapOf(id to WorkaroundMode.OFF), setOf(id)))
+        }
+    }
+
+    @Test
+    fun `the choices with words of their own have them in both languages, written without a semicolon`() {
+        assertEquals(setOf("steam_frame_identity", "steam_voice_call", "steam_voice_off"), Workarounds.DEFAULT_TEXT.keys)
+        // The official Steam client gets the account's session: only the player's own choice turns it on, and the list never does.
+        assertTrue(OfficialSteamClient.allowed(GameSettings(officialClientAccount = 5), 5))
+        assertEquals(false, OfficialSteamClient.allowed(GameSettings(officialClientAccount = 5), 6))
+        assertEquals(false, OfficialSteamClient.allowed(GameSettings(), 5))
+        assertEquals(false, OfficialSteamClient.allowed(GameSettings(), 0))
+        assertEquals(emptyList<String>(), Workarounds.active(10, mapOf(OfficialSteamClient.ID to WorkaroundMode.ON), setOf(OfficialSteamClient.ID)))
+        for (words in Workarounds.DEFAULT_TEXT.values) {
+            listOf(words.nameEn, words.nameFr, words.textEn, words.textFr).forEach {
+                assertTrue(it.isNotBlank())
+                assertTrue("no semicolon in: $it", ';' !in it)
+            }
+            assertTrue("the words never name the headset", listOf(words.textEn, words.textFr).none { it.contains("headset", ignoreCase = true) || it.contains("casque", ignoreCase = true) })
+        }
+    }
+
+    @Test
     fun `workarounds are read with their words and by family`() {
         val list = GameDefaultsList.fromRelay("""{"v":1,"workarounds":{"presence":{"name_en":"A","name_fr":"B","text_en":"C","text_fr":"D"},"Bad id":{"name_en":"x","name_fr":"y"}},"games":{"10":{"workarounds_meta":"presence,steam_frame_gpu","workarounds_pico":"steam_frame_gpu"}}}""")!!
         assertEquals(setOf("presence"), list.workarounds.keys)
@@ -19,6 +59,16 @@ class GameDefaultsListTest {
         // Built in: without any list, and no choice of the player turns it off.
         assertEquals(listOf("steam_frame_gpu"), Workarounds.active(3743090, mapOf("steam_frame_gpu" to WorkaroundMode.OFF), emptySet()))
         assertEquals(emptyList<String>(), Workarounds.active(10, emptyMap(), emptySet()))
+    }
+
+    @Test
+    fun `the stand-in is read from the list by family, and is never asked of the layer`() {
+        val list = GameDefaultsList.fromRelay("""{"v":1,"games":{"1608400":{"workarounds_meta":"ovrplugin_stand_in,steam_frame_identity"}}}""")!!
+        assertEquals(true, OvrPluginStandIn.listed(list, 1608400, "meta"))
+        assertEquals(false, OvrPluginStandIn.listed(list, 1608400, "pico"))
+        assertEquals(false, OvrPluginStandIn.listed(list, 1608400, null))
+        assertEquals(false, OvrPluginStandIn.listed(list, 7, "meta"))
+        assertEquals(listOf("steam_frame_identity"), Workarounds.active(1608400, emptyMap(), list.workaroundsFor(1608400, "meta")))
     }
 
     @Test

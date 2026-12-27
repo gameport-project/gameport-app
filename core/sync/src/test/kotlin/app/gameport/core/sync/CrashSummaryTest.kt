@@ -80,4 +80,12 @@ class CrashSummaryTest {
         assertNotNull(CrashSummary.of(cut))
         assertEquals(true, CrashSummary.of(cut)!!.contains("SIGSEGV"))
     }
+
+    @Test
+    fun `a frame carries its relative address and the build id of its library`() {
+        val withId = frame(0x16da00, "FRenderer::Draw(bool)", 120, "/data/app/x/lib/arm64/libUnreal.so") + text(8, "0123456789abcdef0123456789abcdef01234567")
+        val trace = bytes(10, number(1, 11) + text(2, "SIGSEGV") + number(3, 1) + text(4, "SEGV_MAPERR") + number(9, 0x1c)) + number(6, 5) + thread(5, "Main", withId)
+        val text = CrashSummary.of(trace)!!
+        assertTrue(text, text.contains("libUnreal.so (FRenderer::Draw(bool)+120), pc 0x16da00 BuildId: 0123456789abcdef0123456789abcdef01234567"))
+    }
 }

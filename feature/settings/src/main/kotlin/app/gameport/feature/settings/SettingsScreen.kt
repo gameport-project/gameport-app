@@ -211,7 +211,17 @@ fun SettingsScreen(onBack: () -> Unit, onOpenGame: (Int) -> Unit = {}, startOnUp
                                 onUninstall = viewModel::onUninstallGames,
                                 onDiscard = viewModel::onDiscardUnfinished,
                             )
-                            Category.GAMES -> GamesSection(playerDefaults.heightCm, viewModel::onDefaultHeightChanged)
+                            Category.GAMES -> {
+                                GamesSection(playerDefaults.heightCm, viewModel::onDefaultHeightChanged)
+                                if (viewModel.showDisguise) DisguiseSection(
+                                    always = viewModel.alwaysDisguise.collectAsStateWithLifecycle().value,
+                                    onAlwaysChanged = viewModel::onAlwaysDisguiseChanged,
+                                    games = viewModel.gamesToDisguise.collectAsStateWithLifecycle().value,
+                                    run = patchAll,
+                                    onMove = { ids -> viewModel.onDisguiseGames(ids); patchWindow = true },
+                                    onShowRun = { patchWindow = true },
+                                )
+                            }
                             Category.PERFORMANCE -> PerformanceSection(freeMemory, viewModel::onFreeMemoryBeforeLaunchChanged, playerDefaults, viewModel.platformId, viewModel::onDefaultSharpeningChosen, viewModel::onDefaultSharpenAreaChosen)
                             Category.HIDDEN -> HiddenSection(viewModel.hiddenGames.collectAsStateWithLifecycle().value, viewModel::onShowAgain)
                             Category.HELP -> HelpSection(viewModel::onStartCompleteTour, viewModel::onStartTour, viewModel::onShowFeatures)

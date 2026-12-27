@@ -85,7 +85,7 @@ class HttpReportsTransport(private val address: String) : ReportsTransport {
  */
 @Singleton
 class CompatRepository @Inject constructor(@ApplicationContext private val context: Context, private val device: app.gameport.core.device.DeviceProfile, private val incompatible: app.gameport.core.settings.IncompatibleGames, private val notices: app.gameport.core.settings.GameNotices) {
-    private val file = File(context.cacheDir, "compat-summary.json")
+    private val file = File(context.noBackupFilesDir, "compat-summary.json")
     private val lock = Mutex()
     private val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
     private val debuggable = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
@@ -110,7 +110,7 @@ class CompatRepository @Inject constructor(@ApplicationContext private val conte
     private val summaryRefreshMs = if (debuggable) app.gameport.core.model.RelayRefresh.DEBUG_MS else app.gameport.core.model.RelayRefresh.SUMMARY_MS
 
     /** The verdict of the players for this device: its exact model when two or more of them answered, else its kind of device, else every device; null while nobody answered. */
-    fun observe(appId: Int): Flow<Compat?> = summary.map { CompatRules.ofDevice(it?.of(appId), device.kind, device.model) }
+    fun observe(appId: Int): Flow<Compat?> = summary.map { CompatRules.ofDevice(it?.of(appId), device.kind, device.countedModel) }
 
     /** What the players of every kind of device said about one game, for its details; null while nothing about it was read. */
     fun observeCounts(appId: Int): Flow<app.gameport.core.model.CompatCounts?> = summary.map { it?.of(appId) }

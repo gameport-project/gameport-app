@@ -1,5 +1,6 @@
 package app.gameport.core.catalog
 
+import app.gameport.core.model.DeviceModels
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -38,6 +39,14 @@ class CompatibilityTest {
         val p = port(compat = arrayOf(DeviceCompat("meta", listOf("quest 3"))))
         assertEquals(Compatibility.ANNOUNCED, CompatibilityRules.assess(p, "meta", "Quest  3"))
         assertEquals(Compatibility.MODEL_NOT_LISTED, CompatibilityRules.assess(p, "meta", "Quest 3S"))
+    }
+
+    @Test
+    fun `a Quest that calls itself the first one is the model its codename says`() {
+        val p = port(compat = arrayOf(DeviceCompat("meta", listOf("Quest 2", "Quest 3"))))
+        assertEquals(Compatibility.ANNOUNCED, CompatibilityRules.assess(p, "meta", DeviceModels.of("Quest", "eureka")))
+        val first = port(compat = arrayOf(DeviceCompat("meta", listOf("Quest"))))
+        assertEquals(Compatibility.MODEL_NOT_LISTED, CompatibilityRules.assess(first, "meta", DeviceModels.of("Quest", "eureka")))
     }
 
     @Test

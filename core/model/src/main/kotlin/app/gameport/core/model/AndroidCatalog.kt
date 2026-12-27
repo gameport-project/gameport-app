@@ -4,6 +4,20 @@ import java.time.LocalDate
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
+/** What is gone of an app the catalog marks: its store page, its Android build, or both. [UNKNOWN] is a catalog that does not say (it is older than the reason, or newer than this version). */
+enum class Withdrawal(val id: String) {
+    /** The store page is gone and the Android build is still on Steam: an account that has the game can still install it. */
+    STORE("store"),
+    ANDROID("android"),
+    BOTH("both"),
+    UNKNOWN(""),
+    ;
+
+    companion object {
+        fun of(id: String?): Withdrawal = entries.firstOrNull { it.id == id } ?: UNKNOWN
+    }
+}
+
 /**
  * A Steam app that has an Android build, as the catalog repository publishes it (see its README). Every field but the ids has a default, so a file
  * from a later version that drops or adds one is still read.
@@ -21,8 +35,10 @@ data class AndroidApp(
     /** `ready`: a build is published; `unreleased`: an Android depot exists but nothing can be installed yet. */
     val android: String = "unreleased",
     val installable: Boolean = false,
-    /** The day the catalog first saw Steam no longer list the app (it is then not installable), or null while it is listed. */
+    /** The day the catalog marked the app, because its store page or its Android build is gone (it is then not installable), or null while both are there. */
     val delisted: String? = null,
+    /** Why it is marked (see [Withdrawal]); null when the catalog does not say. */
+    val delistedReason: String? = null,
     /** The day the catalog first saw the build installable, or null when that was before it kept track. */
     val androidSince: String? = null,
     val runtime: String? = null,
@@ -60,6 +76,12 @@ data class AndroidApp(
         val chosen = (order.toList() + ArtSlot.entries).distinct().mapNotNull { slots[it] }
         return Art.of(chosen + Covers.capsule(appid).candidates)
     }
+
+    /** What is gone of the app, or null when it is not marked. */
+    val withdrawal: Withdrawal? get() = if (delisted != null) Withdrawal.of(delistedReason) else null
+
+    /** Its Android version is announced and not published yet: not a game that had one, or a store page, and lost it. */
+    val isComing: Boolean get() = !installable && delisted == null
 
     /** The day [androidSince] names, when it is a date. */
     val arrival: LocalDate? get() = androidSince?.let { runCatching { LocalDate.parse(it) }.getOrNull() }

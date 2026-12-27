@@ -33,8 +33,8 @@ class GameIssueTest {
 
     @Test
     fun `a game taken off the store only informs, and lights the mark once Steam refused its ticket`() {
-        assertFalse(GameIssue.NoLongerOnSteam(listingGone = true, ticketRefused = false).needsAttention)
-        assertTrue(GameIssue.NoLongerOnSteam(listingGone = true, ticketRefused = true).needsAttention)
-        assertTrue(GameIssue.NoLongerOnSteam(listingGone = false, ticketRefused = true).needsAttention)
+        assertFalse(GameIssue.NoLongerOnSteam(Withdrawal.STORE, ticketRefused = false).needsAttention)
+        assertTrue(GameIssue.NoLongerOnSteam(Withdrawal.ANDROID, ticketRefused = true).needsAttention)
+        assertTrue(GameIssue.NoLongerOnSteam(withdrawal = null, ticketRefused = true).needsAttention)
     }
 }

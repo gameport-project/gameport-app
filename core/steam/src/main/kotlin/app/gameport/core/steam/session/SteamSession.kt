@@ -72,7 +72,12 @@ data class SessionIdentity(val steamId: Long, val displayName: String)
  * Thin wrapper around a JavaSteam client: connection, callback pump, QR authentication and
  * refresh-token log on. It exposes coroutines and knows nothing about Android or UI state.
  */
-class SteamSession(private val cellId: Int = 0, private val onAccountRegion: (currency: String?, country: String?) -> Unit = { _, _ -> }) {
+class SteamSession(
+    private val cellId: Int = 0,
+    private val onAccountRegion: (currency: String?, country: String?) -> Unit = { _, _ -> },
+    /** See [SteamIdentityStore.ownLoginId]. */
+    internal val ownLoginId: Int? = null,
+) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val traffic = ConcurrentHashMap<Int, AtomicLong>()
 
@@ -101,6 +106,7 @@ class SteamSession(private val cellId: Int = 0, private val onAccountRegion: (cu
     /** Steam allows one playing session per account: set while it says another session plays (see [PlayingElsewhere]). */
     val playingElsewhere: kotlinx.coroutines.flow.StateFlow<PlayingElsewhere?> get() = connectTokens.playingElsewhere
     internal val storeStatsResponses = StoreStatsResponses().also { client.addHandler(it) }
+    internal val boardResponses = BoardResponses().also { client.addHandler(it) }
 
     @Volatile internal var loggedOnAtMillis: Long = System.currentTimeMillis()
         private set
@@ -125,10 +131,8 @@ class SteamSession(private val cellId: Int = 0, private val onAccountRegion: (cu
 
     /** When the account was last declared as playing a game, to tell a refusal (Steam drops the connection at once) from an ordinary loss. */
     @Volatile private var playingSentAt = 0L
-    @Volatile private var playingJob: kotlinx.coroutines.Job? = null
 
-    /** The game the player is playing right now, held for as long as it is on screen so Steam counts its time. */
-    @Volatile private var sessionApp = 0
+    private val playingRelease = PlayingRelease(scope, { playingApp }) { sendPlaying(0) }
 
     /** The Steam build id of each game that was asked about, kept for the session. */
     private val buildIds = java.util.concurrent.ConcurrentHashMap<Int, Int>()
@@ -178,8 +182,7 @@ class SteamSession(private val cellId: Int = 0, private val onAccountRegion: (cu
 
     /** Tells Steam the account is in [appId] until [releasePlaying]: the time it runs is counted. The account shows as online while GamePort holds the game, as Steam's own clients do. */
     suspend fun holdPlaying(appId: Int, processId: Int = 0) {
-        sessionApp = appId
-        playingJob?.cancel()
+        playingRelease.hold(appId)
         if (!announcedOnline) {
             announcedOnline = client.getHandler(`in`.dragonbra.javasteam.steam.handlers.steamfriends.SteamFriends::class.java)?.let { friends ->
                 friends.setPersonaState(EPersonaState.Online)
@@ -192,11 +195,7 @@ class SteamSession(private val cellId: Int = 0, private val onAccountRegion: (cu
     }
 
     /** The game left the screen: Steam is told the account is no longer in it. */
-    suspend fun releasePlaying(appId: Int) {
-        if (sessionApp == appId) sessionApp = 0
-        playingJob?.cancel()
-        if (playingApp == appId) sendPlaying(0)
-    }
+    suspend fun releasePlaying(appId: Int) = playingRelease.release(appId)
 
     /**
      * Steam only honours a session ticket while the account is in the game it is for, so the account
@@ -210,12 +209,7 @@ class SteamSession(private val cellId: Int = 0, private val onAccountRegion: (cu
             // Let Steam register the state before a ticket depends on it.
             kotlinx.coroutines.delay(PLAYING_SETTLE_MS)
         }
-        if (sessionApp == appId) return
-        playingJob?.cancel()
-        playingJob = scope.launch {
-            kotlinx.coroutines.delay(tailMs)
-            if (sessionApp == 0) sendPlaying(0)
-        }
+        if (playingRelease.held != appId) playingRelease.later(tailMs)
     }
 
     /** A session ticket for [appId] that its servers can verify against Steam; see [AuthTicket]. Each one is good for a single use. With an [identity], the ticket is the one for a web service of that name. */
@@ -254,13 +248,9 @@ class SteamSession(private val cellId: Int = 0, private val onAccountRegion: (cu
         val answer = kotlinx.coroutines.withTimeoutOrNull(waitMs) { playingElsewhere.first { it != null && !it.kicked } }
         if (answer != null) {
             sendPlaying(0)
-        } else if (sessionApp != appId) {
+        } else if (playingRelease.held != appId) {
             // Nothing says against it: the game goes on, and the ticket it asked for follows. Nothing holds the game yet, so it is released [tailMs] later, as after a ticket.
-            playingJob?.cancel()
-            playingJob = scope.launch {
-                kotlinx.coroutines.delay(tailMs)
-                if (sessionApp == 0) sendPlaying(0)
-            }
+            playingRelease.later(tailMs)
         }
         return answer
     }
@@ -454,7 +444,10 @@ class SteamSession(private val cellId: Int = 0, private val onAccountRegion: (cu
                 shouldRememberPassword = true,
                 machineName = deviceName,
                 clientOSType = EOSType.AndroidUnknown,
-            ).also { details -> if (cellId > 0) details.cellID = cellId },
+            ).also { details ->
+                if (cellId > 0) details.cellID = cellId
+                if (ownLoginId != null) details.loginID = ownLoginId
+            },
         )
         val logon = withTimeout(CONNECT_TIMEOUT_MS) { result.await() }
         if (logon.result != EResult.OK) throw AuthenticationException("Log on failed", logon.result)

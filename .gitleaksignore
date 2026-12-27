@@ -1,3 +1,6 @@
-# Not secrets: the made-up values (password=hunter2hunter2, token=abcdef123456, a DeviceKey of 1111-2222-3333) that the test of the report redactor feeds to the redactor, to check they are removed.
-# The finding belongs to the commit that added the test, which is in the history for good, so it is named here rather than changed.
+# Not secrets: the made-up values (password=hunter2hunter2, token=abcdef123456, a DeviceKey of 1111-2222-3333) that the test of the report redactor feeds to the redactor, to check they are removed, plus the made-up Windows shortcut persistable tokens of the shortcut test. The findings belong to the commits that added the tests, which are in the history for good, so they are named here rather than changed.
 46155958f8c2743b1f3845f76783fe232de91d6b:core/sync/src/test/kotlin/app/gameport/core/sync/ReportRedactorTest.kt:generic-api-key:64
+9a5e6f2d10212d77b83ce3471be51b46bcd19290:core/sync/src/test/kotlin/app/gameport/core/sync/ReportRedactorTest.kt:generic-api-key:94
+b35879f57ecf3fe244b392678dc04ce579cc95bc:core/sync/src/test/kotlin/app/gameport/core/sync/ReportRedactorTest.kt:generic-api-key:64
+233dd721e2f1441eff5787c4eaeb67aa092fe17f:core/device/src/test/kotlin/app/gameport/core/device/ShortcutWindowsTest.kt:generic-api-key:46
+233dd721e2f1441eff5787c4eaeb67aa092fe17f:core/device/src/test/kotlin/app/gameport/core/device/ShortcutWindowsTest.kt:generic-api-key:50

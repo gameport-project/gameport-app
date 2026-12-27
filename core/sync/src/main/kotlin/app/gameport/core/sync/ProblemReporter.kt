@@ -52,10 +52,14 @@ class ProblemReporter @Inject constructor(
     private val syncStatus: SyncStatusStore,
     private val userSettings: app.gameport.core.settings.UserSettings,
     private val launchRecords: app.gameport.core.settings.LaunchRecords,
+    private val runRecords: app.gameport.core.settings.RunRecords,
     private val launchOptions: app.gameport.core.steam.LaunchOptionsRepository,
+    private val verdicts: app.gameport.core.settings.GameVerdicts,
+    private val builds: app.gameport.core.install.InstalledBuilds,
+    private val updates: app.gameport.core.install.GameUpdatesRepository,
 ) {
     /** Writes the report to the Downloads folder and returns where it is. */
-    suspend fun save(game: Game, installFailure: String? = null, description: String? = null, symptoms: Set<app.gameport.core.model.Symptom> = emptySet()): SavedReport? = withContext(Dispatchers.IO) {
+    suspend fun save(game: Game, installFailure: String? = null, description: String? = null, symptoms: Set<app.gameport.core.model.Symptom> = emptySet(), reached: app.gameport.core.model.Reached? = null): SavedReport? = withContext(Dispatchers.IO) {
         // A game whose install failed has no package yet: the report then holds the download and the events instead.
         val packageName = installed.all()[game.appId]?.takeIf(packages::isInstalled)
         if (packageName == null && installFailure == null) return@withContext null
@@ -70,7 +74,7 @@ class ProblemReporter @Inject constructor(
         val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: return@withContext null
         try {
             // Written straight to the file as it is built: a report never sits whole in memory.
-            resolver.openOutputStream(uri)?.use { raw -> writeZip(game, packageName, installFailure, raw.buffered(), description = description, symptoms = symptoms) } ?: return@withContext null
+            resolver.openOutputStream(uri)?.use { raw -> writeZip(game, packageName, installFailure, raw.buffered(), description = description, symptoms = symptoms, reached = reached) } ?: return@withContext null
             resolver.update(uri, ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }, null, null)
         } catch (e: Exception) {
             resolver.delete(uri, null, null)
@@ -83,11 +87,11 @@ class ProblemReporter @Inject constructor(
      * The report as bytes, to send it to the relay. A report larger than [maxBytes] is made again without its heaviest optional files (the list of
      * the game's files, the engine's logs, the crash dump); when it is still too large, or the game is not installed, there is none.
      */
-    suspend fun bytes(game: Game, maxBytes: Int = MAX_SENT_BYTES, installFailure: String? = null, description: String? = null, symptoms: Set<app.gameport.core.model.Symptom> = emptySet(), trigger: String? = null): ByteArray? = withContext(Dispatchers.IO) {
+    suspend fun bytes(game: Game, maxBytes: Int = MAX_SENT_BYTES, installFailure: String? = null, description: String? = null, symptoms: Set<app.gameport.core.model.Symptom> = emptySet(), trigger: String? = null, reached: app.gameport.core.model.Reached? = null): ByteArray? = withContext(Dispatchers.IO) {
         // A game whose install failed has no package yet: the report then holds the download and the events instead.
         val packageName = installed.all()[game.appId]?.takeIf(packages::isInstalled)
         if (packageName == null && installFailure == null) return@withContext null
-        fun build(lean: Boolean) = java.io.ByteArrayOutputStream().also { writeZip(game, packageName, installFailure, it, lean, description, symptoms, trigger) }.toByteArray()
+        fun build(lean: Boolean) = java.io.ByteArrayOutputStream().also { writeZip(game, packageName, installFailure, it, lean, description, symptoms, trigger, reached = reached) }.toByteArray()
         build(lean = false).takeIf { it.size <= maxBytes } ?: build(lean = true).takeIf { it.size <= maxBytes }
     }
 
@@ -121,90 +125,135 @@ class ProblemReporter @Inject constructor(
         trigger: String,
         description: String? = null,
         symptoms: Set<app.gameport.core.model.Symptom> = emptySet(),
+        reached: app.gameport.core.model.Reached? = null,
         extras: (ZipOutputStream) -> Unit,
     ): ByteArray? = withContext(Dispatchers.IO) {
         val packageName = installed.all()[game.appId]?.takeIf(packages::isInstalled) ?: return@withContext null
-        java.io.ByteArrayOutputStream().also { writeZip(game, packageName, null, it, description = description, symptoms = symptoms, trigger = trigger, extras = extras) }.toByteArray().takeIf { it.size <= maxBytes }
+        java.io.ByteArrayOutputStream().also { writeZip(game, packageName, null, it, description = description, symptoms = symptoms, trigger = trigger, reached = reached, extras = extras) }.toByteArray().takeIf { it.size <= maxBytes }
     }
 
-    private fun writeZip(game: Game, packageName: String?, installFailure: String?, target: java.io.OutputStream, lean: Boolean = false, description: String? = null, symptoms: Set<app.gameport.core.model.Symptom> = emptySet(), trigger: String? = null, extras: ((ZipOutputStream) -> Unit)? = null) {
-        val names = (auth.authState.value as? AuthState.SignedIn)?.account?.displayName?.let(::listOf).orEmpty()
+    private fun writeZip(game: Game, packageName: String?, installFailure: String?, target: java.io.OutputStream, lean: Boolean = false, description: String? = null, symptoms: Set<app.gameport.core.model.Symptom> = emptySet(), trigger: String? = null, reached: app.gameport.core.model.Reached? = null, extras: ((ZipOutputStream) -> Unit)? = null) {
+        // The words to hide wherever they appear: the Steam display name, the Discord name the player typed, and the names the device gives itself (its own name, its Bluetooth name).
+        val names = runCatching {
+            listOfNotNull(
+                (auth.authState.value as? AuthState.SignedIn)?.account?.displayName,
+                verdicts.discordName.value,
+                android.provider.Settings.Global.getString(context.contentResolver, "device_name"),
+                android.provider.Settings.Secure.getString(context.contentResolver, "bluetooth_name"),
+            )
+        }.getOrDefault(emptyList())
         fun clean(text: String) = ReportRedactor.clean(text, names)
+        // What a game wrote itself can hold anything: it goes through the stricter form.
+        fun cleanOwn(text: String) = ReportRedactor.clean(text, names, strict = true)
         ZipOutputStream(target, Charsets.UTF_8).use { zip ->
-            fun entry(name: String, text: String) {
-                zip.putNextEntry(ZipEntry(name))
-                zip.write(text.toByteArray(Charsets.UTF_8))
-                zip.closeEntry()
-            }
-            entry("README.txt", README)
+            fun entry(name: String, text: String) = zip.textEntry(name, text)
+            // One part that cannot be made never costs the whole report: a line says which part failed and with what kind of error.
+            fun part(name: String, block: () -> Unit) = zip.safePart(name, block)
+            part("README.txt") { entry("README.txt", README) }
             // What the player says went wrong, in their own words: the files below show how the game ran, not what was seen.
-            ReportDescription.of(description)?.let { entry("description.txt", clean(it)) }
-            entry("report.json", clean(summary(game, packageName, installFailure, symptoms, trigger)))
-            entry("device.txt", clean(deviceFacts()))
-            entry("settings.txt", clean(settingsFacts(game)))
+            part("description.txt") { ReportDescription.of(description)?.let { entry("description.txt", clean(it)) } }
+            part("report.json") { entry("report.json", clean(summary(game, packageName, installFailure, symptoms, trigger, reached))) }
+            part("device.txt") { entry("device.txt", clean(deviceFacts())) }
+            part("settings.txt") { entry("settings.txt", clean(settingsFacts(game))) }
             if (packageName != null) {
-                entry("performance.txt", clean(store.text(packageName, "performance.txt").ifBlank { "(none received: the runtime printed no such line while the hook was handing over, or the hook handed nothing over: see hook-calls.txt)" }))
-                entry("network.txt", clean(store.text(packageName, "network.txt").ifBlank { "(none received: the hook handed no traffic line over, see hook-calls.txt for when it last reached GamePort)" }))
-                entry("threads.txt", clean(store.text(packageName, "threads.txt").ifBlank { "(none received: the lists are taken 8, 20 and 45 s after the start, and none had been handed over by then, see hook-calls.txt)" }))
-                store.diagnostics(packageName).forEach { (name, text) -> entry(name, clean(text)) }
+                part("performance.txt") { entry("performance.txt", clean(store.text(packageName, "performance.txt").ifBlank { "(none received: the runtime printed no such line while the hook was handing over, or the hook handed nothing over: see hook-calls.txt)" })) }
+                part("network.txt") { entry("network.txt", clean(store.text(packageName, "network.txt").ifBlank { "(none received: the hook handed no traffic line over, see hook-calls.txt for when it last reached GamePort)" })) }
+                // What each thread was doing says where a game hangs: it is left out when the player ticked only symptoms that are not a hang and no recent end was a crash or a hang.
+                val wantsThreads = runCatching { NoiseTrimmer.wantsThreads(symptoms, store.previousExit(packageName)) }.getOrDefault(true)
+                part("threads.txt") { if (wantsThreads) entry("threads.txt", clean(store.text(packageName, "threads.txt").ifBlank { "(none received: the lists are taken 8, 20 and 45 s after the start, and none had been handed over by then, see hook-calls.txt)" })) }
+                part("diag-stacks.txt") { store.diagnostics(packageName).forEach { (name, text) ->
+                    // The timeline holds the screens of the game too: the older list of them (diag-lifecycle.txt, from a hook that had no timeline) is left out when the timeline is there.
+                    val file = if (name == "diag-timeline.txt") "app-state-timeline.txt" else name
+                    if (name == "diag-lifecycle.txt" && store.diagnostics(packageName).containsKey("diag-timeline.txt")) return@forEach
+                    if (wantsThreads || name != "diag-stacks.txt") part(file) { entry(file, clean(text)) }
+                } }
                 // Every call of the game to GamePort, one line each: what reached GamePort and until when, and from which process.
-                entry("hook-calls.txt", clean(store.calls(packageName).ifBlank { "(no call of the game was recorded)" }))
+                part("hook-calls.txt") { entry("hook-calls.txt", clean(store.calls(packageName).ifBlank { "(no call of the game was recorded)" })) }
                 // The run before, as the hook kept it in the game's own folder (it does not depend on GamePort being there), and the files of the run before that are kept apart.
-                store.previousBlackBox(packageName).takeIf { it.isNotBlank() }?.let { entry("previous-run-blackbox.txt", clean(it)) }
-                store.previousLogcat(packageName).takeIf { it.isNotBlank() }?.let { entry("previous-run-logcat.txt", clean(it)) }
-                store.text(packageName, "previous-log-digest.txt").takeIf { it.isNotBlank() }?.let { entry("previous-run-log-digest.txt", clean(it)) }
-                store.text(packageName, "previous-performance.txt").takeIf { it.isNotBlank() }?.let { entry("previous-run-performance.txt", clean(it)) }
-                entry("files.txt", clean(files(packageName)))
+                part("previous-run-blackbox.txt") { store.previousBlackBox(packageName).takeIf { it.isNotBlank() }?.let { entry("previous-run-blackbox.txt", clean(it)) } }
+                part("previous-run-logcat.txt") { store.previousLogcat(packageName).takeIf { it.isNotBlank() }?.let { entry("previous-run-logcat.txt", clean(it)) } }
+                part("previous-log-digest.txt") { store.text(packageName, "previous-log-digest.txt").takeIf { it.isNotBlank() }?.let { entry("previous-run-log-digest.txt", clean(it)) } }
+                part("previous-performance.txt") { store.text(packageName, "previous-performance.txt").takeIf { it.isNotBlank() }?.let { entry("previous-run-performance.txt", clean(it)) } }
+                part("files.txt") { entry("files.txt", clean(files(packageName))) }
                 // The naming rule of the expansion files: what GamePort and the hook in the game each saw and did, and what the game said about its files.
-                entry("expansion-files.txt", clean(app.gameport.core.install.ObbJournal.report(context, packageName) ?: "(the naming rule of the expansion files has not run for this game)"))
-                if (!lean) entry("apk-contents.txt", clean(apkContents(packageName)))
-                entry("steam-interfaces.txt", clean(steamInterfaces(packageName)))
-                entry("patch.txt", clean(patchFacts(packageName)))
-                entry("engine-settings.txt", clean(engineSettings(packageName)))
-                entry("manifest.txt", clean(manifest(packageName)))
-                entry("components.txt", clean(components(packageName)))
-                entry("launch.txt", clean(launchFacts(packageName)))
-                entry("loaded-libraries.txt", clean(store.text(packageName, "libraries.txt").ifBlank { "(the game has not handed it over yet)" }))
-                store.text(packageName, "log-digest.txt").takeIf { it.isNotBlank() }?.let { entry("log-digest.txt", clean(it)) }
-                store.text(packageName, "steam-calls.txt").takeIf { it.isNotBlank() }?.let { entry("steam-calls.txt", clean(it)) }
+                part("expansion-files.txt") { entry("expansion-files.txt", clean(app.gameport.core.install.ObbJournal.report(context, packageName) ?: "(the naming rule of the expansion files has not run for this game)")) }
+                part("apk-contents.txt") { if (!lean) entry("apk-contents.txt", clean(apkContents(packageName))) }
+                part("steam-interfaces.txt") { entry("steam-interfaces.txt", clean(steamInterfaces(packageName))) }
+                part("patch.txt") { entry("patch.txt", clean(patchFacts(packageName))) }
+                part("engine-settings.txt") { entry("engine-settings.txt", clean(engineSettings(packageName))) }
+                part("manifest.txt") { entry("manifest.txt", clean(manifest(packageName))) }
+                part("components.txt") { entry("components.txt", clean(components(packageName))) }
+                part("launch.txt") { entry("launch.txt", clean(launchFacts(packageName))) }
+                part("loaded-libraries.txt") { entry("loaded-libraries.txt", clean(NoiseTrimmer.loadedLibraries(store.text(packageName, "libraries.txt").ifBlank { "(the game has not handed it over yet)" }))) }
+                part("log-digest.txt") { store.text(packageName, "log-digest.txt").takeIf { it.isNotBlank() }?.let { entry("log-digest.txt", clean(it)) } }
+                part("steam-calls.txt") { store.text(packageName, "steam-calls.txt").takeIf { it.isNotBlank() }?.let { entry("steam-calls.txt", clean(it)) } }
                 // What each action of the game answered, as the OpenXR layer counted it: which control does what, in one file.
-                store.text(packageName, "actions.txt").takeIf { it.isNotBlank() }?.let { entry("actions.txt", clean(it)) }
+                part("actions.txt") { store.text(packageName, "actions.txt").takeIf { it.isNotBlank() }?.let { entry("actions.txt", clean(it)) } }
                 // Every controller table of the game, whole, and what its controls did (the layer's files), and the same for the run before when it left them.
-                for (name in listOf("controller-tables.txt", "controller-usage.txt", "previous-run-controller-tables.txt", "previous-run-controller-usage.txt")) {
+                part("controller-files") {
+                    for (name in listOf("controller-tables.txt", "controller-usage.txt", "previous-run-controller-tables.txt", "previous-run-controller-usage.txt")) {
                     store.text(packageName, name).takeIf { it.isNotBlank() }?.let { entry(name, clean(it)) }
+                    }
                 }
                 // Which controllers the game's engine knows, from its own files (the engine's library is too large to be sent).
-                entry("xr-strings.txt", clean(xrStrings(packageName)))
-                entry("missing-native.txt", clean(store.text(packageName, "native-gaps.txt").ifBlank { "(the game's log shows no function, library or symbol it asked for and did not find)" }))
-                entry("game-log-start.txt", clean(store.text(packageName, "log-start.txt").ifBlank { "(the game has not handed over its log yet)" }))
-                entry("game-log.txt", clean(store.hookLog(packageName).ifBlank { "(empty: a short run fits in game-log-start.txt, or the game has not handed over its log)" }))
+                part("xr-strings.txt") { entry("xr-strings.txt", clean(xrStrings(packageName))) }
+                part("missing-native.txt") { entry("missing-native.txt", clean(store.text(packageName, "native-gaps.txt").ifBlank { "(the game's log shows no function, library or symbol it asked for and did not find)" })) }
+                part("game-log-start.txt") { entry("game-log-start.txt", clean(store.text(packageName, "log-start.txt").ifBlank { "(the game has not handed over its log yet)" })) }
+                part("game-log.txt") { entry("game-log.txt", clean(store.hookLog(packageName).ifBlank { "(empty: a short run fits in game-log-start.txt, or the game has not handed over its log)" })) }
                 // The run before the last one, when the last one began after it ended: the one that explains how it ended.
-                store.previousLogStart(packageName).takeIf { it.isNotBlank() }?.let { entry("previous-run-log-start.txt", clean(it)) }
-                store.previousHookLog(packageName).takeIf { it.isNotBlank() }?.let { entry("previous-run-log.txt", clean(it)) }
+                part("previous-run-log-start.txt") { store.previousLogStart(packageName).takeIf { it.isNotBlank() }?.let { entry("previous-run-log-start.txt", clean(it)) } }
+                part("previous-run-log.txt") { store.previousHookLog(packageName).takeIf { it.isNotBlank() }?.let { entry("previous-run-log.txt", clean(it)) } }
                 // Left out when the game's engine wrote no log file of its own: a line saying so in every report was noise.
-                if (!lean) store.text(packageName, "engine.log").takeIf { it.isNotBlank() }?.let { entry("engine-logs.txt", clean(it)) }
-                entry("last-exits.txt", clean(ExitReasons.withTimes(store.previousExit(packageName)).ifBlank { "(not available)" }))
-                entry("diagnosis.txt", ReportDiagnosis.of(store.text(packageName, "libraries.txt"), store.text(packageName, "log-start.txt"), store.previousExit(packageName), store.lastDataMillis(packageName)?.let { (System.currentTimeMillis() - it) / 1000 }, expansionFacts(packageName), ReportDiagnosis.Launch(events.lastTimeOf(game.appId, app.gameport.core.install.LAUNCH_NOTE), store.lastSignOfLifeMillis(packageName), System.currentTimeMillis(), onPico = device.vrPlatform?.id == "pico"), vendorChecks(packageName), store.text(packageName, "log-digest.txt"), store.text(packageName, "steam-calls.txt"), sessionMillis = store.lastSessionMillis(packageName), calls = store.calls(packageName), events = events.read(game.appId), blackBox = store.previousBlackBox(packageName), controllerChoice = controllers.get(game.appId).let { ReportDiagnosis.ControllerChoice(it.presented.key, it.presentedResult, it.used, it.listed.key) }, actions = store.text(packageName, "actions.txt"), controllerTables = store.text(packageName, "controller-tables.txt"), controllerUsage = store.text(packageName, "controller-usage.txt"), thermalStatus = (context.getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager)?.currentThermalStatus))
+                part("engine-logs.txt") { if (!lean) store.text(packageName, "engine.log").takeIf { it.isNotBlank() }?.let { entry("engine-logs.txt", clean(it)) } }
+                part("last-exits.txt") { entry("last-exits.txt", clean(ExitReasons.withTimes(store.previousExit(packageName)).ifBlank { "(not available)" })) }
+                part("diagnosis.txt") { entry("diagnosis.txt", ReportDiagnosis.of(store.text(packageName, "libraries.txt"), store.text(packageName, "log-start.txt"), store.previousExit(packageName), store.lastDataMillis(packageName)?.let { (System.currentTimeMillis() - it) / 1000 }, expansionFacts(packageName), ReportDiagnosis.Launch(events.lastTimeOf(game.appId, app.gameport.core.install.LAUNCH_NOTE), store.lastSignOfLifeMillis(packageName), System.currentTimeMillis(), onPico = device.vrPlatform?.id == "pico"), vendorChecks(packageName), store.text(packageName, "log-digest.txt"), store.text(packageName, "steam-calls.txt"), sessionMillis = store.lastSessionMillis(packageName), calls = store.calls(packageName), events = events.read(game.appId), blackBox = store.previousBlackBox(packageName), controllerChoice = controllers.get(game.appId).let { ReportDiagnosis.ControllerChoice(it.presented.key, it.presentedResult, it.used, it.listed.key) }, actions = store.text(packageName, "actions.txt"), controllerTables = store.text(packageName, "controller-tables.txt"), controllerUsage = store.text(packageName, "controller-usage.txt"), thermalStatus = (context.getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager)?.currentThermalStatus)) }
                 // The crash in words, in every report (it is a few lines). The raw trace is not attached: it holds a copy of the memory of the stack, which no filter can clean.
-                store.bytes(packageName, "tombstone.pb")?.let { trace ->
-                    CrashSummary.of(trace)?.let { summary -> entry("crash-summary.txt", clean(staleNote(store.text(packageName, "tombstone-info.txt"), events.lastTimeOf(game.appId, app.gameport.core.install.LAUNCH_NOTE)) + summary)) }
-                }
+                // The system hands the trace of a run over only when the game runs again, and only a binary one is read here: a trace in text is in crash-forensics.txt.
+                val tombstone = runCatching { store.bytes(packageName, "tombstone.pb")?.let { trace ->
+                    CrashSummary.of(trace)?.let { summary -> staleNote(store.text(packageName, "tombstone-info.txt"), events.lastTimeOf(game.appId, app.gameport.core.install.LAUNCH_NOTE)) + summary }
+                } }.getOrNull()
+                part("crash-summary.txt") { tombstone?.let { entry("crash-summary.txt", clean(it)) } }
+                // How the last three runs ended, the trace the system kept, the seconds of silence before the end, and every call stack the game's log printed (module, relative address, build id).
+                val logs = runCatching { linkedMapOf(
+                    "game-log-start.txt" to store.text(packageName, "log-start.txt"),
+                    "game-log.txt" to store.hookLog(packageName),
+                    "previous-run-log-start.txt" to store.previousLogStart(packageName),
+                    "previous-run-log.txt" to store.previousHookLog(packageName),
+                    "previous-run-logcat.txt" to store.previousLogcat(packageName),
+                ) }.getOrDefault(linkedMapOf())
+                part("crash-forensics.txt") { CrashForensics.of(store.previousExit(packageName), store.text(packageName, "exit-traces.txt"), tombstone, logs, store.calls(packageName))?.let { entry("crash-forensics.txt", clean(it)) } }
+                // The game's own log files (Unity's Player.log and Player-prev.log, Unreal's two newest logs): the last bytes of each, which the system's small log buffer has often lost.
+                val ownLimit = if (lean) OWN_LOG_LEAN_CHARS else OWN_LOG_CHARS
+                part("game-own-log.txt") { store.text(packageName, "game-own-log.txt").takeIf { it.isNotBlank() }?.let { entry("game-own-log.txt", cleanOwn(it.takeLast(ownLimit))) } }
+                part("game-own-log-prev.txt") { if (!lean) store.text(packageName, "game-own-log-prev.txt").takeIf { it.isNotBlank() }?.let { entry("game-own-log-prev.txt", cleanOwn(it.takeLast(ownLimit))) } }
+                // Whether the player is on the current build and whether another copy of the game is in the way.
+                part("package-state.txt") { entry("package-state.txt", clean(packageState(game.appId, packageName))) }
+                // What the Steam stand-in saw of each ticket call and what the OpenXR layer counted of the frames (this run and the one before).
+                for (file in NativeReportFiles.FILES.map { it.second }) part(file) { store.text(packageName, file).takeIf { it.isNotBlank() }?.let { entry(file, clean(it)) } }
+                // Which build of each piece the game carries, so that two reports of the same game can be compared file by file.
+                part("identity.txt") { entry("identity.txt", clean(identity(packageName))) }
+                // The words in the game's code and libraries that explain a refusal of a device it was not made for (checks of a platform, of the Steam Frame, of a driver, paths of the expansion files).
+                if (!lean) part("static-scan.txt") { entry("static-scan.txt", clean(staticScan(packageName))) }
+                // What each Steam ticket request came to (the service, how long, what was answered, whether the ticket was the same as the one before): a game's own login that refuses is told by it.
+                part("ticket-events.txt") { store.text(packageName, "ticket-events.txt").takeIf { it.isNotBlank() }?.let { entry("ticket-events.txt", clean(it)) } }
             }
-            if (installFailure != null) entry("install.txt", clean("Install error: $installFailure\n\n" + installer.downloadReport(game.appId)))
-            entry("events.txt", clean(events.read(game.appId).ifBlank { "(nothing recorded for this game)" }))
-            entry("gameport-log.txt", clean(ownLog(packageName ?: "", events.lastTimeOf(game.appId, app.gameport.core.install.LAUNCH_NOTE)?.minus(60_000L))))
+            part("install.txt") { if (installFailure != null) entry("install.txt", clean("Install error: $installFailure\n\n" + installer.downloadReport(game.appId))) }
+            part("events.txt") { entry("events.txt", clean(events.read(game.appId).ifBlank { "(nothing recorded for this game)" })) }
+            part("gameport-log.txt") { entry("gameport-log.txt", clean(ownLog(packageName ?: "", events.lastTimeOf(game.appId, app.gameport.core.install.LAUNCH_NOTE)?.minus(60_000L)))) }
             // How GamePort's own process ended lately: a headset stops GamePort while a game runs, and what the game handed over to it is lost with it.
-            entry("gameport-exits.txt", clean(ownExits()))
-            extras?.invoke(zip)
+            part("gameport-exits.txt") { entry("gameport-exits.txt", clean(ownExits())) }
+            part("part-218") { extras?.invoke(zip) }
         }
     }
 
-    private fun summary(game: Game, packageName: String?, installFailure: String?, symptoms: Set<app.gameport.core.model.Symptom> = emptySet(), trigger: String? = null): String {
+    private fun summary(game: Game, packageName: String?, installFailure: String?, symptoms: Set<app.gameport.core.model.Symptom> = emptySet(), trigger: String? = null, reached: app.gameport.core.model.Reached? = null): String {
         fun q(value: Any?) = "\"" + value.toString().replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", " ") + "\""
         val info = packageName?.let { runCatching { context.packageManager.getPackageInfo(it, 0) }.getOrNull() }
         val patchVersion = packageName?.let { packages.metaDataInt(it, "app.gameport.patch_version") }
         val originalCode = packageName?.let { packages.metaDataInt(it, "app.gameport.original_version_code") }
         val run = launchRecords.inUse(game.appId)
+        // The versions of the last run, which may not be the ones installed now. A report about an install is about what is there.
+        val choices = if (installFailure == null) runRecords.last(game.appId) else null
         val facts = linkedMapOf<String, Any?>(
             "created" to SimpleDateFormat("yyyy-MM-dd HH:mm:ss Z", Locale.US).format(Date()),
             "gameport" to gameportVersion(),
@@ -215,14 +264,15 @@ class ProblemReporter @Inject constructor(
             "game.installed" to (packageName != null),
             "install.error" to installFailure,
             "game.package" to packageName,
-            "game.versionName" to info?.versionName,
-            "game.versionCode" to info?.longVersionCode,
+            "game.versionName" to (choices?.gameBuild ?: info?.versionName),
+            "game.versionCode" to (choices?.gameCode?.takeIf { it > 0 } ?: info?.longVersionCode),
             "game.originalVersionCode" to originalCode,
             // When Android installed and last updated the game, and by whom: a game GamePort installed has GamePort here, another store has its own.
             "game.firstInstalledAt" to info?.firstInstallTime?.let(::dateTime),
             "game.updatedAt" to info?.lastUpdateTime?.let(::dateTime),
             "game.installedBy" to packageName?.let(::installerOf),
-            "game.patchVersion" to patchVersion,
+            "game.patchVersion" to (choices?.patch?.takeIf { it > 0 } ?: patchVersion),
+            "run.gameport" to choices?.app,
             // The arguments of the last run, when GamePort started it (null when not known; empty for none), where they came from, and what Steam offers.
             "launch.args" to run?.args,
             "launch.source" to run?.source?.wire,
@@ -236,6 +286,8 @@ class ProblemReporter @Inject constructor(
             "steam.connected" to (auth.connection.value.name),
             // What the player ticked as going wrong, as fixed codes (see Symptom).
             "player.symptoms" to app.gameport.core.model.Symptom.write(symptoms),
+            // How far the game got, as the player says: a fixed code (never_started, menu, in_game, offline_only, other), asked in one tap when the game did not work.
+            "player.reached" to app.gameport.core.model.Reached.write(reached),
             "suspicion" to packageName?.let { store.suspected.value[it]?.name },
             // How this report came to be made: the answer the player gave in the window that follows a game ("vote:fails", "vote:offline-only"), the button on the game's page
             // ("game-page") or a failed install. What the player ticked is in player.symptoms; nothing here is ticked for them.
@@ -244,7 +296,7 @@ class ProblemReporter @Inject constructor(
             "device.injection" to packageName?.let { store.text(it, "log-start.txt").contains("zygisk", ignoreCase = true) }?.takeIf { it }?.let { "zygisk seen in the game's log" },
             // How old what the game handed over is: a game that logs little leaves it as it was.
             "hook.lastDataSecondsAgo" to packageName?.let { store.lastDataMillis(it) }?.let { (System.currentTimeMillis() - it) / 1000 },
-            "lastSession.seconds" to packageName?.let { store.lastSessionMillis(it) }?.let { it / 1000 },
+            "lastSession.seconds" to packageName?.takeIf { runRecords.lastSpoke(game.appId) }?.let { store.lastSessionMillis(it) }?.let { it / 1000 },
         )
         return facts.entries.joinToString(",\n", "{\n", "\n}\n") { (key, value) -> "  ${q(key)}: ${if (value == null) "null" else q(value)}" }
     }
@@ -256,25 +308,27 @@ class ProblemReporter @Inject constructor(
     /** How steadily the game's last run went, when there was enough play to say (see [app.gameport.core.model.Steadiness.usable]); null otherwise. */
     fun lastRunSteadiness(appId: Int): app.gameport.core.model.Steadiness? {
         val packageName = installed.all()[appId] ?: return null
+        // A run that ended before it could hand anything over leaves the measures of the one before it: they say nothing of it.
+        if (!runRecords.lastSpoke(appId)) return null
+        val measured = store.measuredProcess(packageName)
+        if (measured > 0 && launchRecords.of(appId).pid.let { it > 0 && it != measured }) return null
         val steadiness = store.steadiness(packageName)?.takeIf { it.usable } ?: return null
-        return steadiness.copy(figures = runFiguresOf(appId, packageName, steadiness.seconds))
+        return steadiness.copy(figures = runFiguresOf(packageName, steadiness.seconds))
     }
 
     /** The version of the system as a player knows it; the build where the version cannot be told. */
     private fun systemLabel(): String = systemLabelOf(device)
 
-    /** What the last run measured, with the chip, the memory and the system build of the device and the size the player chose (0 for the default): sent with the steadiness, under the same agreement. */
-    private fun runFiguresOf(appId: Int, packageName: String, runSeconds: Int): app.gameport.core.model.RunFigures? {
+    /** What the last run measured, with the chip, the memory and the system build of the device and what the run was started with (see [ReportStore.choicesOfRun]): sent with the steadiness, under the same agreement. */
+    private fun runFiguresOf(packageName: String, runSeconds: Int): app.gameport.core.model.RunFigures? {
         val stats = store.runs.value[packageName] ?: return null
         val memory = android.app.ActivityManager.MemoryInfo()
         (context.getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager)?.getMemoryInfo(memory)
         val soc = if (Build.VERSION.SDK_INT >= 31) Build.SOC_MODEL.orEmpty() else ""
-        return app.gameport.core.model.RunFigures.of(stats, gameSettings.get(appId).resolutionPercent, soc, memory.totalMem / MIB, systemLabel(), runSeconds,
-            optimized = gameSettings.optimizerState(device.vrPlatform, packageName) != app.gameport.core.settings.OptimizerState.NONE,
-            sharpening = sharpeningOf(appId), sharpenArea = sharpenAreaOf(appId))
+        return app.gameport.core.model.RunFigures.of(stats, store.choicesOfRun(packageName), soc, memory.totalMem / MIB, systemLabel(), runSeconds)
     }
 
-    /** What the player asked of the sharpening for the game, as reports and figures say it. */
+    /** What the player asks of the sharpening for the game now. What a run had is in [app.gameport.core.model.RunChoices]. */
     private fun sharpeningOf(appId: Int): String = app.gameport.core.model.Sharpening.reported(
         gameSettings.get(appId).sharpening ?: gameSettings.defaults.value.sharpening, device.vrPlatform?.id, gameSettings.sharpeningStopped(appId) && !gameSettings.get(appId).sharpeningForced)
 
@@ -372,6 +426,9 @@ class ProblemReporter @Inject constructor(
     private fun settingsFacts(game: Game): String = buildString {
         val appId = game.appId
         val settings = gameSettings.get(appId)
+        appendLine(runFacts(runRecords.last(appId)))
+        appendLine()
+        appendLine("The settings when this report was made, which the last run may not have had:")
         appendLine("seated=${settings.seated} heightCm=${settings.heightCm ?: "default"} defaultHeightCm=${gameSettings.defaults.value.heightCm}")
         // Whether GamePort's own image size is in use: with the default the game decides and none of it runs, with a choice the layer gives that size and keeps an engine's own scale at 1.
         val performance = gameSettings.get(appId)
@@ -380,7 +437,16 @@ class ProblemReporter @Inject constructor(
             else "chosen ${performance.resolutionPercent}% (GamePort's size choice is in use)") +
                 " refreshRate=${if (performance.refreshRate == 0) "default" else performance.refreshRate} cpuLevel=${if (performance.cpuLevel < 0) "default" else performance.cpuLevel} gpuLevel=${if (performance.gpuLevel < 0) "default" else performance.gpuLevel}" +
                 " sharpening=${sharpeningOf(appId).ifEmpty { "not offered" }}" + (sharpenAreaOf(appId).takeIf { it > 0 }?.let { " sharpenArea=$it%" } ?: "") +
-                " workarounds=${app.gameport.core.model.Workarounds.active(appId, gameSettings.get(appId).workarounds, gameDefaults.list.workaroundsFor(appId, device.vrPlatform?.id)).joinToString(",").ifEmpty { "none" }}"
+                " workarounds=${app.gameport.core.model.Workarounds.active(appId, gameSettings.get(appId).workarounds, gameDefaults.list.workaroundsFor(appId, device.vrPlatform?.id)).joinToString(",").ifEmpty { "none" }}" +
+                " officialSteamClient=${if (settings.officialClientAccount == 0L) "off" else if (app.gameport.core.model.OfficialSteamClient.allowed(settings, auth.knownAccount)) (if (gameDefaults.list.pausesOfficialClient(appId)) "on (paused from the console)" else "on") else "off (another account)"}" +
+                " ovrPluginStandIn=${gameSettings.get(appId).ovrPluginStandIn.name.lowercase()} listed=${app.gameport.core.model.OvrPluginStandIn.listed(gameDefaults.list, appId, device.vrPlatform?.id)}"
+        )
+        // What the game carries at its next patch, where it comes from, and what the copy on the device really wears: the choice alone would not tell.
+        val disguise = installer.disguiseState(appId)
+        appendLine(
+            "store disguise: " + (if (!installer.storeDisguiseAvailable) "not on this system" else if (!disguise.on) "off" else if (disguise.byGeneral) "on (general setting)" else "on (chosen for this game)") +
+                " choice=${settings.picoDisguise.name.lowercase()} packageName=${settings.packageName.name.lowercase()} generalSetting=${userSettings.alwaysDisguise.value}" +
+                " wornByTheCopy=${installer.installedPackage(appId)?.let(installer::carriesStoreDisguise) ?: "not installed"}"
         )
         val mapping = controllers.get(appId)
         appendLine("launch arguments of the last run: ${describe(launchRecords.inUse(appId))}")
@@ -414,6 +480,7 @@ class ProblemReporter @Inject constructor(
         val external = Environment.getExternalStorageDirectory()
         appendLine("storage free=${external.usableSpace / MIB} MiB of ${external.totalSpace / MIB} MiB")
         appendLine("internal free=${context.filesDir.usableSpace / MIB} MiB")
+        appendLine("kept by GamePort: ${installer.workFoldersReport()}")
         val memory = android.app.ActivityManager.MemoryInfo()
         (context.getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager)?.getMemoryInfo(memory)
         appendLine("memory total=${memory.totalMem / MIB} MiB available=${memory.availMem / MIB} MiB lowMemory=${memory.lowMemory}")
@@ -421,8 +488,7 @@ class ProblemReporter @Inject constructor(
         append(openXrFacts())
         appendLine("features of interest:")
         val interesting = listOf("vr", "xr", "oculus", "pico", "meta", "tracking", "passthrough", "controller", "openxr", "vulkan", "opengl")
-        context.packageManager.systemAvailableFeatures.mapNotNull { it.name }.filter { name -> interesting.any { name.contains(it, ignoreCase = true) } }.sorted()
-            .forEach { appendLine("  $it") }
+        appendLine("  " + NoiseTrimmer.featuresLine(context.packageManager.systemAvailableFeatures.mapNotNull { it.name }.filter { name -> interesting.any { name.contains(it, ignoreCase = true) } }))
     }
 
     /**
@@ -487,30 +553,38 @@ class ProblemReporter @Inject constructor(
      */
     private fun steamInterfaces(packageName: String): String = buildString {
         val found = linkedMapOf<String, List<String>>()
+        var offered: SteamInterfaces.Offer? = null
         packages.apkFilesOf(packageName).forEach { apk ->
             runCatching {
                 java.util.zip.ZipFile(apk).use { zip ->
                     zip.entries().asSequence()
                         .filter { it.name.startsWith("lib/arm64-v8a/") && it.name.endsWith(".so") && it.size in 1..MAX_SCANNED_LIBRARY }
                         .filter { it.name.contains("steam", ignoreCase = true) }
-                        .forEach { entry -> found[entry.name] = zip.getInputStream(entry).use { SteamInterfaces.find(it) } }
+                        .forEach { entry ->
+                            if (entry.name == SHIM_LIBRARY) offered = zip.getInputStream(entry).use { SteamInterfaces.offered(it) }
+                            else found[entry.name] = zip.getInputStream(entry).use { SteamInterfaces.find(it) }
+                        }
                 }
             }
         }
         // The versions the shim offers are GamePort's own and the same for every game: only what the game asks for, and what is missing, is listed.
-        found.filterKeys { it != "lib/arm64-v8a/libsteamclient.so" }.forEach { (name, versions) ->
+        found.forEach { (name, versions) ->
             appendLine("$name:")
             if (versions.isEmpty()) appendLine("  (none found)") else versions.forEach { appendLine("  $it") }
         }
         val asked = found["lib/arm64-v8a/libsteam_api.so"]
-        val offered = found["lib/arm64-v8a/libsteamclient.so"]
-        if (asked != null && offered != null) {
-            appendLine()
-            appendLine("Asked by libsteam_api.so and not offered by libsteamclient.so (the shim):")
-            val missing = asked.filter { it !in offered }
-            if (missing.isEmpty()) appendLine("  (none)") else missing.forEach { appendLine("  $it") }
+        val answers = offered?.let { offer -> asked?.groupBy(offer::answerTo) }
+        if (answers != null) {
+            fun list(title: String, versions: List<String>?) {
+                appendLine()
+                appendLine(title)
+                if (versions == null) appendLine("  (none)") else versions.forEach { appendLine("  $it") }
+            }
+            list("Asked by libsteam_api.so and not offered by libsteamclient.so (the shim):", answers[SteamInterfaces.Answer.NONE])
+            list("Asked in a version the shim does not name (it answers with another one, whose functions may not be in the same places):", answers[SteamInterfaces.Answer.OTHER_VERSION])
+            list("Offered whatever the version (the shim names none, so whether its functions are those of this version cannot be told here):", answers[SteamInterfaces.Answer.ANY_VERSION])
         }
-        if (found.isEmpty()) appendLine("(no Steam library found in the APK)")
+        if (found.isEmpty() && offered == null) appendLine("(no Steam library found in the APK)")
     }
 
     /** The OpenXR profiles, input paths and controller key names written in the game's engine (see [XrStrings]), read from its APK. */
@@ -528,6 +602,108 @@ class ProblemReporter @Inject constructor(
             }
         }
         return XrStrings.text(sources, found)
+    }
+
+    /**
+     * Where the installed game stands: its version, the build GamePort downloaded and whether a newer one is known, the copies of the same game that are installed (under GamePort's own
+     * name or the game's), who installed each and with which signing certificate (a copy signed otherwise is what makes an install refuse as a conflict), the patch and the splits.
+     */
+    private fun packageState(appId: Int, packageName: String): String = buildString {
+        val manager = context.packageManager
+        fun lineOf(name: String): String {
+            val info = runCatching { manager.getPackageInfo(name, PackageManager.GET_SIGNING_CERTIFICATES) }.getOrNull() ?: return "not installed"
+            val certificate = info.signingInfo?.apkContentsSigners?.firstOrNull()?.toByteArray()?.let(BinaryIdentity::sha256)?.take(16) ?: "?"
+            return "installed, ${info.versionName ?: "?"} (code ${info.longVersionCode}), by ${installerOf(name) ?: "unknown"}, first ${dateTime(info.firstInstallTime)}, updated ${dateTime(info.lastUpdateTime)}, certificate $certificate"
+        }
+        appendLine("game package: $packageName")
+        appendLine("  " + lineOf(packageName))
+        val original = runCatching { packages.originalPackageOf(packageName) }.getOrNull()
+        original?.let { appendLine("original package declared by the patched game: $it") }
+        val candidates = listOfNotNull("com.gameport.g$appId", original, runCatching { installer.renamedPackageFor(appId) }.getOrNull()).distinct().filter { it != packageName }
+        appendLine("other copies of this game that could be in the way:")
+        if (candidates.isEmpty()) appendLine("  (no other name to look for)")
+        candidates.forEach { appendLine("  $it: ${lineOf(it)}") }
+        val build = runCatching { builds.get(appId) }.getOrNull()
+        appendLine("build GamePort downloaded (depot: manifest): " + (build?.manifests?.entries?.joinToString(", ") { "${it.key}: ${it.value}" } ?: "not recorded"))
+        val pending = runCatching { updates.updates.value.any { it.appId == appId } }.getOrNull()
+        appendLine("newer build on Steam at the last check: " + when (pending) { true -> "yes"; false -> "no (or no check made since this started)"; null -> "unknown" })
+        val patchVersion = packages.metaDataInt(packageName, "app.gameport.patch_version")
+        appendLine("patch of the game: ${patchVersion ?: "none"}; patched by: ${runCatching { packages.ownerOf(packageName) }.getOrNull() ?: "unknown"}")
+        appendLine("original version code recorded at the patch: ${packages.metaDataInt(packageName, "app.gameport.original_version_code") ?: "none"}")
+        val info = runCatching { manager.getPackageInfo(packageName, 0) }.getOrNull()
+        val apks = packages.apkFilesOf(packageName)
+        appendLine("declared splits: ${info?.splitNames?.joinToString(", ") ?: "none"}; split files on disk: ${(apks.size - 1).coerceAtLeast(0)}")
+        apks.drop(1).forEach { split ->
+            val archive = runCatching { manager.getPackageArchiveInfo(split.absolutePath, 0) }.getOrNull()
+            val match = archive?.longVersionCode == info?.longVersionCode
+            appendLine("  ${split.name}: version code ${archive?.longVersionCode ?: "?"} " + if (archive == null) "(not readable)" else if (match) "(matches the base)" else "(DIFFERENT from the base ${info?.longVersionCode})")
+        }
+    }
+
+    /** The most game libraries fingerprinted, and the most bytes read for it: a report is not to take long to make. */
+    private fun identity(packageName: String): String = buildString {
+        val info = runCatching { context.packageManager.getPackageInfo(packageName, PackageManager.GET_SIGNING_CERTIFICATES) }.getOrNull()
+        appendLine("apk version: ${info?.versionName ?: "?"} (code ${info?.longVersionCode ?: "?"})")
+        val certificate = info?.signingInfo?.apkContentsSigners?.firstOrNull()?.toByteArray()
+        appendLine("signing certificate sha256: ${certificate?.let(BinaryIdentity::sha256) ?: "?"}")
+        val loaded = store.text(packageName, "libraries.txt").lineSequence().map { it.substringAfterLast('/') }.filter { it.endsWith(".so") }.toSet()
+        val injected = setOf("libsteamclient.so", "libXrApiLayer_gameport.so", "libsteam_api.so")
+        var budget = IDENTITY_BYTES
+        var gameLibraries = 0
+        packages.apkFilesOf(packageName).forEach { apk ->
+            appendLine("== ${apk.name} (${apk.length()} bytes)")
+            runCatching {
+                java.util.zip.ZipFile(apk).use { zip ->
+                    val entries = zip.entries().asSequence().toList()
+                    // The hook's dex, and the pieces GamePort puts in the game.
+                    entries.filter { it.name.matches(Regex("classes\\d*\\.dex")) }.forEach { entry ->
+                        if (entry.size in 1..budget) {
+                            val print = zip.getInputStream(entry).use(BinaryIdentity::of)
+                            budget -= entry.size
+                            appendLine("  ${entry.name}: ${print.text()}")
+                        }
+                    }
+                    entries.filter { it.name.startsWith("lib/arm64-v8a/") && it.name.endsWith(".so") }.forEach { entry ->
+                        val base = entry.name.substringAfterLast('/')
+                        val ours = base in injected || base.contains("gameport", ignoreCase = true)
+                        if (!ours && (base !in loaded || gameLibraries >= IDENTITY_LIBRARIES)) return@forEach
+                        if (!ours) gameLibraries++
+                        if (entry.size in 1..budget) {
+                            val print = zip.getInputStream(entry).use(BinaryIdentity::of)
+                            budget -= entry.size
+                            appendLine("  $base${if (ours) " (GamePort)" else ""}: ${print.text()}")
+                        } else appendLine("  $base: ${entry.size} bytes (not fingerprinted, past the limit)")
+                    }
+                    entries.filter { it.name == "assets/gameport/steam.cfg" || it.name.endsWith("XrApiLayer_gameport.json") }.forEach { entry ->
+                        appendLine("  ${entry.name}: ${zip.getInputStream(entry).use(BinaryIdentity::of).text()}")
+                    }
+                }
+            }.onFailure { appendLine("  (not readable: ${it.javaClass.simpleName})") }
+        }
+        appendLine("expansion files (Android/obb):")
+        val obb = File(Environment.getExternalStorageDirectory(), "Android/obb/$packageName").listFiles()?.sortedBy { it.name }
+        if (obb.isNullOrEmpty()) appendLine("  (none seen)") else obb.forEach { appendLine("  ${it.name}  ${it.length()} bytes") }
+    }
+
+    /** The markers of [StaticScan] in the game's code and native libraries, at most [STATIC_SCAN_BYTES] bytes read. */
+    private fun staticScan(packageName: String): String {
+        val found = StaticScan.Found()
+        val skipped = mutableListOf<String>()
+        var budget = STATIC_SCAN_BYTES
+        var scanned = 0
+        packages.apkFilesOf(packageName).forEach { apk ->
+            runCatching {
+                java.util.zip.ZipFile(apk).use { zip ->
+                    zip.entries().asSequence().filter { StaticScan.isScanned(it.name) }.forEach { entry ->
+                        if (entry.size > budget) { skipped += entry.name.substringAfterLast('/'); return@forEach }
+                        budget -= entry.size
+                        scanned++
+                        runCatching { zip.getInputStream(entry).use { StaticScan.scan(entry.name.substringAfterLast('/'), it, found) } }
+                    }
+                }
+            }
+        }
+        return StaticScan.text(found, scanned, skipped)
     }
 
     /** The engine of the game and its settings (see [EngineSettings]), read from its APK. */
@@ -598,7 +774,15 @@ class ProblemReporter @Inject constructor(
 
         /** What the relay accepts (see its README): a report is sent only when it fits. */
         const val MAX_SENT_BYTES = 2_000_000
+
+        /** The game's own log files: the last characters of each kept (the report stays well under what the relay accepts, the zip compresses them), fewer when the report had to be made lean. */
+        const val OWN_LOG_CHARS = 150_000
+        const val OWN_LOG_LEAN_CHARS = 40_000
         const val MAX_APK_ENTRIES = 6000
+        const val IDENTITY_BYTES = 300L * 1024 * 1024
+        const val IDENTITY_LIBRARIES = 30
+        const val STATIC_SCAN_BYTES = 400L * 1024 * 1024
+        const val SHIM_LIBRARY = "lib/arm64-v8a/libsteamclient.so"
         const val MAX_SCANNED_LIBRARY = 200L * 1024 * 1024
         val README = """
             GamePort problem report
@@ -606,26 +790,26 @@ class ProblemReporter @Inject constructor(
             Made on the player's device to help find why one game does not work. Nothing was sent anywhere:
             the player chose to share this file.
 
-            description.txt       what the player wrote about the problem, when they did (optional); the symptoms they ticked are in report.json (player.symptoms)
+            description.txt       what the player wrote about the problem, when they did (optional); the symptoms they ticked (player.symptoms) and how far the game got (player.reached: never_started, menu, in_game, offline_only, other) are in report.json
             diagnosis.txt         what the files show at once (the hook ran, the OpenXR loader and layer loaded, the expansion files, the controllers the game asked for, how the last runs ended) and how old the data is
             report.json           versions of GamePort, the game and the patch; the launch arguments of the last run and where they came from; the connection to Steam; why a report is suggested; how it was made (report.trigger: the answer to the window after a game, the game's page, a failed install)
             device.txt            the device, its system, storage, memory, VR features
             settings.txt          the player's choices for this game (seated mode, height, launch arguments, controller mapping), the save sync state
             performance.txt       the runtime's frame rate, CPU and GPU lines from the last minutes of play
             network.txt           how much data the game received and sent over time (tells whether a transfer moves)
-            threads.txt           what each thread of the game was doing 8, 20 and 45 s after its start (waiting or working)
-            diag-*.txt            diagnostics from inside the game: when its screens came and went (lifecycle), whether it can write where it keeps its data (storage),
+            threads.txt           what each thread of the game was doing 8, 20 and 45 s after its start (waiting or working); sent, as the diag-stacks file, only when nothing was ticked or the symptom or a recent end says a closing, a hang or a stop
+            diag-*.txt            diagnostics from inside the game: when its screens came and went (lifecycle, from a hook that has no app-state-timeline), whether it can write where it keeps its data (storage),
                                   the state of the network and whether the servers online games use can be reached (network-state, reach), what its threads were doing (stacks), and at the moment the process ended, the thread that asked for it first (exit)
             files.txt             the game's APK and expansion files (names and sizes)
             apk-contents.txt      the native libraries and the engine's key files inside the game's APK, and one line per folder for the rest (files and bytes)
             libraries.txt         only when the player chose to send the game's libraries: each one that is in the libraries/ folder, with its size and its SHA-256, and the ones left out
-            steam-interfaces.txt  the Steam interface versions the game's libraries ask for, and the ones GamePort's stand-in does not offer
+            steam-interfaces.txt  the Steam interface versions the game's libraries ask for, and the ones GamePort's stand-in does not offer, answers with another version of, or answers without looking at the version
             patch.txt             which GamePort pieces the game carries (shim, OpenXR layer, hook)
             engine-settings.txt   the game's engine (Unity with its version, or Unreal) and the text of its boot.config: the engine's graphics and XR settings
             manifest.txt          the permissions and metadata the game declares
             components.txt        the game's screens, services, providers, receivers
             launch.txt            how the game is started
-            loaded-libraries.txt  the files the game process really loaded (which OpenXR runtime, the shim...)
+            loaded-libraries.txt  the files the game process really loaded (which OpenXR runtime, the shim...), without the system's own fonts, runtime and drivers, which are counted in one line
             missing-native.txt    the functions, libraries and symbols the game asked for and did not find, each once with how many times: what a stand-in library would have to answer
             log-digest.txt        what the whole log of the run says, counted on every line: the steps and when they came, the OpenXR session states, the frame rate, the sign-in problems,
                                   the exceptions with how many times, the lines that repeat the most, the memory of the game over time
@@ -657,6 +841,15 @@ class ProblemReporter @Inject constructor(
                                   the rule is, what is missing; then what the game wrote about its files (mounted, not found, or its downloader started)
             engine-logs.txt       log files the game's engine wrote in the game's folders, when there are some
             last-exits.txt        how the last runs ended, as Android recorded it
+            crash-forensics.txt   for each of the last three runs: how Android recorded its end (reason, status, importance), the seconds between the last sign of the game and that end, the first lines of the trace the system kept when it is text, and every call stack the game's log printed with its signal, fault address, and for each frame the module, its relative address and the build id of the library
+            game-own-log.txt      the last bytes of the game's own log file (Unity's Player.log, or the newest log of Unreal), which the system's log buffer often lost; game-own-log-prev.txt is the one before it (Player-prev.log, or the next newest)
+            app-state-timeline.txt  one line per event around the run (+seconds since the start): the game's screens (created, resumed, paused, ended), the focus of its window, the screen turning off and on, the network (available, lost, validated, which kind, never a name or an address), the heat, the battery saver and the system asking for memory back: a refusal or a kill right after a pause or a network change is seen at a glance
+            package-state.txt     the installed version, the build GamePort downloaded and whether Steam has a newer one, the other copies of the game that are installed (GamePort's name or the game's) with their version, installer and certificate, the patch and whether the splits match
+            ticket-trace.txt      every ticket call of the game seen by the Steam stand-in: the kind, the age of the ticket, whether it was identical to the previous one, the result given, and the time since the last resume of the game (ticket-trace-prev.txt: the run before)
+            frame-counters.txt    per 10 s of the run, how many times the game called xrWaitFrame, xrBeginFrame, xrEndFrame, acquired and released a swapchain image, and how many end-frames were empty: it shows a black screen (frame-counters-prev.txt: the run before)
+            identity.txt          the version and signing certificate of the game's APK, and for the hook's dex, GamePort's own libraries and the game's loaded native libraries (30 at most) the SHA-256, the size and the build id: two reports of the same game are compared with it
+            static-scan.txt       the markers (Steam Frame, a platform's store check, a graphics driver, a path of the expansion files written in the code) found in the game's code and libraries, and in which file
+            ticket-events.txt     one line for each Steam ticket the game asked for: the kind (session, web service with its name, encrypted), how long GamePort took, what it answered, the size, the time since the last ticket of the same kind, and whether it was the same as that one (never the ticket)
             crash-summary.txt     the last native crash in words: the signal, the address that faulted, the thread that crashed and the top of its call stack
                                   (a crash from before the last launch is marked as such; the raw crash dump is never attached, as it holds a copy of memory)
             install.txt           for a failed install: the error, the download folder and what its APKs say about themselves
@@ -666,5 +859,22 @@ class ProblemReporter @Inject constructor(
 
             Account numbers, tickets and keys, e-mail addresses, network addresses and the account's display name are removed from every text file.
         """.trimIndent() + "\n"
+    }
+}
+
+/** The part of settings.txt about the last run: what GamePort gave the game when it started. */
+internal fun runFacts(run: app.gameport.core.model.RunChoices?): String {
+    if (run == null) return "What the last run was started with: not known"
+    fun chosen(value: Int, none: Int, unit: String = "") = if (value == none) "default" else "$value$unit"
+    return buildString {
+        appendLine("What the last run was started with (GamePort ${run.app}, game ${run.gameBuild ?: "?"}, patch ${run.patch}):")
+        append("image size: " + if (run.optimized) "set by a tool of the device" else if (run.sizePercent > 0) "chosen ${run.sizePercent}% (${run.sizeWidth}x${run.sizeHeight})" else "default")
+        append(" refreshRate=${chosen(run.refreshRate, 0)}${if (run.rateNotApplied) " (not applied)" else ""} cpuLevel=${chosen(run.cpuLevel, -1)} gpuLevel=${chosen(run.gpuLevel, -1)}")
+        append(" sharpening=${run.sharpening.ifEmpty { "not offered" }}${if (run.sharpenStopped) " (stopped)" else ""}${if (run.sharpenUnavailable) " (not possible)" else ""}")
+        if (run.sharpenArea > 0) append(" sharpenArea=${run.sharpenArea}%")
+        appendLine(" workarounds=${run.workarounds.ifEmpty { "none" }} officialSteamClient=${run.officialClient} steamFramePlugin=${run.framePlugin ?: "none"}")
+        appendLine("seated=${run.seated} eyeCm=${run.eyeCm} recenter=${run.recenter} eyeFoveation=${run.eyeFoveation} haptics=${run.haptics}% handTilt=${run.handTilt} controllers=${run.present} offlineMode=${run.offlineMode}")
+        appendLine("layer config: ${run.mapping.ifBlank { "(none)" }}")
+        append("changed during the run: ${run.changed.sorted().joinToString(",").ifEmpty { "nothing" }}")
     }
 }

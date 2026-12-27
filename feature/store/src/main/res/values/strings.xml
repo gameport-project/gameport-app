@@ -25,12 +25,20 @@
     <string name="store_filter_owned">In my library</string>
     <string name="store_chip_new">New</string>
     <string name="store_chip_future">Coming</string>
+    <string name="store_chip_gone_store">No longer on the store</string>
+    <string name="store_chip_gone_android">Android version withdrawn</string>
+    <string name="store_chip_gone_both">No longer on Steam</string>
+    <string name="store_chip_gone">Withdrawn</string>
     <string name="store_owned">In your library</string>
 
     <string name="storegame_vr_only">VR only</string>
     <string name="storegame_vr_supported">VR supported</string>
     <string name="storegame_flat">Flat game</string>
     <string name="storegame_future">Android version not available yet</string>
+    <string name="storegame_gone_store">No longer on the Steam store</string>
+    <string name="storegame_gone_android">Android version no longer available</string>
+    <string name="storegame_gone_both">No longer on the Steam store, Android version no longer available</string>
+    <string name="storegame_gone">No longer fully available on Steam</string>
     <string name="storegame_frame_verified">Great on Steam Frame</string>
     <string name="storegame_frame_playable">Steam Frame: playable</string>
     <string name="storegame_frame_unsupported">Steam Frame: unsupported</string>

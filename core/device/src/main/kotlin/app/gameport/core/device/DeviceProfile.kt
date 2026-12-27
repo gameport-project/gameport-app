@@ -3,6 +3,8 @@ package app.gameport.core.device
 import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.os.Build
+import app.gameport.core.model.ControllerFamily
+import app.gameport.core.model.DeviceModels
 import app.gameport.core.model.VoteDevice
 import app.gameport.core.model.vr.DeviceInfo
 import app.gameport.core.model.vr.VrPlatform
@@ -41,17 +43,23 @@ class DeviceProfile @Inject constructor(
 
     val isHeadset: Boolean get() = vrPlatform != null
 
-    /** The model name the device reports ("Quest 3"), which tells the models of a family apart. */
-    val modelName: String get() = info.model
-
     /** What the device calls itself (`Build.MODEL`), sent with a vote next to the kind of device so the project can name the exact one. No serial number, no fingerprint. */
     val model: String get() = info.model
 
     /** The codename of the device (`Build.DEVICE`), same use as [model]. A debug build that takes itself for a Quest takes the codename of a Quest 3 too. */
     val codename: String by lazy { if (takesItselfForAQuest()) "eureka" else Build.DEVICE.orEmpty() }
 
-    /** The kind of device in the few words the project's totals use ("quest", "pico", "phone", "tablet", "other"): nothing finer than that leaves the device. */
-    val kind: String by lazy { VoteDevice.of(vrPlatform?.id, context.resources.configuration.smallestScreenWidthDp >= TABLET_DP) }
+    /** The model to compare with what the relay says of models (verdicts, rules for some devices): [model], except for a Quest that calls itself the first one. */
+    val countedModel: String by lazy { DeviceModels.of(model, codename) }
+
+    /** The name of the product (`Build.PRODUCT`, "PICO 4 Enterprise" on a Pico), same use as [model]. */
+    val product: String by lazy { if (takesItselfForAQuest()) "eureka" else Build.PRODUCT.orEmpty() }
+
+    /** The kind of device in the few words the project's totals use ("quest", "pico", "samsung", "phone", "tablet", "other"): nothing finer than that leaves the device. */
+    val kind: String by lazy { VoteDevice.of(vrPlatform?.id, context.resources.configuration.smallestScreenWidthDp >= TABLET_DP, info.manufacturer) }
+
+    /** The family for the controllers only (see [ControllerFamily]); patches, settings and votes go by [vrPlatform] and [kind]. */
+    val controllerFamily: String? by lazy { ControllerFamily.of(vrPlatform?.id, kind) }
 
     private companion object {
         const val TABLET_DP = 600

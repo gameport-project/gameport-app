@@ -70,7 +70,7 @@ class GamePerformanceViewModel @Inject constructor(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), false)
 
     /** What the last run of this game measured, shown at the top of the page. */
-    internal val lastRun: StateFlow<LastRun?> = lastRunFlow(appId, reports, settings, installer, device.model, platform)
+    internal val lastRun: StateFlow<LastRun?> = lastRunFlow(appId, reports, settings, installer, device.countedModel, platform)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
 
     fun onPatchAgain() = installer.repatch(appId)

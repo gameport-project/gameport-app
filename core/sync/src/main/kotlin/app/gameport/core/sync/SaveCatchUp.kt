@@ -1,10 +1,10 @@
 package app.gameport.core.sync
 
 import android.content.Context
-import android.net.Uri
-import android.util.Log
+import android.os.SystemClock
 import app.gameport.core.install.InstalledGames
 import app.gameport.core.install.SavesBeforeRemoval
+import app.gameport.core.model.SavesProof
 import app.gameport.core.model.SteamConnection
 import app.gameport.core.steam.SteamAuthRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -41,7 +41,7 @@ internal fun gamesToCatchUp(statuses: Map<Int, SyncStatus>, installed: Map<Int, 
  */
 @Singleton
 class SaveCatchUp @Inject constructor(
-    @ApplicationContext private val context: Context,
+    @ApplicationContext context: Context,
     private val auth: SteamAuthRepository,
     private val syncStatus: SyncStatusStore,
     private val installed: InstalledGames,
@@ -50,13 +50,28 @@ class SaveCatchUp @Inject constructor(
 ) : SavesBeforeRemoval {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val lock = Mutex()
+    private val openAnswers = OpenAnswers()
 
-    /** The game is about to be installed again under another name, which removes the copy that holds its saves: they are sent first, with a wait that is bounded. */
-    override suspend fun sendBeforeRemoval(packageName: String): Boolean {
-        if (auth.connection.value != SteamConnection.ONLINE) return false
-        val sending = scope.async { lock.withLock { sendSaves(packageName) } }
-        return withTimeoutOrNull(BEFORE_REMOVAL_WAIT_MS) { sending.await() } ?: false
+    /** The call to the hook and the clock are Android's: a test puts its own. */
+    internal var hook: CatchUpHook = ProviderCatchUpHook(context)
+    internal var clock: () -> Long = SystemClock::elapsedRealtime
+
+    override suspend fun prove(appId: Int, packageName: String): SavesProof {
+        coordinator.forgetProof(packageName)
+        return askForProof(
+            online = { auth.connection.value == SteamConnection.ONLINE },
+            ask = {
+                // Waited for a bounded time: the call itself cannot be cancelled.
+                val sending = scope.async { lock.withLock { sendSaves(packageName, appId, look = true) } }
+                withTimeoutOrNull(BEFORE_REMOVAL_WAIT_MS) { sending.await() } ?: false
+            },
+            proof = { coordinator.proofOf(packageName) },
+        )
     }
+
+    override fun isOnScreen(packageName: String): Boolean = playtime.isOnScreen(packageName)
+
+    override fun isOpen(packageName: String): Boolean = playtime.isOpen(packageName) || openAnswers.isOpen(packageName, clock())
 
     /** Looks each time the connection to Steam comes (back). */
     fun start() {
@@ -86,25 +101,23 @@ class SaveCatchUp @Inject constructor(
         }
     }
 
-    /** True only when the game's hook answered that the saves were sent; false for a refusal, no answer or an error. */
-    private fun sendSaves(packageName: String): Boolean {
-        coordinator.requestCatchUp(packageName)
+    /**
+     * True when the game's hook answered that it is done, which is no proof that Steam took the saves (see [prove]); false for a refusal, no answer or an error. [appId] is given for
+     * a copy that may not be the one recorded for the game. [look]: the copy looks at Steam Cloud even when nothing changed since it last sent its saves (a game patched before this
+     * was asked does not know it).
+     */
+    private fun sendSaves(packageName: String, appId: Int? = null, look: Boolean = false): Boolean {
+        coordinator.requestCatchUp(packageName, appId)
         try {
-            // The provider of the game's hook; it starts the game's process. A game patched before this existed refuses, and is left to its next start.
-            val answer = context.contentResolver.call(Uri.parse("content://$packageName.gameporthook"), "catchup", null, null)
-            val status = answer?.getString("status")
-            Log.i(TAG, "$packageName: saves sent after the connection came back -> $status")
-            return status == "OK"
-        } catch (e: Exception) {
-            Log.i(TAG, "$packageName: could not send the saves now, they wait for its next start: $e")
-            return false
+            val answer = hook.catchUp(packageName, look)
+            openAnswers.answered(packageName, answer?.open == true, clock())
+            return answer?.done == true
         } finally {
             coordinator.finishCatchUp(packageName)
         }
     }
 
     private companion object {
-        const val TAG = "GPCatchUp"
         const val PAUSE_BETWEEN_GAMES_MS = 3_000L
         const val AFTER_CLOSE_DELAY_MS = 6_000L
         const val BEFORE_REMOVAL_WAIT_MS = 25_000L

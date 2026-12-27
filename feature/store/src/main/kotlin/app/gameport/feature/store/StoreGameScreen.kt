@@ -270,7 +270,8 @@ private fun Details(
 private fun FlowRowScope.Buttons(content: StoreGameUiState.Content, app: AndroidApp, onAdd: () -> Unit, onOpenSteam: (url: String, title: String) -> Unit, wish: StoreGameViewModel.Wish, onWish: () -> Unit) {
     // The button with its note under it, then the figures of the history, each as high as the button and centred on it.
     Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.Top) {
-        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        // Not for a game whose store page is gone: the button would open nothing.
+        if (app.hasStorePage) Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
             // The page of the game on Steam opens inside GamePort, with the account signed in. (The way to the game's page in the library is at the top of the page.)
             SteamButton(content.price) { onOpenSteam(steamStoreUrl(app.appid), app.name) }
             PriceNote(content.price, content.story?.verdict(content.price))
@@ -479,7 +480,7 @@ private fun Chips(content: StoreGameUiState.Content, app: AndroidApp) {
         ),
         accent = if (app.vr) KindBlue else null,
     )
-    if (!app.installable) StoreChip(stringResource(R.string.storegame_future), accent = StoreOrange)
+    app.unavailableLabel()?.let { StoreChip(stringResource(it), accent = StoreOrange) }
     when (app.frame) {
         "verified" -> StoreChip(stringResource(R.string.storegame_frame_verified), accent = StoreGreen)
         "playable" -> StoreChip(stringResource(R.string.storegame_frame_playable), accent = StoreOrange)

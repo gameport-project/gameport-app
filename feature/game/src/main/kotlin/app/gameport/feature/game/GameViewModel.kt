@@ -87,7 +87,7 @@ sealed interface GameUiState {
         val warning: app.gameport.core.model.IncompatibleReason? = null,
         /** What the players of every kind of device said about the game, for the details behind its label. */
         val compatCounts: app.gameport.core.model.CompatCounts? = null,
-        /** The kind of device in hand ("quest", "pico", "phone", "tablet", "other") and its name when that is known (Quest 3, Pico 4). */
+        /** The kind of device in hand ("quest", "pico", "samsung", "phone", "tablet", "other") and its name when that is known (Quest 3, Pico 4). */
         val deviceKind: String = "other",
         val deviceModel: String? = null,
         /** The version of GamePort, for the details behind the label. */
@@ -148,8 +148,10 @@ class GameViewModel @Inject constructor(
     private val compat: app.gameport.core.sync.CompatRepository,
     incompatibleGames: app.gameport.core.settings.IncompatibleGames,
     private val gameNotices: app.gameport.core.settings.GameNotices,
+    private val playerRequests: app.gameport.core.sync.PlayerRequestsRepository,
     private val launchOptions: app.gameport.core.steam.LaunchOptionsRepository,
     gameDefaults: app.gameport.core.settings.GameDefaults,
+    private val gameFiles: app.gameport.core.sync.GameFilesSender,
     private val verdicts: app.gameport.core.settings.GameVerdicts,
     private val mediaRepository: app.gameport.core.sync.MediaRepository,
     @dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context,
@@ -163,6 +165,8 @@ class GameViewModel @Inject constructor(
         viewModelScope.launch { runCatching { mediaRepository.refreshIfStale() } }
         // The totals of the players are asked again when they are old; what is kept shows meanwhile.
         viewModelScope.launch { compat.refreshIfStale() }
+        // The developer's requests to the player are asked for when a game page opens, at most once every six hours.
+        playerRequests.checkIfDue()
     }
 
     /** How GamePort stands with Steam. */
@@ -255,7 +259,7 @@ class GameViewModel @Inject constructor(
     private val opinion: Flow<Opinion> = combine(compat.observe(appId), compat.observeCounts(appId), incompatibleGames.lists) { community, counts, confirmed -> Opinion(community, counts, confirmed.reasonOf(appId), confirmed.warningReasonOf(appId)) }
 
     private val deviceKind = device.kind
-    private val deviceModel = device.model
+    private val deviceModel = device.countedModel
     private val devicePlatform = app.gameport.core.model.vr.VrPlatforms.byId(device.vrPlatform?.id)
     private val appVersion = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty() }.getOrDefault("")
 
@@ -334,6 +338,16 @@ class GameViewModel @Inject constructor(
 
     fun onRepatch() = installer.repatch(appId)
 
+    /** Set when a copy of the game would go with saves that are not known to be on Steam: nothing was done, and the player decides. */
+    val savesQuestion: StateFlow<app.gameport.core.model.SavesQuestion?> = installer.savesQuestions.map { it[appId] }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
+
+    fun onSavesGoOn() = installer.goOnWithoutSaves(appId)
+
+    fun onSavesAskAgain() = installer.askSavesAgain(appId)
+
+    fun onSavesLeave() = installer.leaveCopyAsItIs(appId)
+
     /** True when this system is got round with GamePort's name and logo as well as a name of GamePort's own: the card of a refused game says so. */
     val storeDisguise: Boolean get() = installer.storeDisguiseAvailable
 
@@ -343,7 +357,7 @@ class GameViewModel @Inject constructor(
      */
     fun onReinstallRenamed() {
         // Where the system blocks a game by what it knows of its store, GamePort's name and logo go with the name of GamePort's own; elsewhere the choice changes nothing.
-        gameSettingsStore.set(appId, gameSettingsStore.get(appId).copy(packageName = app.gameport.core.model.PackageNameMode.ON, picoDisguise = true))
+        gameSettingsStore.set(appId, gameSettingsStore.get(appId).copy(packageName = app.gameport.core.model.PackageNameMode.ON, picoDisguise = app.gameport.core.model.WorkaroundMode.ON))
         installer.repatch(appId)
     }
 
@@ -437,11 +451,23 @@ class GameViewModel @Inject constructor(
     private val _reportProgress = MutableStateFlow<ReportProgress>(ReportProgress.Idle)
     internal val reportProgress: StateFlow<ReportProgress> = _reportProgress
 
-    /** The report is made now and sent to the project, even when the automatic sending is off: the player asked. */
     /** The libraries that would go with a report of this game. */
     internal suspend fun librariesPlan(game: Game) = reportSender.librariesPlan(game)
 
-    internal fun onSendReport(game: Game, description: String? = null, symptoms: Set<app.gameport.core.model.Symptom> = emptySet(), discord: String? = null, withLibraries: Boolean = false, works: Boolean = false) {
+    /** The files of the game that can be chosen to follow a report, and where the chosen ones stand. */
+    internal suspend fun filesOffer(game: Game) = gameFiles.offer(game)
+
+    internal val filesState: StateFlow<app.gameport.core.sync.GameFilesState> = gameFiles.states
+        .map { it[appId] ?: app.gameport.core.sync.GameFilesState.Idle }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), app.gameport.core.sync.GameFilesState.Idle)
+
+    internal fun onSendFiles(game: Game, paths: Set<String>) = gameFiles.send(game, verdicts.discordName.value, paths)
+
+    /** The window that told how the sending ended is closed: it is not told again. */
+    internal fun onFilesSeen() = gameFiles.forget(appId)
+
+    /** The report is made now and sent to the project, even when the automatic sending is off: the player asked. The files of the game, when some were chosen, go beside it. */
+    internal fun onSendReport(game: Game, description: String? = null, symptoms: Set<app.gameport.core.model.Symptom> = emptySet(), discord: String? = null, withLibraries: Boolean = false, works: Boolean = false, files: Set<String> = emptySet()) {
         if (_reportProgress.value == ReportProgress.Working) return
         // The Discord name is kept for the next report, so the field is filled in and never asked again; what is typed now replaces it, and an emptied field removes it.
         if (discord != null) verdicts.setDiscordName(discord)
@@ -453,6 +479,8 @@ class GameViewModel @Inject constructor(
             verdicts.reportedProblem(appId, version, java.time.LocalDate.now().toString())
             if (symptoms.isNotEmpty()) verdicts.setIssues(appId, symptoms)
         }
+        // On their own from here: they go even when the page is left while the report is being made.
+        if (files.isNotEmpty()) onSendFiles(game, files)
         viewModelScope.launch {
             _reportProgress.value = ReportProgress.Working
             val failure = ((uiState.value as? GameUiState.Content)?.install as? InstallState.Failed)?.error?.takeIf { it.reportable }?.toString()
@@ -574,12 +602,20 @@ class GameViewModel @Inject constructor(
     val notices: StateFlow<List<app.gameport.core.model.GameNotice>> = gameNotices.lists.map { it.forGame(appId) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, gameNotices.list.forGame(appId))
 
-    /** The first message of this game the player has not been told yet: said when the game is started, until they press "Understood". Null when there is none. */
-    val pendingNotice: StateFlow<app.gameport.core.model.GameNotice?> = combine(gameNotices.lists, gameNotices.told) { list, told -> list.pending(appId, told) }
+    /** The messages of this game the player has not been told yet: said all together when the game is started, until they press "Understood". Empty when there is none. */
+    /** The requests the developer sent to the player about this game and not yet hidden: shown as plain text in a card. */
+    val playerRequestCards: StateFlow<List<app.gameport.core.model.PlayerRequest>> = combine(playerRequests.requests, playerRequests.book) { list, book -> book.visible(list, appId, System.currentTimeMillis()) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, playerRequests.visibleFor(appId))
+
+    fun onRequestUnderstood(id: Int) = playerRequests.understood(id)
+
+    fun onRequestCannotTest(id: Int) = playerRequests.cannotTest(id)
+
+    val pendingNotices: StateFlow<List<app.gameport.core.model.GameNotice>> = combine(gameNotices.lists, gameNotices.told) { list, told -> list.pending(appId, told) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, gameNotices.pending(appId))
 
-    /** The player pressed "Understood": that message is not said again when the game starts; it stays on the page of the game. */
-    fun onNoticeAcknowledged() { pendingNotice.value?.let(gameNotices::acknowledge) }
+    /** The player pressed "Understood": those messages are not said again when the game starts; they stay on the page of the game. */
+    fun onNoticeAcknowledged() = gameNotices.acknowledge(pendingNotices.value)
 
     private companion object {
         const val STOP_TIMEOUT_MS = 5_000L

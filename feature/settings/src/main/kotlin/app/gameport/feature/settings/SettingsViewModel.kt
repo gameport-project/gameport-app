@@ -103,6 +103,22 @@ class SettingsViewModel @Inject constructor(
 
     fun onClosePatchAll() = patching.clear()
 
+    /** The disguise for the store of the device is only offered where a game can be given it (see [app.gameport.core.model.StoreDisguise]). */
+    val showDisguise: Boolean = installer.storeDisguiseAvailable
+
+    val alwaysDisguise: StateFlow<Boolean> = settings.alwaysDisguise
+
+    /** Concerns the games installed from now on: no installed game moves. */
+    fun onAlwaysDisguiseChanged(always: Boolean) = settings.setAlwaysDisguise(always)
+
+    /** The installed games that can be given the disguise all at once, by name. */
+    val gamesToDisguise: StateFlow<List<Pair<Int, String>>> = combine(patching.observeGamesToDisguise(), library.observeLibrary()) { ids, loaded ->
+        val names = loaded.games.associate { it.appId to it.name }
+        ids.map { it to (names[it] ?: "#$it") }.sortedBy { it.second.lowercase() }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
+
+    fun onDisguiseGames(appIds: List<Int>) = patching.disguiseAll(appIds)
+
     /** The names of the games, to say which one is being patched. */
     val gameNames: StateFlow<Map<Int, String>> = library.observeLibrary().map { loaded -> (loaded.gone + loaded.games).associate { it.appId to it.name } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyMap())

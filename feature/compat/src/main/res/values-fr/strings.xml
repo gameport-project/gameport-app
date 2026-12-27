@@ -27,6 +27,7 @@
     <string name="compat_level_fails">Problèmes</string>
     <string name="compat_device_quest">Meta Quest</string>
     <string name="compat_device_pico">Pico</string>
+    <string name="compat_device_samsung">Samsung XR</string>
     <string name="compat_device_phone">Téléphone</string>
     <string name="compat_device_tablet">Tablette</string>
     <string name="compat_device_other">Autre</string>

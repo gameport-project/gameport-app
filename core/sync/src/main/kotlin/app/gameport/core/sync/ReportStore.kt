@@ -22,6 +22,7 @@ enum class Suspicion { SHORT_SESSION, CRASH }
 @Singleton
 class ReportStore @Inject constructor(
     @ApplicationContext private val context: Context,
+    private val runRecords: app.gameport.core.settings.RunRecords,
 ) {
     private val directory = File(context.filesDir, "problem-reports")
     private val prefs = context.getSharedPreferences("gameport_problems", Context.MODE_PRIVATE)
@@ -70,16 +71,25 @@ class ReportStore @Inject constructor(
         prefs.all.mapNotNull { (key, value) -> if (key.startsWith(ADVICE_CLOSED_PREFIX)) (value as? String)?.let { key.removePrefix(ADVICE_CLOSED_PREFIX) to it } else null }.toMap()
 
     /** What the run of the game measured so far: kept in place of what the run before measured. */
-    fun noteRun(packageName: String, stats: app.gameport.core.model.RunStats) {
-        prefs.edit().putString(RUNSTATS_PREFIX + packageName, stats.write()).apply()
+    fun noteRun(packageName: String, stats: app.gameport.core.model.RunStats, pid: Int = 0) {
+        prefs.edit().putString(RUNSTATS_PREFIX + packageName, stats.write()).putInt(RUN_PID_PREFIX + packageName, pid).apply()
         _runs.value = _runs.value + (packageName to stats)
         // The last run decides: one that has drawn frames for as long as a run needs to show the game works clears the problem noted before it, without waiting for it to end.
         if (packageName in _suspected.value && app.gameport.core.model.ProblemRules.runShowsItWorks(stats.shownImage != null, stats.handedOverSeconds)) dismiss(packageName)
     }
 
+    /** The process of the run that [runs] measured, 0 when it is not known (a run counted before it was kept). */
+    fun measuredProcess(packageName: String): Int = prefs.getInt(RUN_PID_PREFIX + packageName, 0)
+
+    /** What the run that [runs] measured was started with, or null when it is not known: what is said of that run comes from here, never from the settings of the moment. */
+    fun choicesOfRun(packageName: String): app.gameport.core.model.RunChoices? = runRecords.of(packageName, measuredProcess(packageName))
+
+    /** The run is over: what the layer said of the frame rate asked for is written with what it was started with. */
+    fun runEnded(packageName: String) = runRecords.changed(packageName, measuredProcess(packageName)) { it.withOutcome(refreshOutcome(packageName)) }
+
     /** Forgets what the run of the game measured and the advice the player closed for it: the card of the last run is gone until the next run measures something. */
     fun forgetRun(packageName: String) {
-        prefs.edit().remove(RUNSTATS_PREFIX + packageName).remove(ADVICE_CLOSED_PREFIX + packageName).apply()
+        prefs.edit().remove(RUNSTATS_PREFIX + packageName).remove(RUN_PID_PREFIX + packageName).remove(ADVICE_CLOSED_PREFIX + packageName).apply()
         _runs.value = _runs.value - packageName
         _adviceClosed.value = _adviceClosed.value - packageName
     }
@@ -111,7 +121,7 @@ class ReportStore @Inject constructor(
      * [trustedRates]: the rates the runtime listed for this game say what the device accepts. They do not on a Quest for a game that does not say which Quests it is made for: the runtime
      * then lists the base rate only.
      */
-    fun saveGameData(packageName: String, extras: Bundle, trustedRates: Boolean = true) {
+    fun saveGameData(packageName: String, extras: Bundle, trustedRates: Boolean = true, pid: Int = 0) {
         val folder = File(directory, safe(packageName)).apply { mkdirs() }
         // A new run of the game: what the one before left is kept apart, as it is the run that explains how it ended and would be written over.
         RunArchive.noteRun(
@@ -137,6 +147,15 @@ class ReportStore @Inject constructor(
         extras.getByteArray("controllerUsageGz")?.let { gunzip(it, MAX_CONTROLLER_BYTES)?.let { text -> File(folder, CONTROLLER_USAGE).writeBytes(text) } }
         extras.getByteArray("previousControllerTablesGz")?.let { gunzip(it, MAX_CONTROLLER_BYTES)?.let { text -> File(folder, PREVIOUS_CONTROLLER_TABLES).writeBytes(text) } }
         extras.getByteArray("previousControllerUsageGz")?.let { gunzip(it, MAX_CONTROLLER_BYTES)?.let { text -> File(folder, PREVIOUS_CONTROLLER_USAGE).writeBytes(text) } }
+        // The game's own log files (Unity's Player.log and Player-prev.log, or Unreal's two newest logs): the last bytes of each, replaced when they change.
+        extras.getByteArray("ownLogGz")?.let { gunzip(it, MAX_OWN_LOG_BYTES)?.let { text -> File(folder, OWN_LOG).writeBytes(text) } }
+        extras.getByteArray("ownLogPrevGz")?.let { gunzip(it, MAX_OWN_LOG_BYTES)?.let { text -> File(folder, OWN_LOG_PREVIOUS).writeBytes(text) } }
+        // What each Steam ticket request came to (the hook's lines, never a ticket), replaced at every hand-over: the hook counts them from the start of the run.
+        extras.getString("ticketEvents")?.let { events -> if (events.isEmpty()) File(folder, TICKET_EVENTS).delete() else File(folder, TICKET_EVENTS).writeText(events.takeLast(MAX_CHARS)) }
+        // What the Steam stand-in and the OpenXR layer wrote about this run and the one before, replaced at every hand-over.
+        for ((key, file) in NativeReportFiles.FILES) extras.getString(key)?.let { text -> if (text.isEmpty()) File(folder, file).delete() else File(folder, file).writeText(text.take(MAX_NATIVE_CHARS)) }
+        // The first lines of the trace the system kept for each of the last runs that ended badly, as text when it is text.
+        extras.getString("exitTraces")?.takeIf { it.isNotBlank() }?.let { File(folder, EXIT_TRACES).writeText(it.take(MAX_CHARS)) }
         extras.getByteArray("engineGz")?.let { gunzip(it)?.let { text -> File(folder, ENGINE_LOG).writeBytes(text) } }
         // What the OpenXR layer made of the frame rate asked for, replaced at every hand-over; the rates the runtime accepts are kept for the device, whichever game said them.
         extras.getString("refreshReport")?.let { report ->
@@ -152,7 +171,7 @@ class ReportStore @Inject constructor(
             prefs.edit().putString(STEADINESS_PREFIX + packageName, counted.write()).apply()
         }
         // What the run measured so far (the size of the image, the frame rate, the memory, the start): replaced at every hand-over, as it counts the run from its start.
-        app.gameport.core.model.RunStats.fromHandOver(extras.getIntArray("runStats"))?.let { noteRun(packageName, it) }
+        app.gameport.core.model.RunStats.fromHandOver(extras.getIntArray("runStats"))?.let { noteRun(packageName, it, pid) }
         extras.getString("libraries")?.takeIf { it.isNotEmpty() }?.let { File(folder, LIBRARIES).writeText(it.takeLast(MAX_CHARS)) }
         extras.getString("launch")?.takeIf { it.isNotEmpty() }?.let { File(folder, LAUNCH).writeText(it.takeLast(MAX_CHARS)) }
         // Said at every hand-over, empty when the run has met none: what an earlier run found must not stay as if this one had.
@@ -160,7 +179,7 @@ class ReportStore @Inject constructor(
         // What the whole log of the run says; replaced at every hand-over, as it counts the run from its first line.
         extras.getString("digest")?.let { digest -> if (digest.isEmpty()) File(folder, DIGEST).delete() else File(folder, DIGEST).writeText(digest.take(MAX_CHARS)) }
         // The calls the game made to Steam (the shim's table, read by the hook); replaced at every hand-over, it counts the whole run.
-        extras.getString("steamCalls")?.let { calls -> if (calls.isEmpty()) File(folder, STEAM_CALLS).delete() else File(folder, STEAM_CALLS).writeText(calls.take(MAX_CHARS)) }
+        extras.getString("steamCalls")?.let { keepSteamCalls(packageName, pid, it) }
         extras.getByteArray("traceGz")?.let { gz ->
             gunzip(gz, MAX_TRACE_BYTES)?.let { trace ->
                 File(folder, TOMBSTONE).writeBytes(trace)
@@ -176,6 +195,13 @@ class ReportStore @Inject constructor(
             // Dated by the crash itself, not by the hand-over that told of it: it may come a run later.
             if (changed && ExitReasons.isCrash(last)) suspect(packageName, Suspicion.CRASH, Regex("^time=(\\d{10,})").find(last)?.groupValues?.get(1)?.toLongOrNull() ?: System.currentTimeMillis())
         }
+    }
+
+    /** The table of the calls to Steam of the run in the process [pid]: the file of the report, and which of Steam's online functions it shows, kept with that run so an answer never says it of another. */
+    internal fun keepSteamCalls(packageName: String, pid: Int, calls: String) {
+        val folder = File(directory, safe(packageName)).apply { mkdirs() }
+        if (calls.isEmpty()) File(folder, STEAM_CALLS).delete() else File(folder, STEAM_CALLS).writeText(calls.take(MAX_CHARS))
+        runRecords.changed(packageName, pid) { it.withSteamCalls(calls) }
     }
 
     /** The diagnostic files of a hand-over: each starts with a line holding U+0001 and its name, and runs to the next such line. */
@@ -368,9 +394,15 @@ class ReportStore @Inject constructor(
         const val MAX_CALLS_BYTES = 60_000L
         const val CALLS_KEPT = 300
         /** The files of one run that the next run replaces or discards when it begins (the diagnostics are told apart by their prefix). */
-        val RUN_FILES = setOf(NETWORK, THREADS, LIBRARIES, NATIVE_GAPS, ENGINE_LOG, DIGEST, PERFORMANCE, STEAM_CALLS, LAUNCH, ACTIONS, CONTROLLER_TABLES, CONTROLLER_USAGE,
+        val RUN_FILES = setOf("ticket-trace.txt", "ticket-trace-prev.txt", "frame-counters.txt", "frame-counters-prev.txt", OWN_LOG, OWN_LOG_PREVIOUS, TICKET_EVENTS, NETWORK, THREADS, LIBRARIES, NATIVE_GAPS, ENGINE_LOG, DIGEST, PERFORMANCE, STEAM_CALLS, LAUNCH, ACTIONS, CONTROLLER_TABLES, CONTROLLER_USAGE,
             PREVIOUS_CONTROLLER_TABLES, PREVIOUS_CONTROLLER_USAGE)
         const val LAUNCH = "launch.txt"
+        const val OWN_LOG = "game-own-log.txt"
+        const val OWN_LOG_PREVIOUS = "game-own-log-prev.txt"
+        const val TICKET_EVENTS = "ticket-events.txt"
+        const val EXIT_TRACES = "exit-traces.txt"
+        const val MAX_NATIVE_CHARS = 40_000
+        const val MAX_OWN_LOG_BYTES = 400_000
         const val TOMBSTONE = "tombstone.pb"
         const val TOMBSTONE_INFO = "tombstone-info.txt"
         const val MAX_TRACE_BYTES = 2_000_000
@@ -381,6 +413,7 @@ class ReportStore @Inject constructor(
         const val SESSION_END_PREFIX = "sessionend:"
         const val STEADINESS_PREFIX = "steadiness:"
         const val RUNSTATS_PREFIX = "runstats:"
+        const val RUN_PID_PREFIX = "runpid:"
         const val ADVICE_CLOSED_PREFIX = "advice_closed:"
         const val REFRESH_PREFIX = "refresh:"
         const val RATE_RESET_PREFIX = "ratereset:"

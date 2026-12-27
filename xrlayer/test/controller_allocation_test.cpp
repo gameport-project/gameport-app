@@ -32,6 +32,42 @@ int main() {
         // The d-pad's controls still share the two buttons between them, and nothing else does.
         for (const auto& [target, sources] : gp::SharedTargets(a)) for (const std::string& source : sources) CHECK(source.rfind("left:dpad_", 0) == 0);
     }
+    // Vertigo's table (Budget Cuts, Arizona Sunshine): each face button's action is bound to a button of the right hand and a direction of the left d-pad (bottom: right A and d-pad down;
+    // outside: B and left; inside: X and right; top: Y and up). The actions are made for each hand apart: the left d-pad down is the left hand's "bottom", not a copy of the right A, and the
+    // game's "press A and d-pad down" needs it. It shares the device's left X, as the d-pad up already shared Y.
+    {
+        const std::set<std::string> used = {"right:a", "right:b", "right:x", "right:y", "left:dpad_up", "left:dpad_down", "left:dpad_left", "left:dpad_right"};
+        std::map<std::string, std::set<unsigned long long>> actions = {
+            {"right:a", {11}}, {"left:dpad_down", {11}}, {"right:b", {9}}, {"left:dpad_left", {9}},
+            {"right:x", {13}}, {"left:dpad_right", {13}}, {"right:y", {7}}, {"left:dpad_up", {7}}};
+        auto a = gp::Allocate(used, none(), false);
+        gp::DropCopies(a, actions, none(), false, {7, 9, 11, 13});
+        CHECK(a["right:a"] == T({"right:a"}));
+        CHECK(a["right:b"] == T({"right:b"}));
+        CHECK(a["right:x"] == T({"left:x"}));
+        CHECK(a["right:y"] == T({"left:y"}));
+        CHECK(a["left:dpad_down"] == T({"left:x"}));
+        CHECK(a["left:dpad_left"] == T({"left:x"}));
+        CHECK(a["left:dpad_up"] == T({"left:y"}));
+        CHECK(a["left:dpad_right"] == T({"left:y"}));
+        // The same table with actions the game did not make for each hand apart: right A and B already fire them, so the d-pad down and left are copies, as before.
+        auto b = gp::Allocate(used, none(), false);
+        gp::DropCopies(b, actions, none(), false);
+        CHECK(b["left:dpad_down"].empty());
+        CHECK(b["left:dpad_left"].empty());
+        CHECK(b["left:dpad_up"] == T({"left:y"}));
+    }
+    // A copy on the same hand stays a copy even when the action is made for each hand apart (Red Matter 2's X, bound to B's action).
+    {
+        auto a = gp::Allocate({"right:a", "right:b", "right:x", "right:y", "left:dpad_up", "left:dpad_down", "left:dpad_left", "left:dpad_right"}, none(), false);
+        std::map<std::string, std::set<unsigned long long>> actions = {
+            {"right:a", {14, 19}}, {"right:b", {25, 20}}, {"right:x", {25, 20}}, {"right:y", {14}},
+            {"left:dpad_up", {24, 22}}, {"left:dpad_down", {13, 21}}, {"left:dpad_left", {13, 21}}, {"left:dpad_right", {24, 22}}};
+        gp::DropCopies(a, actions, none(), false, {13, 14, 19, 20, 21, 22, 24, 25});
+        CHECK(a["right:x"].empty());
+        CHECK(a["right:y"].empty());
+        CHECK(a["left:dpad_down"] == T({"left:x"}));
+    }
     // Without the d-pad in the game nothing competes for the device's left X and Y: a copy keeps its fallback, as before.
     {
         auto a = gp::Allocate({"right:a", "right:b", "right:x", "right:y"}, none(), false);

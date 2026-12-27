@@ -92,7 +92,7 @@ fun CompatDetailDialog(
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         FlowRow { VerdictChip(level, deviceKind, words = verdictLabel) }
                         Text(
-                            stringResource(R.string.compat_detail_device_line, all.firstOrNull { it.mine && it.name != null }?.name ?: deviceName(deviceKind), appVersion),
+                            stringResource(R.string.compat_detail_device_line, all.firstOrNull { it.mine && it.name != null }?.name ?: deviceName(deviceKind, mine = true), appVersion),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -165,7 +165,7 @@ private fun ReportRow(row: CompatRow) {
         CompatMark(level, 22.dp)
         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                row.name ?: deviceName(row.kind),
+                row.name ?: deviceName(row.kind, row.mine),
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = if (row.mine) FontWeight.Bold else FontWeight.Medium,
                 maxLines = 1,
