@@ -46,9 +46,9 @@ internal fun brandName(family: String): Int = when (family) {
 
 /** The color of the brand a platform belongs to. */
 internal fun sourceColor(platform: String): Color = when (platform) {
-    SourcePlatform.N64, SourcePlatform.GAMECUBE, SourcePlatform.WII, SourcePlatform.SWITCH, SourcePlatform.N3DS -> PortColors.Nintendo
-    SourcePlatform.PS3, SourcePlatform.PS4, SourcePlatform.PS5, SourcePlatform.PSP -> PortColors.PlayStation
-    "xbox" -> PortColors.Xbox
+    SourcePlatform.N64, SourcePlatform.GAMECUBE, SourcePlatform.WII, SourcePlatform.SWITCH, SourcePlatform.N3DS, SourcePlatform.GBA -> PortColors.Nintendo
+    SourcePlatform.PS1, SourcePlatform.PS2, SourcePlatform.PS3, SourcePlatform.PS4, SourcePlatform.PS5, SourcePlatform.PSP -> PortColors.PlayStation
+    SourcePlatform.XBOX, SourcePlatform.XBOX_360 -> PortColors.Xbox
     else -> PortColors.Pc
 }
 
@@ -56,7 +56,7 @@ internal fun sourceColor(platform: String): Color = when (platform) {
 @Composable
 internal fun SourceChip(platform: String) {
     val color = sourceColor(platform)
-    GlassChip(stringResource(platformName(platform)), accent = color, contentColor = color)
+    GlassChip(platformName(platform), accent = color, contentColor = color)
 }
 
 /** A brand of headset, in its own color. */

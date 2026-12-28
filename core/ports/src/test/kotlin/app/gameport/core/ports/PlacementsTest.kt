@@ -283,4 +283,51 @@ class PlacementsTest {
         assertFalse(both.filesOnly)
         assertEquals(setOf("hl2", "portal"), both.chosen)
     }
+
+    private val quake2 = DataSource("steam", "steam", include = listOf("baseq2/*.pak"), rename = mapOf("baseq2" to ""), keyFiles = listOf("baseq2/pak0.pak"))
+
+    @Test
+    fun `files that change place are gone on with after a cut, without a copy`() {
+        File(port, "baseq2").mkdirs()
+        listOf("pak0", "pak1", "pak2").forEach { File(port, "baseq2/$it.pak").writeText("data of $it") }
+        File(port, "pak0.pak").writeText("demo")
+        val items = FilePlacement.misplaced(port, quake2, listOf(app.gameport.core.catalog.VerifyFile("pak0.pak", listOf(4L))))
+        val placement = Placement("quake2", "steam", port.path, manual = false, items.map { PlannedFile(it.source, it.path, it.size) }, moved = true)
+        val placer = placer()
+        placer.begin(placement)
+        assertThrows(Cut::class.java) { placer.carryOut(placement, port, cutAfter(1)) }
+        assertTrue(journal.isUnfinished("quake2", "steam"))
+        val left = journal.get("quake2", "steam")!!
+        assertTrue(left.moved && left.resumable)
+        assertTrue(placer.resume(left, port))
+        assertFalse(journal.isUnfinished("quake2", "steam"))
+        assertEquals(listOf("pak0", "pak1", "pak2").associate { "$it.pak" to "data of $it" }, contents(port))
+        assertEquals(3, recorded.getValue("steam").size)
+    }
+
+    @Test
+    fun `the player's copy of a game with a dropped folder goes where the port reads, over its demo`() {
+        val mine = game("storage/Games/Quake 2", listOf("baseq2/pak0.pak", "baseq2/pak1.pak"))
+        port.mkdirs()
+        File(port, "pak0.pak").writeText("demo")
+        val demos = listOf(app.gameport.core.catalog.VerifyFile("pak0.pak", listOf(4L)))
+        assertNull(ManualImport(journal, placer(), room = { free }).run("quake2", quake2, mine, port, null, margin = 0L, demos = demos))
+        assertEquals(mapOf("pak0.pak" to "data of baseq2/pak0.pak", "pak1.pak" to "data of baseq2/pak1.pak"), contents(port))
+    }
+
+    @Test
+    fun `the demo the port wrote is not taken for a copy of the game`() {
+        port.mkdirs()
+        File(port, "pak0.pak").writeText("demo")
+        assertEquals(PortError.MANUAL_INCOMPLETE, ManualImport(journal, placer(), room = { free }).run("quake2", quake2, port, port, null, margin = 0L, demos = listOf(app.gameport.core.catalog.VerifyFile("PAK0.PAK", listOf(4L)))))
+        assertTrue(recorded.isEmpty())
+    }
+
+    @Test
+    fun `an id that is not one never becomes the name of a note`() {
+        for ((id, source) in listOf("../x" to "base", "doom" to "../../x", "doom" to "a.b", "" to "base")) assertThrows(IllegalArgumentException::class.java) { journal.isUnfinished(id, source) }
+        File(temp.root, "journal").mkdirs()
+        File(temp.root, "journal/a.b.c.json").writeText("{}")
+        assertEquals("a note of something else is left out", emptyList<Placement>(), journal.all())
+    }
 }

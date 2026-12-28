@@ -38,7 +38,7 @@ internal fun FiltersDialog(ui: PortsUi, onChange: (PortFilters) -> Unit, onClose
                     ui.platforms.forEach { id ->
                         val on = id in filters.platforms
                         GlassChip(
-                            stringResource(platformName(id)),
+                            platformName(id),
                             onClick = { onChange(filters.copy(platforms = if (on) filters.platforms - id else filters.platforms + id)) },
                             accent = if (on) sourceColor(id) else null,
                             contentColor = sourceColor(id),

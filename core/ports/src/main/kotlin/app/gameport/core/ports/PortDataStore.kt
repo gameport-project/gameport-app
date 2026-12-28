@@ -61,6 +61,16 @@ class PortDataStore @Inject constructor(@ApplicationContext context: Context) {
 
     fun setApkLatest(portId: String, key: String) = versions.edit().putString("apk.latest.$portId", key).apply()
 
+    /** The app of the port comes from a release its author calls a pre-release. */
+    fun isPreRelease(portId: String): Boolean = versions.getBoolean("apk.pre.$portId", false)
+
+    fun setPreRelease(portId: String, pre: Boolean) = versions.edit().putBoolean("apk.pre.$portId", pre).apply()
+
+    /** The latest release of [repo] did not have the app of a port the last time, its list of releases did: the list is asked for at once, for one request and not two. */
+    fun needsReleaseList(repo: String): Boolean = versions.getBoolean("releases.$repo", false)
+
+    fun setNeedsReleaseList(repo: String, needed: Boolean) = versions.edit().putBoolean("releases.$repo", needed).apply()
+
     /** The manifest of each depot a game of a port was fetched from, and the latest seen since: `depot:manifest` pairs. */
     fun depotsInstalled(portId: String, sourceId: String): Map<Int, Long> = readDepots("depots.$portId.$sourceId")
 
@@ -85,23 +95,25 @@ class PortDataStore @Inject constructor(@ApplicationContext context: Context) {
     private val placedDir = java.io.File(context.filesDir, "ports-placed")
     private val placedCache = java.util.concurrent.ConcurrentHashMap<String, List<Pair<String, Long>>>()
 
+    private fun placedFile(portId: String, sourceId: String) = java.io.File(placedDir, OwnedFolders.noteName(portId, sourceId) + ".txt")
+
     /** The files put where a port reads them for one game, with their sizes, to tell later whether they are all still there and whole. */
     fun recordPlaced(portId: String, sourceId: String, files: List<Pair<String, Long>>) {
         placedDir.mkdirs()
-        java.io.File(placedDir, "$portId.$sourceId.txt").writeText(files.joinToString("\n") { "${it.second}\t${it.first}" })
+        placedFile(portId, sourceId).writeText(files.joinToString("\n") { "${it.second}\t${it.first}" })
         placedCache["$portId.$sourceId"] = files
     }
 
     /** What was recorded for the game, or null when nothing was (it was placed before sizes were recorded). */
     fun placed(portId: String, sourceId: String): List<Pair<String, Long>>? = placedCache.getOrPut("$portId.$sourceId") {
-        val file = java.io.File(placedDir, "$portId.$sourceId.txt")
+        val file = placedFile(portId, sourceId)
         if (!file.isFile) return null
         file.readLines().mapNotNull { line -> line.split("\t", limit = 2).takeIf { it.size == 2 }?.let { it[1] to (it[0].toLongOrNull() ?: return@mapNotNull null) } }
     }.takeIf { it.isNotEmpty() }
 
     fun forgetPlaced(portId: String, sourceId: String) {
         placedCache.remove("$portId.$sourceId")
-        java.io.File(placedDir, "$portId.$sourceId.txt").delete()
+        placedFile(portId, sourceId).delete()
     }
 
     /** Where the files of a game of a port came from: `steam` (downloaded by GamePort) or `manual` (brought by the player). Null when unknown. */

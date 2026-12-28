@@ -87,4 +87,73 @@ class FilePlacementTest {
         assertFalse(File(to, "platform").exists())
         assertTrue(FilePlacement.isPresent(to, listOf("portal2/**", "platform/**"), mapOf("platform" to "portal2_platform")))
     }
+
+    private val quake2 = app.gameport.core.catalog.DataSource("steam", "steam", include = listOf("baseq2/*.pak"), rename = mapOf("baseq2" to ""), keyFiles = listOf("baseq2/pak0.pak"))
+    private val demo = listOf(app.gameport.core.catalog.VerifyFile("pak0.pak", listOf(4L)))
+
+    private fun port(vararg files: Pair<String, String>): File = File(folder.root, "Quake2Quest").also { root ->
+        files.forEach { (path, text) -> File(root, path).apply { parentFile?.mkdirs(); writeText(text) } }
+    }
+
+    @Test
+    fun `a folder the port does not have is dropped, whatever its case`() {
+        val to = File(folder.root, "Quake2Quest")
+        assertEquals(setOf("pak0.pak", "pak1.pak"), FilePlacement.place(downloaded("baseq2/pak0.pak", "BASEQ2/pak1.pak", "baseq2/readme.txt"), to, quake2.include, quake2.rename).toSet())
+        assertTrue(FilePlacement.isPresent(to, quake2.include, quake2.rename))
+        assertEquals(setOf("pak0.pak", "pak1.pak"), FilePlacement.planInPlace(to, quake2.include, quake2.rename).map { it.path }.toSet())
+    }
+
+    @Test
+    fun `files left in the folder the port does not read are moved, the demo giving way`() {
+        val to = port("baseq2/pak0.pak" to "full game", "baseq2/pak1.pak" to "patch", "baseq2/save.txt" to "mine", "pak0.pak" to "demo", "pak6.pak" to "of the port")
+        val found = FilePlacement.misplaced(to, quake2, demo)
+        assertEquals(setOf("pak0.pak", "pak1.pak"), found.map { it.path }.toSet())
+        FilePlacement.put(found, to, to, move = true)
+        assertEquals("full game", File(to, "pak0.pak").readText())
+        assertEquals("patch", File(to, "pak1.pak").readText())
+        assertEquals("mine", File(to, "baseq2/save.txt").readText())
+        assertEquals("of the port", File(to, "pak6.pak").readText())
+        assertEquals("nothing is left to do", emptyList<FilePlacement.Item>(), FilePlacement.misplaced(to, quake2, demo))
+    }
+
+    @Test
+    fun `a file of the player's that is not the demo is never replaced`() {
+        val to = port("baseq2/pak0.pak" to "full game", "pak0.pak" to "the player's full game")
+        assertEquals(emptyList<FilePlacement.Item>(), FilePlacement.misplaced(to, quake2, demo))
+        assertTrue(UserFiles.isTheGame(to, demo.single()))
+    }
+
+    @Test
+    fun `the demo is not the game, and is not moved as if it were`() {
+        val to = port("pak0.pak" to "demo", "baseq2/pak0.pak" to "demo")
+        assertFalse(UserFiles.isTheGame(to, demo.single()))
+        assertEquals(emptyList<FilePlacement.Item>(), FilePlacement.misplaced(to, quake2, demo))
+        assertFalse(UserFiles.isTheGame(File(folder.root, "nowhere"), demo.single()))
+    }
+
+    @Test
+    fun `the names of the storage have no case, the demo gives way to PAK0`() {
+        val to = port("baseq2/PAK0.PAK" to "full game", "baseq2/Pak1.pak" to "patch", "pak0.pak" to "demo")
+        val found = FilePlacement.misplaced(to, quake2, demo)
+        assertEquals(setOf("PAK0.PAK", "Pak1.pak"), found.map { it.path }.toSet())
+        FilePlacement.put(found, to, to, move = true)
+        assertEquals("full game", File(to, "PAK0.PAK").readText())
+        assertEquals(listOf(4L), FilePlacement.demoSizes(demo, "Pak0.PAK"))
+        val mine = port("baseq2/PAK0.PAK" to "demo")
+        assertEquals("a demo is not moved as if it were the game", emptyList<FilePlacement.Item>(), FilePlacement.misplaced(mine, quake2, demo))
+    }
+
+    @Test
+    fun `what is moved is only taken from inside its folder`() {
+        val photos = File(folder.root, "DCIM").apply { mkdirs() }
+        File(photos, "a.jpg").writeText("photo")
+        val from = downloaded("a.txt")
+        java.nio.file.Files.createSymbolicLink(File(from, "link").toPath(), photos.toPath())
+        val to = File(folder.root, "out")
+        for (path in listOf("../DCIM/a.jpg", "link/a.jpg")) {
+            org.junit.Assert.assertThrows(java.io.IOException::class.java) { FilePlacement.put(listOf(FilePlacement.Item(path, "b.jpg", 5)), from, to, move = true) }
+        }
+        assertEquals("photo", File(photos, "a.jpg").readText())
+        assertFalse(File(to, "b.jpg").exists())
+    }
 }

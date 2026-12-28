@@ -20,6 +20,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.PlayArrow
@@ -77,6 +78,10 @@ private val COVER_HEIGHT = 285.dp
 @Composable
 fun PortScreen(onBack: () -> Unit, viewModel: PortViewModel = hiltViewModel()) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
+    androidx.lifecycle.compose.LifecycleResumeEffect(viewModel) {
+        viewModel.onShown()
+        onPauseOrDispose { }
+    }
     // In a Scaffold, as the other pages: that is what gives the text the colors of the application.
     Scaffold { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
@@ -101,7 +106,7 @@ private fun PortPage(ui: PortUi, entry: PortEntry, viewModel: PortViewModel) {
     val artworkHeight = (LocalConfiguration.current.screenHeightDp * ARTWORK_SHARE).dp
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
         Box(Modifier.fillMaxWidth().height(HERO_HEIGHT)) {
-            (manifest.media.hero ?: manifest.media.cover)?.let { FadingArtwork(app.gameport.core.model.Art(it.url()), artworkHeight) }
+            (manifest.media.hero ?: manifest.media.cover)?.let { FadingArtwork(app.gameport.core.model.Art(it.url), artworkHeight) }
         }
         BoxWithConstraints(Modifier.fillMaxWidth().pullUp(CONTENT_OVERLAP)) {
             val compact = maxWidth < COMPACT_WIDTH
@@ -120,7 +125,7 @@ private fun PortPage(ui: PortUi, entry: PortEntry, viewModel: PortViewModel) {
                                 modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(14.dp)),
                             )
                         } else manifest.media.cover?.let {
-                            GameImage(art = app.gameport.core.model.Art(it.url()), contentDescription = manifest.name, modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(14.dp)))
+                            GameImage(art = app.gameport.core.model.Art(it.url), contentDescription = manifest.name, modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(14.dp)))
                         }
                     }
                     Column(Modifier.fillMaxWidth().glass(RoundedCornerShape(16.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -137,6 +142,7 @@ private fun PortPage(ui: PortUi, entry: PortEntry, viewModel: PortViewModel) {
                     if (focusGame != null) GlassChip(stringResource(R.string.game_via, manifest.name))
                     CompatibilityChip(entry.compatibility)
                     ui.version?.let { GlassChip(stringResource(R.string.port_version, it)) }
+                    if (ui.preRelease) GlassChip(stringResource(R.string.port_pre_release), contentColor = PortColors.Warning, accent = PortColors.Warning)
                     GlassChip(stringResource(categoryName(manifest.category)))
                     manifest.sourcePlatforms.forEach { SourceChip(it) }
                 }
@@ -164,6 +170,9 @@ private fun PortPage(ui: PortUi, entry: PortEntry, viewModel: PortViewModel) {
                     onAllowFiles = { runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } },
                     onPlay = { viewModel.launchIntent()?.let { runCatching { context.startActivity(it) }.onFailure { if (it !is ActivityNotFoundException) throw it } } },
                 )
+                if (entry.withdrawn) Text(stringResource(R.string.port_withdrawn), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                ToProvide(ui, entry)
+                HintsCard(entry)
                 GamesCard(ui, entry, viewModel::onGetGame, viewModel::onImportFolder) { appId ->
                     runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://store.steampowered.com/app/$appId")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
                 }
@@ -203,7 +212,7 @@ private fun Actions(
     val hasSteamData = entry.manifest.data?.sources.orEmpty().any { it.type == "steam" }
     when {
         state is PortInstallState.Failed -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(stringResource(portErrorText(state.error)), color = MaterialTheme.colorScheme.error)
+            Text(portErrorText(state), color = MaterialTheme.colorScheme.error)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 when (state.error) {
                     // What is missing is one tap away: the account, or the permission.
@@ -221,10 +230,14 @@ private fun Actions(
         }
         state != null -> PortInstallProgress(state, hasSteamData, onCancel)
         // Playable: the port is there and so are the games it needs. Otherwise the same button does what is missing, in the order it must be done.
-        ui.ready -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Button(onClick = onPlay, modifier = Modifier.height(ACTION_HEIGHT)) {
+        // Without the files only the player can bring it is not said to be playable, and can still be opened: several choose them inside.
+        ui.canOpen -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (ui.ready) Button(onClick = onPlay, modifier = Modifier.height(ACTION_HEIGHT)) {
                 Icon(Icons.Filled.PlayArrow, contentDescription = null)
                 Text(stringResource(R.string.port_play))
+            } else Button(onClick = onPlay, modifier = Modifier.height(ACTION_HEIGHT)) {
+                Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(20.dp))
+                Text(stringResource(R.string.port_open), modifier = Modifier.padding(start = 8.dp))
             }
             github?.invoke()
             // Says what it brings: the voices only, or a newer version.
@@ -238,11 +251,49 @@ private fun Actions(
                 Button(onClick = onInstall, enabled = entry.installable, modifier = Modifier.height(ACTION_HEIGHT)) { Text(stringResource(R.string.port_install)) }
                 github?.invoke()
             }
-            if (!entry.installable) {
+            if (!entry.installable && !entry.withdrawn) {
                 Text(stringResource(R.string.port_not_installable_reason), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
+}
+
+/** What only the player can bring, and is not known to be there: what it is, and where it goes. */
+@Composable
+private fun ToProvide(ui: PortUi, entry: PortEntry) {
+    if (!ui.canOpen || ui.toProvide.isEmpty()) return
+    val language = Locale.getDefault().language
+    val data = entry.manifest.data ?: return
+    val names = ui.toProvide.map { it.source.label.inLanguage(language).ifEmpty { it.source.id } }
+    val choice = ui.toProvide.size > 1 && ui.toProvide.all { it.source.id in data.anyOf }
+    val path = data.destination?.path.orEmpty()
+    Card(stringResource(R.string.port_provide_title)) {
+        Text(
+            if (choice) stringResource(R.string.port_provide_one_of, names.joinToString()) else stringResource(R.string.port_provide_text, names.joinToString()),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        Text(
+            when {
+                data.destination?.strategy == "app-picker" -> stringResource(R.string.port_provide_picker)
+                data.destination?.strategy == "adb-only" -> stringResource(R.string.port_provide_computer, path)
+                path.isNotEmpty() -> stringResource(R.string.port_provide_folder, path)
+                else -> stringResource(R.string.port_provide_unknown)
+            },
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (path.isNotEmpty() && data.destination?.strategy != "adb-only" && ui.toProvide.any { it.state == app.gameport.core.ports.Provided.UNKNOWN }) {
+            Text(stringResource(R.string.port_provide_unknown), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+/** What the catalog says is to be done in the port itself, before or at its first start. */
+@Composable
+private fun HintsCard(entry: PortEntry) {
+    val language = Locale.getDefault().language
+    val hints = entry.manifest.post.map { it.hint.inLanguage(language) }.filter { it.isNotBlank() }
+    if (hints.isEmpty()) return
+    Card(stringResource(R.string.port_hints_title)) { hints.forEach { Text(it, style = MaterialTheme.typography.bodyMedium) } }
 }
 
 /**
@@ -283,7 +334,7 @@ private fun GamesCard(ui: PortUi, entry: PortEntry, onGet: (String) -> Unit, onI
         listed.forEach { source ->
             GameRow(
                 source, present = source.id in ui.present, hasUpdate = source.id in ui.update.games, voicesOnly = source.id in ui.update.voices, owned = source.appId?.let { ui.owned[it] },
-                allPresent = ui.present, showButton = buttons, all = data.sources, language = language, origin = ui.origins[source.id], onOpenSteam = onOpenSteam,
+                allPresent = ui.present, showButton = buttons, all = data.sources, language = language, origin = ui.origins[source.id], lacking = ui.lacking[source.id], onOpenSteam = onOpenSteam,
                 onPickFolder = {
                     pickFor = source.id
                     // Without a folder picker on the device, the drop folder is the place.
@@ -328,6 +379,7 @@ private fun GameRow(
     all: List<DataSource>,
     language: String,
     origin: String?,
+    lacking: app.gameport.core.ports.LackingFile?,
     onOpenSteam: (Int) -> Unit,
     onPickFolder: () -> Unit,
     onGet: () -> Unit,
@@ -343,6 +395,14 @@ private fun GameRow(
         )
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(name, style = MaterialTheme.typography.titleSmall)
+            if (!present && lacking != null) {
+                val other = lacking.alsoIn?.label?.inLanguage(language)
+                Text(
+                    stringResource(R.string.port_game_lacks, lacking.file) + if (other != null) " " + stringResource(R.string.port_error_incomplete_also, other) else "",
+                    style = MaterialTheme.typography.bodySmall, color = PortColors.Warning,
+                )
+            }
+            if (!present) source.help.inLanguage(language).takeIf { it.isNotEmpty() }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             if (needs.isNotEmpty()) Text(stringResource(R.string.port_game_needs, needs.joinToString()), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (present && hasUpdate) {

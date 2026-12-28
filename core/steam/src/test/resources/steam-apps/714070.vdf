@@ -1,0 +1,35 @@
+"714070"
+{
+	"depots"
+	{
+		"714071"
+		{
+			"config"
+			{
+				"oslist"		"windows"
+			}
+			"manifests"
+			{
+				"public"
+				{
+					"gid"		"1919541075542409413"
+					"size"		"9006734393"
+					"download"		"4388747968"
+				}
+			}
+		}
+		"769990"
+		{
+			"dlcappid"		"769990"
+			"manifests"
+			{
+				"public"
+				{
+					"gid"		"4641583906265397134"
+					"size"		"60993861"
+					"download"		"58881248"
+				}
+			}
+		}
+	}
+}

@@ -145,7 +145,7 @@ private fun StoreHeader(
                 items(ui.platforms) { platform ->
                     val on = platform in ui.filters.platforms
                     GlassChip(
-                        stringResource(platformName(platform)),
+                        platformName(platform),
                         onClick = { viewModel.onTogglePlatform(platform) },
                         accent = if (on) sourceColor(platform) else null,
                         contentColor = sourceColor(platform),

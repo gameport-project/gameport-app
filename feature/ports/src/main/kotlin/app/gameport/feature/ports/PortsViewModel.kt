@@ -18,6 +18,7 @@ import app.gameport.core.catalog.storeItems
 import app.gameport.core.catalog.availableCategories
 import app.gameport.core.catalog.availablePlatforms
 import app.gameport.core.catalog.filtered
+import app.gameport.core.catalog.entryOf
 import app.gameport.core.catalog.forDevice
 import app.gameport.core.device.DeviceProfile
 import app.gameport.core.ports.PortInstallState
@@ -28,13 +29,17 @@ import app.gameport.core.ports.PortUpdates
 import app.gameport.core.settings.UserSettings
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -71,19 +76,24 @@ class PortsViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            val load = catalog.load()
-            loaded.value = Loaded(load.forDevice(device.vrPlatform?.id, device.countedModel), load.skipped.size)
+            catalog.observe().collect { load -> loaded.value = Loaded(load.forDevice(device.vrPlatform?.id, device.countedModel), load.skipped.size) }
         }
+        // The list there is shows at once, and a newer one takes its place when there is one.
+        viewModelScope.launch { catalog.refresh() }
     }
 
     private val installed: StateFlow<Set<String>> = loaded.filterNotNull()
-        .flatMapLatest { installer.observeInstalled(it.entries.map { entry -> entry.manifest }) }
+        .flatMapLatest { installer.observeInstalled(it.entries.map { entry -> entry.manifest }) }.flowOn(Dispatchers.IO)
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
 
-    // What is on the device changes when a game finishes downloading: looked at again each time an install changes.
-    private val present = combine(loaded.filterNotNull(), installer.states) { all, _ ->
-        all.entries.associate { it.manifest.id to installer.gamesPresent(it.manifest) }
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
+    /** What is on the device: the games of Steam of each port, and the ports whose files only the player can bring that are not known to have them. */
+    private class OnDevice(val present: Map<String, Set<String>> = emptyMap(), val lacking: Set<String> = emptySet())
+
+    // It changes when an install goes from one step to another, not all along a download. Files are looked for, which the page does not wait for.
+    private val onDevice = combine(loaded.filterNotNull(), installed, installer.phases) { all, installed, _ ->
+        val present = all.entries.associate { it.manifest.id to installer.gamesPresent(it.manifest) }
+        OnDevice(present, all.entries.map { it.manifest }.filter { it.id in installed && installer.toProvide(it, present[it.id].orEmpty()).isNotEmpty() }.map { it.id }.toSet())
+    }.flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.Eagerly, OnDevice())
 
     // The games the account has, asked once the catalog is there: the filter of the games owned needs it.
     private val ownedApps = MutableStateFlow<Set<Int>>(emptySet())
@@ -94,10 +104,11 @@ class PortsViewModel @Inject constructor(
         }
     }
 
-    val ui: StateFlow<PortsUi> = combine(loaded, filters, installed, present, ownedApps) { all, filters, installed, present, owned ->
+    val ui: StateFlow<PortsUi> = combine(loaded, filters, installed, onDevice, ownedApps) { all, filters, installed, onDevice, owned ->
         if (all == null) return@combine PortsUi(filters = filters)
+        val present = onDevice.present
         // Ready: the port is installed and has the games this cover needs.
-        val isReady = { item: StoreItem -> item.entry.manifest.id in installed && present[item.entry.manifest.id].orEmpty().containsAll(item.entry.manifest.neededSteam(item.game?.sourceId)) }
+        val isReady = { item: StoreItem -> item.entry.manifest.id in installed && item.entry.manifest.id !in onDevice.lacking && present[item.entry.manifest.id].orEmpty().containsAll(item.entry.manifest.neededSteam(item.game?.sourceId)) }
         // Owned: every game the cover needs is in the library of the account, or already on the device (a personal copy counts).
         val isOwned = { item: StoreItem ->
             val manifest = item.entry.manifest
@@ -160,9 +171,18 @@ data class PortUi(
     val origins: Map<String, String> = emptyMap(),
     /** The folder where the files of a game of the player's own can be put for GamePort to find them. */
     val dropFolder: String = "",
+    /** What only the player can bring (a ROM, a disc, a folder), and is not known to be there. */
+    val toProvide: List<app.gameport.core.ports.PortNeed> = emptyList(),
+    /** The games that were put in place without a file the port needs, by id of source. */
+    val lacking: Map<String, app.gameport.core.ports.LackingFile> = emptyMap(),
+    /** The version on this device is one its author calls a pre-release. */
+    val preRelease: Boolean = false,
 ) {
-    /** The port is installed and has every game it needs: it can be played. */
-    val ready: Boolean get() = installed && present.containsAll(needed)
+    /** The port is installed with the games of Steam it needs: it can be opened, if only to choose a file in it. */
+    val canOpen: Boolean get() = installed && present.containsAll(needed)
+
+    /** It has everything it needs: it can be played. */
+    val ready: Boolean get() = canOpen && toProvide.isEmpty()
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -181,10 +201,14 @@ class PortViewModel @Inject constructor(
     private val owned = MutableStateFlow<Map<Int, Boolean>>(emptyMap())
     private val entry = MutableStateFlow<PortEntry?>(null)
     private val loading = MutableStateFlow(true)
+    private val looks = MutableStateFlow(0)
+
+    /** The page is in front again: files may have been put in place meanwhile, by the player or by the port. */
+    fun onShown() = looks.update { it + 1 }
 
     init {
         viewModelScope.launch {
-            entry.value = catalog.load().forDevice(device.vrPlatform?.id, device.countedModel).firstOrNull { it.manifest.id == id }
+            entry.value = catalog.load().entryOf(id, device.vrPlatform?.id, device.countedModel)
             loading.value = false
             // Whether the account has the games the port plays, so the page says it before anything is tried.
             entry.value?.manifest?.data?.sources.orEmpty().filter { it.type == "steam" }.forEach { source ->
@@ -194,24 +218,57 @@ class PortViewModel @Inject constructor(
         }
     }
 
+    /** What is on the device for [entry], as it was during the step [phase] of its install. */
+    private class OnDevice(
+        val entry: PortEntry?,
+        val phase: app.gameport.core.ports.PortPhase?,
+        val installed: Boolean = false,
+        val present: Set<String> = emptySet(),
+        val toProvide: List<app.gameport.core.ports.PortNeed> = emptyList(),
+        val lacking: Map<String, app.gameport.core.ports.LackingFile> = emptyMap(),
+        val preRelease: Boolean = false,
+        val origins: Map<String, String> = emptyMap(),
+        val version: String? = null,
+    )
+
+    // Looked at when the page shows and when the install goes from one step to another, not all along a download, and never by the thread that draws the page.
+    private val onDevice = combine(
+        entry,
+        entry.flatMapLatest { installer.observeInstalled(listOfNotNull(it?.manifest)) },
+        installer.phases.map { it[id] }.distinctUntilChanged(),
+        looks,
+    ) { entry, installed, phase, _ ->
+        val manifest = entry?.manifest ?: return@combine OnDevice(null, phase)
+        val present = installer.gamesPresent(manifest)
+        val here = id in installed
+        OnDevice(
+            entry, phase, here, present, installer.toProvide(manifest, present), installer.lackingFiles(manifest), preRelease = here && installer.isPreRelease(id),
+            origins = manifest.data?.sources.orEmpty().filter { it.type == "steam" }.mapNotNull { s -> installer.originOf(id, s.id)?.let { s.id to it } }.toMap(),
+            version = if (here) installer.installedVersion(manifest) else null,
+        )
+    }.flowOn(Dispatchers.IO)
+
+    /** The last step shown: it stays until what is on the device was looked at after it, for the page not to say in between what was true before it. */
+    private var lastStep: PortInstallState? = null
+
     val ui: StateFlow<PortUi> = combine(
         entry,
         loading,
-        entry.filterNotNull().flatMapLatest { installer.observeInstalled(listOf(it.manifest)) },
-        installer.states,
+        onDevice,
+        installer.states.map { it[id] }.distinctUntilChanged(),
         combine(portUpdates.updates, owned, installer.requested) { newer, owned, requested -> Triple(newer, owned, requested) },
-    ) { entry, loading, installed, states, (newer, owned, requested) ->
+    ) { entry, loading, device, state, (newer, owned, requested) ->
         // The install of a port is one at a time, but it is about one game: the page of another game of the port is not its page, and keeps
         // saying what it says (it can be played) while Portal downloads or fails.
         val about = entry?.manifest?.primaryGame(requested[id].orEmpty())?.sourceId
         val mine = route.game == null || about == null || about == route.game
+        if (state != null) lastStep = state.takeIf { mine }
         PortUi(
-            loading = loading, entry = entry, installed = id in installed, install = states[id]?.takeIf { mine }, immersive = device.isHeadset,
-            present = entry?.let { installer.gamesPresent(it.manifest) }.orEmpty(),
-            update = newer[id] ?: PortUpdate(),
-            origins = entry?.manifest?.data?.sources.orEmpty().filter { it.type == "steam" }.mapNotNull { s -> installer.originOf(id, s.id)?.let { s.id to it } }.toMap(),
+            loading = loading || device.entry !== entry, entry = entry, installed = device.installed, install = if (state != null) state.takeIf { mine } else lastStep?.takeIf { device.phase != null },
+            immersive = this.device.isHeadset, present = device.present, toProvide = device.toProvide, lacking = device.lacking, preRelease = device.preRelease,
+            update = newer[id] ?: PortUpdate(), origins = device.origins,
             dropFolder = entry?.let { installer.dropFolder(it.manifest).path.removePrefix(android.os.Environment.getExternalStorageDirectory().path + "/") }.orEmpty(),
-            version = entry?.takeIf { id in installed }?.let { installer.installedVersion(it.manifest) },
+            version = device.version,
             focus = route.game, needed = entry?.let { neededOf(it) }.orEmpty(), owned = owned,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PortUi())

@@ -12,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import app.gameport.core.catalog.inLanguage
 import app.gameport.core.designsystem.DangerButton
 import app.gameport.core.designsystem.speedText
 import app.gameport.core.model.SpeedUnit
@@ -66,7 +67,10 @@ fun PortInstallProgress(state: PortInstallState, hasSteamData: Boolean, onCancel
         Text(
             when (state) {
                 PortInstallState.Resolving -> stringResource(R.string.port_status_resolving)
-                is PortInstallState.Downloading -> "${(state.progress * 100).toInt()}%" + if (state.bytesPerSecond > 0) " · " + speedText(state.bytesPerSecond, speedUnit) else ""
+                is PortInstallState.Downloading -> downloadLines(
+                    state.progress, speed = if (state.bytesPerSecond > 0) speedText(state.bytesPerSecond, speedUnit) else null,
+                    note = if (state.preRelease) stringResource(R.string.port_pre_release_text) else null,
+                )
                 PortInstallState.Checking -> stringResource(R.string.port_status_checking)
                 PortInstallState.Installing -> stringResource(R.string.port_status_installing)
                 is PortInstallState.FetchingData ->
@@ -82,7 +86,30 @@ fun PortInstallProgress(state: PortInstallState, hasSteamData: Boolean, onCancel
     }
 }
 
-fun portErrorText(error: PortError): Int = when (error) {
+/** How far a download has got, with its [speed] when it is known, then [note] on a line of its own. */
+internal fun downloadLines(progress: Float, speed: String?, note: String?): String {
+    val line = listOfNotNull("${(progress * 100).toInt()}%", speed).joinToString(" · ")
+    return listOfNotNull(line, note).joinToString("\n")
+}
+
+/** What went wrong, with the name of the game and what it lacks when they are known. */
+@Composable
+fun portErrorText(state: PortInstallState.Failed): String {
+    val language = java.util.Locale.getDefault().language
+    val game = state.game?.inLanguage(language)?.ifEmpty { null }
+    val other = state.alsoIn?.inLanguage(language)?.ifEmpty { null }
+    return when {
+        state.error == PortError.NOT_OWNED && game != null -> stringResource(R.string.port_error_not_owned_named, game)
+        state.error == PortError.NO_FILES && game != null -> stringResource(R.string.port_error_no_files_named, game)
+        state.error == PortError.GAME_INCOMPLETE && game != null && state.file != null ->
+            stringResource(R.string.port_error_incomplete_named, game, state.file.orEmpty()) + if (other != null) " " + stringResource(R.string.port_error_incomplete_also, other) else ""
+        else -> stringResource(errorText(state.error))
+    }
+}
+
+private fun errorText(error: PortError): Int = when (error) {
+    PortError.GAME_INCOMPLETE -> R.string.port_error_incomplete
+    PortError.TOO_MANY_REQUESTS -> R.string.port_error_too_many
     PortError.NOT_INSTALLABLE -> R.string.port_error_not_installable
     PortError.OFFLINE -> R.string.port_error_offline
     PortError.NO_RELEASE -> R.string.port_error_no_release

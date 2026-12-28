@@ -25,7 +25,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import app.gameport.core.catalog.MediaFile
 import app.gameport.core.catalog.StoreItem
 import app.gameport.core.catalog.inLanguage
 import app.gameport.core.model.SteamImages
@@ -37,8 +36,6 @@ import app.gameport.core.designsystem.GlassChip
 import app.gameport.core.designsystem.glass
 
 /** The catalog carries its pictures, which are read from the app's own files. */
-internal fun MediaFile.url(): String = "file:///android_asset/catalog/$path"
-
 /**
  * A port in the store: its cover, the same portrait shape as every cover of the library, with where its files come from on it. The name is
  * on the cover itself.
@@ -58,7 +55,7 @@ internal fun PortCover(item: StoreItem, installed: Boolean, ready: Boolean, onOp
                 modifier = Modifier.fillMaxSize(),
             )
         } else {
-            entry.manifest.media.cover?.let { GameImage(art = app.gameport.core.model.Art(it.url()), contentDescription = entry.manifest.name, modifier = Modifier.fillMaxSize()) }
+            entry.manifest.media.cover?.let { GameImage(art = app.gameport.core.model.Art(it.url), contentDescription = entry.manifest.name, modifier = Modifier.fillMaxSize()) }
         }
         // Where the files come from, at the top: the name is at the bottom of the cover, and the two never meet.
         Box(
@@ -70,7 +67,7 @@ internal fun PortCover(item: StoreItem, installed: Boolean, ready: Boolean, onOp
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            if (game != null) CoverTag(stringResource(platformName(game.platform)), sourceColor(game.platform)) else entry.manifest.sourcePlatforms.forEach { CoverTag(stringResource(platformName(it)), sourceColor(it)) }
+            if (game != null) CoverTag(platformName(game.platform), sourceColor(game.platform)) else entry.manifest.sourcePlatforms.forEach { CoverTag(platformName(it), sourceColor(it)) }
             if (game != null) CoverTag(stringResource(R.string.game_via, entry.manifest.name))
         }
         // The size of the marks on the covers of the games, and one mark only: it can be played. A port installed without its game says nothing.

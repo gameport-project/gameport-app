@@ -23,6 +23,8 @@ data class Placement(
     val automatic: Boolean = true,
     /** The files are still in [from] as written here. Not once they are being downloaded again. */
     val resumable: Boolean = true,
+    /** The files were in the folder of the port already ([from]), where it does not read them: they change place, and nothing else is known of them. */
+    val moved: Boolean = false,
 )
 
 @Serializable
@@ -32,7 +34,7 @@ data class PlannedFile(val source: String, val path: String, val size: Long)
 class PlacementJournal(private val folder: File) {
     private val json = Json { ignoreUnknownKeys = true }
 
-    private fun fileOf(portId: String, sourceId: String) = File(folder, "$portId.$sourceId$SUFFIX")
+    private fun fileOf(portId: String, sourceId: String) = File(folder, OwnedFolders.noteName(portId, sourceId) + SUFFIX)
 
     @Synchronized
     fun write(placement: Placement) {
@@ -54,7 +56,7 @@ class PlacementJournal(private val folder: File) {
 
     fun all(): List<Placement> = folder.list().orEmpty().filter { it.endsWith(SUFFIX) }.mapNotNull { name ->
         val ids = name.removeSuffix(SUFFIX).split('.', limit = 2)
-        if (ids.size == 2) get(ids[0], ids[1]) else null
+        if (ids.size == 2 && ids.all(app.gameport.core.catalog.ManifestValidator::isId)) get(ids[0], ids[1]) else null
     }
 
     fun of(portId: String): List<Placement> = all().filter { it.portId == portId }

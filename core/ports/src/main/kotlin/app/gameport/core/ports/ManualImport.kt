@@ -1,6 +1,7 @@
 package app.gameport.core.ports
 
 import app.gameport.core.catalog.DataSource
+import app.gameport.core.catalog.VerifyFile
 import java.io.File
 
 /** Takes a copy of a game the player brought: found, checked, and copied to the folder the port reads. The copy is only read. */
@@ -13,12 +14,13 @@ internal class ManualImport(private val journal: PlacementJournal, private val p
         portFolder: File,
         expected: Map<String, Set<Long>>?,
         margin: Long,
+        demos: List<VerifyFile> = emptyList(),
         check: () -> Unit = {},
         onBytes: (Placement) -> (Long) -> Unit = { {} },
     ): PortError? {
         val game = ManualFiles.locate(folder, source, portFolder = portFolder) ?: return PortError.MANUAL_NOT_FOUND
-        if (FilePlacement.same(game, portFolder)) return alreadyThere(portId, source, portFolder, expected)
-        if (ManualFiles.check(game, source, expected) is ManualFiles.Check.Missing) return PortError.MANUAL_INCOMPLETE
+        if (FilePlacement.same(game, portFolder)) return alreadyThere(portId, source, portFolder, expected, demos)
+        if (ManualFiles.check(game, source, expected, demos = demos, portFolder = portFolder) is ManualFiles.Check.Missing) return PortError.MANUAL_INCOMPLETE
         val items = FilePlacement.plan(game, portFolder, source.include, source.rename)
         if (items.isEmpty()) return PortError.MANUAL_NOT_FOUND
         if (FilePlacement.overlaps(items, game, portFolder)) return PortError.MANUAL_OVERLAP
@@ -31,14 +33,14 @@ internal class ManualImport(private val journal: PlacementJournal, private val p
     }
 
     /** The game is in the folder the port reads: nothing is copied, it is only written down. */
-    private fun alreadyThere(portId: String, source: DataSource, portFolder: File, expected: Map<String, Set<Long>>?): PortError? {
+    private fun alreadyThere(portId: String, source: DataSource, portFolder: File, expected: Map<String, Set<Long>>?, demos: List<VerifyFile>): PortError? {
         val unfinished = journal.get(portId, source.id)
         val files = FilePlacement.planInPlace(portFolder, source.include, source.rename)
         if (files.isEmpty()) return PortError.MANUAL_NOT_FOUND
         // Files GamePort was stopped while placing are not taken for a game: each must have its size, by what was written down then or by Steam's list.
         val allPlaced = unfinished != null && !unfinished.resumable && unfinished.files.isNotEmpty() && unfinished.files.all { File(portFolder, it.path).length() == it.size }
         if (unfinished != null && !allPlaced && expected == null) return PortError.MANUAL_INCOMPLETE
-        if (!allPlaced && ManualFiles.check(portFolder, source, expected, source.rename, exact = unfinished != null) is ManualFiles.Check.Missing) return PortError.MANUAL_INCOMPLETE
+        if (!allPlaced && ManualFiles.check(portFolder, source, expected, source.rename, exact = unfinished != null, demos = demos) is ManualFiles.Check.Missing) return PortError.MANUAL_INCOMPLETE
         placer.inPlace(Placement(portId, source.id, portFolder.path, manual = true, files.map { PlannedFile(it.source, it.path, it.size) }), portFolder)
         return null
     }

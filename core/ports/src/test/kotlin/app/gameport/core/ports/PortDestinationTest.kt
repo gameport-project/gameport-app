@@ -40,4 +40,24 @@ class PortDestinationTest {
         assertNull(PortDestination.resolve(Destination("adb-only", "/data/local/tmp/x"), "com.x", storage))
         assertNull(PortDestination.resolve(null, "com.x", storage))
     }
+
+    @Test
+    fun `where a folder really leads is looked at again, whatever was checked before`() {
+        for (path in listOf("/./Android/data/x", "/a/../Android/data/x", "/../x", "/DCIM", "/android/data")) assertNull(path, PortDestination.resolve(Destination("root-folder", path), "com.x", storage))
+        for (path in listOf("Android/data/x", "a/../../x", "Pictures")) assertNull(path, PortDestination.resolve(Destination("free-folder", path), "com.x", storage))
+        for (path in listOf("../com.other", "../../data/com.other")) assertNull(path, PortDestination.resolve(Destination("obb-folder", path), "com.x", storage))
+        assertNull(PortDestination.resolve(Destination("obb-folder", null), "../data/com.other", storage))
+    }
+
+    @Test
+    fun `a link to a folder of an app is not followed`() {
+        val root = java.nio.file.Files.createTempDirectory("storage").toFile()
+        try {
+            File(root, "Android/data/com.other").mkdirs()
+            java.nio.file.Files.createSymbolicLink(File(root, "Port").toPath(), File(root, "Android/data/com.other").toPath())
+            assertNull(PortDestination.resolve(Destination("root-folder", "/Port"), "com.x", root))
+        } finally {
+            root.deleteRecursively()
+        }
+    }
 }

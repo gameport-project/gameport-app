@@ -44,6 +44,8 @@ data class PortDownload(
     val game: app.gameport.core.catalog.PortGame? = null,
     val ready: Boolean = false,
     val hasUpdate: Boolean = false,
+    /** It can be opened, if only to choose in it a file that only the player can bring. */
+    val canOpen: Boolean = false,
 ) {
     val key: String get() = "port:" + manifest.id + "/" + game?.sourceId.orEmpty()
 }
@@ -74,7 +76,7 @@ class DownloadsViewModel @Inject constructor(
         states.filterKeys { it !in leftOut }.map { (appId, state) -> DownloadEntry(appId, games[appId], state, installer.installedAt(appId)) }.sortedWith(downloadsOrder(withUpdate))
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
 
-    private val portManifests = kotlinx.coroutines.flow.flow { emit(catalog.load().ports.associateBy { it.id }) }
+    private val portManifests = catalog.observe().map { load -> load.all.associateBy { it.id } }
 
     /**
      * The ports on this page, as the games are: first the ones being installed or that failed, then the ones installed, which stay. An installed
@@ -82,7 +84,7 @@ class DownloadsViewModel @Inject constructor(
      */
     val ports: StateFlow<List<PortDownload>> = combine(portManifests, portInstaller.states, portInstaller.requested, portLibrary.observe()) { manifests, states, requested, installed ->
         val working = states.mapNotNull { (id, state) -> manifests[id]?.let { PortDownload(it, state, it.primaryGame(requested[id].orEmpty())) } }.sortedBy { it.manifest.name }
-        val resting = installed.filter { it.manifest.id !in states }.map { PortDownload(it.manifest, null, it.game, it.ready, it.hasUpdate) }
+        val resting = installed.filter { it.manifest.id !in states }.map { PortDownload(it.manifest, null, it.game, it.ready, it.hasUpdate, it.canOpen) }
         working + resting
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
 

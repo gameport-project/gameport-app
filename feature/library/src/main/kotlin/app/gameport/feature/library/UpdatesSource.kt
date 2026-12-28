@@ -86,6 +86,7 @@ internal class InstalledGamesUpdatesSource @Inject constructor(
     private val ports: app.gameport.core.ports.PortInstaller,
     private val portLibrary: app.gameport.core.ports.PortLibrary,
     private val portUpdates: app.gameport.core.ports.PortUpdates,
+    private val portCatalog: app.gameport.core.catalog.PortCatalog,
     private val device: app.gameport.core.device.DeviceProfile,
 ) : UpdatesSource {
     // The notice at the top of the home is for the updates to start: a game whose update is going on is not in it.
@@ -116,7 +117,7 @@ internal class InstalledGamesUpdatesSource @Inject constructor(
             val game = item.game
             InstalledPort(
                 id = manifest.id, name = game?.name?.inLanguage(java.util.Locale.getDefault().language) ?: manifest.name,
-                coverUrl = if (game != null) SteamImages.asset(game.appId, "library_600x900.jpg") else manifest.media.cover?.let { "file:///android_asset/catalog/${it.path}" },
+                coverUrl = if (game != null) SteamImages.asset(game.appId, "library_600x900.jpg") else manifest.media.cover?.url,
                 vr = "vr" in manifest.formFactors, flat = "flat" in manifest.formFactors, hasUpdate = item.hasUpdate,
                 game = game?.sourceId, fallbackUrl = game?.let { SteamImages.asset(it.appId, "header.jpg") }, ready = item.ready,
             )
@@ -132,6 +133,7 @@ internal class InstalledGamesUpdatesSource @Inject constructor(
     // The ports are looked at with the games: the files of their games each time, their app when the time chosen for ports has passed.
     override suspend fun check() {
         updates.check()
+        runCatching { portCatalog.refresh() }
         runCatching { portUpdates.check(device.vrPlatform?.id) }
     }
 }

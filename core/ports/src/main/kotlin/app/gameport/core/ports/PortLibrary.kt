@@ -7,15 +7,17 @@ import app.gameport.core.catalog.games
 import app.gameport.core.catalog.neededSteam
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 
 /** A port installed on this device as the home and the downloads list it. [game] is set when the port plays several games and this is one of them. */
-data class InstalledPortItem(val manifest: PortManifest, val game: PortGame?, val ready: Boolean, val hasUpdate: Boolean) {
+data class InstalledPortItem(val manifest: PortManifest, val game: PortGame?, val ready: Boolean, val hasUpdate: Boolean, /** It can be opened, and needs files only the player can bring. */ val canOpen: Boolean = ready) {
     val key: String get() = manifest.id + "/" + game?.sourceId.orEmpty()
 }
 
@@ -31,19 +33,22 @@ class PortLibrary @Inject constructor(
     private val updates: PortUpdates,
 ) {
     @OptIn(ExperimentalCoroutinesApi::class)
-    fun observe(): Flow<List<InstalledPortItem>> = flow { emit(catalog.load().ports) }.flatMapLatest { manifests ->
-        combine(installer.observeInstalled(manifests), updates.updates, installer.states) { ids, newer, _ -> ids to newer }.map { (ids, newer) ->
+    fun observe(): Flow<List<InstalledPortItem>> = catalog.observe().map { it.all }.distinctUntilChanged().flatMapLatest { manifests ->
+        combine(installer.observeInstalled(manifests), updates.updates, installer.phases) { ids, newer, _ -> ids to newer }.map { (ids, newer) ->
             manifests.filter { it.id in ids }.sortedBy { it.name.lowercase() }.flatMap { manifest ->
                 val present = installer.gamesPresent(manifest)
                 val hasUpdate = newer[manifest.id]?.any == true
                 val games = manifest.games
+                val provided = installer.toProvide(manifest, present).isEmpty()
                 if (games.size > 1) {
                     val here = games.filter { it.sourceId in present && present.containsAll(manifest.neededSteam(it.sourceId)) }
-                    if (here.isEmpty()) listOf(InstalledPortItem(manifest, null, false, hasUpdate)) else here.map { InstalledPortItem(manifest, it, true, hasUpdate) }
+                    if (here.isEmpty()) listOf(InstalledPortItem(manifest, null, false, hasUpdate)) else here.map { InstalledPortItem(manifest, it, provided, hasUpdate, canOpen = true) }
                 } else {
-                    listOf(InstalledPortItem(manifest, null, present.containsAll(manifest.neededSteam(null)), hasUpdate))
+                    val games = present.containsAll(manifest.neededSteam(null))
+                    listOf(InstalledPortItem(manifest, null, games && provided, hasUpdate, canOpen = games))
                 }
             }
         }
-    }
+        // It looks at the files of each port.
+    }.flowOn(Dispatchers.IO)
 }

@@ -11,4 +11,6 @@ dependencies {
     implementation(project(":core:ports"))
     implementation(project(":core:device"))
     implementation(project(":core:settings"))
+
+    testImplementation(libs.junit)
 }

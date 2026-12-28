@@ -1,7 +1,9 @@
 package app.gameport.core.ports
 
+import app.gameport.core.catalog.DataSource
 import app.gameport.core.catalog.ManifestValidator
 import app.gameport.core.catalog.PathPattern
+import app.gameport.core.catalog.VerifyFile
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files
@@ -32,26 +34,52 @@ object FilePlacement {
 
     /** The files of a game that is in [folder], the one the port reads, already: a folder renamed for the port is looked for under its new name only. */
     fun planInPlace(folder: File, include: List<String>, rename: Map<String, String> = emptyMap()): List<Item> {
-        val back = rename.entries.associate { (from, to) -> to to from }
+        val back = rename.entries.filter { it.value.isNotEmpty() }.associate { (from, to) -> to to from }
+        // A folder dropped when the files were placed: what is straight in the folder of the port was in it.
+        val dropped = rename.entries.filter { it.value.isEmpty() }.map { it.key }
         return filesOf(folder).mapNotNull { (path, file) ->
             val first = path.substringBefore('/')
             // The folder of this name is another game's.
-            if (first in rename && first !in back) return@mapNotNull null
-            if (!PathPattern.anyMatches(renamed(path, back), include)) null else Item(path, path, file.length())
+            if (rename.keys.any { it.equals(first, ignoreCase = true) } && first !in back) return@mapNotNull null
+            val names = if (first in back && '/' in path) listOf(renamed(path, back)) else listOf(path) + dropped.map { "$it/$path" }
+            if (names.none { PathPattern.anyMatches(it, include) }) null else Item(path, path, file.length())
         }.toList()
     }
+
+    /** The paths of the files of a download. */
+    fun pathsOf(folder: File): List<String> = filesOf(folder).map { it.first }.toList()
 
     private fun filesOf(folder: File): Sequence<Pair<String, File>> = folder.walkTopDown().filter { it.isFile && !it.name.endsWith(TEMPORARY) }
         .map { it.relativeTo(folder).path.replace(File.separatorChar, '/') to it }
         .filter { (path, _) -> !path.startsWith(".") && ".DepotDownloader" !in path.split('/') }
 
-    private fun renamed(path: String, rename: Map<String, String>): String {
+    /** [path] as the port reads it: its first folder under its new name, or without it when the new name is empty. */
+    fun renamed(path: String, rename: Map<String, String>): String {
         val first = path.substringBefore('/')
-        return if ('/' in path && first in rename) rename.getValue(first) + path.removePrefix(first) else path
+        val to = rename.entries.firstOrNull { it.key.equals(first, ignoreCase = true) }?.value.takeIf { '/' in path } ?: return path
+        return if (to.isEmpty()) path.substringAfter('/') else to + path.removePrefix(first)
     }
 
+    /**
+     * The files of [source] that are in the folder of the port under the folder the port does not read (Quake II's `baseq2`), where an earlier GamePort put them, and that
+     * are not where it does. A demo the port wrote in their place ([VerifyFile.demoSizeBytes]) gives way, any other file there is the player's and stays.
+     */
+    fun misplaced(folder: File, source: DataSource, verify: List<VerifyFile>): List<Item> {
+        return source.rename.filterValues { it.isEmpty() }.keys.flatMap { dropped ->
+            File(folder, dropped).walkTopDown().filter { it.isFile && !it.name.endsWith(TEMPORARY) }.map { it.relativeTo(folder).path.replace(File.separatorChar, '/') to it.length() }.toList()
+        }.filter { (path, _) -> ManifestValidator.isConfinedRelative(path) && PathPattern.anyMatches(path, source.include) }.mapNotNull { (path, size) ->
+            val goes = renamed(path, source.rename)
+            val there = File(folder, goes)
+            val sizes = demoSizes(verify, goes)
+            if (size in sizes || targetOf(folder, goes) == null || (there.exists() && there.length() !in sizes)) null else Item(path, goes, size)
+        }
+    }
+
+    /** The sizes the file at [path] has when it is only a demo. The storage does not tell upper from lower case, and neither does this. */
+    fun demoSizes(verify: List<VerifyFile>, path: String): List<Long> = verify.filter { it.path.equals(path, ignoreCase = true) }.flatMap { it.demoSizeBytes }
+
     /** Where [path] is in [folder], or null when it would be outside. */
-    private fun targetOf(folder: File, path: String): File? {
+    internal fun targetOf(folder: File, path: String): File? {
         val root = folder.canonicalFile
         return File(root, path).canonicalFile.takeIf { it.path.startsWith(root.path + File.separator) }
     }
@@ -81,6 +109,8 @@ object FilePlacement {
             check()
             val source = File(from, item.source)
             val target = targetOf(to, item.path) ?: continue
+            // What is moved leaves its folder: only a file that is really in it.
+            if (move && targetOf(from, item.source) == null) throw IOException("${item.source} is not in the folder it is taken from")
             // Already where it goes: neither written nor removed.
             if (!(target.exists() && same(source, target))) {
                 val folder = target.parentFile ?: throw IOException("no folder for ${item.path}")
@@ -149,7 +179,8 @@ object FilePlacement {
         if (include.isEmpty()) return filled(folder)
         return include.all { pattern ->
             val first = pattern.substringBefore('/')
-            if ('*' in first || '/' !in pattern) {
+            if ('/' in pattern && rename[first]?.isEmpty() == true) isPresent(folder, listOf(pattern.substringAfter('/')))
+            else if ('*' in first || '/' !in pattern) {
                 // A pattern straight in the folder (`*.pak`): something that matches is there.
                 folder.listFiles()?.any { PathPattern.matches(it.name, pattern) } == true
             } else {

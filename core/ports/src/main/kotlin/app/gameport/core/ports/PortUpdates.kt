@@ -61,7 +61,11 @@ class PortUpdates @Inject constructor(
             if (due) {
                 var answered = false
                 for (port in ports) {
-                    val asset = installer.latestAsset(port, platformId) ?: continue
+                    val asset = when (val found = installer.lookUpApp(port, platformId)) {
+                        is ReleaseLookup.Found -> found.asset
+                        ReleaseLookup.Limited -> break
+                        else -> continue
+                    }
                     answered = true
                     val key = PortInstaller.releaseKey(asset)
                     store.setApkLatest(port.id, key)
@@ -84,8 +88,11 @@ class PortUpdates @Inject constructor(
                 val current = runCatching { SteamAppFiles.depots(session, appId, source.branch ?: "public") }
                     .onFailure { Log.w(TAG, "look at ${source.id} failed", it) }.getOrNull() ?: continue
                 val voices = SteamLanguage.chosen(settings.gameLanguage.value, java.util.Locale.getDefault().language)
+                // One of them can be lent by another app: looked for there only then.
+                val lent = if (recorded.keys.any { id -> current.none { it.id == id } }) runCatching { SteamAppFiles.depots(session, appId, source.branch ?: "public", shared = true) }.getOrDefault(emptyList()).filter { it.id in recorded && it.sharedFrom != null } else emptyList()
+                // Not the content with less violence, that an earlier GamePort could take: it is no longer fetched, and would be shown as newer for ever.
                 // The depots it was fetched from, and the voices of the player's language (a game placed without them has them to add).
-                val latest = current.filter { it.id in recorded.keys.ifEmpty { source.depots.toSet() } || (voices != null && it.language == voices) }.associate { it.id to it.manifestId }
+                val latest = (current + lent).filterNot { it.lowViolence }.filter { it.id in recorded.keys.ifEmpty { source.depots.toSet() } || (voices != null && it.language == voices) }.associate { it.id to it.manifestId }
                 if (latest.isEmpty()) continue
                 store.setDepotsLatest(port.id, source.id, latest)
                 if (recorded.isEmpty()) store.setDepotsInstalled(port.id, source.id, latest)

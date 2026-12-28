@@ -8,6 +8,9 @@ import `in`.dragonbra.javasteam.types.KeyValue
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.flow.filterNotNull
@@ -22,10 +25,25 @@ data class SteamDepot(
     val downloadBytes: Long,
     /** The language of a depot that holds only the voices and texts of one language (Steam's name for it, "french"); null for the other depots. */
     val language: String? = null,
+    /** The app the depot belongs to, when it is another one that lends it: Episode One's files, which Episode Two reads too. */
+    val sharedFrom: Int? = null,
+    /** It holds the content with less violence, that Steam gives in some countries in the place of the usual one. */
+    val lowViolence: Boolean = false,
 )
 
 /** A file of a depot, with its path as the depot gives it (forward slashes). */
 data class DepotFile(val path: String, val size: Long)
+
+/** What Steam says when it is asked for the files of a depot. */
+sealed interface DepotListing {
+    data class Files(val files: List<DepotFile>) : DepotListing
+
+    /** The account is not given this depot. */
+    data object Refused : DepotListing
+
+    /** There was no answer, or no server gave the list: it may be there another time. */
+    data object Unreadable : DepotListing
+}
 
 /**
  * What Steam publishes about the files of a game of any platform, as the signed-in account sees it. GamePort reads it to download only the
@@ -34,30 +52,66 @@ data class DepotFile(val path: String, val size: Long)
 object SteamAppFiles {
     /**
      * The depots of [appId] that hold the files of a computer game on [branch]: those with a manifest on that branch, for Windows or for every
-     * system, that are not extra content. Steam publishes the content of a game there, split as its makers wished.
+     * system, that are not extra content. Steam publishes the content of a game there, split as its makers wished. With [shared], those other apps lend it come after its own
+     * ([SteamDepot.sharedFrom]): whether the account is given them is only known when they are asked for.
      */
-    suspend fun depots(session: SteamSession, appId: Int, branch: String): List<SteamDepot> {
-        val tokens = session.apps.picsGetAccessTokens(listOf(appId), emptyList()).await().appTokens
-        val info = session.apps.picsGetProductInfo(listOf(PICSRequest(appId, tokens[appId] ?: 0L)), emptyList()).await()
-        val app = info.results.flatMap { it.apps.values }.firstOrNull { it.id == appId } ?: return emptyList()
-        return app.keyValues["depots"].children.mapNotNull { depot ->
-            val id = depot.name?.toIntOrNull() ?: return@mapNotNull null
-            val manifest = depot["manifests"][branch]
-            if (manifest == KeyValue.INVALID) return@mapNotNull null
-            val systems = depot["config"]["oslist"].value.orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }
-            if (systems.isNotEmpty() && "windows" !in systems) return@mapNotNull null
-            if (depot["dlcappid"].asInteger(0) > 0) return@mapNotNull null
-            SteamDepot(id, manifest["gid"].asLong(), manifest["size"].asLong(), manifest["download"].asLong(), depot["config"]["language"].value?.trim()?.takeIf { it.isNotEmpty() })
+    suspend fun depots(session: SteamSession, appId: Int, branch: String, shared: Boolean = false): List<SteamDepot> {
+        val app = productInfo(session, listOf(appId))[appId] ?: return emptyList()
+        val own = ownDepots(app, branch)
+        if (!shared) return own
+        val lent = lentDepots(app, appId)
+        if (lent.isEmpty()) return own
+        val owners = productInfo(session, lent.values.distinct())
+        return own + lent.values.distinct().flatMap { owner ->
+            val section = owners[owner] ?: return@flatMap emptyList()
+            // An app that lends a depot does not always have the branch of the one that borrows it.
+            val there = ownDepots(section, branch).associateBy { it.id }
+            val usual = ownDepots(section, "public").associateBy { it.id }
+            lent.filterValues { it == owner }.keys.mapNotNull { id -> (there[id] ?: usual[id])?.copy(sharedFrom = owner) }
         }.sortedBy { it.id }
     }
 
+    private suspend fun productInfo(session: SteamSession, appIds: List<Int>): Map<Int, KeyValue> {
+        val tokens = session.apps.picsGetAccessTokens(appIds, emptyList()).await().appTokens
+        val info = session.apps.picsGetProductInfo(appIds.map { PICSRequest(it, tokens[it] ?: 0L) }, emptyList()).await()
+        return info.results.flatMap { it.apps.values }.associate { it.id to it.keyValues }
+    }
+
+    internal fun ownDepots(app: KeyValue, branch: String): List<SteamDepot> = app["depots"].children.mapNotNull { depot ->
+        val id = depot.name?.toIntOrNull() ?: return@mapNotNull null
+        val manifest = depot["manifests"][branch]
+        if (manifest == KeyValue.INVALID || !isForWindows(depot)) return@mapNotNull null
+        SteamDepot(id, manifest["gid"].asLong(), manifest["size"].asLong(), manifest["download"].asLong(), depot["config"]["language"].value?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }, lowViolence = isLowViolence(depot))
+    }.sortedBy { it.id }
+
     /**
-     * The files of each of [depots], read a few at a time and from the server that answered best, or null for a depot whose manifest could not
-     * be read from any server. Reading them one by one took more than a minute for a game of fifteen depots.
+     * The depots [app] only names, with the app that has them. Steam marks those of the runtimes of Windows games with a `sharedinstall` of 1, and those that hold files of the
+     * game (Episode One's for Episode Two, Half-Life's for Counter-Strike) with 2: only the first are left out. So is the content with less violence, that Steam gives in
+     * some countries in the place of the usual one.
      */
-    suspend fun files(session: SteamSession, appId: Int, depots: List<SteamDepot>, branch: String): Map<Int, List<DepotFile>?> = coroutineScope {
-        val content = session.client.getHandler(SteamContent::class.java) ?: return@coroutineScope depots.associate { it.id to null }
-        val servers = content.getServersForSteamPipe(null, 8, this).await()
+    internal fun lentDepots(app: KeyValue, appId: Int): Map<Int, Int> = app["depots"].children.mapNotNull { depot ->
+        val id = depot.name?.toIntOrNull() ?: return@mapNotNull null
+        val owner = depot["depotfromapp"].asInteger(0)
+        if (owner <= 0 || owner == appId || depot["manifests"] != KeyValue.INVALID || depot["sharedinstall"].asInteger(0) == RUNTIME || owner == RUNTIMES_APP || isLowViolence(depot) || !isForWindows(depot)) null else id to owner
+    }.toMap()
+
+    private fun isLowViolence(depot: KeyValue): Boolean = depot["config"]["lowviolence"].asInteger(0) > 0
+
+    private fun isForWindows(depot: KeyValue): Boolean {
+        val systems = depot["config"]["oslist"].value.orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }
+        return (systems.isEmpty() || "windows" in systems) && depot["dlcappid"].asInteger(0) <= 0
+    }
+
+    /**
+     * The files of each of [depots], read a few at a time and from the server that answered best. Reading them one by one took more than a minute for a game of fifteen
+     * depots. One that is refused or cannot be read says so, and takes nothing from the others.
+     */
+    suspend fun listings(session: SteamSession, appId: Int, depots: Collection<SteamDepot>, branch: String): Map<SteamDepot, DepotListing> = coroutineScope {
+        val unreadable = depots.associateWith { DepotListing.Unreadable }
+        if (depots.isEmpty()) return@coroutineScope unreadable
+        val content = session.client.getHandler(SteamContent::class.java) ?: return@coroutineScope unreadable
+        val servers = orNull { supervisorScope { content.getServersForSteamPipe(null, 8, this).await() } }.orEmpty()
+        if (servers.isEmpty()) return@coroutineScope unreadable
         // Not closed: the client shares the session's HTTP client, and closing it would stop every request GamePort makes afterwards.
         val cdn = Client(session.client)
         val gate = Semaphore(PARALLEL_MANIFESTS)
@@ -65,25 +119,35 @@ object SteamAppFiles {
         depots.map { depot ->
             async {
                 gate.withPermit {
-                    val key = session.apps.getDepotDecryptionKey(depot.id, appId).await().depotKey
-                    val code = content.getManifestRequestCode(depot.id, appId, depot.manifestId, branch, null, this).await()
+                    val answer = orNull { session.apps.getDepotDecryptionKey(depot.id, appId).await() } ?: return@withPermit depot to DepotListing.Unreadable
+                    if (answer.result == EResult.AccessDenied) return@withPermit depot to DepotListing.Refused
+                    val code = orNull { supervisorScope { content.getManifestRequestCode(depot.id, depot.sharedFrom ?: appId, depot.manifestId, branch, null, this).await() } }
+                        ?: return@withPermit depot to DepotListing.Unreadable
                     val order = servers.indices.map { (good.get() + it) % servers.size }
                     for (index in order) {
-                        try {
-                            val manifest = cdn.downloadManifestFuture(depot.id, depot.manifestId, code, servers[index], key).await()
-                            good.set(index)
-                            return@withPermit depot.id to manifest.files.map { DepotFile(it.fileName.replace('\\', '/'), it.totalSize) }
-                        } catch (_: Exception) {
-                            // The next server.
-                        }
+                        val manifest = orNull { cdn.downloadManifestFuture(depot.id, depot.manifestId, code, servers[index], answer.depotKey).await() } ?: continue
+                        good.set(index)
+                        return@withPermit depot to DepotListing.Files(manifest.files.map { DepotFile(it.fileName.replace('\\', '/'), it.totalSize) })
                     }
-                    depot.id to null
+                    depot to DepotListing.Unreadable
                 }
             }
         }.awaitAll().toMap()
     }
 
+    /** What [ask] gives, or null when it fails. JavaSteam cancels what it was asked when the connection drops: only the cancellation of the caller stops it. */
+    private suspend fun <T : Any> orNull(ask: suspend () -> T): T? = try {
+        ask()
+    } catch (_: Exception) {
+        currentCoroutineContext().ensureActive()
+        null
+    }
+
     private const val PARALLEL_MANIFESTS = 4
+
+    /** Steam's app for the runtimes of Windows games, and how a depot of it is marked. */
+    private const val RUNTIMES_APP = 228980
+    private const val RUNTIME = 1
 
     /**
      * Whether a licence of the signed-in account grants [appId], the family's included: through the licences and the apps each package grants,

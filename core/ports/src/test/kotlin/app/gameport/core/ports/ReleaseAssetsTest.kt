@@ -47,4 +47,40 @@ class ReleaseAssetsTest {
         assertNull(ReleaseAssets.select("{\"message\":\"Not Found\"}", "*.apk"))
         assertNull(ReleaseAssets.select("not json", "*.apk"))
     }
+
+    private fun entry(tag: String, published: String, pre: Boolean, vararg names: String, draft: Boolean = false) =
+        """{"tag_name":"$tag","draft":$draft,"prerelease":$pre,"published_at":${if (published.isEmpty()) "null" else "\"$published\""},"assets":[${names.joinToString(",") { """{"name":"$it","browser_download_url":"https://example.org/$tag/$it"}""" }}]}"""
+
+    @Test
+    fun `the newest full release that has the app is taken, whatever comes after it`() {
+        val list = listOf(
+            entry("v4", "2026-04-01T00:00:00Z", true, "game.apk"), entry("other", "2026-03-01T00:00:00Z", false, "another.apk"),
+            entry("v1", "2026-01-01T00:00:00Z", false, "game.apk"), entry("v2", "2026-02-01T00:00:00Z", false, "game.apk"),
+            entry("v5", "", false, "game.apk", draft = true),
+        ).joinToString(",", "[", "]")
+        val asset = ReleaseAssets.selectFromList(list, "game*.apk")!!
+        assertEquals("v2", asset.tag)
+        assertFalse(asset.isPreRelease)
+    }
+
+    @Test
+    fun `a pre-release is taken when there is nothing else, and is said to be one`() {
+        val list = listOf(entry("b1", "2026-01-01T00:00:00Z", true, "game.apk"), entry("b2", "2026-02-01T00:00:00Z", true, "game.apk")).joinToString(",", "[", "]")
+        val asset = ReleaseAssets.selectFromList(list, "game.apk")!!
+        assertEquals("b2", asset.tag)
+        assertTrue(asset.isPreRelease)
+    }
+
+    @Test
+    fun `a release with two files that match is no guess, and a list that is not one gives nothing`() {
+        assertNull(ReleaseAssets.selectFromList("[" + entry("a", "2026-01-01T00:00:00Z", false, "game-1.apk", "game-2.apk") + "]", "game*.apk"))
+        assertNull(ReleaseAssets.selectFromList("[]", "*.apk"))
+        assertNull(ReleaseAssets.selectFromList("{\"message\":\"rate limit\"}", "*.apk"))
+    }
+
+    @Test
+    fun `a file whose name is a path is not taken`() {
+        val list = "[" + entry("a", "2026-01-01T00:00:00Z", false, "../../game.apk") + "]"
+        assertNull(ReleaseAssets.selectFromList(list, "*.apk"))
+    }
 }

@@ -1,6 +1,7 @@
 package app.gameport.core.ports
 
 import app.gameport.core.catalog.DataSource
+import app.gameport.core.catalog.VerifyFile
 import app.gameport.core.catalog.PathPattern
 import java.io.File
 
@@ -52,15 +53,17 @@ object ManualFiles {
     /**
      * Whether the copy at [game] is complete: the key files of the source, and, when there is a list, every file Steam lists (a size other than
      * Steam's is another edition of the game, not a missing file). A copy with neither is taken as it is. [rename]: the names the folders of the game have in [game], when it is
-     * the folder the port reads. [exact]: another size is a file that is not whole.
+     * the folder the port reads. [exact]: another size is a file that is not whole. [demos]: what tells a key file from the demo of the port. [portFolder]: a key file that is there already (the folder of Episode One, for Episode Two) is not asked of the copy.
      */
-    fun check(game: File, source: DataSource, expected: Map<String, Set<Long>>?, rename: Map<String, String> = emptyMap(), exact: Boolean = false): Check {
-        fun fileOf(path: String): File {
-            val first = path.substringBefore('/')
-            return File(game, if ('/' in path && first in rename) rename.getValue(first) + path.removePrefix(first) else path)
+    fun check(game: File, source: DataSource, expected: Map<String, Set<Long>>?, rename: Map<String, String> = emptyMap(), exact: Boolean = false, demos: List<VerifyFile> = emptyList(), portFolder: File? = null): Check {
+        fun fileOf(path: String) = File(game, FilePlacement.renamed(path, rename))
+        fun isTheGame(path: String): Boolean {
+            val placed = FilePlacement.renamed(path, source.rename)
+            return listOfNotNull(fileOf(path), portFolder?.let { File(it, placed) }).any { it.isFile && it.length() !in FilePlacement.demoSizes(demos, placed) }
         }
         val missing = mutableListOf<String>()
-        source.keyFiles.filterNot { fileOf(it).isFile }.forEach { missing += it }
+        // A key file of another game (Episode One's folder, for Entropy : Zero) is not asked of the copy of this one.
+        source.keyFiles.filter { PathPattern.anyMatches(it, source.include) }.filterNot(::isTheGame).forEach { missing += it }
         if (expected != null) {
             for ((path, sizes) in expected) {
                 if (sizes.none { it > 0L } || !PathPattern.anyMatches(path, source.include)) continue

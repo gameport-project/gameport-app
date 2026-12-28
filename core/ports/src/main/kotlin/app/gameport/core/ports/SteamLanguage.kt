@@ -1,8 +1,8 @@
 package app.gameport.core.ports
 
 /**
- * Steam's name for a language, as the depots of a game that hold the voices of one language call it. The base depots hold English: it has no
- * depot of its own, so English, and a language Steam has no name for here, is null.
+ * Steam's name for a language, as the depots of a game that hold the voices of one language call it. The base depots hold English most often:
+ * English, and a language Steam has no name for here, is null. A game that has a depot for English is seen to by [DepotChoice].
  */
 object SteamLanguage {
     private val names = mapOf(

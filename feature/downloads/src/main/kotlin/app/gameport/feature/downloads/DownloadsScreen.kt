@@ -27,6 +27,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -218,7 +221,7 @@ private fun PortRow(port: PortDownload, onOpen: () -> Unit, onCancel: () -> Unit
                 GameImage(
                     app.gameport.core.model.Art(app.gameport.core.model.SteamImages.asset(port.game.appId, "library_600x900.jpg"), listOfNotNull(app.gameport.core.model.SteamImages.asset(port.game.appId, "header.jpg"))), null, Modifier.fillMaxSize(),
                 )
-            } else manifest.media.cover?.let { GameImage(app.gameport.core.model.Art("file:///android_asset/catalog/${it.path}"), null, Modifier.fillMaxSize()) }
+            } else manifest.media.cover?.let { GameImage(app.gameport.core.model.Art(it.url), null, Modifier.fillMaxSize()) }
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
@@ -232,13 +235,17 @@ private fun PortRow(port: PortDownload, onOpen: () -> Unit, onCancel: () -> Unit
                 // Installed, as a game is: said so, with an update when there is one.
                 if (port.hasUpdate) GlassChip(stringResource(R.string.downloads_update_available), accent = Color(0xFF66BB6A))
                 else Text(stringResource(R.string.downloads_installed))
-            } else if (state is PortInstallState.Failed) Text(stringResource(portErrorText(state.error)), color = MaterialTheme.colorScheme.error)
+            } else if (state is PortInstallState.Failed) Text(portErrorText(state), color = MaterialTheme.colorScheme.error)
             else PortInstallProgress(state, manifest.data?.sources.orEmpty().any { it.type == "steam" }, onCancel = onCancel, showCancel = false)
         }
         // On the right, as the games: the step where the install cannot be stopped has no button.
         if (state == null) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (port.ready) Button(onClick = onPlay) { Text(stringResource(R.string.downloads_play)) }
+                else if (port.canOpen) GlassButton(onClick = onPlay) {
+                    Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(20.dp))
+                    Text(stringResource(R.string.downloads_open), modifier = Modifier.padding(start = 8.dp))
+                }
                 DangerTrashButton(onClick = onUninstall, contentDescription = stringResource(R.string.downloads_uninstall))
             }
         } else if (state is PortInstallState.Failed) DangerButton(onClick = onDismiss) { Text(stringResource(R.string.downloads_discard)) }
