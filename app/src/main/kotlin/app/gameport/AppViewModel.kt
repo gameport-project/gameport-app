@@ -23,6 +23,9 @@ class AppViewModel @Inject constructor(
 ) : ViewModel() {
     val authState: StateFlow<AuthState> = authRepository.authState
 
+    /** The player chose to use GamePort without a Steam account. */
+    val useWithoutSteam: StateFlow<Boolean> = settings.useWithoutSteam
+
     /** While installs run the screen must stay on, or the headset locks and pauses them. */
     val keepScreenOn: StateFlow<Boolean> = installer.isBusy
 

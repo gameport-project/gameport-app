@@ -55,6 +55,9 @@ interface LibraryActions {
     fun update(game: Game)
 
     fun repatch(appId: Int)
+
+    /** Shows or hides the row of installed ports. */
+    fun setShowPorts(show: Boolean) {}
 }
 
 internal class UserAppearancePreference @Inject constructor(
@@ -97,6 +100,8 @@ internal class InstallerLibraryActions @Inject constructor(
     override fun repatch(appId: Int) = installer.repatch(appId)
 
     override fun setSort(sort: LibrarySort) = settings.updateDisplay { it.copy(sort = sort) }
+
+    override fun setShowPorts(show: Boolean) = settings.updateDisplay { it.copy(showPorts = show) }
 
     // The game's page explains first what it must: a missing permission, or a message of this game (kept in the relay) that the player has not been told yet.
     override fun playIntent(game: Game): Intent? =

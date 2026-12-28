@@ -124,6 +124,7 @@ fun SettingsScreen(onBack: () -> Unit, onOpenGame: (Int) -> Unit = {}, startOnUp
     val updateState by viewModel.updateState.collectAsStateWithLifecycle()
     val updateBlocker by viewModel.updateBlocker.collectAsStateWithLifecycle(null)
     val checkHours by viewModel.updateCheckHours.collectAsStateWithLifecycle()
+    val portCheckHours by viewModel.portUpdateCheckHours.collectAsStateWithLifecycle()
     val activity = LocalContext.current as? Activity
     // The window of "patch all", opened by its button; closing it stops nothing.
     var patchWindow by rememberSaveable { mutableStateOf(false) }
@@ -194,9 +195,10 @@ fun SettingsScreen(onBack: () -> Unit, onOpenGame: (Int) -> Unit = {}, startOnUp
                             Category.UPDATES -> {
                                 UpdatesSection(
                                     viewModel.installedVersion, updateState, updateBlocker, viewModel.canUpdateInPlace,
-                                    checkHours, viewModel::onUpdateCheckHoursChanged, viewModel::onCheckForUpdate, viewModel::onUpdate,
+                                    checkHours, viewModel::onUpdateCheckHoursChanged, portCheckHours, viewModel::onPortUpdateCheckHoursChanged, viewModel::onCheckForUpdate, viewModel::onUpdate,
                                     onNotesFocused = { pageScope.launch { pageScroll.animateScrollTo(0) } },
                                 )
+                                PortListRow(viewModel.portList.collectAsStateWithLifecycle().value, viewModel::onRefreshPortList)
                                 PatchAllRow(patchAll) {
                                     if (!patchAll.running) viewModel.onPatchAll()
                                     patchWindow = true

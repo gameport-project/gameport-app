@@ -50,6 +50,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyRow
+import app.gameport.core.designsystem.UpdateBadge
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
@@ -57,6 +59,7 @@ import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.automirrored.filled.ListAlt
 import androidx.compose.material.icons.filled.Storefront
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.material.icons.filled.FilterList
@@ -112,6 +115,7 @@ import app.gameport.core.designsystem.PillTabs
 fun LibraryScreen(
     onGameClick: (Int) -> Unit,
     onOpenDownloads: () -> Unit,
+    onOpenPorts: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenSteamSettings: () -> Unit,
     onOpenUpdates: () -> Unit,
@@ -119,6 +123,7 @@ fun LibraryScreen(
     onOpenCompat: () -> Unit,
     onOpenStore: () -> Unit,
     onOpenStoreGame: (Int) -> Unit,
+    onOpenPort: (String, String?) -> Unit = { _, _ -> },
     viewModel: LibraryViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -133,12 +138,15 @@ fun LibraryScreen(
         onPlay = { game -> viewModel.playIntent(game)?.let(context::startActivity) ?: onGameClick(game.appId) },
         onGameClick = onGameClick,
         onOpenDownloads = onOpenDownloads,
+        onOpenPorts = onOpenPorts,
         onOpenSettings = onOpenSettings,
         onOpenSteamSettings = onOpenSteamSettings,
         onOpenUpdates = onOpenUpdates,
         onOpenCompat = onOpenCompat,
         onOpenStore = onOpenStore,
         onOpenStoreGame = onOpenStoreGame,
+        onOpenPort = onOpenPort,
+        onHidePorts = viewModel::onHidePorts,
         onPatchAll = viewModel::onPatchAll,
         onStopPatchAll = viewModel::onStopPatchAll,
         onClosePatchAll = viewModel::onClosePatchAll,
@@ -164,6 +172,7 @@ internal fun LibraryContent(
     onPlay: (Game) -> Unit,
     onGameClick: (Int) -> Unit,
     onOpenDownloads: () -> Unit,
+    onOpenPorts: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenSteamSettings: () -> Unit,
     onOpenUpdates: () -> Unit,
@@ -174,11 +183,13 @@ internal fun LibraryContent(
     onPatchAll: () -> Unit = {},
     onStopPatchAll: () -> Unit = {},
     onClosePatchAll: () -> Unit = {},
+    onOpenPort: (String, String?) -> Unit = { _, _ -> },
+    onHidePorts: () -> Unit = {},
 ) {
     Surface(Modifier.fillMaxSize(), color = Color.Transparent) {
         when (uiState) {
             LibraryUiState.Loading -> Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
-            is LibraryUiState.Content -> Shelf(uiState, onQueryChanged, onTabSelected, onSortSelected, onFiltersChanged, onPlay, onGameClick, onOpenDownloads, onOpenSettings, onOpenSteamSettings, onOpenUpdates, onOpenCompat, onOpenStore, onOpenStoreGame, menu, onPatchAll, onStopPatchAll, onClosePatchAll)
+            is LibraryUiState.Content -> Shelf(uiState, onQueryChanged, onTabSelected, onSortSelected, onFiltersChanged, onPlay, onGameClick, onOpenDownloads, onOpenPorts, onOpenSettings, onOpenSteamSettings, onOpenUpdates, onOpenCompat, onOpenStore, onOpenStoreGame, menu, onPatchAll, onStopPatchAll, onClosePatchAll, onOpenPort, onHidePorts)
         }
     }
 }
@@ -200,6 +211,7 @@ private fun Shelf(
     onPlay: (Game) -> Unit,
     onGameClick: (Int) -> Unit,
     onOpenDownloads: () -> Unit,
+    onOpenPorts: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenSteamSettings: () -> Unit,
     onOpenUpdates: () -> Unit,
@@ -210,6 +222,8 @@ private fun Shelf(
     onPatchAll: () -> Unit,
     onStopPatchAll: () -> Unit,
     onClosePatchAll: () -> Unit,
+    onOpenPort: (String, String?) -> Unit,
+    onHidePorts: () -> Unit,
 ) {
     var menuGame by remember { mutableStateOf<Game?>(null) }
     var filtersOpen by rememberSaveable { mutableStateOf(false) }
@@ -247,7 +261,7 @@ private fun Shelf(
         if (display.backdrop) Backdrop(highlightedNew?.art(app.gameport.core.model.ArtSlot.BANNER, app.gameport.core.model.ArtSlot.HEADER, app.gameport.core.model.ArtSlot.COVER) ?: highlighted?.heroArt, display.backdropStrength)
 
         Column(Modifier.fillMaxSize()) {
-            Header(state, onQueryChanged, onTabSelected, { filtersOpen = true }, onOpenDownloads, onOpenSettings, onOpenSteamSettings, onOpenUpdates, onOpenCompat, onOpenStore, onOpenStoreGame) {
+            Header(state, onQueryChanged, onTabSelected, { filtersOpen = true }, onOpenDownloads, onOpenPorts, onOpenSettings, onOpenSteamSettings, onOpenUpdates, onOpenCompat, onOpenStore, onOpenStoreGame) {
                 if (!state.patchAll.running) onPatchAll()
                 patchWindow = true
             }
@@ -275,6 +289,9 @@ private fun Shelf(
                 }
                 if (state.favoriteGames.isNotEmpty()) {
                     item(key = "favorites") { Rail(RowKind.FAVORITES, state.favoriteGames, state, onGameClick, onPlay, onMenu = { menuGame = it }) { highlightedId = it } }
+                }
+                if (state.ports.isNotEmpty()) {
+                    item(key = "ports") { PortsRail(state.ports, state.appearance, onOpenPort, onHidePorts) }
                 }
                 if (state.allGames.isEmpty()) {
                     item(key = "empty") {
@@ -560,6 +577,7 @@ private fun Header(
     onTabSelected: (LibraryTab) -> Unit,
     onOpenFilters: () -> Unit,
     onOpenDownloads: () -> Unit,
+    onOpenPorts: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenSteamSettings: () -> Unit,
     onOpenUpdates: () -> Unit,
@@ -604,6 +622,9 @@ private fun Header(
                             .wrapContentSize(Alignment.Center),
                     )
                 }
+            }
+            GlassIconButton(onClick = onOpenPorts) {
+                Icon(Icons.Filled.Extension, contentDescription = stringResource(R.string.library_ports))
             }
             // How many games are being installed sits on the button, as the filters do.
             Box(Modifier.tourTarget(TourIds.HOME_DOWNLOADS)) {
@@ -705,3 +726,31 @@ private fun Header(
 /** How much of its height a highlighted cover grows by, per side, and the room for the ring around it. */
 private const val ZOOM_OVERSHOOT = 0.016f
 private const val RING_ROOM_DP = 8f
+
+/** The ports installed from the store, as a row of covers. Hidden from the button on its title, and from the home settings. */
+@Composable
+private fun PortsRail(ports: List<InstalledPort>, display: DisplaySettings, onOpen: (String, String?) -> Unit, onHide: () -> Unit) {
+    Column {
+        Row(
+            Modifier.padding(start = 32.dp, end = 32.dp, bottom = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(stringResource(R.string.library_row_ports), style = MaterialTheme.typography.titleMedium)
+            app.gameport.core.designsystem.GlassChip(stringResource(R.string.library_ports_hide), onClick = onHide, verticalPadding = 2.dp)
+        }
+        LazyRow(
+            contentPadding = PaddingValues(start = 32.dp, end = 32.dp, bottom = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(display.coverSpacing.dp.dp),
+        ) {
+            items(ports, key = { it.key }) { port ->
+                val shape = RoundedCornerShape(12.dp)
+                Box(Modifier.width(display.coverSize.dp.dp).aspectRatio(2f / 3f).clip(shape).glass(shape).clickable { onOpen(port.id, port.game) }) {
+                    port.coverUrl?.let { GameImage(art = app.gameport.core.model.Art(it, listOfNotNull(port.fallbackUrl)), contentDescription = port.name, modifier = Modifier.fillMaxSize()) }
+                    // Everything here is installed: no installed or ready mark, only the update, as on the games.
+                    if (port.hasUpdate) UpdateBadge(Modifier.align(Alignment.TopStart).padding(8.dp), size = 18.dp)
+                }
+            }
+        }
+    }
+}

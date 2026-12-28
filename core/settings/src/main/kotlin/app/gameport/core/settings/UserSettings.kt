@@ -38,6 +38,19 @@ class UserSettings @Inject constructor(
         _speedUnit.value = unit
     }
 
+    private val _useWithoutSteam = MutableStateFlow(prefs.getBoolean(KEY_WITHOUT_STEAM, false))
+
+    /**
+     * The player chose to use GamePort without a Steam account: it opens on what needs none (the ports) instead of asking to sign in. Signing
+     * in later, from there, is always possible.
+     */
+    val useWithoutSteam: StateFlow<Boolean> = _useWithoutSteam.asStateFlow()
+
+    fun setUseWithoutSteam(value: Boolean) {
+        prefs.edit().putBoolean(KEY_WITHOUT_STEAM, value).apply()
+        _useWithoutSteam.value = value
+    }
+
     private val _freeMemoryBeforeLaunch = MutableStateFlow(prefs.getBoolean(KEY_FREE_MEMORY, true))
 
     /** Whether the apps running in the background are asked to close just before a game starts. On until the user turns it off. */
@@ -139,6 +152,26 @@ class UserSettings @Inject constructor(
         _updateCheckHours.value = hours
     }
 
+    private val _portUpdateHours = MutableStateFlow(prefs.getInt(KEY_PORT_UPDATE_HOURS, DEFAULT_PORT_UPDATE_HOURS))
+
+    /** Hours between two looks for a newer version of the installed ports (their app on GitHub); 0 means never. */
+    val portUpdateCheckHours: StateFlow<Int> = _portUpdateHours.asStateFlow()
+
+    fun setPortUpdateCheckHours(hours: Int) {
+        prefs.edit().putInt(KEY_PORT_UPDATE_HOURS, hours).apply()
+        _portUpdateHours.value = hours
+    }
+
+    private val _gameLanguage = MutableStateFlow(prefs.getString(KEY_GAME_LANGUAGE, GAME_LANGUAGE_AUTO) ?: GAME_LANGUAGE_AUTO)
+
+    /** The language of the voices and texts of the games downloaded for the ports: Steam's name for it ("french"), or [GAME_LANGUAGE_AUTO] to follow the device. */
+    val gameLanguage: StateFlow<String> = _gameLanguage.asStateFlow()
+
+    fun setGameLanguage(language: String) {
+        prefs.edit().putString(KEY_GAME_LANGUAGE, language).apply()
+        _gameLanguage.value = language
+    }
+
     private val _downloadsAtOnce = MutableStateFlow(prefs.getInt(KEY_DOWNLOADS_AT_ONCE, DEFAULT_DOWNLOADS_AT_ONCE).coerceIn(MIN_DOWNLOADS_AT_ONCE, MAX_DOWNLOADS_AT_ONCE))
 
     /** How many games download at the same time, from [MIN_DOWNLOADS_AT_ONCE] to [MAX_DOWNLOADS_AT_ONCE]; the others wait their turn. Installs always go one after the other. */
@@ -174,6 +207,7 @@ class UserSettings @Inject constructor(
             .putString(KEY_CONTINUE_SCOPE, updated.continueScope.name)
             .putBoolean(KEY_CONTINUE, updated.showContinue)
             .putBoolean(KEY_FAVORITES, updated.showFavorites)
+            .putBoolean(KEY_PORTS, updated.showPorts)
             .putBoolean(KEY_HIDE_UNINSTALLED, updated.hideUninstalled)
             .putString(KEY_SORT, updated.sort.name)
             .apply()
@@ -209,6 +243,7 @@ class UserSettings @Inject constructor(
             continueScope = enumOf(KEY_CONTINUE_SCOPE, defaults.continueScope),
             showContinue = prefs.getBoolean(KEY_CONTINUE, defaults.showContinue),
             showFavorites = prefs.getBoolean(KEY_FAVORITES, defaults.showFavorites),
+            showPorts = prefs.getBoolean(KEY_PORTS, defaults.showPorts),
             hideUninstalled = prefs.getBoolean(KEY_HIDE_UNINSTALLED, defaults.hideUninstalled),
             sort = enumOf(KEY_SORT, defaults.sort),
         )
@@ -227,6 +262,10 @@ class UserSettings @Inject constructor(
         const val KEY_LANGUAGE = "language"
         const val KEY_UPDATE_HOURS = "update_check_hours"
         const val DEFAULT_UPDATE_HOURS = 4
+        const val KEY_PORT_UPDATE_HOURS = "port_update_check_hours"
+        const val KEY_GAME_LANGUAGE = "game_language"
+        const val GAME_LANGUAGE_AUTO = "auto"
+        const val DEFAULT_PORT_UPDATE_HOURS = 12
         const val KEY_DOWNLOADS_AT_ONCE = "downloads_at_once"
         const val DEFAULT_DOWNLOADS_AT_ONCE = 2
         const val MIN_DOWNLOADS_AT_ONCE = 1
@@ -234,6 +273,7 @@ class UserSettings @Inject constructor(
         const val KEY_RETURN = "return_to_gameport"
         const val KEY_RETURN_MODE = "return_mode"
         const val KEY_COUNT_PLAYTIME = "count_playtime_on_steam"
+        const val KEY_WITHOUT_STEAM = "use_without_steam"
         const val KEY_FREE_MEMORY = "free_memory_before_launch"
         const val KEY_ALWAYS_DISGUISE = "always_disguise"
         const val KEY_SEND_ACHIEVEMENTS = "send_achievements_to_steam"
@@ -254,6 +294,7 @@ class UserSettings @Inject constructor(
         const val KEY_CONTINUE_SCOPE = "continue_scope"
         const val KEY_CONTINUE = "home_continue"
         const val KEY_FAVORITES = "home_favorites"
+        const val KEY_PORTS = "home_ports"
         const val KEY_HIDE_UNINSTALLED = "hide_uninstalled"
         const val KEY_SORT = "library_sort"
         const val KEY_TOUR_DECIDED = "tour_decided"

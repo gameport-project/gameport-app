@@ -1,0 +1,167 @@
+"41700"
+{
+	"depots"
+	{
+		"1243480"
+		{
+			"config"
+			{
+				"language"		"polish"
+			}
+			"manifests"
+			{
+				"public"
+				{
+					"gid"		"1600806399945149608"
+					"size"		"236128473"
+					"download"		"205939168"
+				}
+			}
+		}
+		"41701"
+		{
+			"config"
+			{
+				"language"		""
+			}
+			"systemdefined"		"1"
+			"manifests"
+			{
+				"public"
+				{
+					"gid"		"1373488970837072052"
+					"size"		"4781542242"
+					"download"		"0"
+				}
+			}
+		}
+		"41702"
+		{
+			"config"
+			{
+				"language"		"russian"
+			}
+			"manifests"
+			{
+				"public"
+				{
+					"gid"		"2106453656166191408"
+					"size"		"176692173"
+					"download"		"0"
+				}
+			}
+		}
+		"41703"
+		{
+			"config"
+			{
+				"language"		""
+			}
+			"manifests"
+			{
+				"public"
+				{
+					"gid"		"398204794531520680"
+					"size"		"3126748"
+					"download"		"1499664"
+				}
+			}
+		}
+		"41704"
+		{
+			"config"
+			{
+				"language"		"english"
+			}
+			"manifests"
+			{
+				"public"
+				{
+					"gid"		"6308285319677869070"
+					"size"		"695822673"
+					"download"		"0"
+				}
+			}
+		}
+		"41705"
+		{
+			"config"
+			{
+				"language"		"french"
+			}
+			"manifests"
+			{
+				"public"
+				{
+					"gid"		"3341932022249106978"
+					"size"		"692241713"
+					"download"		"0"
+				}
+			}
+		}
+		"41706"
+		{
+			"config"
+			{
+				"language"		"german"
+			}
+			"manifests"
+			{
+				"public"
+				{
+					"gid"		"5246610813885918933"
+					"size"		"731285007"
+					"download"		"0"
+				}
+			}
+		}
+		"41707"
+		{
+			"config"
+			{
+				"language"		"italian"
+			}
+			"manifests"
+			{
+				"public"
+				{
+					"gid"		"8446012096153898759"
+					"size"		"695361499"
+					"download"		"0"
+				}
+			}
+		}
+		"41708"
+		{
+			"config"
+			{
+				"language"		"spanish"
+			}
+			"manifests"
+			{
+				"public"
+				{
+					"gid"		"4480584684777498307"
+					"size"		"693555112"
+					"download"		"0"
+				}
+			}
+		}
+		"41709"
+		{
+			"config"
+			{
+				"language"		"ukrainian"
+			}
+			"manifests"
+			{
+				"public"
+				{
+					"gid"		"2266348969693330544"
+					"size"		"342822741"
+					"download"		"300093568"
+				}
+			}
+		}
+	}
+}

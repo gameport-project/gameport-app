@@ -1,5 +1,7 @@
 package app.gameport.core.sync
 
+import app.gameport.core.catalog.CatalogTransport
+import app.gameport.core.catalog.HttpCatalogTransport
 import android.content.Context
 import app.gameport.core.model.AppMedia
 import app.gameport.core.model.MediaCatalog

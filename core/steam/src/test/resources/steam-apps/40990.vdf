@@ -1,0 +1,254 @@
+"40990"
+{
+	"depots"
+	{
+		"228982"
+		{
+			"config"
+			{
+				"oslist"		"windows"
+			}
+			"depotfromapp"		"228980"
+			"sharedinstall"		"1"
+		}
+		"228990"
+		{
+			"config"
+			{
+				"oslist"		"windows"
+			}
+			"depotfromapp"		"228980"
+			"sharedinstall"		"1"
+		}
+		"40991"
+		{
+			"dlcappid"		"746460"
+			"systemdefined"		"1"
+			"manifests"
+			{
+				"public"
+				{
+					"gid"		"6752707766413944638"
+					"size"		"2450190337"
+					"download"		"0"
+				}
+			}
+		}
+		"40992"
+		{
+			"config"
+			{
+				"language"		"spanish"
+			}
+			"dlcappid"		"746460"
+			"manifests"
+			{
+				"public"
+				{
+					"gid"		"358405604421448874"
+					"size"		"1502065428"
+					"download"		"0"
+				}
+			}
+		}
+		"40993"
+		{
+			"config"
+			{
+				"language"		"german"
+			}
+			"dlcappid"		"746460"
+			"manifests"
+			{
+				"public"
+				{
+					"gid"		"6164234764938088491"
+					"size"		"1540522338"
+					"download"		"0"
+				}
+			}
+		}
+		"40994"
+		{
+			"config"
+			{
+				"language"		"french"
+			}
+			"dlcappid"		"746460"
+			"manifests"
+			{
+				"public"
+				{
+					"gid"		"4466132490465373053"
+					"size"		"1449595265"
+					"download"		"0"
+				}
+			}
+		}
+		"40995"
+		{
+			"config"
+			{
+				"language"		"italian"
+			}
+			"dlcappid"		"746460"
+			"manifests"
+			{
+				"public"
+				{
+					"gid"		"9219327217266506602"
+					"size"		"1496595883"
+					"download"		"0"
+				}
+			}
+		}
+		"40996"
+		{
+			"config"
+			{
+				"language"		"english"
+				"oslist"		"windows"
+			}
+			"manifests"
+			{
+				"public"
+				{
+					"gid"		"5094043515872713819"
+					"size"		"2792733822"
+					"download"		"2256301200"
+				}
+			}
+		}
+		"40997"
+		{
+			"config"
+			{
+				"language"		"french"
+				"oslist"		"windows"
+			}
+			"manifests"
+			{
+				"public"
+				{
+					"gid"		"1917521380895087217"
+					"size"		"2712153497"
+					"download"		"2199515920"
+				}
+			}
+		}
+		"40998"
+		{
+			"config"
+			{
+				"language"		"german"
+				"oslist"		"windows"
+			}
+			"manifests"
+			{
+				"public"
+				{
+					"gid"		"5733817919625828515"
+					"size"		"2820859937"
+					"download"		"2278586080"
+				}
+			}
+		}
+		"40999"
+		{
+			"config"
+			{
+				"language"		"italian"
+				"oslist"		"windows"
+			}
+			"manifests"
+			{
+				"public"
+				{
+					"gid"		"7208141986269252110"
+					"size"		"2811407259"
+					"download"		"2320373792"
+				}
+			}
+		}
+		"746461"
+		{
+			"config"
+			{
+				"language"		"spanish"
+				"oslist"		"windows"
+			}
+			"manifests"
+			{
+				"public"
+				{
+					"gid"		"2393471391122402321"
+					"size"		"2820513934"
+					"download"		"2240959952"
+				}
+			}
+		}
+		"746462"
+		{
+			"config"
+			{
+				"language"		"polish"
+				"oslist"		"windows"
+			}
+			"manifests"
+			{
+				"public"
+				{
+					"gid"		"8881734841929578882"
+					"size"		"2792424567"
+					"download"		"2256244592"
+				}
+			}
+		}
+		"746463"
+		{
+			"config"
+			{
+				"language"		"czech"
+				"oslist"		"windows"
+			}
+			"manifests"
+			{
+				"public"
+				{
+					"gid"		"8259933087320228758"
+					"size"		"2827595518"
+					"download"		"2300660208"
+				}
+			}
+		}
+		"746464"
+		{
+			"config"
+			{
+				"language"		"russian"
+				"oslist"		"windows"
+			}
+			"manifests"
+			{
+				"public"
+				{
+					"gid"		"5989180237163987654"
+					"size"		"2791005780"
+					"download"		"2230958208"
+				}
+			}
+		}
+		"746465"
+		{
+			"manifests"
+			{
+				"public"
+				{
+					"gid"		"3287961227165663789"
+					"size"		"2397696"
+					"download"		"895392"
+				}
+			}
+		}
+	}
+}

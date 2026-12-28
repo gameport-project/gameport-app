@@ -15,6 +15,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.Login
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
@@ -69,6 +70,7 @@ fun AuthScreen(viewModel: AuthViewModel = hiltViewModel()) {
         onNewEmailClicked = viewModel::onNewEmailClicked,
         onRetryClicked = viewModel::onRetryClicked,
         onCancelClicked = viewModel::onCancelClicked,
+        onContinueWithoutAccount = viewModel::onContinueWithoutAccount,
     )
 }
 
@@ -82,6 +84,7 @@ internal fun AuthContent(
     onNewEmailClicked: () -> Unit,
     onRetryClicked: () -> Unit,
     onCancelClicked: () -> Unit,
+    onContinueWithoutAccount: () -> Unit,
 ) {
     Surface(modifier = Modifier.fillMaxSize(), color = androidx.compose.ui.graphics.Color.Transparent) {
         // Scrolls, so the keyboard never hides a field; the margin is the same above and below.
@@ -111,6 +114,15 @@ internal fun AuthContent(
                     GlassButton(onClick = { form.open = true }) {
                         ButtonLabel(Icons.Filled.Key, R.string.auth_sign_in_password)
                     }
+                    GlassButton(onClick = onContinueWithoutAccount) {
+                        ButtonLabel(Icons.AutoMirrored.Filled.ArrowForward, R.string.auth_continue_without)
+                    }
+                    Text(
+                        text = stringResource(R.string.auth_without_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                    )
                 }
                 is AuthState.AwaitingConfirmation -> {
                     Text(text = stringResource(R.string.auth_confirm_in_app))

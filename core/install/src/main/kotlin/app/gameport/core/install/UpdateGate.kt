@@ -32,7 +32,7 @@ class UpdateGate @Inject constructor() {
 
     fun setUpdating(value: Boolean) { _updating.value = value }
 
-    /** A game is being downloaded, patched or installed. */
+    /** A game or a port is being downloaded, patched or installed: told by [ForegroundWork], which counts both. */
     fun setGamesBusy(value: Boolean) { gamesBusy.value = value }
 
     /** A game's saves are being synced with Steam. */

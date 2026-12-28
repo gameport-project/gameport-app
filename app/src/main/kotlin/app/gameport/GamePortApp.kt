@@ -63,6 +63,13 @@ import app.gameport.feature.game.gameSettingsScreen
 import app.gameport.feature.game.navigateToGameControllers
 import app.gameport.feature.game.navigateToGameSaves
 import app.gameport.feature.game.navigateToGameSettings
+import app.gameport.feature.game.navigateToGame
+import app.gameport.feature.ports.GuestHomeRoute
+import app.gameport.feature.ports.PortRoute
+import app.gameport.feature.ports.PortsRoute
+import app.gameport.feature.ports.guestHomeScreen
+import app.gameport.feature.ports.portScreen
+import app.gameport.feature.ports.portsScreen
 import app.gameport.feature.library.LibraryRoute
 import app.gameport.feature.settings.SettingsRoute
 import app.gameport.feature.settings.settingsScreen
@@ -85,16 +92,22 @@ private fun GamePortContent(viewModel: AppViewModel, openWorkshop: Int?, onWorks
     }
     val navController = rememberNavController()
     val signedIn = authState is AuthState.SignedIn
+    val withoutSteam by viewModel.useWithoutSteam.collectAsStateWithLifecycle()
 
-    LaunchedEffect(signedIn) {
-        val alreadyThere = if (signedIn) {
-            navController.currentDestination?.hasRoute<LibraryRoute>()
-        } else {
-            navController.currentDestination?.hasRoute<AuthRoute>()
+    // Signing in is optional: without an account (and by the player's choice) GamePort opens on the ports, which need none.
+    LaunchedEffect(signedIn, withoutSteam) {
+        val target: Any = when {
+            signedIn -> LibraryRoute
+            withoutSteam -> GuestHomeRoute
+            else -> AuthRoute
+        }
+        val here = navController.currentDestination
+        val alreadyThere = when (target) {
+            LibraryRoute -> here?.hasRoute<LibraryRoute>()
+            GuestHomeRoute -> here?.hasRoute<GuestHomeRoute>()
+            else -> here?.hasRoute<AuthRoute>()
         }
         if (alreadyThere == true) return@LaunchedEffect
-
-        val target: Any = if (signedIn) LibraryRoute else AuthRoute
         navController.navigate(target) {
             popUpTo(navController.graph.id) { inclusive = true }
         }
@@ -121,9 +134,13 @@ private fun GamePortContent(viewModel: AppViewModel, openWorkshop: Int?, onWorks
     CompositionLocalProvider(LocalTourTargets provides targets, app.gameport.core.designsystem.LocalTourStarter provides { kind -> viewModel.tour.start(kind) }) {
     NavHost(navController = navController, startDestination = AuthRoute) {
         authScreen()
+        guestHomeScreen(onOpenPort = { id, game -> navController.navigate(PortRoute(id, game)) }, onOpenSettings = { navController.navigate(SettingsRoute()) })
+        portsScreen(onBack = navController::goBack, onOpenPort = { id, game -> navController.navigate(PortRoute(id, game)) })
+        portScreen(onBack = navController::goBack)
         libraryScreen(
             onGameClick = navController::navigateToGame,
             onOpenDownloads = { navController.navigate(DownloadsRoute) },
+            onOpenPorts = { navController.navigate(PortsRoute) },
             onOpenSettings = { navController.navigate(SettingsRoute()) },
             onOpenSteamSettings = { navController.navigate(SettingsRoute(account = true)) },
             onOpenUpdates = { navController.navigate(SettingsRoute(updates = true)) },
@@ -131,6 +148,7 @@ private fun GamePortContent(viewModel: AppViewModel, openWorkshop: Int?, onWorks
             onOpenCompat = { navController.navigate(CompatRoute) },
             onOpenStore = { navController.navigate(StoreRoute) },
             onOpenStoreGame = { navController.navigate(StoreGameRoute(it)) },
+            onOpenPort = { id, game -> navController.navigate(PortRoute(id, game)) },
         )
         compatScreen(onBack = navController::goBack, onGameClick = navController::navigateToGame, onUnownedClick = { navController.navigate(StoreGameRoute(it)) })
         storeScreen(onBack = navController::goBack, onGameClick = navController::navigateToGame, onStoreGame = { navController.navigate(StoreGameRoute(it)) })
@@ -138,7 +156,7 @@ private fun GamePortContent(viewModel: AppViewModel, openWorkshop: Int?, onWorks
         storeGameScreen(onBack = navController::goBack, onGameClick = navController::navigateToGame, onOpenSteam = navController::navigateToSteamPage)
         steamPageScreen(onBack = navController::goBack)
         settingsScreen(onBack = navController::goBack, onOpenGame = navController::navigateToGame)
-        downloadsScreen(onBack = navController::goBack, onGameClick = navController::navigateToGame)
+        downloadsScreen(onBack = navController::goBack, onGameClick = navController::navigateToGame, onPortClick = { id, game -> navController.navigate(PortRoute(id, game)) })
         gameScreen(onBack = navController::goBack, onOpenSettings = navController::navigateToGameSettings, onOpenSaves = navController::navigateToGameSaves, onOpenControllers = navController::navigateToGameControllers, onOpenCompat = navController::navigateToGameCompat, onOpenPerformance = navController::navigateToGamePerformance, onOpenComfort = { navController.navigateToGameSettings(it, comfort = true) }, onOpenAchievements = navController::navigateToGameAchievements, onOpenSteamSettings = { navController.navigate(SettingsRoute(account = true)) }, onOpenWorkshop = navController::navigateToGameWorkshop, onOpenStore = { navController.navigate(StoreGameRoute(it)) })
         gameWorkshopScreen(onBack = navController::goBack)
         gameMockupScreen(onBack = navController::goBack)
