@@ -42,7 +42,7 @@ class HttpCatalogTransport(private val base: String = BASE, private val maxBytes
             val code = connection.responseCode
             log("$path: $code")
             when (code) {
-                HttpURLConnection.HTTP_OK -> connection.inputStream.use(::read)?.let { CatalogAnswer.Body(it, connection.getHeaderField("ETag")) } ?: CatalogAnswer.TooLarge.also { log("$path: more than $maxBytes bytes") }
+                HttpURLConnection.HTTP_OK -> connection.inputStream.use { read(it, connection.contentLengthLong) }?.let { CatalogAnswer.Body(it, connection.getHeaderField("ETag")) } ?: CatalogAnswer.TooLarge.also { log("$path: more than $maxBytes bytes") }
                 HttpURLConnection.HTTP_NOT_MODIFIED -> CatalogAnswer.NotModified
                 HttpURLConnection.HTTP_NOT_FOUND -> CatalogAnswer.Missing
                 else -> CatalogAnswer.Unavailable
@@ -58,13 +58,20 @@ class HttpCatalogTransport(private val base: String = BASE, private val maxBytes
         }
     }
 
-    /** The text of the file, or null when it goes beyond [maxBytes], whatever length was announced. */
-    private fun read(input: java.io.InputStream): String? {
+    /**
+     * The text of the file, or null when it goes beyond [maxBytes], whatever length was announced. A file shorter than its [announced] length was cut on the way, which is no
+     * answer: Android says so by itself, Java only since a recent version. The length is -1 when it is not known (Android unpacks the file, or none was sent): a cut in the
+     * packed file or in its pieces is an error there too, and what is left, a file sent without anything to tell its end, is for the readers of the lists to refuse.
+     */
+    private fun read(input: java.io.InputStream, announced: Long): String? {
         val out = java.io.ByteArrayOutputStream()
         val buffer = ByteArray(16 * 1024)
         while (true) {
             val count = input.read(buffer)
-            if (count < 0) return out.toString("UTF-8")
+            if (count < 0) {
+                if (announced >= 0 && out.size() < announced) throw java.io.EOFException("cut after ${out.size()} bytes of $announced")
+                return out.toString("UTF-8")
+            }
             if (out.size() + count > maxBytes) return null
             out.write(buffer, 0, count)
         }
