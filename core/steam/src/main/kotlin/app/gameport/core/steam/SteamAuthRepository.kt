@@ -60,11 +60,14 @@ interface SteamAuthRepository {
     /** Starts a QR sign-in; returns when the flow succeeded, failed or was cancelled. */
     suspend fun beginQrSignIn()
 
-    /** Starts a sign-in with the account name and password; Steam Guard is then answered with [submitGuardCode]. */
+    /** Starts a sign-in with the account name and password; Steam Guard is then answered with [submitGuardCode], or in the Steam mobile app. */
     suspend fun beginCredentialsSignIn(accountName: String, password: String)
 
     /** The Steam Guard code asked for by [app.gameport.core.model.AuthState.AwaitingCode]. */
     fun submitGuardCode(code: String)
+
+    /** Asks Steam for a new e-mail with a code, when [app.gameport.core.model.AuthState.AwaitingCode.canAskEmail]. */
+    fun requestGuardEmail()
 
     fun cancelSignIn()
 

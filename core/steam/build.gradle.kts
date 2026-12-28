@@ -6,6 +6,8 @@ plugins {
 
 android {
     namespace = "app.gameport.core.steam"
+    // The tests run the real sign-in, which writes to the log of Android: there is none here.
+    testOptions { unitTests.isReturnDefaultValues = true }
 }
 
 dependencies {

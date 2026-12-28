@@ -11,12 +11,10 @@ import app.gameport.core.steam.session.SessionIdentity
 import app.gameport.core.steam.session.SteamIdentityStore
 import `in`.dragonbra.javasteam.enums.EResult
 import `in`.dragonbra.javasteam.steam.authentication.AuthenticationException
-import `in`.dragonbra.javasteam.steam.authentication.IAuthenticator
-import app.gameport.core.model.GuardCodeKind
+import app.gameport.core.model.SignInProblem
 import app.gameport.core.model.SteamResults
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.future.asCompletableFuture
-import java.util.concurrent.CompletableFuture
+import app.gameport.core.steam.session.GuardSignIn
+import app.gameport.core.steam.session.NoSteamAnswerException
 import app.gameport.core.steam.session.SteamSession
 import app.gameport.core.steam.session.SteamSessionHolder
 import app.gameport.core.steam.session.StoredCredentials
@@ -71,9 +69,18 @@ class JavaSteamAuthRepository @Inject constructor(
 
     private val restoreLock = Mutex()
     private var session: SteamSession? = null
-    private var signInJob: kotlinx.coroutines.Job? = null
-    @Volatile private var guardPrompt: GuardPrompt? = null
+    @Volatile private var signInJob: kotlinx.coroutines.Job? = null
+
+    /** The player pressed Cancel, unlike a window that is closed: nothing of the sign-in is kept. */
+    @Volatile private var cancelled = false
+    @Volatile private var guardSignIn: GuardSignIn? = null
+
+    /** Set from the start of a sign-in to its end: a second one does not start, and nothing else touches the session or the state meanwhile. */
+    private val signingIn = java.util.concurrent.atomic.AtomicBoolean()
     private val deviceName = "GamePort (${Build.MODEL})"
+
+    /** Replaced by the tests: a session of their own, without Steam. */
+    internal var makeSession: () -> SteamSession = { SteamSession(region.cellId.value, accountRegion::update, identities.ownLoginId()) }
 
     override suspend fun reconnect() = withContext(Dispatchers.IO) {
         if (_offline.value) return@withContext
@@ -116,6 +123,8 @@ class JavaSteamAuthRepository @Inject constructor(
 
     // Safe to call from several places (the UI, the save sync): the first one does the work.
     private suspend fun restoreOnce() {
+        // A window that is made again (turned, resized) asks for the session too: a sign-in that waits for its code must not be thrown away for it.
+        if (signingIn.get()) return
         val chosenOffline = identities.offlineMode.value
         val current = session
         if (state.value is AuthState.SignedIn) {
@@ -138,8 +147,9 @@ class JavaSteamAuthRepository @Inject constructor(
             goOffline(known, chosen = true)
             return
         }
+        val own = newSession()
         try {
-            val identity = newSession().logOn(stored.accountName, stored.refreshToken, deviceName)
+            val identity = own.logOn(stored.accountName, stored.refreshToken, deviceName)
             sessions.set(session)
             session?.let(::watch)
             identities.save(CachedIdentity(identity.steamId, identity.displayName))
@@ -148,6 +158,8 @@ class JavaSteamAuthRepository @Inject constructor(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            // The player started a sign-in meanwhile: the session and the state are its own.
+            if (signingIn.get() || session !== own) return
             closeSession()
             android.util.Log.w(TAG, "log on with the saved token failed: $e")
             // Steam refusing the token means signed out; not reaching Steam only means offline.
@@ -186,55 +198,79 @@ class JavaSteamAuthRepository @Inject constructor(
     }
 
     override suspend fun beginQrSignIn() = withContext(Dispatchers.IO) {
-        signIn { steam ->
-            steam.authenticateWithQr(deviceName) { url ->
+        signIn {
+            newSession().authenticateWithQr(deviceName) { url ->
                 state.value = AuthState.AwaitingConfirmation(url)
             }
         }
     }
 
     override suspend fun beginCredentialsSignIn(accountName: String, password: String) = withContext(Dispatchers.IO) {
-        val prompt = GuardPrompt { kind, hint, wrong -> state.value = AuthState.AwaitingCode(kind, hint, wrong) }
-        guardPrompt = prompt
-        state.value = AuthState.Connecting
-        try {
-            signIn { steam -> steam.authenticateWithCredentials(deviceName, accountName.trim(), password, prompt) }
-        } finally {
-            prompt.cancel()
-            guardPrompt = null
+        signIn {
+            val guard = GuardSignIn(
+                open = { newSession().beginWithCredentials(deviceName, accountName.trim(), password) },
+                show = { state.value = it },
+                log = { android.util.Log.i(SIGN_IN_TAG, it) },
+            )
+            guardSignIn = guard
+            try {
+                guard.run()
+            } finally {
+                guardSignIn = null
+            }
         }
     }
 
     override fun submitGuardCode(code: String) {
-        guardPrompt?.answer(code.trim())
+        guardSignIn?.answer(code)
+    }
+
+    override fun requestGuardEmail() {
+        guardSignIn?.askEmail()
     }
 
     /** What both sign-ins share: [authenticate] gets the credentials, which are kept for the next start, then the session logs on. */
-    private suspend fun signIn(authenticate: suspend (SteamSession) -> StoredCredentials) {
-        signInJob = kotlinx.coroutines.currentCoroutineContext()[kotlinx.coroutines.Job]
+    private suspend fun signIn(authenticate: suspend () -> StoredCredentials) {
+        if (!signingIn.compareAndSet(false, true)) return
+        val job = kotlinx.coroutines.currentCoroutineContext()[kotlinx.coroutines.Job]
+        var saved = false
         try {
-            val steam = newSession()
-            val credentials = authenticate(steam)
+            cancelled = false
+            signInJob = job
+            state.value = AuthState.SigningIn
+            val credentials = authenticate()
+            // The session the credentials came through: a sign-in with a password may have needed more than one.
+            val steam = session ?: throw NoSteamAnswerException()
             tokenStore.save(credentials)
+            saved = true
             val identity: SessionIdentity = steam.logOn(credentials.accountName, credentials.refreshToken, deviceName)
-            sessions.set(session)
+            sessions.set(steam)
             watch(steam)
             identities.save(CachedIdentity(identity.steamId, identity.displayName))
             setConnection(SteamConnection.ONLINE)
             state.value = AuthState.SignedIn(identity.toAccount())
-        } catch (e: CancellationException) {
-            closeSession()
-            state.value = AuthState.SignedOut
-            throw e
         } catch (e: Exception) {
             closeSession()
-            val refused = e is AuthenticationException && e.result in BAD_CREDENTIALS_RESULTS
-            state.value = AuthState.Failed(e.message, badCredentials = refused)
+            // The player left the sign-in. Steam's library and the time limits cancel too, when nothing comes back from Steam: that has to be said.
+            if (job?.isActive == false) {
+                // Cancelled after Steam accepted it: the next start must not sign in by itself.
+                if (cancelled && saved) tokenStore.clear()
+                state.value = AuthState.SignedOut
+                throw e as? CancellationException ?: CancellationException("The sign-in was left")
+            }
+            state.value = signInFailure(e)
+            android.util.Log.w(SIGN_IN_TAG, "sign-in failed: ${e.javaClass.simpleName}, ${(e as? AuthenticationException)?.result}")
+        } finally {
+            // The finished job would keep what it was started with, the password included.
+            if (signInJob === job) signInJob = null
+            signingIn.set(false)
         }
     }
 
     override fun cancelSignIn() {
-        signInJob?.cancel()
+        val job = signInJob ?: return
+        cancelled = true
+        job.cancel()
     }
 
     override fun resetSignIn() {
@@ -306,7 +342,7 @@ class JavaSteamAuthRepository @Inject constructor(
     private suspend fun reviveOnce(dead: SteamSession): Boolean {
         if (session !== dead) return true
         val stored = tokenStore.load() ?: return false
-        val fresh = SteamSession(region.cellId.value, accountRegion::update, identities.ownLoginId())
+        val fresh = makeSession()
         return try {
             val identity = fresh.logOn(stored.accountName, stored.refreshToken, deviceName)
             session = fresh
@@ -327,7 +363,7 @@ class JavaSteamAuthRepository @Inject constructor(
 
     private fun newSession(): SteamSession {
         closeSession()
-        return SteamSession(region.cellId.value, accountRegion::update, identities.ownLoginId()).also { session = it }
+        return makeSession().also { session = it }
     }
 
     private fun closeSession() {
@@ -341,33 +377,28 @@ class JavaSteamAuthRepository @Inject constructor(
 
 private const val TAG = "GPConnection"
 
-/** Results that mean the account name or the password was wrong. */
-private val BAD_CREDENTIALS_RESULTS = setOf(EResult.InvalidPassword, EResult.AccountNotFound, EResult.InvalidLoginAuthCode)
+private const val SIGN_IN_TAG = "GPSignIn"
 
-/**
- * Asks the screen for the Steam Guard code and waits for the answer. The code of the mobile app is asked first, and the one sent by e-mail when
- * the account uses that. Confirming in the mobile app instead is not offered here: the QR sign-in is the way for that.
- */
-private class GuardPrompt(private val ask: (GuardCodeKind, String?, Boolean) -> Unit) : IAuthenticator {
-    @Volatile private var pending: CompletableDeferred<String>? = null
-
-    override fun getDeviceCode(previousCodeWasIncorrect: Boolean): CompletableFuture<String> = request(GuardCodeKind.APP, null, previousCodeWasIncorrect)
-
-    override fun getEmailCode(email: String?, previousCodeWasIncorrect: Boolean): CompletableFuture<String> = request(GuardCodeKind.EMAIL, email, previousCodeWasIncorrect)
-
-    override fun acceptDeviceConfirmation(): CompletableFuture<Boolean> = CompletableFuture.completedFuture(false)
-
-    fun answer(code: String) {
-        pending?.complete(code)
+/** What the screen is told of a sign-in that ended with [error]. */
+internal fun signInFailure(error: Exception): AuthState.Failed {
+    val result = (error as? AuthenticationException)?.result
+    val problem = when {
+        error is CancellationException || error is java.io.IOException || error is `in`.dragonbra.javasteam.steam.steamclient.AsyncJobFailedException -> SignInProblem.NO_CONNECTION
+        result == null -> null
+        result in TOO_MANY_RESULTS -> SignInProblem.TOO_MANY_ATTEMPTS
+        result in BAD_CREDENTIALS_RESULTS -> SignInProblem.BAD_CREDENTIALS
+        result in REQUEST_OVER_RESULTS -> SignInProblem.REQUEST_OVER
+        result.code() in SteamResults.TRANSIENT -> SignInProblem.NO_CONNECTION
+        else -> null
     }
-
-    fun cancel() {
-        pending?.cancel()
-    }
-
-    private fun request(kind: GuardCodeKind, hint: String?, wrong: Boolean): CompletableFuture<String> {
-        val deferred = CompletableDeferred<String>().also { pending = it }
-        ask(kind, hint, wrong)
-        return deferred.asCompletableFuture()
-    }
+    return AuthState.Failed(result?.name ?: error.message.takeIf { problem == null }, problem)
 }
+
+/** Results that mean the account name or the password was wrong. */
+private val BAD_CREDENTIALS_RESULTS = setOf(EResult.InvalidPassword, EResult.AccountNotFound)
+
+/** Results that mean Steam refuses to look at this sign-in for a while, whatever was typed. */
+private val TOO_MANY_RESULTS = setOf(EResult.RateLimitExceeded, EResult.AccountLoginDeniedThrottle, EResult.LimitExceeded, EResult.AccountLimitExceeded, EResult.AccountActivityLimitExceeded)
+
+/** Results that mean the sign-in request no longer exists at Steam. */
+internal val REQUEST_OVER_RESULTS = setOf(EResult.Expired, EResult.FileNotFound)
