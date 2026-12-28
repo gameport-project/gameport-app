@@ -4,6 +4,7 @@ plugins {
 
 android {
     namespace = "app.gameport.feature.auth"
+    testOptions { unitTests.isReturnDefaultValues = true }
 }
 
 dependencies {

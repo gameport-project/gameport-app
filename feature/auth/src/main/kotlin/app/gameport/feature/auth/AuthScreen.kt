@@ -19,6 +19,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.Login
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.Refresh
@@ -39,9 +40,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -50,15 +55,19 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.gameport.core.designsystem.GamePortLogo
 import app.gameport.core.model.AuthState
 import app.gameport.core.model.GuardCodeKind
+import app.gameport.core.model.GuardProblem
+import app.gameport.core.model.SignInProblem
 
 @Composable
 fun AuthScreen(viewModel: AuthViewModel = hiltViewModel()) {
     val authState by viewModel.authState.collectAsStateWithLifecycle()
     AuthContent(
         authState = authState,
+        form = viewModel.form,
         onSignInClicked = viewModel::onSignInClicked,
         onPasswordSignIn = viewModel::onPasswordSignIn,
         onGuardCode = viewModel::onGuardCode,
+        onNewEmailClicked = viewModel::onNewEmailClicked,
         onRetryClicked = viewModel::onRetryClicked,
         onCancelClicked = viewModel::onCancelClicked,
         onContinueWithoutAccount = viewModel::onContinueWithoutAccount,
@@ -68,14 +77,15 @@ fun AuthScreen(viewModel: AuthViewModel = hiltViewModel()) {
 @Composable
 internal fun AuthContent(
     authState: AuthState,
+    form: SignInForm,
     onSignInClicked: () -> Unit,
-    onPasswordSignIn: (String, String) -> Unit,
+    onPasswordSignIn: () -> Unit,
     onGuardCode: (String) -> Unit,
+    onNewEmailClicked: () -> Unit,
     onRetryClicked: () -> Unit,
     onCancelClicked: () -> Unit,
     onContinueWithoutAccount: () -> Unit,
 ) {
-    var form by remember { mutableStateOf(false) }
     Surface(modifier = Modifier.fillMaxSize(), color = androidx.compose.ui.graphics.Color.Transparent) {
         // Scrolls, so the keyboard never hides a field; the margin is the same above and below.
         Column(
@@ -90,16 +100,18 @@ internal fun AuthContent(
                     CircularProgressIndicator()
                     Text(text = stringResource(R.string.auth_connecting))
                 }
-                AuthState.SignedOut -> if (form) {
-                    PasswordForm(
-                        onSubmit = { name, password -> form = false; onPasswordSignIn(name, password) },
-                        onBack = { form = false },
-                    )
+                AuthState.SigningIn -> {
+                    CircularProgressIndicator()
+                    Text(text = stringResource(R.string.auth_connecting))
+                    CancelButton(onCancelClicked)
+                }
+                AuthState.SignedOut -> if (form.open) {
+                    PasswordForm(form, onSubmit = onPasswordSignIn, onBack = form::close)
                 } else {
                     GlassButton(onClick = onSignInClicked) {
                         ButtonLabel(Icons.Filled.QrCode2, R.string.auth_sign_in_qr)
                     }
-                    GlassButton(onClick = { form = true }) {
+                    GlassButton(onClick = { form.open = true }) {
                         ButtonLabel(Icons.Filled.Key, R.string.auth_sign_in_password)
                     }
                     GlassButton(onClick = onContinueWithoutAccount) {
@@ -117,13 +129,15 @@ internal fun AuthContent(
                     QrCode(content = authState.challengeUrl, size = 240.dp)
                     CancelButton(onCancelClicked)
                 }
-                is AuthState.AwaitingCode -> GuardCodeForm(authState, onGuardCode, onCancelClicked)
+                is AuthState.AwaitingCode -> GuardCodeForm(authState, onGuardCode, onNewEmailClicked, onCancelClicked)
                 is AuthState.Failed -> {
                     Text(text = stringResource(R.string.auth_failed))
-                    if (authState.badCredentials) {
-                        Text(text = stringResource(R.string.auth_bad_credentials), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
+                    val problem = authState.problem
+                    if (problem != null) {
+                        Text(text = stringResource(problem.text()), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
+                        authState.reason?.let { SteamAnswer(it) }
                     } else {
-                        authState.reason?.let { Text(text = it, style = MaterialTheme.typography.bodySmall) }
+                        authState.reason?.let { Text(text = it, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center) }
                     }
                     GlassButton(onClick = onRetryClicked) { ButtonLabel(Icons.Filled.Refresh, R.string.auth_retry) }
                 }
@@ -145,30 +159,49 @@ private fun CancelButton(onClick: () -> Unit) {
     GlassButton(onClick = onClick) { ButtonLabel(Icons.Filled.Close, R.string.auth_cancel) }
 }
 
-/** The account name and the password. They live in this screen only, and are not saved with its state. */
+private fun SignInProblem.text(): Int = when (this) {
+    SignInProblem.BAD_CREDENTIALS -> R.string.auth_bad_credentials
+    SignInProblem.TOO_MANY_ATTEMPTS -> R.string.auth_too_many_attempts
+    SignInProblem.NO_CONNECTION -> R.string.auth_no_connection
+    SignInProblem.REQUEST_OVER -> R.string.auth_request_over
+}
+
+private fun GuardProblem.text(kind: GuardCodeKind?): Int = when (this) {
+    GuardProblem.WRONG_CODE -> if (kind == GuardCodeKind.EMAIL) R.string.auth_code_wrong_email else R.string.auth_code_wrong_app
+    GuardProblem.EXPIRED_CODE -> R.string.auth_code_expired
+    GuardProblem.NEW_REQUEST -> if (kind == GuardCodeKind.EMAIL) R.string.auth_code_new_request_email else R.string.auth_code_new_request
+    GuardProblem.NO_ANSWER -> if (kind == GuardCodeKind.EMAIL) R.string.auth_code_no_answer_email else R.string.auth_code_no_answer
+    GuardProblem.APPROVAL_OVER -> R.string.auth_approval_over
+}
+
+/** Steam's own name for what went wrong, small: a picture of the screen is then enough to know it. */
 @Composable
-private fun PasswordForm(onSubmit: (String, String) -> Unit, onBack: () -> Unit) {
-    var name by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
+private fun SteamAnswer(name: String) {
+    Text(text = stringResource(R.string.auth_steam_answer, name), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+/** The account name and the password. */
+@Composable
+private fun PasswordForm(form: SignInForm, onSubmit: () -> Unit, onBack: () -> Unit) {
     var visible by remember { mutableStateOf(false) }
-    val ready = name.isNotBlank() && password.isNotEmpty()
+    val ready = form.ready
     Column(Modifier.widthIn(max = 360.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         OutlinedTextField(
-            value = name,
-            onValueChange = { name = it },
+            value = form.name,
+            onValueChange = { form.name = it },
             label = { Text(stringResource(R.string.auth_account_name)) },
             singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Next),
+            keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Next),
             modifier = Modifier.fillMaxWidth(),
         )
         OutlinedTextField(
-            value = password,
-            onValueChange = { password = it },
+            value = form.password,
+            onValueChange = { form.password = it },
             label = { Text(stringResource(R.string.auth_password)) },
             singleLine = true,
             visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Go),
-            keyboardActions = KeyboardActions(onGo = { if (ready) onSubmit(name, password) }),
+            keyboardActions = KeyboardActions(onGo = { if (ready) onSubmit() }),
             trailingIcon = {
                 IconButton(onClick = { visible = !visible }) {
                     Icon(
@@ -180,20 +213,20 @@ private fun PasswordForm(onSubmit: (String, String) -> Unit, onBack: () -> Unit)
             modifier = Modifier.fillMaxWidth(),
         )
         Text(text = stringResource(R.string.auth_password_kept), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
-        GlassButton(onClick = { onSubmit(name, password) }, enabled = ready) {
+        GlassButton(onClick = onSubmit, enabled = ready) {
             ButtonLabel(Icons.AutoMirrored.Filled.Login, R.string.auth_submit)
         }
         GlassButton(onClick = onBack) { ButtonLabel(Icons.Filled.ArrowBack, R.string.auth_back) }
     }
 }
 
-/** The Steam Guard code, from the Steam mobile app or from an e-mail, depending on the account. */
+/** The Steam Guard code, from the Steam mobile app or from an e-mail, depending on the account, and the approval in the mobile app when Steam allows it. */
 @Composable
-private fun GuardCodeForm(state: AuthState.AwaitingCode, onSubmit: (String) -> Unit, onCancel: () -> Unit) {
+private fun GuardCodeForm(state: AuthState.AwaitingCode, onSubmit: (String) -> Unit, onNewEmail: () -> Unit, onCancel: () -> Unit) {
     // A new request for a code (the last one was refused) starts from an empty field.
-    var code by remember(state) { mutableStateOf("") }
+    val code = remember(state.attempt) { GuardCodeField() }
     Column(Modifier.widthIn(max = 360.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(
+        if (state.canType) Text(
             text = when {
                 state.kind == GuardCodeKind.APP -> stringResource(R.string.auth_code_app)
                 state.emailHint.isNullOrBlank() -> stringResource(R.string.auth_code_email_unknown)
@@ -201,24 +234,38 @@ private fun GuardCodeForm(state: AuthState.AwaitingCode, onSubmit: (String) -> U
             },
             textAlign = TextAlign.Center,
         )
-        if (state.wrongCode) {
-            Text(text = stringResource(R.string.auth_code_wrong), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+        if (state.canApprove) {
+            Text(
+                text = stringResource(if (state.kind != null) R.string.auth_approve_too else R.string.auth_approve_only),
+                style = MaterialTheme.typography.bodySmall,
+                textAlign = TextAlign.Center,
+            )
         }
-        OutlinedTextField(
-            value = code,
-            onValueChange = { code = it.uppercase().filter(Char::isLetterOrDigit).take(CODE_LENGTH) },
-            label = { Text(stringResource(R.string.auth_code_label)) },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Go),
-            keyboardActions = KeyboardActions(onGo = { if (code.isNotEmpty()) onSubmit(code) }),
-            modifier = Modifier.fillMaxWidth(),
-        )
-        GlassButton(onClick = { onSubmit(code) }, enabled = code.isNotEmpty()) {
-            ButtonLabel(Icons.AutoMirrored.Filled.Login, R.string.auth_submit)
+        state.problem?.let {
+            Text(text = stringResource(it.text(state.kind)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
         }
+        state.steamAnswer?.let { SteamAnswer(it) }
+        if (state.canType) {
+            OutlinedTextField(
+                value = code.text,
+                onValueChange = code::onTyped,
+                label = { Text(stringResource(R.string.auth_code_label)) },
+                singleLine = true,
+                visualTransformation = Capitals,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, autoCorrectEnabled = false, keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Go),
+                keyboardActions = KeyboardActions(onGo = { if (code.ready) onSubmit(code.text) }),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            GlassButton(onClick = { onSubmit(code.text) }, enabled = code.ready) {
+                ButtonLabel(Icons.AutoMirrored.Filled.Login, R.string.auth_submit)
+            }
+        } else if (state.kind == null) {
+            CircularProgressIndicator()
+        }
+        if (state.canAskEmail) GlassButton(onClick = onNewEmail) { ButtonLabel(Icons.Filled.Email, R.string.auth_new_email) }
         CancelButton(onCancel)
     }
 }
 
-/** Steam Guard codes have five characters. */
-private const val CODE_LENGTH = 5
+/** Shows capitals without touching the text itself. */
+private val Capitals = VisualTransformation { TransformedText(AnnotatedString(String(CharArray(it.length) { i -> it[i].uppercaseChar() })), OffsetMapping.Identity) }

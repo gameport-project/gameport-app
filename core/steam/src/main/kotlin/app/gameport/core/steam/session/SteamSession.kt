@@ -6,7 +6,6 @@ import `in`.dragonbra.javasteam.protobufs.steamclient.SteammessagesClientserver.
 import `in`.dragonbra.javasteam.enums.EResult
 import `in`.dragonbra.javasteam.steam.authentication.AuthSessionDetails
 import `in`.dragonbra.javasteam.steam.authentication.AuthenticationException
-import `in`.dragonbra.javasteam.steam.authentication.IAuthenticator
 import `in`.dragonbra.javasteam.steam.authentication.IChallengeUrlChanged
 import `in`.dragonbra.javasteam.steam.handlers.steamuser.LogOnDetails
 import `in`.dragonbra.javasteam.steam.handlers.steamuser.SteamUser
@@ -44,6 +43,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.ConnectionPool
 import okhttp3.Dispatcher
 import okhttp3.OkHttpClient
@@ -72,7 +72,7 @@ data class SessionIdentity(val steamId: Long, val displayName: String)
  * Thin wrapper around a JavaSteam client: connection, callback pump, QR authentication and
  * refresh-token log on. It exposes coroutines and knows nothing about Android or UI state.
  */
-class SteamSession(
+open class SteamSession(
     private val cellId: Int = 0,
     private val onAccountRegion: (currency: String?, country: String?) -> Unit = { _, _ -> },
     /** See [SteamIdentityStore.ownLoginId]. */
@@ -327,7 +327,7 @@ class SteamSession(
         private set
 
     /** False once the connection to Steam is gone (network change, sleep, Steam closing it): requests would fail at once. */
-    val isAlive: Boolean get() = !lost && client.isConnected
+    open val isAlive: Boolean get() = !lost && client.isConnected
 
     /** Called when Steam drops the connection on its own, not when GamePort closes the session. */
     @Volatile var onLost: (() -> Unit)? = null
@@ -340,8 +340,8 @@ class SteamSession(
         SteamLogging.install()
         callbacks.subscribe(ConnectedCallback::class.java) { connected?.complete(Unit) }
         callbacks.subscribe(DisconnectedCallback::class.java) {
-            connected?.completeExceptionally(IllegalStateException("Disconnected from Steam"))
-            loggedOn?.completeExceptionally(IllegalStateException("Disconnected from Steam"))
+            connected?.completeExceptionally(NoSteamAnswerException())
+            loggedOn?.completeExceptionally(NoSteamAnswerException())
             lost = true
             if (!closedOnPurpose) onLost?.invoke()
         }
@@ -366,12 +366,16 @@ class SteamSession(
             }
         }
         callbacks.subscribe(AccountInfoCallback::class.java) { accountName?.complete(it.personaName) }
-        scope.launch {
-            while (isActive) {
-                runCatching { callbacks.runWaitCallbacks(PUMP_TIMEOUT_MS) }
-            }
+    }
+
+    /** Hands out what Steam sends, on a thread of its own, until [disconnect]. */
+    private val pump = scope.launch {
+        while (isActive) {
+            runCatching { callbacks.runWaitCallbacks(PUMP_TIMEOUT_MS) }
         }
     }
+
+    internal val isPumping: Boolean get() = pump.isActive
 
     /** A depot downloader bound to this session; the caller closes it. */
     fun newDepotDownloader(): DepotDownloader =
@@ -389,6 +393,8 @@ class SteamSession(
 
     suspend fun connect() {
         if (client.isConnected) return
+        // Closed while it was being opened: it stays closed.
+        if (closedOnPurpose) throw NoSteamAnswerException()
         val deferred = CompletableDeferred<Unit>().also { connected = it }
         client.connect()
         withTimeout(CONNECT_TIMEOUT_MS) { deferred.await() }
@@ -398,7 +404,7 @@ class SteamSession(
      * Runs the QR flow: [onChallengeUrl] receives the URL to render (and each refreshed one);
      * returns the account name and refresh token once the user approved the sign-in in the Steam mobile app.
      */
-    suspend fun authenticateWithQr(deviceName: String, onChallengeUrl: (String) -> Unit): StoredCredentials {
+    open suspend fun authenticateWithQr(deviceName: String, onChallengeUrl: (String) -> Unit): StoredCredentials {
         connect()
         val details = AuthSessionDetails().apply {
             deviceFriendlyName = deviceName
@@ -413,27 +419,24 @@ class SteamSession(
     }
 
     /**
-     * Runs the account name and password flow. Steam Guard is answered through [authenticator]; the password
-     * goes to Steam encrypted and is not kept. Returns the same credentials as the QR flow: the refresh token.
+     * Opens a sign-in request with an account name and a password, which goes to Steam encrypted and is not kept. Steam Guard is then answered on the request (see [GuardSignIn]),
+     * which ends with the same credentials as the QR flow: the refresh token.
      */
-    suspend fun authenticateWithCredentials(deviceName: String, username: String, password: String, authenticator: IAuthenticator): StoredCredentials {
+    internal open suspend fun beginWithCredentials(deviceName: String, username: String, password: String): GuardRequest = answered {
         connect()
         val details = AuthSessionDetails().apply {
             this.username = username
             this.password = password
-            this.authenticator = authenticator
             persistentSession = true
             deviceFriendlyName = deviceName
             clientOSType = EOSType.AndroidUnknown
         }
         val session = client.authentication.beginAuthSessionViaCredentials(details).await() ?: error("Steam returned no sign-in session")
-        val result = session.pollingWaitForResult().await()
-        if (result.refreshToken.isEmpty()) throw AuthenticationException("No refresh token received", EResult.Fail)
-        return StoredCredentials(result.accountName, result.refreshToken)
+        LibraryGuardRequest(session) { isAlive }
     }
 
     /** Logs on with a refresh token; throws [AuthenticationException] when Steam rejects it. */
-    suspend fun logOn(accountName: String, refreshToken: String, deviceName: String): SessionIdentity {
+    open suspend fun logOn(accountName: String, refreshToken: String, deviceName: String): SessionIdentity {
         connect()
         val result = CompletableDeferred<LoggedOnCallback>().also { loggedOn = it }
         val name = CompletableDeferred<String>().also { this.accountName = it }
@@ -452,7 +455,7 @@ class SteamSession(
         val logon = withTimeout(CONNECT_TIMEOUT_MS) { result.await() }
         if (logon.result != EResult.OK) throw AuthenticationException("Log on failed", logon.result)
         loggedOnAtMillis = System.currentTimeMillis()
-        val displayName = runCatching { withTimeout(ACCOUNT_INFO_TIMEOUT_MS) { name.await() } }.getOrDefault("")
+        val displayName = withTimeoutOrNull(ACCOUNT_INFO_TIMEOUT_MS) { name.await() }.orEmpty()
         val steamId = logon.clientSteamID!!
         accountId = steamId.accountID
         openedWith = refreshToken
@@ -460,9 +463,17 @@ class SteamSession(
         return SessionIdentity(steamId.convertToUInt64(), displayName)
     }
 
-    fun disconnect() {
+    /**
+     * Closes the session for good, a connection still being opened included. What the end of the connection would have told through the callbacks is told here, since nothing hands them out
+     * any more: the answers to requests do not go through them (the library gives them straight to who asked), so whoever still waits for one is answered as before.
+     */
+    open fun disconnect() {
         closedOnPurpose = true
-        if (client.isConnected) client.disconnect()
+        client.disconnect()
+        lost = true
+        connected?.completeExceptionally(NoSteamAnswerException())
+        loggedOn?.completeExceptionally(NoSteamAnswerException())
+        pump.cancel()
     }
 
     companion object {
