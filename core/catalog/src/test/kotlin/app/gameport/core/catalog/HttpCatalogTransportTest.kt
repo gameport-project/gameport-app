@@ -37,6 +37,11 @@ class HttpCatalogTransportTest {
     @Test
     fun `a file that was cut, no file, or no sense at all, is not a file`() {
         assertEquals(CatalogAnswer.Unavailable, asked(ok("half", length = 80)))
+        assertEquals("one byte missing", CatalogAnswer.Unavailable, asked(ok("x".repeat(99), length = 100)))
+        val pieces = "HTTP/1.1 200 OK\r\nConnection: close\r\nTransfer-Encoding: chunked\r\n\r\n"
+        assertEquals(CatalogAnswer.Body("half", null), asked("${pieces}4\r\nhalf\r\n0\r\n\r\n"))
+        assertEquals("cut inside a piece", CatalogAnswer.Unavailable, asked("${pieces}50\r\nhalf"))
+        assertEquals("cut between two pieces", CatalogAnswer.Unavailable, asked("${pieces}4\r\nhalf\r\n"))
         assertEquals(CatalogAnswer.Missing, asked("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n"))
         assertEquals(CatalogAnswer.Unavailable, asked("HTTP/1.1 429 Too Many\r\nContent-Length: 0\r\n\r\n"))
         assertEquals(CatalogAnswer.Unavailable, runBlocking { HttpCatalogTransport("http://127.0.0.1:99999999", log = {}).get("index.json", null) })
