@@ -11,6 +11,7 @@ android {
 dependencies {
     api(project(":core:catalog"))
     api(project(":core:install"))
+    implementation(project(":core:device"))
     implementation(project(":core:steam"))
     implementation(project(":core:settings"))
     implementation(libs.kotlinx.serialization.json)

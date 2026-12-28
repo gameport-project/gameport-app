@@ -14,7 +14,6 @@
     <string name="ports_empty">No port is available for this device yet.</string>
     <string name="ports_no_match">No port matches. Try fewer filters or another word.</string>
     <string name="ports_left_out">%1$d entries of the catalog could not be read and are left out.</string>
-    <string name="ports_installed_mark">Installed</string>
     <string name="guest_ports_title">Ports compatible with this device</string>
     <string name="guest_sign_in">Sign in to Steam</string>
     <string name="guest_settings">Settings</string>
@@ -127,7 +126,6 @@
     <string name="game_not_owned">Not in the Steam library</string>
     <string name="game_open_steam">See on Steam</string>
     <string name="ports_filter_ready">Ready to play</string>
-    <string name="ports_ready_mark">Ready to play</string>
     <string name="port_language_title">Language of the games</string>
     <string name="port_language_hint">The voices and texts of the games downloaded from Steam. A language other than English is a download of its own, and comes with each game.</string>
     <string name="port_language_auto">Automatic (language of this device)</string>
@@ -172,4 +170,15 @@
     <string name="port_withdrawn">This port is no longer in the list of GamePort. It stays on this device with its files, and can still be opened or removed.</string>
     <string name="port_game_lacks">A file the port needs is missing on this device: %1$s.</string>
     <string name="port_error_no_files_named">%1$s, as Steam gives it, has none of the files the port reads: nothing is put in place. Its files can come from a personal copy: the folder button of the game.</string>
+    <!-- The window that tells once of the ports. -->
+    <string name="ports_news_title">Community ports are here</string>
+    <string name="ports_news_text">Games ported by their fans, to install from GamePort. Most of them need a personal copy of the original game.</string>
+    <plurals name="ports_news_count">
+        <item quantity="one">%1$d port</item>
+        <item quantity="other">%1$d ports</item>
+    </plurals>
+    <string name="ports_news_files">Game files not included</string>
+    <string name="ports_news_open">See the ports</string>
+    <string name="ports_news_close">Close</string>
+    <string name="brand_nintendo">Nintendo</string>
 </resources>

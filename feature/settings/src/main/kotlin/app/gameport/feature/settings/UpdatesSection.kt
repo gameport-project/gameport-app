@@ -62,6 +62,7 @@ internal fun UpdatesSection(
     canUpdateInPlace: Boolean,
     checkHours: Int,
     onCheckHoursChanged: (Int) -> Unit,
+    hasPorts: Boolean,
     portCheckHours: Int,
     onPortCheckHoursChanged: (Int) -> Unit,
     onCheck: () -> Unit,
@@ -128,7 +129,7 @@ internal fun UpdatesSection(
     }
 
     IntervalRow(R.string.settings_updates_auto, R.string.settings_updates_auto_description, checkHours, CHECK_HOURS, onCheckHoursChanged)
-    IntervalRow(R.string.settings_updates_ports, R.string.settings_updates_ports_description, portCheckHours, PORT_CHECK_HOURS, onPortCheckHoursChanged)
+    if (hasPorts) IntervalRow(R.string.settings_updates_ports, R.string.settings_updates_ports_description, portCheckHours, PORT_CHECK_HOURS, onPortCheckHoursChanged)
 }
 
 @Composable

@@ -14,7 +14,6 @@
     <string name="ports_empty">Aucun port n\'est disponible pour cet appareil pour le moment.</string>
     <string name="ports_no_match">Aucun port ne correspond. Essayer avec moins de filtres ou un autre mot.</string>
     <string name="ports_left_out">%1$d entrées du catalogue n\'ont pas pu être lues et sont laissées de côté.</string>
-    <string name="ports_installed_mark">Installé</string>
     <string name="guest_ports_title">Ports compatibles avec cet appareil</string>
     <string name="guest_sign_in">Se connecter à Steam</string>
     <string name="guest_settings">Réglages</string>
@@ -127,7 +126,6 @@
     <string name="game_not_owned">Pas dans la bibliothèque Steam</string>
     <string name="game_open_steam">Voir sur Steam</string>
     <string name="ports_filter_ready">Prêts à jouer</string>
-    <string name="ports_ready_mark">Prêt à jouer</string>
     <string name="port_language_title">Langue des jeux</string>
     <string name="port_language_hint">Les voix et les textes des jeux téléchargés depuis Steam. Une langue autre que l\'anglais est un téléchargement à part, qui vient avec chaque jeu.</string>
     <string name="port_language_auto">Automatique (langue de cet appareil)</string>
@@ -172,4 +170,15 @@
     <string name="port_withdrawn">Ce port n\'est plus dans la liste de GamePort. Il reste sur cet appareil avec ses fichiers, et peut toujours être ouvert ou retiré.</string>
     <string name="port_game_lacks">Il manque sur cet appareil un fichier dont le port a besoin : %1$s.</string>
     <string name="port_error_no_files_named">%1$s, tel que Steam le donne, n\'a aucun des fichiers que le port lit : rien n\'est mis en place. Ses fichiers peuvent venir d\'une copie personnelle : bouton dossier du jeu.</string>
+    <!-- La fenêtre qui annonce une fois les ports. -->
+    <string name="ports_news_title">Les ports de la communauté sont là</string>
+    <string name="ports_news_text">Des jeux portés par des passionnés, à installer depuis GamePort. La plupart demandent une copie personnelle du jeu d\'origine.</string>
+    <plurals name="ports_news_count">
+        <item quantity="one">%1$d port</item>
+        <item quantity="other">%1$d ports</item>
+    </plurals>
+    <string name="ports_news_files">Fichiers des jeux non inclus</string>
+    <string name="ports_news_open">Voir les ports</string>
+    <string name="ports_news_close">Fermer</string>
+    <string name="brand_nintendo">Nintendo</string>
 </resources>

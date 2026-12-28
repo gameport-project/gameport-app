@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -84,7 +85,10 @@ class WhatsNewViewModel @Inject constructor(
         if (settings.whatsNewSeen.value == 0 && installedGames.all().isEmpty()) settings.markWhatsNewSeen(versionCode)
     }
 
-    private val real = combine(
+    /** What the news of this version came to: a window, or nothing to show. */
+    private class Decision(val state: WhatsNewState?)
+
+    private val real: StateFlow<Decision?> = combine(
         combine(auth.authState, installer.observeOutdatedPatches(), settings.whatsNewSeen, installer.patchAll, run) { authState, outdated, seen, progress, run ->
             Inputs(authState is AuthState.SignedIn, outdated, seen, progress, run, false)
         },
@@ -112,10 +116,14 @@ class WhatsNewViewModel @Inject constructor(
             }
             else -> null
         }
-    }
+    }.map(::Decision).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** Whether it was found out that there is no news to show, or no more: false as long as it is not known. */
+    val over: StateFlow<Boolean> = combine(real, preview.mode, featuresRequest.page) { real, previewing, page -> real != null && real.state == null && previewing == null && page == null }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
     val state: StateFlow<WhatsNewState?> = combine(real, preview.mode, simulated) { real, previewing, simulated ->
-        if (previewing != null) previewState(previewing, simulated) else real
+        if (previewing != null) previewState(previewing, simulated) else real?.state
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     /** The page of the new-pages window asked for by a debug build, or null. */

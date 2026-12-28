@@ -115,7 +115,7 @@ import app.gameport.core.designsystem.PillTabs
 fun LibraryScreen(
     onGameClick: (Int) -> Unit,
     onOpenDownloads: () -> Unit,
-    onOpenPorts: () -> Unit,
+    onOpenPorts: (() -> Unit)?,
     onOpenSettings: () -> Unit,
     onOpenSteamSettings: () -> Unit,
     onOpenUpdates: () -> Unit,
@@ -172,7 +172,7 @@ internal fun LibraryContent(
     onPlay: (Game) -> Unit,
     onGameClick: (Int) -> Unit,
     onOpenDownloads: () -> Unit,
-    onOpenPorts: () -> Unit,
+    onOpenPorts: (() -> Unit)?,
     onOpenSettings: () -> Unit,
     onOpenSteamSettings: () -> Unit,
     onOpenUpdates: () -> Unit,
@@ -211,7 +211,7 @@ private fun Shelf(
     onPlay: (Game) -> Unit,
     onGameClick: (Int) -> Unit,
     onOpenDownloads: () -> Unit,
-    onOpenPorts: () -> Unit,
+    onOpenPorts: (() -> Unit)?,
     onOpenSettings: () -> Unit,
     onOpenSteamSettings: () -> Unit,
     onOpenUpdates: () -> Unit,
@@ -577,7 +577,7 @@ private fun Header(
     onTabSelected: (LibraryTab) -> Unit,
     onOpenFilters: () -> Unit,
     onOpenDownloads: () -> Unit,
-    onOpenPorts: () -> Unit,
+    onOpenPorts: (() -> Unit)?,
     onOpenSettings: () -> Unit,
     onOpenSteamSettings: () -> Unit,
     onOpenUpdates: () -> Unit,
@@ -623,7 +623,8 @@ private fun Header(
                     )
                 }
             }
-            GlassIconButton(onClick = onOpenPorts) {
+            // Only where there is a port to show: a device without VR has none as long as they all need it.
+            if (onOpenPorts != null) GlassIconButton(onClick = onOpenPorts, modifier = Modifier.size(48.dp)) {
                 Icon(Icons.Filled.Extension, contentDescription = stringResource(R.string.library_ports))
             }
             // How many games are being installed sits on the button, as the filters do.

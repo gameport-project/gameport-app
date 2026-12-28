@@ -114,6 +114,16 @@ class UserSettings @Inject constructor(
         _expansionNoticeSeen.value = true
     }
 
+    private val _portsNewsSeen = MutableStateFlow(prefs.getBoolean(KEY_PORTS_NEWS_SEEN, false))
+
+    /** Whether the window that tells of the community ports was closed: it is shown once. */
+    val portsNewsSeen: StateFlow<Boolean> = _portsNewsSeen.asStateFlow()
+
+    fun markPortsNewsSeen() {
+        prefs.edit().putBoolean(KEY_PORTS_NEWS_SEEN, true).apply()
+        _portsNewsSeen.value = true
+    }
+
     private val _homeTourSeen = MutableStateFlow(prefs.getBoolean(KEY_HOME_TOUR_SEEN, false))
 
     /** Whether the complete guided tour was started once, so it opens by itself only the first time. */
@@ -299,6 +309,7 @@ class UserSettings @Inject constructor(
         const val KEY_SORT = "library_sort"
         const val KEY_TOUR_DECIDED = "tour_decided"
         const val KEY_EXPANSION_NOTICE_SEEN = "expansion_notice_seen"
+        const val KEY_PORTS_NEWS_SEEN = "ports_news_seen"
         const val KEY_HOME_TOUR_SEEN = "home_tour_seen"
     }
 }

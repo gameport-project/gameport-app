@@ -60,7 +60,7 @@ import app.gameport.core.model.GuardProblem
 import app.gameport.core.model.SignInProblem
 
 @Composable
-fun AuthScreen(viewModel: AuthViewModel = hiltViewModel()) {
+fun AuthScreen(offerPorts: Boolean = true, viewModel: AuthViewModel = hiltViewModel()) {
     val authState by viewModel.authState.collectAsStateWithLifecycle()
     AuthContent(
         authState = authState,
@@ -72,7 +72,7 @@ fun AuthScreen(viewModel: AuthViewModel = hiltViewModel()) {
         onAskAgainClicked = viewModel::onAskAgainClicked,
         onRetryClicked = viewModel::onRetryClicked,
         onCancelClicked = viewModel::onCancelClicked,
-        onContinueWithoutAccount = viewModel::onContinueWithoutAccount,
+        onContinueWithoutAccount = if (offerPorts) viewModel::onContinueWithoutAccount else null,
     )
 }
 
@@ -87,7 +87,7 @@ internal fun AuthContent(
     onAskAgainClicked: () -> Unit,
     onRetryClicked: () -> Unit,
     onCancelClicked: () -> Unit,
-    onContinueWithoutAccount: () -> Unit,
+    onContinueWithoutAccount: (() -> Unit)?,
 ) {
     Surface(modifier = Modifier.fillMaxSize(), color = androidx.compose.ui.graphics.Color.Transparent) {
         // Scrolls, so the keyboard never hides a field; the margin is the same above and below.
@@ -117,15 +117,18 @@ internal fun AuthContent(
                     GlassButton(onClick = { form.open = true }) {
                         ButtonLabel(Icons.Filled.Key, R.string.auth_sign_in_password)
                     }
-                    GlassButton(onClick = onContinueWithoutAccount) {
-                        ButtonLabel(Icons.AutoMirrored.Filled.ArrowForward, R.string.auth_continue_without)
+                    // Without a port for this device, there is nothing to use without an account.
+                    if (onContinueWithoutAccount != null) {
+                        GlassButton(onClick = onContinueWithoutAccount) {
+                            ButtonLabel(Icons.AutoMirrored.Filled.ArrowForward, R.string.auth_continue_without)
+                        }
+                        Text(
+                            text = stringResource(R.string.auth_without_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                        )
                     }
-                    Text(
-                        text = stringResource(R.string.auth_without_hint),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                    )
                 }
                 is AuthState.AwaitingConfirmation -> {
                     Text(text = stringResource(R.string.auth_confirm_in_app))

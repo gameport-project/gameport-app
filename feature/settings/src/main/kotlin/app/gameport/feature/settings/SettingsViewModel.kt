@@ -58,6 +58,7 @@ class SettingsViewModel @Inject constructor(
     private val updatesRepository: app.gameport.core.install.GameUpdatesRepository,
     private val downloadRegion: app.gameport.core.steam.DownloadRegion,
     private val portCatalog: app.gameport.core.catalog.PortCatalog,
+    devicePorts: app.gameport.core.ports.DevicePorts,
     device: DeviceProfile,
 ) : ViewModel() {
     /** The games hidden in GamePort's library (Steam's own library is untouched), by name. */
@@ -126,6 +127,9 @@ class SettingsViewModel @Inject constructor(
 
     /** Height and seated defaults only exist on a VR device. */
     val isHeadset: Boolean = device.isHeadset
+
+    /** Whether the list has a port for this device: without one, nothing is asked about ports. */
+    val hasPorts: StateFlow<Boolean> = devicePorts.observeAny().stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), device.isHeadset)
 
     /** The configuration every game uses unless it has its own. */
     val playerDefaults: StateFlow<PlayerDefaults> = gameSettings.defaults

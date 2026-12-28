@@ -66,6 +66,7 @@ import app.gameport.feature.game.navigateToGameSettings
 import app.gameport.feature.game.navigateToGame
 import app.gameport.feature.ports.GuestHomeRoute
 import app.gameport.feature.ports.PortRoute
+import app.gameport.feature.ports.PortsNewsViewModel
 import app.gameport.feature.ports.PortsRoute
 import app.gameport.feature.ports.guestHomeScreen
 import app.gameport.feature.ports.portScreen
@@ -74,6 +75,10 @@ import app.gameport.feature.library.LibraryRoute
 import app.gameport.feature.settings.SettingsRoute
 import app.gameport.feature.settings.settingsScreen
 import app.gameport.feature.library.libraryScreen
+import app.gameport.whatsnew.HomeMoment
+import app.gameport.whatsnew.PortsNewsHost
+import app.gameport.whatsnew.newsOver
+import app.gameport.whatsnew.windowInUse
 
 @Composable
 fun GamePortApp(viewModel: AppViewModel = hiltViewModel(), openWorkshop: Int? = null, onWorkshopOpened: () -> Unit = {}, openMockup: Boolean = false, onMockupOpened: () -> Unit = {}) {
@@ -94,11 +99,19 @@ private fun GamePortContent(viewModel: AppViewModel, openWorkshop: Int?, onWorks
     val signedIn = authState is AuthState.SignedIn
     val withoutSteam by viewModel.useWithoutSteam.collectAsStateWithLifecycle()
 
+    val ports: PortsNewsViewModel = hiltViewModel()
+    // Nothing of the ports is offered on a device the list has none for. Not known yet counts as some.
+    val hasPorts = ports.hasPorts.collectAsStateWithLifecycle()
+    val offerPorts = remember { { hasPorts.value != false } }
+    val portsNewsOpen by ports.open.collectAsStateWithLifecycle()
+    LaunchedEffect(signedIn) { if (signedIn) ports.prepare() else ports.onSignedOut() }
+
     // Signing in is optional: without an account (and by the player's choice) GamePort opens on the ports, which need none.
-    LaunchedEffect(signedIn, withoutSteam) {
+    val guest = withoutSteam && offerPorts()
+    LaunchedEffect(signedIn, guest) {
         val target: Any = when {
             signedIn -> LibraryRoute
-            withoutSteam -> GuestHomeRoute
+            guest -> GuestHomeRoute
             else -> AuthRoute
         }
         val here = navController.currentDestination
@@ -133,7 +146,7 @@ private fun GamePortContent(viewModel: AppViewModel, openWorkshop: Int?, onWorks
     val targets = remember { TourTargets() }
     CompositionLocalProvider(LocalTourTargets provides targets, app.gameport.core.designsystem.LocalTourStarter provides { kind -> viewModel.tour.start(kind) }) {
     NavHost(navController = navController, startDestination = AuthRoute) {
-        authScreen()
+        authScreen(offerPorts)
         guestHomeScreen(onOpenPort = { id, game -> navController.navigate(PortRoute(id, game)) }, onOpenSettings = { navController.navigate(SettingsRoute()) })
         portsScreen(onBack = navController::goBack, onOpenPort = { id, game -> navController.navigate(PortRoute(id, game)) })
         portScreen(onBack = navController::goBack)
@@ -149,6 +162,7 @@ private fun GamePortContent(viewModel: AppViewModel, openWorkshop: Int?, onWorks
             onOpenStore = { navController.navigate(StoreRoute) },
             onOpenStoreGame = { navController.navigate(StoreGameRoute(it)) },
             onOpenPort = { id, game -> navController.navigate(PortRoute(id, game)) },
+            offerPorts = offerPorts,
         )
         compatScreen(onBack = navController::goBack, onGameClick = navController::navigateToGame, onUnownedClick = { navController.navigate(StoreGameRoute(it)) })
         storeScreen(onBack = navController::goBack, onGameClick = navController::navigateToGame, onStoreGame = { navController.navigate(StoreGameRoute(it)) })
@@ -179,10 +193,25 @@ private fun GamePortContent(viewModel: AppViewModel, openWorkshop: Int?, onWorks
             openUpdates = { navController.navigate(SettingsRoute(updates = true)) },
         ),
     ) {
-        if (signedIn) app.gameport.whatsnew.WhatsNewHost()
+        // The window about the ports is alone on screen: what comes up meanwhile waits for it to be closed.
+        if (signedIn && !portsNewsOpen) app.gameport.whatsnew.WhatsNewHost()
     }
-    if (signedIn) app.gameport.whatsnew.ExpansionNoticeHost()
+    if (signedIn && !portsNewsOpen) app.gameport.whatsnew.ExpansionNoticeHost()
     if (signedIn) TourHost(navController, viewModel)
+    val entry by navController.currentBackStackEntryAsState()
+    val touring by viewModel.tour.active.collectAsStateWithLifecycle()
+    val libraryReady by viewModel.libraryReady.collectAsStateWithLifecycle()
+    PortsNewsHost(
+        moment = HomeMoment(
+            homeReady = signedIn && libraryReady && entry?.destination?.hasRoute<LibraryRoute>() == true,
+            tour = touring != null || viewModel.tour.firstLaunchDue(),
+            newsOver = signedIn && newsOver(),
+            installing = keepScreenOn,
+            focused = windowInUse(),
+        ),
+        ports = ports,
+        onOpenPorts = { navController.navigate(PortsRoute) },
+    )
     }
 }
 

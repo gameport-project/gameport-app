@@ -17,6 +17,10 @@
         <receiver
             android:name="app.gameport.debug.WhatsNewPreviewReceiver"
             android:exported="true" />
+        <!-- Development only: shows the window that tells of the ports. -->
+        <receiver
+            android:name="app.gameport.debug.PortsNewsPreviewReceiver"
+            android:exported="true" />
         <!-- Development only: asks the catalog repository for the catalog, the texts and the prices now, and logs what the device holds. -->
         <receiver
             android:name="app.gameport.debug.CatalogRefreshDebugReceiver"

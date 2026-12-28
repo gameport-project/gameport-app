@@ -10,6 +10,7 @@ dependencies {
     implementation(project(":core:catalog"))
     implementation(project(":core:device"))
     implementation(project(":core:install"))
+    implementation(project(":core:ports"))
     implementation(project(":core:settings"))
     implementation(project(":core:sync"))
 }
