@@ -10,4 +10,5 @@ android {
 dependencies {
     implementation(project(":core:settings"))
     implementation(libs.zxing.core)
+    implementation(project(":core:sync"))
 }

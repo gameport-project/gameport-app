@@ -15,6 +15,8 @@ import app.gameport.core.model.SignInProblem
 import app.gameport.core.model.SteamResults
 import app.gameport.core.steam.session.GuardSignIn
 import app.gameport.core.steam.session.NoSteamAnswerException
+import app.gameport.core.steam.session.SignInUnfinishedException
+import app.gameport.core.steam.session.answered
 import app.gameport.core.steam.session.SteamSession
 import app.gameport.core.steam.session.SteamSessionHolder
 import app.gameport.core.steam.session.StoredCredentials
@@ -75,12 +77,18 @@ class JavaSteamAuthRepository @Inject constructor(
     @Volatile private var cancelled = false
     @Volatile private var guardSignIn: GuardSignIn? = null
 
+    /** The last sign-in was accepted by Steam and only the log on that follows got no answer: nothing has to be typed again. */
+    @Volatile private var accepted = false
+
     /** Set from the start of a sign-in to its end: a second one does not start, and nothing else touches the session or the state meanwhile. */
     private val signingIn = java.util.concurrent.atomic.AtomicBoolean()
     private val deviceName = "GamePort (${Build.MODEL})"
 
     /** Replaced by the tests: a session of their own, without Steam. */
     internal var makeSession: () -> SteamSession = { SteamSession(region.cellId.value, accountRegion::update, identities.ownLoginId()) }
+
+    /** The pauses between the tries at logging on after a sign-in. Shorter in the tests. */
+    internal var logOnPausesMs = listOf(1_000L, 3_000L, 6_000L)
 
     override suspend fun reconnect() = withContext(Dispatchers.IO) {
         if (_offline.value) return@withContext
@@ -198,7 +206,7 @@ class JavaSteamAuthRepository @Inject constructor(
     }
 
     override suspend fun beginQrSignIn() = withContext(Dispatchers.IO) {
-        signIn {
+        signIn("a QR code", byName = false) {
             newSession().authenticateWithQr(deviceName) { url ->
                 state.value = AuthState.AwaitingConfirmation(url)
             }
@@ -206,11 +214,15 @@ class JavaSteamAuthRepository @Inject constructor(
     }
 
     override suspend fun beginCredentialsSignIn(accountName: String, password: String) = withContext(Dispatchers.IO) {
-        signIn {
+        signIn("a name and a password", byName = true) {
             val guard = GuardSignIn(
                 open = { newSession().beginWithCredentials(deviceName, accountName.trim(), password) },
-                show = { state.value = it },
-                log = { android.util.Log.i(SIGN_IN_TAG, it) },
+                show = {
+                    if ((it as? AuthState.AwaitingCode)?.problem != null) SignInLog.trouble()
+                    state.value = it
+                },
+                log = SignInLog::note,
+                reconnect = { newSession().resume(it) },
             )
             guardSignIn = guard
             try {
@@ -225,13 +237,18 @@ class JavaSteamAuthRepository @Inject constructor(
         guardSignIn?.answer(code)
     }
 
-    override fun requestGuardEmail() {
-        guardSignIn?.askEmail()
+    override fun requestGuardAgain() {
+        guardSignIn?.askAgain()
     }
 
-    /** What both sign-ins share: [authenticate] gets the credentials, which are kept for the next start, then the session logs on. */
-    private suspend fun signIn(authenticate: suspend () -> StoredCredentials) {
+    /**
+     * What both sign-ins share: [authenticate] gets the credentials, which are kept for the next start, then the session logs on. More tries at that, and going on from what Steam had
+     * accepted, are for a sign-in [byName] only: the one with a QR code logs on once, and its failure is told as it is.
+     */
+    private suspend fun signIn(way: String, byName: Boolean, authenticate: suspend () -> StoredCredentials) {
         if (!signingIn.compareAndSet(false, true)) return
+        SignInLog.begin(way)
+        accepted = false
         val job = kotlinx.coroutines.currentCoroutineContext()[kotlinx.coroutines.Job]
         var saved = false
         try {
@@ -239,16 +256,20 @@ class JavaSteamAuthRepository @Inject constructor(
             signInJob = job
             state.value = AuthState.SigningIn
             val credentials = authenticate()
-            // The session the credentials came through: a sign-in with a password may have needed more than one.
-            val steam = session ?: throw NoSteamAnswerException()
+            // Approved on the phone, there is nothing left to type: the log on can last.
+            if (byName) state.value = AuthState.SigningIn
             tokenStore.save(credentials)
             saved = true
-            val identity: SessionIdentity = steam.logOn(credentials.accountName, credentials.refreshToken, deviceName)
+            val (steam, identity) = if (byName) logOnWith(credentials) else {
+                val own = session ?: throw NoSteamAnswerException()
+                own to own.logOn(credentials.accountName, credentials.refreshToken, deviceName)
+            }
             sessions.set(steam)
             watch(steam)
             identities.save(CachedIdentity(identity.steamId, identity.displayName))
             setConnection(SteamConnection.ONLINE)
             state.value = AuthState.SignedIn(identity.toAccount())
+            SignInLog.end("signed in", success = true)
         } catch (e: Exception) {
             closeSession()
             // The player left the sign-in. Steam's library and the time limits cancel too, when nothing comes back from Steam: that has to be said.
@@ -256,14 +277,36 @@ class JavaSteamAuthRepository @Inject constructor(
                 // Cancelled after Steam accepted it: the next start must not sign in by itself.
                 if (cancelled && saved) tokenStore.clear()
                 state.value = AuthState.SignedOut
+                SignInLog.end(if (cancelled) "cancelled" else "left")
                 throw e as? CancellationException ?: CancellationException("The sign-in was left")
             }
-            state.value = signInFailure(e)
-            android.util.Log.w(SIGN_IN_TAG, "sign-in failed: ${e.javaClass.simpleName}, ${(e as? AuthenticationException)?.result}")
+            val failure = signInFailure(e, accepted = byName && saved)
+            // Steam took the sign-in and only the connection failed: the next try goes on from there. A token Steam refuses is of no use.
+            accepted = byName && saved && failure.problem == SignInProblem.NO_CONNECTION
+            if (byName && saved && !accepted) tokenStore.clear()
+            SignInLog.trouble()
+            SignInLog.end("failed${if (saved) " after Steam accepted it" else ""}: ${e.javaClass.simpleName}, ${failure.reason.takeIf { e is AuthenticationException || e is NoSteamAnswerException }}, ${failure.problem}")
+            state.value = failure
         } finally {
             // The finished job would keep what it was started with, the password included.
             if (signInJob === job) signInJob = null
             signingIn.set(false)
+        }
+    }
+
+    /** Logs on with the token just given. The session it came through may be lost by then, or Steam ask for another server: a new connection is tried, more than once. */
+    private suspend fun logOnWith(credentials: StoredCredentials): Pair<SteamSession, SessionIdentity> {
+        var tries = 0
+        while (true) {
+            // The present session first: a sign-in with a password may have needed more than one.
+            val steam = session?.takeIf { tries == 0 && it.isAlive } ?: newSession()
+            try {
+                return steam to answered { steam.logOn(credentials.accountName, credentials.refreshToken, deviceName) }
+            } catch (e: NoSteamAnswerException) {
+                SignInLog.note("the log on got no answer: ${e.result ?: "nothing said"}")
+                if (tries >= logOnPausesMs.size) throw e
+                delay(logOnPausesMs[tries++])
+            }
         }
     }
 
@@ -274,7 +317,10 @@ class JavaSteamAuthRepository @Inject constructor(
     }
 
     override fun resetSignIn() {
-        if (state.value is AuthState.Failed) state.value = AuthState.SignedOut
+        if (state.value !is AuthState.Failed) return
+        val kept = if (accepted) tokenStore.load() else null
+        accepted = false
+        if (kept == null) state.value = AuthState.SignedOut else scope.launch { signIn("what Steam had accepted", byName = true) { kept } }
     }
 
     override suspend fun signOut() = withContext(Dispatchers.IO) {
@@ -377,18 +423,19 @@ class JavaSteamAuthRepository @Inject constructor(
 
 private const val TAG = "GPConnection"
 
-private const val SIGN_IN_TAG = "GPSignIn"
-
-/** What the screen is told of a sign-in that ended with [error]. */
-internal fun signInFailure(error: Exception): AuthState.Failed {
-    val result = (error as? AuthenticationException)?.result
+/** What the screen is told of a sign-in that ended with [error]. [accepted]: Steam had taken the code or the approval, and it is the log on that failed. */
+internal fun signInFailure(error: Exception, accepted: Boolean = false): AuthState.Failed {
+    val result = (error as? AuthenticationException)?.result ?: (error as? NoSteamAnswerException)?.result
     val problem = when {
+        error is SignInUnfinishedException -> if (error.agreement) SignInProblem.AGREEMENT else SignInProblem.NOT_FINISHED
         error is CancellationException || error is java.io.IOException || error is `in`.dragonbra.javasteam.steam.steamclient.AsyncJobFailedException -> SignInProblem.NO_CONNECTION
         result == null -> null
         result in TOO_MANY_RESULTS -> SignInProblem.TOO_MANY_ATTEMPTS
+        result.code() in SteamResults.TRANSIENT -> SignInProblem.NO_CONNECTION
+        // Steam calls a token it refuses a wrong password too: nothing is wrong with what was typed.
+        accepted -> SignInProblem.NOT_FINISHED
         result in BAD_CREDENTIALS_RESULTS -> SignInProblem.BAD_CREDENTIALS
         result in REQUEST_OVER_RESULTS -> SignInProblem.REQUEST_OVER
-        result.code() in SteamResults.TRANSIENT -> SignInProblem.NO_CONNECTION
         else -> null
     }
     return AuthState.Failed(result?.name ?: error.message.takeIf { problem == null }, problem)

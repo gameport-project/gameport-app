@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Key
+import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Visibility
@@ -64,10 +65,11 @@ fun AuthScreen(viewModel: AuthViewModel = hiltViewModel()) {
     AuthContent(
         authState = authState,
         form = viewModel.form,
+        details = { SignInDetails() },
         onSignInClicked = viewModel::onSignInClicked,
         onPasswordSignIn = viewModel::onPasswordSignIn,
         onGuardCode = viewModel::onGuardCode,
-        onNewEmailClicked = viewModel::onNewEmailClicked,
+        onAskAgainClicked = viewModel::onAskAgainClicked,
         onRetryClicked = viewModel::onRetryClicked,
         onCancelClicked = viewModel::onCancelClicked,
         onContinueWithoutAccount = viewModel::onContinueWithoutAccount,
@@ -78,10 +80,11 @@ fun AuthScreen(viewModel: AuthViewModel = hiltViewModel()) {
 internal fun AuthContent(
     authState: AuthState,
     form: SignInForm,
+    details: @Composable () -> Unit,
     onSignInClicked: () -> Unit,
     onPasswordSignIn: () -> Unit,
     onGuardCode: (String) -> Unit,
-    onNewEmailClicked: () -> Unit,
+    onAskAgainClicked: () -> Unit,
     onRetryClicked: () -> Unit,
     onCancelClicked: () -> Unit,
     onContinueWithoutAccount: () -> Unit,
@@ -129,13 +132,13 @@ internal fun AuthContent(
                     QrCode(content = authState.challengeUrl, size = 240.dp)
                     CancelButton(onCancelClicked)
                 }
-                is AuthState.AwaitingCode -> GuardCodeForm(authState, onGuardCode, onNewEmailClicked, onCancelClicked)
+                is AuthState.AwaitingCode -> GuardCodeForm(authState, onGuardCode, onAskAgainClicked, onCancelClicked)
                 is AuthState.Failed -> {
                     Text(text = stringResource(R.string.auth_failed))
                     val problem = authState.problem
                     if (problem != null) {
                         Text(text = stringResource(problem.text()), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
-                        authState.reason?.let { SteamAnswer(it) }
+                        if (authState.reason != null || problem == SignInProblem.NO_CONNECTION) SteamAnswer(authState.reason)
                     } else {
                         authState.reason?.let { Text(text = it, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center) }
                     }
@@ -143,12 +146,13 @@ internal fun AuthContent(
                 }
                 is AuthState.SignedIn -> CircularProgressIndicator()
             }
+            details()
         }
     }
 }
 
 @Composable
-private fun ButtonLabel(icon: androidx.compose.ui.graphics.vector.ImageVector, text: Int) {
+internal fun ButtonLabel(icon: androidx.compose.ui.graphics.vector.ImageVector, text: Int) {
     Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
     Spacer(Modifier.width(8.dp))
     Text(text = stringResource(text))
@@ -164,20 +168,25 @@ private fun SignInProblem.text(): Int = when (this) {
     SignInProblem.TOO_MANY_ATTEMPTS -> R.string.auth_too_many_attempts
     SignInProblem.NO_CONNECTION -> R.string.auth_no_connection
     SignInProblem.REQUEST_OVER -> R.string.auth_request_over
+    SignInProblem.NOT_FINISHED -> R.string.auth_not_finished
+    SignInProblem.AGREEMENT -> R.string.auth_agreement
 }
 
 private fun GuardProblem.text(kind: GuardCodeKind?): Int = when (this) {
     GuardProblem.WRONG_CODE -> if (kind == GuardCodeKind.EMAIL) R.string.auth_code_wrong_email else R.string.auth_code_wrong_app
     GuardProblem.EXPIRED_CODE -> R.string.auth_code_expired
     GuardProblem.NEW_REQUEST -> if (kind == GuardCodeKind.EMAIL) R.string.auth_code_new_request_email else R.string.auth_code_new_request
-    GuardProblem.NO_ANSWER -> if (kind == GuardCodeKind.EMAIL) R.string.auth_code_no_answer_email else R.string.auth_code_no_answer
-    GuardProblem.APPROVAL_OVER -> R.string.auth_approval_over
+    GuardProblem.NO_ANSWER -> R.string.auth_code_no_answer
+    GuardProblem.APPROVAL_OVER -> if (kind == null) R.string.auth_approval_over_only else R.string.auth_approval_over
+    GuardProblem.APPROVAL_NO_ANSWER -> R.string.auth_approval_no_answer
+    GuardProblem.NEW_APPROVAL -> R.string.auth_new_approval
+    GuardProblem.RECONNECTING -> R.string.auth_reconnecting
 }
 
-/** Steam's own name for what went wrong, small: a picture of the screen is then enough to know it. */
+/** Steam's own name for what went wrong, small: a picture of the screen is then enough to know it. Null when Steam said nothing, which is worth knowing too. */
 @Composable
-private fun SteamAnswer(name: String) {
-    Text(text = stringResource(R.string.auth_steam_answer, name), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun SteamAnswer(name: String?) {
+    Text(text = stringResource(R.string.auth_steam_answer, name ?: stringResource(R.string.auth_steam_answer_none)), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 /** The account name and the password. */
@@ -222,7 +231,7 @@ private fun PasswordForm(form: SignInForm, onSubmit: () -> Unit, onBack: () -> U
 
 /** The Steam Guard code, from the Steam mobile app or from an e-mail, depending on the account, and the approval in the mobile app when Steam allows it. */
 @Composable
-private fun GuardCodeForm(state: AuthState.AwaitingCode, onSubmit: (String) -> Unit, onNewEmail: () -> Unit, onCancel: () -> Unit) {
+private fun GuardCodeForm(state: AuthState.AwaitingCode, onSubmit: (String) -> Unit, onAskAgain: () -> Unit, onCancel: () -> Unit) {
     // A new request for a code (the last one was refused) starts from an empty field.
     val code = remember(state.attempt) { GuardCodeField() }
     Column(Modifier.widthIn(max = 360.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -244,7 +253,7 @@ private fun GuardCodeForm(state: AuthState.AwaitingCode, onSubmit: (String) -> U
         state.problem?.let {
             Text(text = stringResource(it.text(state.kind)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
         }
-        state.steamAnswer?.let { SteamAnswer(it) }
+        if (state.steamAnswer != null || state.problem == GuardProblem.NO_ANSWER || state.problem == GuardProblem.APPROVAL_NO_ANSWER || state.problem == GuardProblem.RECONNECTING) SteamAnswer(state.steamAnswer)
         if (state.canType) {
             OutlinedTextField(
                 value = code.text,
@@ -259,10 +268,11 @@ private fun GuardCodeForm(state: AuthState.AwaitingCode, onSubmit: (String) -> U
             GlassButton(onClick = { onSubmit(code.text) }, enabled = code.ready) {
                 ButtonLabel(Icons.AutoMirrored.Filled.Login, R.string.auth_submit)
             }
-        } else if (state.kind == null) {
+        } else if (state.canApprove) {
             CircularProgressIndicator()
         }
-        if (state.canAskEmail) GlassButton(onClick = onNewEmail) { ButtonLabel(Icons.Filled.Email, R.string.auth_new_email) }
+        if (state.canAskEmail) GlassButton(onClick = onAskAgain) { ButtonLabel(Icons.Filled.Email, R.string.auth_new_email) }
+        if (state.canAskApproval) GlassButton(onClick = onAskAgain) { ButtonLabel(Icons.Filled.PhoneAndroid, R.string.auth_ask_approval) }
         CancelButton(onCancel)
     }
 }

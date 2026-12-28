@@ -1,5 +1,6 @@
 package app.gameport.core.steam.session
 
+import app.gameport.core.steam.SignInLog
 import `in`.dragonbra.javasteam.depotdownloader.DepotDownloader
 import `in`.dragonbra.javasteam.depotdownloader.NativeChunk
 import `in`.dragonbra.javasteam.protobufs.steamclient.SteammessagesClientserver.CMsgClientGamesPlayed
@@ -396,8 +397,10 @@ open class SteamSession(
         // Closed while it was being opened: it stays closed.
         if (closedOnPurpose) throw NoSteamAnswerException()
         val deferred = CompletableDeferred<Unit>().also { connected = it }
+        val before = System.nanoTime()
         client.connect()
         withTimeout(CONNECT_TIMEOUT_MS) { deferred.await() }
+        SignInLog.note("connected to Steam in ${(System.nanoTime() - before) / 1_000_000} ms")
     }
 
     /**
@@ -432,7 +435,13 @@ open class SteamSession(
             clientOSType = EOSType.AndroidUnknown
         }
         val session = client.authentication.beginAuthSessionViaCredentials(details).await() ?: error("Steam returned no sign-in session")
-        LibraryGuardRequest(session) { isAlive }
+        LibraryGuardRequest(session, client.getHandler(`in`.dragonbra.javasteam.steam.handlers.steamunifiedmessages.SteamUnifiedMessages::class.java)!!, SignInLog::note) { isAlive }
+    }
+
+    /** Goes on here with a sign-in [request] opened on a session that was lost. */
+    internal open suspend fun resume(request: GuardRequest): GuardRequest {
+        connect()
+        return (request as LibraryGuardRequest).on(client) { isAlive }
     }
 
     /** Logs on with a refresh token; throws [AuthenticationException] when Steam rejects it. */
@@ -453,6 +462,7 @@ open class SteamSession(
             },
         )
         val logon = withTimeout(CONNECT_TIMEOUT_MS) { result.await() }
+        SignInLog.note("log on: ${logon.result}, ${logon.extendedResult}")
         if (logon.result != EResult.OK) throw AuthenticationException("Log on failed", logon.result)
         loggedOnAtMillis = System.currentTimeMillis()
         val displayName = withTimeoutOrNull(ACCOUNT_INFO_TIMEOUT_MS) { name.await() }.orEmpty()
@@ -509,10 +519,12 @@ private object SteamLogging : LogListener {
 
     override fun onLog(clazz: Class<*>, message: String?, throwable: Throwable?) {
         Log.d(TAG, "${clazz.simpleName}: $message", throwable)
+        SignInLog.library(clazz.simpleName, message, throwable)
     }
 
     override fun onError(clazz: Class<*>, message: String?, throwable: Throwable?) {
         Log.e(TAG, "${clazz.simpleName}: $message", throwable)
+        SignInLog.library(clazz.simpleName, message, throwable)
     }
 
     private const val TAG = "JavaSteam"

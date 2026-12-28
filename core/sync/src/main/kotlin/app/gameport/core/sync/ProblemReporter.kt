@@ -1,12 +1,10 @@
 package app.gameport.core.sync
 
-import android.content.ContentValues
 import android.content.Context
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
-import android.provider.MediaStore
 import app.gameport.core.device.DeviceProfile
 import app.gameport.core.install.InstalledGames
 import app.gameport.core.install.PackageGateway
@@ -65,22 +63,9 @@ class ProblemReporter @Inject constructor(
         val packageName = installed.all()[game.appId]?.takeIf(packages::isInstalled)
         if (packageName == null && installFailure == null) return@withContext null
         val name = "gameport-report-${game.appId}-${SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())}.zip"
-        val values = ContentValues().apply {
-            put(MediaStore.Downloads.DISPLAY_NAME, name)
-            put(MediaStore.Downloads.MIME_TYPE, "application/zip")
-            put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
-            put(MediaStore.Downloads.IS_PENDING, 1)
-        }
-        val resolver = context.contentResolver
-        val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: return@withContext null
-        try {
-            // Written straight to the file as it is built: a report never sits whole in memory.
-            resolver.openOutputStream(uri)?.use { raw -> writeZip(game, packageName, installFailure, raw.buffered(), description = description, symptoms = symptoms, reached = reached) } ?: return@withContext null
-            resolver.update(uri, ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }, null, null)
-        } catch (e: Exception) {
-            resolver.delete(uri, null, null)
-            return@withContext null
-        }
+        // Written straight to the file as it is built: a report never sits whole in memory.
+        val uri = context.saveZipToDownloads(name) { raw -> writeZip(game, packageName, installFailure, raw.buffered(), description = description, symptoms = symptoms, reached = reached) }
+            ?: return@withContext null
         SavedReport(name, uri)
     }
 

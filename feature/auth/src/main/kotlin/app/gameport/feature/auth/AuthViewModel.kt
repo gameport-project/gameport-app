@@ -44,8 +44,8 @@ class AuthViewModel @Inject constructor(
         repository.submitGuardCode(code)
     }
 
-    fun onNewEmailClicked() {
-        repository.requestGuardEmail()
+    fun onAskAgainClicked() {
+        repository.requestGuardAgain()
     }
 
     fun onRetryClicked() {

@@ -56,15 +56,14 @@ class JavaSteamAuthRepositoryTest {
 
     // What the make-believe Steam does.
     private var begin: suspend () -> GuardRequest = { request() }
+    private var qr: suspend (onChallengeUrl: (String) -> Unit) -> StoredCredentials = { it("challenge"); awaitCancellation() }
     private var logOn: suspend () -> SessionIdentity = { identity }
 
     private inner class FakeSession : SteamSession() {
         @Volatile var closed = false
         override val isAlive get() = !closed
-        override suspend fun authenticateWithQr(deviceName: String, onChallengeUrl: (String) -> Unit): StoredCredentials {
-            onChallengeUrl("challenge")
-            awaitCancellation()
-        }
+        override suspend fun authenticateWithQr(deviceName: String, onChallengeUrl: (String) -> Unit) = qr(onChallengeUrl)
+        override suspend fun resume(request: GuardRequest) = request
         override suspend fun beginWithCredentials(deviceName: String, username: String, password: String) = begin()
         override suspend fun logOn(accountName: String, refreshToken: String, deviceName: String) = this@JavaSteamAuthRepositoryTest.logOn()
         override fun disconnect() {
@@ -82,6 +81,7 @@ class JavaSteamAuthRepositoryTest {
         override val pollMs = 5L
         override suspend fun sendCode(kind: GuardCodeKind, code: String) { send(code); accepted = true }
         override suspend fun poll() = tokens.takeIf { accepted }
+        override fun toString() = "DeviceCode"
     }
 
     @Before
@@ -93,6 +93,7 @@ class JavaSteamAuthRepositoryTest {
             override fun clear() = Unit
         }
         repository = JavaSteamAuthRepository(store, SteamSessionHolder(), cache, SteamIdentityStore(context), AchievementCache(context), DownloadRegion(context), AccountRegion(context))
+        repository.logOnPausesMs = listOf(1, 1)
         repository.makeSession = { FakeSession().also(opened::add) }
     }
 
@@ -199,6 +200,105 @@ class JavaSteamAuthRepositoryTest {
         repository.beginCredentialsSignIn("account", "password")
         assertEquals(AuthState.Failed("InvalidPassword", SignInProblem.BAD_CREDENTIALS), repository.authState.value)
         noJobKept()
+    }
+
+    @Test
+    fun `a log on without an answer is tried again on a new connection, and nothing is typed again`() = test {
+        for (failures in listOf(2, 4)) {
+            opened.clear()
+            var tries = 0
+            logOn = { if (++tries <= failures) throw AuthenticationException("later", EResult.TryAnotherCM) else identity }
+            val job = launch(Dispatchers.IO) { repository.beginCredentialsSignIn("account", "password") }
+            reach<AuthState.AwaitingCode>()
+            repository.submitGuardCode("K7XQP")
+            job.join()
+            if (failures > 2) {
+                // Three tries failed: said, with what Steam said, and the button goes on from the sign-in Steam accepted.
+                assertEquals(AuthState.Failed("TryAnotherCM", SignInProblem.NO_CONNECTION), repository.authState.value)
+                assertTrue(app.gameport.core.steam.SignInLog.failed.value)
+                repository.resetSignIn()
+            }
+            reach<AuthState.SignedIn>()
+            assertEquals(failures + 1, tries)
+            assertTrue(opened.dropLast(1).all { it.closed })
+            while (app.gameport.core.steam.SignInLog.failed.value) delay(5)
+            repository.signOut()
+        }
+    }
+
+    @Test
+    fun `a session Steam refuses after the code is not taken for a wrong password, and its token is not kept`() = test {
+        logOn = { throw AuthenticationException("refused", EResult.InvalidPassword) }
+        val job = launch(Dispatchers.IO) { repository.beginCredentialsSignIn("account", "password") }
+        reach<AuthState.AwaitingCode>()
+        repository.submitGuardCode("K7XQP")
+        job.join()
+        assertEquals(AuthState.Failed("InvalidPassword", SignInProblem.NOT_FINISHED), repository.authState.value)
+        assertNull(store.saved)
+        repository.resetSignIn()
+        assertEquals(AuthState.SignedOut, repository.authState.value)
+        val steps = app.gameport.core.steam.SignInLog.text()
+        assertTrue("InvalidPassword" in steps)
+        for (secret in listOf("K7XQP", "\"account\"", "42")) assertFalse(secret in steps.lines().joinToString { it.drop(24) })
+    }
+
+    @Test
+    fun `a QR code goes from the first drawing to signed in, on one session`() = test {
+        val refreshed = CompletableDeferred<Unit>()
+        val approved = CompletableDeferred<Unit>()
+        qr = { show -> show("first"); refreshed.await(); show("second"); approved.await(); tokens }
+        begin = { error("the way of the name and password") }
+        val job = launch(Dispatchers.IO) { repository.beginQrSignIn() }
+        assertEquals(AuthState.AwaitingConfirmation("first"), reach<AuthState.AwaitingConfirmation>())
+        refreshed.complete(Unit)
+        repository.authState.first { it == AuthState.AwaitingConfirmation("second") }
+        approved.complete(Unit)
+        assertEquals(42L, reach<AuthState.SignedIn>().account.steamId)
+        job.join()
+        assertEquals(tokens, store.saved)
+        assertEquals(1, opened.size)
+        assertFalse(opened.single().closed)
+        noJobKept()
+    }
+
+    /** What serves the name and password (new connections, new requests, more tries at the log on) stays out of the QR way. */
+    @Test
+    fun `a QR sign-in that fails ends at once, as it always did`() = test {
+        qr = { it("challenge"); throw AuthenticationException("ended", EResult.Expired) }
+        repository.beginQrSignIn()
+        assertEquals(AuthState.Failed("Expired", SignInProblem.REQUEST_OVER), repository.authState.value)
+        assertEquals(1, opened.size)
+        qr = { it("challenge"); tokens }
+        for ((result, problem) in listOf(EResult.TryAnotherCM to SignInProblem.NO_CONNECTION, EResult.InvalidPassword to SignInProblem.BAD_CREDENTIALS)) {
+            opened.clear()
+            var tries = 0
+            logOn = { tries++; throw AuthenticationException("refused", result) }
+            repository.beginQrSignIn()
+            assertEquals(AuthState.Failed(result.name, problem), repository.authState.value)
+            assertEquals(1, tries)
+            assertEquals(1, opened.size)
+            assertEquals(tokens, store.saved)
+            repository.resetSignIn()
+            assertEquals(AuthState.SignedOut, repository.authState.value)
+        }
+    }
+
+    @Test
+    fun `a sign-in approved on the phone leaves the code field during the log on`() = test {
+        val approved = CompletableDeferred<Unit>()
+        begin = {
+            object : GuardRequest by request() {
+                override val canApprove = true
+                override suspend fun poll() = tokens.takeIf { approved.isCompleted }
+            }
+        }
+        logOn = { awaitCancellation() }
+        val job = launch(Dispatchers.IO) { repository.beginCredentialsSignIn("account", "password") }
+        assertTrue(reach<AuthState.AwaitingCode>().canApprove)
+        approved.complete(Unit)
+        reach<AuthState.SigningIn>()
+        repository.cancelSignIn()
+        job.join()
     }
 
     @Test

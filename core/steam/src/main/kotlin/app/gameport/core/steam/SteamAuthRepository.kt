@@ -66,8 +66,8 @@ interface SteamAuthRepository {
     /** The Steam Guard code asked for by [app.gameport.core.model.AuthState.AwaitingCode]. */
     fun submitGuardCode(code: String)
 
-    /** Asks Steam for a new e-mail with a code, when [app.gameport.core.model.AuthState.AwaitingCode.canAskEmail]. */
-    fun requestGuardEmail()
+    /** Asks Steam for a new e-mail with a code, or a new approval, when [app.gameport.core.model.AuthState.AwaitingCode] says one can be asked for. */
+    fun requestGuardAgain()
 
     fun cancelSignIn()
 

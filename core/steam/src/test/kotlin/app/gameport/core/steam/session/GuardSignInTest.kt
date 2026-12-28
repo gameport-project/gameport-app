@@ -55,13 +55,14 @@ class GuardSignInTest {
     }
 
     private val logs = mutableListOf<String>()
+    private var moves = 0
 
     /** Runs a sign-in over [requests], opened one after the other, with [play] as the player. */
-    private fun signIn(vararg requests: Request, play: suspend Player.() -> Unit): StoredCredentials = runBlocking {
+    private fun signIn(vararg requests: GuardRequest, play: suspend Player.() -> Unit): StoredCredentials = runBlocking {
         withTimeout(10_000) {
             val left = ArrayDeque(requests.toList())
             val asked = Channel<AuthState.AwaitingCode>(Channel.UNLIMITED)
-            val guard = GuardSignIn({ left.removeFirstOrNull() ?: throw NoSteamAnswerException() }, { if (it is AuthState.AwaitingCode) asked.trySend(it) }, logs::add, tokenWaitMs = 1, tokenLimitMs = 200)
+            val guard = GuardSignIn({ left.removeFirstOrNull() ?: throw NoSteamAnswerException() }, { if (it is AuthState.AwaitingCode) asked.trySend(it) }, logs::add, { it.also { moves++ } }, tokenWaitMs = 1, tokenLimitMs = 200, pausesMs = listOf(1))
             val result = async { runCatching { guard.run() } }
             Player(guard, asked).play()
             result.await().getOrThrow()
@@ -145,24 +146,36 @@ class GuardSignInTest {
     }
 
     @Test
-    fun `a connection lost while the code was looked for is made again by itself`() {
-        val fresh = Request()
-        assertEquals(tokens, signIn(Request(onCode = { throw NoSteamAnswerException() }), fresh) { asked(); guard.answer("K7XQP") })
-        assertEquals(1, fresh.sent.size)
+    fun `a connection lost while the code was looked for is made again, for the same request`() {
+        var tries = 0
+        val request = Request(onCode = { if (++tries == 1) throw NoSteamAnswerException() })
+        assertEquals(tokens, signIn(request, Request(onCode = { fail("a new request") })) { asked(); guard.answer("K7XQP") })
+        assertEquals(2, tries)
+        assertEquals(1, moves)
     }
 
     @Test
-    fun `without a network the code is asked for again, and the sign-in is not lost`() = runBlocking {
-        val requests = ArrayDeque(listOf(Request(onCode = { throw NoSteamAnswerException() }), null, Request()))
-        val asked = Channel<AuthState.AwaitingCode>(Channel.UNLIMITED)
-        val guard = GuardSignIn({ requests.removeFirst() ?: throw NoSteamAnswerException() }, { if (it is AuthState.AwaitingCode) asked.trySend(it) }, tokenWaitMs = 1)
-        withTimeout(10_000) {
-            val result = async { guard.run() }
-            asked.receive()
-            guard.answer("K7XQP")
-            assertEquals(GuardProblem.NO_ANSWER, asked.receive().problem)
-            guard.answer("K7XQP")
-            assertEquals(tokens, result.await())
+    fun `a code whose answer was lost is not sent again once Steam accepted it`() {
+        var sent = 0
+        val request = Request(onPoll = { tokens.takeIf { sent > 0 } }, onCode = { sent++; throw NoSteamAnswerException() })
+        assertEquals(tokens, signIn(request) { asked(); guard.answer("K7XQP") })
+        assertEquals(1, sent)
+    }
+
+    @Test
+    fun `without a network the code is asked for again, and works later on the same request`() {
+        for (kind in GuardCodeKind.entries) {
+            var tries = 0
+            val request = Request(kind, onCode = { if (++tries <= 2) throw NoSteamAnswerException(EResult.ServiceUnavailable) })
+            assertEquals(tokens, signIn(request) {
+                asked()
+                guard.answer("K7XQP")
+                val again = asked()
+                assertEquals(GuardProblem.NO_ANSWER, again.problem)
+                assertEquals("ServiceUnavailable", again.steamAnswer)
+                assertTrue(again.canType)
+                guard.answer("K7XQP")
+            })
         }
     }
 
@@ -174,18 +187,192 @@ class GuardSignInTest {
         assertTrue(request.sent.isEmpty())
     }
 
+    /** A request that ended at Steam while the connection was lost: the first look on the new one says so. */
+    private fun endedAway(kind: GuardCodeKind? = GuardCodeKind.APP) = object : GuardRequest by Request(kind, canApprove = true, onPoll = { throw refusal(EResult.Expired) }) {
+        private var asked = 0
+        override val isAlive get() = ++asked > 1
+    }
+
     @Test
-    fun `an approval that can no longer come leaves the code, without counting as a try`() {
-        val fresh = Request()
-        signIn(Request(canApprove = true, onPoll = { throw refusal(EResult.Expired) }), fresh) {
+    fun `a request that ended while the connection was lost is made again by itself, a few times at most`() {
+        val last = Request()
+        signIn(endedAway(), endedAway(), endedAway(), last) {
             val first = asked()
-            val second = asked()
-            assertEquals(GuardProblem.APPROVAL_OVER, second.problem)
-            assertFalse(second.canApprove)
-            assertEquals(first.attempt, second.attempt)
+            repeat(2) { assertEquals(first.copy(problem = GuardProblem.NEW_APPROVAL, steamAnswer = "Expired"), asked()) }
+            assertEquals(first.copy(canApprove = false, problem = GuardProblem.APPROVAL_OVER, steamAnswer = "Expired", canAskApproval = true), asked())
             guard.answer("K7XQP")
         }
+        assertEquals(1, last.sent.size)
+    }
+
+    /** Refusing on the phone may be told as a request that is over: the phone must not ring again for it. */
+    @Test
+    fun `a request that ends with the connection open is only made again when the player asks`() {
+        for (kind in listOf(GuardCodeKind.APP, null)) for (result in listOf(EResult.Expired, EResult.FileNotFound)) {
+            var opened = 0
+            val left = ArrayDeque(listOf(Request(kind, canApprove = true, onPoll = { throw refusal(result) }), Request(kind, canApprove = true, onPoll = { tokens })))
+            val asked = Channel<AuthState.AwaitingCode>(Channel.UNLIMITED)
+            val guard = GuardSignIn({ opened++; left.removeFirst() }, { if (it is AuthState.AwaitingCode) asked.trySend(it) }, pausesMs = listOf(1))
+            runBlocking {
+                withTimeout(10_000) {
+                    val end = async { guard.run() }
+                    assertFalse(asked.receive().canAskApproval)
+                    val over = asked.receive()
+                    assertEquals(GuardProblem.APPROVAL_OVER, over.problem)
+                    assertEquals(result.name, over.steamAnswer)
+                    assertTrue(over.canAskApproval)
+                    kotlinx.coroutines.delay(50)
+                    assertEquals(1, opened)
+                    guard.askAgain()
+                    guard.askAgain()
+                    assertEquals(GuardProblem.NEW_APPROVAL, asked.receive().problem)
+                    assertEquals(tokens, end.await())
+                    assertEquals(2, opened)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `a new request without an answer is tried a few times, then Steam is said not to answer`() {
+        for (kind in listOf(GuardCodeKind.APP, null)) {
+            var opened = 0
+            val asked = Channel<AuthState.AwaitingCode>(Channel.UNLIMITED)
+            var answering = true
+            val guard = GuardSignIn({
+                opened++
+                when {
+                    opened == 1 -> endedAway(kind).also { answering = false }
+                    answering -> Request(kind, canApprove = true, onPoll = { tokens })
+                    else -> throw NoSteamAnswerException(EResult.Busy)
+                }
+            }, { if (it is AuthState.AwaitingCode) asked.trySend(it) }, pausesMs = listOf(1))
+            runBlocking {
+                withTimeout(10_000) {
+                    val end = async { guard.run() }
+                    assertNull(asked.receive().problem)
+                    repeat(2) { assertEquals(GuardProblem.RECONNECTING, asked.receive().problem) }
+                    // Said as it is, and again when the player's own press finds no answer either.
+                    repeat(2) {
+                        val silent = asked.receive()
+                        assertEquals(GuardProblem.APPROVAL_NO_ANSWER, silent.problem)
+                        assertEquals("Busy", silent.steamAnswer)
+                        assertTrue(silent.canAskApproval)
+                        answering = it == 1
+                        guard.askAgain()
+                    }
+                    assertEquals(tokens, end.await())
+                    assertEquals(6, opened)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `a code typed while a new request finds no answer is not held back`() {
+        var opened = 0
+        val last = Request()
+        val asked = Channel<AuthState.AwaitingCode>(Channel.UNLIMITED)
+        val guard = GuardSignIn({ if (++opened == 1) endedAway() else if (opened == 2) throw NoSteamAnswerException() else last }, { if (it is AuthState.AwaitingCode) asked.trySend(it) }, tokenWaitMs = 1, pausesMs = listOf(60_000))
+        runBlocking {
+            withTimeout(10_000) {
+                val end = async { guard.run() }
+                asked.receive()
+                assertEquals(GuardProblem.RECONNECTING, asked.receive().problem)
+                guard.answer("K7XQP")
+                assertEquals(tokens, end.await())
+            }
+        }
+        assertEquals(1, last.sent.size)
+    }
+
+    @Test
+    fun `a server that says it is busy keeps its connection, one that sends elsewhere or says nothing does not`() {
+        for ((result, moved) in listOf(EResult.Busy to 0, EResult.ServiceUnavailable to 0, EResult.TryAnotherCM to 1, null to 1)) {
+            moves = 0
+            var looks = 0
+            assertEquals(tokens, signIn(Request(canApprove = true, onPoll = { if (++looks <= 2) throw NoSteamAnswerException(result) else tokens })) { asked() })
+            assertEquals("$result while the approval is waited for", moved, moves)
+            moves = 0
+            var tries = 0
+            assertEquals(tokens, signIn(Request(onCode = { if (++tries == 1) throw NoSteamAnswerException(result) })) { asked(); guard.answer("K7XQP") })
+            assertEquals("$result for a code", moved, moves)
+            assertEquals(2, tries)
+        }
+    }
+
+    @Test
+    fun `an approval works on the request made after the one that ended`() {
+        assertEquals(tokens, signIn(endedAway(kind = null), Request(kind = null, canApprove = true, onPoll = { tokens })) { asked() })
+    }
+
+    @Test
+    fun `an approval Steam refuses is not asked for again, and Steam's answer is said`() {
+        val last = Request()
+        signIn(Request(canApprove = true, onPoll = { throw refusal(EResult.AccessDenied) }), last) {
+            asked()
+            val over = asked()
+            assertEquals(GuardProblem.APPROVAL_OVER, over.problem)
+            assertEquals("AccessDenied", over.steamAnswer)
+            guard.answer("K7XQP")
+        }
+        assertEquals(1, last.sent.size)
+    }
+
+    @Test
+    fun `an e-mail request that ended while it was waited for says so, and leaves a new e-mail to ask for`() {
+        val fresh = Request(GuardCodeKind.EMAIL)
+        signIn(Request(GuardCodeKind.EMAIL, onPoll = { throw refusal(EResult.Expired) }), fresh) {
+            asked()
+            assertTrue(asked().run { canAskEmail && problem == GuardProblem.EXPIRED_CODE && steamAnswer == "Expired" })
+            guard.askAgain()
+            asked()
+            guard.answer("NEWER")
+        }
         assertEquals(1, fresh.sent.size)
+    }
+
+    @Test
+    fun `an account with a code alone is no longer told of a silence once Steam has answered that the request is over`() {
+        var looks = 0
+        signIn(Request(onPoll = { throw if (++looks <= 3) NoSteamAnswerException() else refusal(EResult.Expired) }), Request()) {
+            val first = asked()
+            assertEquals(GuardProblem.RECONNECTING, asked().problem)
+            assertEquals(first, asked())
+            guard.answer("K7XQP")
+        }
+    }
+
+    /** The device slept, or GamePort was paused, while the phone was in hand: the connection is gone, the request is not. */
+    @Test
+    fun `an approval given while the connection was lost is seen on the way back`() {
+        var connected = true
+        var looks = 0
+        val request = object : GuardRequest by Request(canApprove = true, onPoll = { if (++looks == 1) null.also { connected = false } else if (connected) tokens else throw NoSteamAnswerException() }) {
+            override val isAlive get() = connected
+        }
+        var tries = 0
+        val shown = java.util.concurrent.CopyOnWriteArrayList<AuthState>()
+        val result = runBlocking {
+            withTimeout(10_000) {
+                GuardSignIn({ request }, shown::add, reconnect = { if (++tries < 5) throw NoSteamAnswerException() else it.also { connected = true } }, pausesMs = listOf(1)).run()
+            }
+        }
+        assertEquals(tokens, result)
+        assertEquals(5, tries)
+        // The trouble is said while it lasts, and taken back when it is over.
+        assertEquals(listOf(null, GuardProblem.RECONNECTING, null), shown.map { (it as AuthState.AwaitingCode).problem })
+        assertTrue((shown.last() as AuthState.AwaitingCode).canApprove)
+    }
+
+    @Test
+    fun `the request is looked at while only a code is waited for, which keeps the connection open`() {
+        for (kind in GuardCodeKind.entries) {
+            val looked = CompletableDeferred<Unit>()
+            var looks = 0
+            val request = Request(kind, onPoll = { accepted -> if (++looks == 3) looked.complete(Unit); tokens.takeIf { accepted } })
+            signIn(request) { asked(); looked.await(); guard.answer("K7XQP") }
+        }
     }
 
     @Test
@@ -196,8 +383,8 @@ class GuardSignInTest {
             assertFalse(asked().canAskEmail)
             guard.answer("OLDER")
             assertTrue(asked().run { canAskEmail && canType })
-            guard.askEmail()
-            guard.askEmail()
+            guard.askAgain()
+            guard.askAgain()
             assertEquals(GuardProblem.NEW_REQUEST, asked().problem)
             guard.answer("NEWER")
         }
@@ -205,19 +392,18 @@ class GuardSignInTest {
     }
 
     @Test
-    fun `an e-mail request lost with the network only leaves a new e-mail to ask for`() = runBlocking {
+    fun `a new e-mail asked for without a network can be asked for again`() = runBlocking {
         val fresh = Request(GuardCodeKind.EMAIL)
-        val requests = ArrayDeque(listOf(Request(GuardCodeKind.EMAIL, onCode = { throw NoSteamAnswerException() }), null, null, fresh))
+        val requests = ArrayDeque(listOf(Request(GuardCodeKind.EMAIL, onCode = { throw refusal(EResult.ExpiredLoginAuthCode) }), null, fresh))
         val asked = Channel<AuthState.AwaitingCode>(Channel.UNLIMITED)
         val guard = GuardSignIn({ requests.removeFirst() ?: throw NoSteamAnswerException() }, { if (it is AuthState.AwaitingCode) asked.trySend(it) }, tokenWaitMs = 1)
         withTimeout(10_000) {
             val result = async { guard.run() }
             asked.receive()
             guard.answer("OLDER")
-            // Once for the code, once for a press without a network.
-            repeat(2) {
-                assertTrue(asked.receive().run { problem == GuardProblem.NO_ANSWER && canAskEmail && !canType })
-                guard.askEmail()
+            for (problem in listOf(GuardProblem.EXPIRED_CODE, GuardProblem.NO_ANSWER)) {
+                assertTrue(asked.receive().run { this.problem == problem && canAskEmail })
+                guard.askAgain()
             }
             assertEquals(GuardProblem.NEW_REQUEST, asked.receive().problem)
             guard.answer("NEWER")
@@ -241,9 +427,8 @@ class GuardSignInTest {
 
     @Test
     fun `an account with the approval alone is told why it ended`() {
-        fun endOf(error: Exception) = signInFailure(runCatching { signIn(Request(kind = null, canApprove = true, onPoll = { throw error })) { asked() } }.exceptionOrNull() as Exception)
-        assertEquals(AuthState.Failed(null, SignInProblem.NO_CONNECTION), endOf(NoSteamAnswerException()))
-        assertEquals(AuthState.Failed("Expired", SignInProblem.REQUEST_OVER), endOf(refusal(EResult.Expired)))
+        val error = runCatching { signIn(Request(kind = null, canApprove = true, onPoll = { throw refusal(EResult.AccessDenied) })) { asked() } }.exceptionOrNull() as Exception
+        assertEquals(AuthState.Failed("AccessDenied"), signInFailure(error))
     }
 
     @Test
@@ -255,24 +440,22 @@ class GuardSignInTest {
     }
 
     @Test
-    fun `a token that never comes ends the sign-in as no answer, without sending the code again`() {
-        for (poll in listOf<(Boolean) -> StoredCredentials?>({ null }, { throw NoSteamAnswerException() })) {
+    fun `a token that never comes ends the sign-in with the reason, without sending the code again`() {
+        for ((poll, problem) in listOf<Pair<(Boolean) -> StoredCredentials?, SignInProblem>>({ _: Boolean -> null } to SignInProblem.NOT_FINISHED, { _: Boolean -> throw NoSteamAnswerException() } to SignInProblem.NO_CONNECTION)) {
             val request = Request(onPoll = poll)
             val error = runCatching { signIn(request, Request(onCode = { fail("sent again") })) { asked(); guard.answer("K7XQP") } }.exceptionOrNull() as Exception
-            assertEquals(SignInProblem.NO_CONNECTION, signInFailure(error).problem)
+            assertEquals(problem, signInFailure(error).problem)
             assertEquals(1, request.sent.size)
         }
     }
 
     @Test
-    fun `the token is not waited for on a dead connection`() = runBlocking {
-        var looks = 0
-        val dead = object : GuardRequest by Request(isFree = true, onPoll = { looks++; throw NoSteamAnswerException() }) {
+    fun `the token is fetched on a new connection when the one of the code is lost`() {
+        val lost = object : GuardRequest by Request(isFree = true, onPoll = { fail("looked at on a dead connection").let { null } }) {
             override val isAlive = false
         }
-        val error = withTimeout(5_000) { runCatching { GuardSignIn({ dead }, {}, tokenLimitMs = 60_000).run() }.exceptionOrNull() }
-        assertTrue(error is NoSteamAnswerException)
-        assertEquals(1, looks)
+        val result = runBlocking { withTimeout(5_000) { GuardSignIn({ lost }, {}, reconnect = { Request(isFree = true) }).run() } }
+        assertEquals(tokens, result)
     }
 
     @Test
@@ -303,6 +486,10 @@ class GuardSignInTest {
         assertEquals(SignInProblem.BAD_CREDENTIALS, signInFailure(refusal(EResult.InvalidPassword)).problem)
         assertEquals(SignInProblem.NO_CONNECTION, signInFailure(NoSteamAnswerException()).problem)
         assertEquals(SignInProblem.NO_CONNECTION, signInFailure(refusal(EResult.TryAnotherCM)).problem)
+        assertEquals(AuthState.Failed("Busy", SignInProblem.NO_CONNECTION), signInFailure(NoSteamAnswerException(EResult.Busy)))
+        assertEquals(SignInProblem.AGREEMENT, signInFailure(SignInUnfinishedException(agreement = true)).problem)
+        // Steam calls a token it refuses a wrong password.
+        assertEquals(AuthState.Failed("InvalidPassword", SignInProblem.NOT_FINISHED), signInFailure(refusal(EResult.InvalidPassword), accepted = true))
         assertEquals(SignInProblem.REQUEST_OVER, signInFailure(refusal(EResult.Expired)).problem)
         assertEquals(AuthState.Failed("AccessDenied"), signInFailure(refusal(EResult.AccessDenied)))
         assertEquals(AuthState.Failed("broken"), signInFailure(IllegalStateException("broken")))
