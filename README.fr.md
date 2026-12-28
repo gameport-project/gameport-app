@@ -95,6 +95,7 @@ Le Workshop d'un jeu s'ouvre dans GamePort, déjà connecté avec ton compte, et
 - **Ta bibliothèque, bien rangée.** Jeux VR et plats, démos et bêtas, recherche, filtres, favoris, une rangée « Continuer » avec les derniers jeux lancés, et une apparence à ton goût : taille des covers, couleurs, fond, langue.
 - **Un store pour les versions Android.** Tous les jeux Steam qui en ont une, avec leur prix, l'historique de leur prix et ce que les joueurs en disent sur ton appareil. Voir [le store](#le-store--les-versions-android-des-jeux-steam).
 - **Une pression pour installer.** GamePort télécharge le jeu, le prépare pour qu'il tourne sur ton appareil et l'installe, avec les contenus additionnels que tu choisis. Une seule carte montre les étapes, puis chaque contenu additionnel au fur et à mesure. Elle te prévient quand un jeu a une nouvelle version.
+- **Les ports de la communauté.** Des jeux portés sur casque VR par des passionnés, dans une liste à part des jeux Steam. GamePort installe le port depuis la page de son auteur, et met les fichiers d'un jeu que tu possèdes sur Steam là où le port les lit. GamePort ne contient aucun fichier de jeu : la plupart des ports demandent ta propre copie du jeu d'origine. La liste s'ouvre sans compte Steam.
 - **L'atelier Steam, dans GamePort.** L'atelier d'un jeu s'ouvre dans l'application, déjà connecté avec ton compte, et le bouton « Parcourir » du jeu y mène au lieu d'un navigateur. Ce à quoi tu t'abonnes est téléchargé et remis au jeu, avec les contenus additionnels de ton compte.
 - **Une page par jeu.** Une cloche réunit ce qui demande un coup d'œil (une nouvelle version, un patch plus récent, des sauvegardes qui ne correspondent pas à Steam), chacun avec son bouton. Un menu réunit toutes les actions : sauvegardes, atelier, manettes, options de compatibilité, signalement d'un problème, page du magasin, favori, masquer, désinstaller. Les images et la bande-annonce du jeu sont sur sa page.
 - **Ton compte Steam, tes sauvegardes.** Les jeux tournent sous ton propre compte. Les sauvegardes restent synchronisées avec le cloud Steam, et une page par jeu permet de choisir quoi restaurer ou envoyer.
@@ -125,6 +126,7 @@ La première fois qu'un jeu a besoin d'une permission, GamePort explique pourquo
 - **Les fonctions en ligne peuvent ne pas marcher** dans certains jeux. Le solo et les sauvegardes sont la priorité aujourd'hui.
 - **Un seul jeu à la fois par compte Steam.** Steam n'autorise qu'une partie à la fois sur un compte : lancer un jeu sur ton casque met en pause celui qui tourne sur ton PC. Tu peux couper le comptage du temps de jeu dans les réglages si tu préfères.
 - **Il faut posséder le jeu.** GamePort n'installe que les jeux de ton compte ou partagés par ta famille Steam. Le store liste les autres, avec un lien vers Steam.
+- **Les ports de la communauté sont faits par leurs auteurs**, pas par GamePort, et beaucoup n'ont pas été essayés sur tous les appareils. Leur page dit ce qu'on en sait, quels fichiers il faut et d'où ils viennent.
 - **Les prix sont un repère.** Ils viennent des données publiques de Steam, dans la monnaie de ton compte, et l'historique d'un service d'historique de prix ; la page Steam a le dernier mot.
 
 ## Quand un jeu ne marche pas
@@ -147,6 +149,7 @@ Un endroit sympa pour demander de l'aide, dire quels jeux tournent bien sur ton 
 - Ta connexion reste sur ton appareil. Elle n'est envoyée qu'à Steam.
 - GamePort n'affiche aucune publicité qui te suit et ne collecte rien sur toi.
 - Pour montrer les versions Android et les prix, GamePort lit des fichiers publics d'un dépôt GitHub (environ toutes les trois heures, et seulement ce qui a changé). Elle n'envoie rien sur toi : GitHub voit ton adresse IP comme pour n'importe quelle page web. La monnaie de ton compte Steam, qui choisit les prix, reste sur ton appareil.
+- La liste des ports de la communauté est lue dans le même dépôt, deux fois par jour au plus. La page d'un port sur GitHub est lue quand il est installé, puis pour chercher ses mises à jour (le délai, ou Jamais, est un réglage).
 - À son ouverture, GamePort peut consulter la page de la dernière version sur GitHub pour te dire qu'une version plus récente existe (toutes les 4 heures par défaut ; le délai, ou Jamais, est un réglage). Il ne fait que regarder : rien n'est téléchargé ni installé sans un appui, et GitHub voit ton adresse IP comme pour n'importe quelle page web.
 - Elle est gratuite et le restera : pas d'appli payante, pas de mur payant.
 
