@@ -220,7 +220,8 @@ void ProfilesFileWrittenOnceAndListsAllTables() {
     for (const char* control : {"left:menu", "left:squeeze", "left:thumbstick", "left:trigger", "left:x", "left:y", "right:a", "right:b", "right:squeeze", "right:thumbstick", "right:trigger"}) {
         expected += std::string("control=") + control + "\n";
     }
-    CHECK(g_files.size() == 1 && g_files[0] == expected);
+    // Then come the controls each table of the game binds (frame=, touch=), which other tests look at.
+    CHECK(g_files.size() == 1 && g_files[0].rfind(expected, 0) == 0);
     CHECK(Summaries() == 4);
 }
 
