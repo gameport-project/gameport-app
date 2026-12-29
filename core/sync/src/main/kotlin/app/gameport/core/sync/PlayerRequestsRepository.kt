@@ -12,6 +12,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -22,6 +23,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+
+/** A scope for work nobody waits for: whatever it throws is told to [onFailure] and never closes GamePort. */
+internal fun backgroundScope(onFailure: (Throwable) -> Unit): CoroutineScope =
+    CoroutineScope(SupervisorJob() + Dispatchers.IO + CoroutineExceptionHandler { _, error -> onFailure(error) })
 
 /** How the relay is asked for requests and told that one cannot be done. */
 internal interface RequestsTransport {
@@ -40,7 +45,7 @@ internal class HttpRequestsTransport(private val base: String = RELAY) : Request
             connection.readTimeout = TIMEOUT_MS
             if (connection.responseCode != HttpURLConnection.HTTP_OK) return@withContext null
             // A small answer is expected: what is bigger is not read.
-            val bytes = connection.inputStream.use { it.readNBytes(MAX_BYTES + 1) }
+            val bytes = connection.inputStream.use { it.readUpTo(MAX_BYTES + 1) }
             if (bytes.size > MAX_BYTES) null else String(bytes, Charsets.UTF_8)
         } catch (e: java.io.IOException) {
             null
@@ -83,7 +88,7 @@ class PlayerRequestsRepository @Inject constructor(
 ) {
     private val prefs = context.getSharedPreferences("gameport_player_requests", Context.MODE_PRIVATE)
     private val lock = Mutex()
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope = backgroundScope { android.util.Log.w("PlayerRequests", "the requests could not be asked for", it) }
     internal var transport: RequestsTransport = HttpRequestsTransport()
     internal var now: () -> Long = System::currentTimeMillis
 

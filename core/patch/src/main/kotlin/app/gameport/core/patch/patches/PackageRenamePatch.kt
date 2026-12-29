@@ -23,6 +23,7 @@ import app.gameport.core.patch.json.takeNodes
 import app.gameport.core.patch.json.takeNodesEach
 import com.reandroid.json.JSONArray
 import com.reandroid.json.JSONObject
+import java.io.OutputStream
 
 /**
  * Installs the game under a package name of GamePort's own instead of the one its APK declares.
@@ -233,7 +234,11 @@ object PackageRenamePatch : ApkPatch {
      */
     private fun rewriteCode(session: PatchSession, path: String, wide: Boolean, names: Set<String>, renamed: String) {
         // Most games hold no such path: the file is only read to find out, and not written again to be thrown away.
-        val found = runCatching { session.openFile(path)?.use { input -> PackagePaths.rewriteStream(input, java.io.OutputStream.nullOutputStream(), names, renamed, wide) } }.getOrNull()
+        val found = try {
+            session.openFile(path)?.use { input -> PackagePaths.rewriteStream(input, Discard, names, renamed, wide) }
+        } catch (e: Exception) {
+            null
+        }
         if (found == null || found.rewritten == 0) return
         val file = session.tempFile("code")
         try {
@@ -247,6 +252,13 @@ object PackageRenamePatch : ApkPatch {
             // see above
         }
         file.delete()
+    }
+
+    /** Takes what is written and keeps none of it (`OutputStream.nullOutputStream` only exists from Android 13). */
+    private object Discard : OutputStream() {
+        override fun write(b: Int) = Unit
+
+        override fun write(b: ByteArray, off: Int, len: Int) = Unit
     }
 
     /** [content] with `obb/<name>` made `obb/<renamed>` for each of [names] (any slash style), or null when it holds none. */

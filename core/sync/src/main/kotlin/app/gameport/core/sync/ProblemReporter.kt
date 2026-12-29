@@ -378,7 +378,13 @@ class ProblemReporter @Inject constructor(
 
     private fun dateTime(millis: Long): String = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date(millis))
 
-    private fun installerOf(packageName: String): String? = runCatching { context.packageManager.getInstallSourceInfo(packageName).installingPackageName }.getOrNull()
+    private fun installerOf(packageName: String): String? = runCatching {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            context.packageManager.getInstallSourceInfo(packageName).installingPackageName
+        } else {
+            @Suppress("DEPRECATION") context.packageManager.getInstallerPackageName(packageName)
+        }
+    }.getOrNull()
 
     private fun manifest(packageName: String): String = buildString {
         val manager = context.packageManager
