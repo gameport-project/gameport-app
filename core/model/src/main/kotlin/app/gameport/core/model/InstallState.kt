@@ -76,6 +76,24 @@ sealed interface InstallError {
     /** Another version of the game, signed differently, is already installed. */
     data object VersionConflict : InstallError
 
+    /** Android refuses the game for a copy this account does not see, most often the one of another account of the device. */
+    data class CopyOutOfSight(val way: Way) : InstallError {
+        /** What is left to do, which is what the player is told. Removing a copy loses saves, so it is only said when nothing else does. */
+        enum class Way {
+            /** The game is still installed here and may hold saves found nowhere else: it stays as it is. */
+            KEPT,
+
+            /** Installing again takes GamePort's own name, which nothing holds. */
+            INSTALL_AGAIN,
+
+            /** The player chose to keep the game's own name: the option that gives it another one is the way in. */
+            NAME_OPTION,
+
+            /** Only removing the other copy allows the install. */
+            REMOVE,
+        }
+    }
+
     /** The player has to give GamePort access to all files before it can place a game's expansion files. */
     data object ExpansionStoragePermission : InstallError
 

@@ -33,6 +33,9 @@
 #include <link.h>
 #define GP_HAS_PHDR 1
 #endif
+#ifdef __ANDROID__
+#include <sys/system_properties.h>
+#endif
 #include <jni.h>
 #include <math.h>
 #include <stdio.h>
@@ -61,6 +64,8 @@
 #include "controller_allocation.h"
 #include "controller_tables.h"
 #include "controller_usage.h"
+#include "density_offset.h"
+#include "launch_list.h"
 #include "frame_counters.h"
 #include "profile_signature.h"
 #include "haptic_scale.h"
@@ -937,7 +942,10 @@ void NoteSpaceWarp(const XrFrameEndInfo* endInfo) {
     }
 }
 
+void CountLaunchFrame();
+
 XrResult XRAPI_CALL Layer_xrEndFrame(XrSession session, const XrFrameEndInfo* endInfo) {
+    CountLaunchFrame();
     g_frameCounters.End(NowMs(), endInfo ? endInfo->layerCount : 0);
     CountFrameCall();
     if (g_fsr.Attached() && endInfo) {
@@ -1494,7 +1502,150 @@ XrResult XRAPI_CALL Layer_xrBeginSession(XrSession session, const XrSessionBegin
 uint32_t g_lastEyeWidth = 0;
 uint32_t g_lastEyeHeight = 0;
 
+bool OnPico();
+
+// Whether this device has the driver that crashes on images whose density map can be moved (density_offset.h).
+bool HasDensityOffsetFault(bool pico) {
+    if (!pico) return false;
+    static const std::string platform = [] {
+#ifdef __ANDROID__
+        // The names Android's Vulkan loader takes the driver's file name from, then the board itself, which GamePort's reports show.
+        for (const char* key : {"ro.hardware.vulkan", "ro.board.platform", "ro.product.board"}) {
+            char value[PROP_VALUE_MAX] = {0};
+            if (__system_property_get(key, value) > 0 && gp::HasDensityOffsetFault(true, value)) return std::string(value);
+        }
+        return std::string();
+#else
+        const char* value = getenv("GAMEPORT_TEST_BOARD_PLATFORM");
+        return std::string(value ? value : "");
+#endif
+    }();
+    return gp::HasDensityOffsetFault(pico, platform);
+}
+
+// The game enabled the foveation that follows the eyes and the runtime was not given it (Layer_xrCreateApiLayerInstance): the game still believes it is enabled.
+std::atomic<bool> g_eyeFoveationWithheld{false};
+
+#ifdef GP_HAS_PHDR
+// Said once, for the report: the Vulkan driver in the process, and for the build whose fault is known the instruction that leads to it. Only reads, and only what is mapped readable.
+int LogVulkanDriver(struct dl_phdr_info* info, size_t, void*) {
+    const char* name = info->dlpi_name ? info->dlpi_name : "";
+    const char* file = strrchr(name, '/');
+    file = file ? file + 1 : name;
+    const size_t length = strlen(file);
+    if (strncmp(file, "vulkan.", 7) != 0 || length < 3 || strcmp(file + length - 3, ".so") != 0) return 0;
+    auto readable = [](uintptr_t address, size_t size) {
+        if (size == 0) return false;
+        FILE* maps = fopen("/proc/self/maps", "r");
+        if (!maps) return false;
+        bool found = false;
+        char line[512];
+        while (!found && fgets(line, sizeof(line), maps)) {
+            uintptr_t from = 0, to = 0;
+            char perms[8] = {0};
+            if (sscanf(line, "%" SCNxPTR "-%" SCNxPTR " %7s", &from, &to, perms) != 3) continue;
+            found = perms[0] == 'r' && address >= from && address < to && size <= to - address;
+        }
+        fclose(maps);
+        return found;
+    };
+    std::string id;
+    bool holdsBranch = false;
+    for (int i = 0; i < info->dlpi_phnum; i++) {
+        const auto& part = info->dlpi_phdr[i];
+        const uintptr_t at = info->dlpi_addr + part.p_vaddr;
+        if (part.p_type == PT_NOTE && id.empty() && readable(at, part.p_memsz)) id = gp::BuildIdOfNotes((const unsigned char*)at, part.p_memsz);
+        if (part.p_type == PT_LOAD && part.p_filesz >= 4 && gp::kFaultyDriverBranch >= part.p_vaddr && gp::kFaultyDriverBranch - part.p_vaddr <= part.p_filesz - 4) holdsBranch = true;
+    }
+    LOGI("vulkan driver: %s, build id %s", name, id.empty() ? "not known" : id.c_str());
+    if (id != gp::kFaultyDriverBuildId) return 0;
+    const uintptr_t branch = info->dlpi_addr + gp::kFaultyDriverBranch;
+    if (!holdsBranch || !readable(branch, 4)) {
+        LOGI("vulkan driver: the instruction at 0x%llx cannot be read", (unsigned long long)gp::kFaultyDriverBranch);
+        return 0;
+    }
+    unsigned char bytes[4];
+    memcpy(bytes, (const void*)branch, sizeof(bytes));
+    LOGI("vulkan driver: bytes at 0x%llx: %02x %02x %02x %02x (%s)", (unsigned long long)gp::kFaultyDriverBranch, bytes[0], bytes[1], bytes[2], bytes[3], gp::DriverBranchMeaning(bytes));
+    return 0;
+}
+#endif
+
+// The launches of the game on such a device, in a small file of GamePort's folder (launch_list.h): each launch says the ones before it in its log, so the report of the last one tells
+// them all. Null on any other device, and until the game asks for its images.
+std::mutex g_launchMutex;
+gp::LaunchList* g_launch = nullptr;  // under g_launchMutex, never freed: images may still be sent while the process ends
+std::atomic<bool> g_launchCounted{false};
+
+std::string LaunchFile() {
+#ifdef __ANDROID__
+    static const std::string folder = GamePortFolder();
+    return folder.empty() ? "" : folder + "xr_launches.txt";
+#else
+    const char* file = getenv("GAMEPORT_TEST_LAUNCH_FILE");
+    return file ? file : "";
+#endif
+}
+
+void BeginLaunch(uint32_t asked, uint32_t given) {
+    std::lock_guard<std::mutex> lock(g_launchMutex);
+    if (g_launch) return;
+    const std::string path = LaunchFile();
+    std::string text;
+    if (FILE* in = path.empty() ? nullptr : fopen(path.c_str(), "r")) {
+        char part[1024];
+        size_t read;
+        while (text.size() < 64 * 1024 && (read = fread(part, 1, sizeof(part), in)) > 0) text.append(part, read);
+        fclose(in);
+    }
+    g_launch = new gp::LaunchList(text);
+    for (const std::string& line : g_launch->before()) LOGI("earlier %s", line.c_str());
+    const time_t now = time(nullptr);
+    struct tm local = {};
+    char clock[32] = "";
+    if (localtime_r(&now, &local)) strftime(clock, sizeof(clock), "%Y-%m-%d %H:%M:%S", &local);
+    g_launch->Begin(clock, asked, given, NowMs());
+    LOGI("this is launch %d of the game with these images", g_launch->number());
+    if (!path.empty() && !WriteFileAtomically(path, g_launch->Text())) LOGI("the list of launches could not be written");
+    g_launchCounted.store(true);
+}
+
+void CountLaunchFrame() {
+    if (!g_launchCounted.load(std::memory_order_acquire)) return;
+    std::lock_guard<std::mutex> lock(g_launchMutex);
+    if (!g_launch->Frame(NowMs())) return;
+    const std::string path = LaunchFile();
+    if (!path.empty()) WriteFileAtomically(path, g_launch->Text());
+}
+
 XrResult XRAPI_CALL Layer_xrCreateSwapchain(XrSession session, const XrSwapchainCreateInfo* info, XrSwapchain* swapchain) {
+    // On a device whose driver crashes on them, the images are not made for a density map that moves when the runtime was not given the foveation that moves it (density_offset.h).
+    const bool offsetFault = info && HasDensityOffsetFault(OnPico());
+    gp::ChainWithoutDensityOffset withoutOffset(offsetFault ? info->next : nullptr);
+    XrSwapchainCreateInfo still;
+    if (offsetFault) {
+#ifdef GP_HAS_PHDR
+        static std::atomic<bool> driverTold{false};
+        if (!driverTold.exchange(true)) dl_iterate_phdr(LogVulkanDriver, nullptr);
+#endif
+        using Outcome = gp::ChainWithoutDensityOffset::Outcome;
+        const bool withheld = g_eyeFoveationWithheld.load();
+        const bool removed = withheld && withoutOffset.outcome() == Outcome::kRemoved;
+        if (removed) {
+            still = *info;
+            still.next = withoutOffset.Chain();
+            info = &still;
+        }
+        if (withoutOffset.present()) {
+            const char* why = removed ? "the density map does not move: this driver crashes on images made for it"
+                              : withoutOffset.outcome() == Outcome::kNotAsked ? "nothing to take off"
+                              : !withheld ? "kept, the foveation that follows the eyes is enabled"
+                                          : "kept, a structure before it is not known";
+            LOGI("swapchain image flags: the game asks 0x%x, the runtime is given 0x%x (%s)", withoutOffset.asked(), removed ? withoutOffset.given() : withoutOffset.asked(), why);
+            if (withheld && withoutOffset.outcome() == Outcome::kUnknown) LOGI("swapchain image flags: the structure that is not known is of type %d", (int)withoutOffset.unknownType());
+            BeginLaunch(withoutOffset.asked(), removed ? withoutOffset.given() : withoutOffset.asked());
+        }
+    }
     XrSwapchainCreateInfo fixed;
     XrSwapchainCreateInfo masked;
     // Test file xr_swapchain_usage_clear.txt (a hexadecimal mask): these usages are taken off every swapchain before the runtime sees it, as OVRPort's loader does for 0xdc.
@@ -1787,6 +1938,7 @@ const char* const kPicoProfiles[] = {"/interaction_profiles/bytedance/pico4_cont
 
 Family g_family = Family::Unknown;
 bool SharpensItself() { return g_family == Family::Pico; }
+bool OnPico() { return g_family == Family::Pico; }
 std::unordered_map<std::string, std::vector<XrActionSuggestedBinding>> g_stash;  // every suggestion of the game, by profile (g_mutex)
 std::atomic<bool> g_emulating{false};
 std::atomic<bool> g_gameHasBoth{false};  // the game has its own controls for the device's controllers and the Steam Frame's
@@ -4355,6 +4507,15 @@ bool DropEyeFoveation(const XrInstanceCreateInfo* info, const XrApiLayerCreateIn
     if (FILE* pending = fopen(marker.c_str(), "w")) { fputs("1\n", pending); fclose(pending); }
     int eyes = ProbeEyeTracking(info, layerInfo, next);
     remove(marker.c_str());
+    // A device that follows the eyes and has the driver that crashes on images whose density map can be moved (density_offset.h): the game that would ask for such images keeps the
+    // fixed foveation instead.
+    if (eyes == 1 && HasDensityOffsetFault(true)) {
+        for (uint32_t i = 0; i < info->enabledExtensionCount; i++) {
+            if (strcmp(info->enabledExtensionNames[i], "XR_META_vulkan_swapchain_create_info") != 0) continue;
+            LOGI("eye foveation: the device has eye tracking, left out all the same: its driver crashes on the images the game would ask for");
+            return true;
+        }
+    }
     LOGI("eye foveation: the device %s", eyes == 1 ? "has eye tracking, kept" : (eyes == 0 ? "has no eye tracking, left out" : "does not say, left out"));
     return eyes != 1;
 }
@@ -4380,6 +4541,9 @@ XrResult XRAPI_CALL Layer_xrCreateApiLayerInstance(const XrInstanceCreateInfo* i
         const std::set<std::string> hidden = HiddenExtensions();
         bool hideAny = false;
         for (uint32_t i = 0; i < info->enabledExtensionCount; i++) if (hidden.count(info->enabledExtensionNames[i])) hideAny = true;
+        bool askedEye = false;
+        for (uint32_t i = 0; i < info->enabledExtensionCount; i++) if (strcmp(info->enabledExtensionNames[i], kEyeFoveation) == 0) askedEye = true;
+        g_eyeFoveationWithheld.store(askedEye && (dropEye || hidden.count(kEyeFoveation) != 0));
         const char* family = getenv("GAMEPORT_XR_FAMILY");
         bool hasPicoControllers = false;
         for (uint32_t i = 0; i < info->enabledExtensionCount; i++) if (strcmp(info->enabledExtensionNames[i], kPicoControllers) == 0) hasPicoControllers = true;

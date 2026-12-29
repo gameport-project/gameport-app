@@ -340,11 +340,11 @@ class ProblemReporter @Inject constructor(
         if (!app.gameport.core.model.Sharpening.byGamePort(device.vrPlatform?.id) || sharpeningOf(appId) in listOf("off", "stopped")) 0
         else app.gameport.core.model.Sharpening.area(gameSettings.get(appId).sharpenArea ?: gameSettings.defaults.value.sharpenArea)
 
-    /** A crash from before the last launch of the game is not the run of this report: the summary says so, with how long before it was. */
+    /** A trace from before the last launch of the game is not the run of this report: the summary says so, with how long before it was. */
     private fun staleNote(info: String, launchedAtMillis: Long?): String {
         val time = Regex("time=(\\d+)").find(info)?.groupValues?.get(1)?.toLongOrNull() ?: return ""
         if (launchedAtMillis == null || time >= launchedAtMillis) return ""
-        return "NOTE: this crash ended a run that came before the last launch of the game (${ReportDiagnosis.ago(System.currentTimeMillis() - time)} before this report): it does not explain the run of this report.\n\n"
+        return "NOTE: this is from a run that came before the last launch of the game (${ReportDiagnosis.ago(System.currentTimeMillis() - time)} before this report): it does not explain the run of this report.\n\n"
     }
 
     private fun files(packageName: String): String = buildString {
@@ -851,8 +851,8 @@ class ProblemReporter @Inject constructor(
             identity.txt          the version and signing certificate of the game's APK, and for the hook's dex, GamePort's own libraries and the game's loaded native libraries (30 at most) the SHA-256, the size and the build id: two reports of the same game are compared with it
             static-scan.txt       the markers (Steam Frame, a platform's store check, a graphics driver, a path of the expansion files written in the code) found in the game's code and libraries, and in which file
             ticket-events.txt     one line for each Steam ticket the game asked for: the kind (session, web service with its name, encrypted), how long GamePort took, what it answered, the size, the time since the last ticket of the same kind, and whether it was the same as that one (never the ticket)
-            crash-summary.txt     the last native crash in words: the signal, the address that faulted, the thread that crashed and the top of its call stack
-                                  (a crash from before the last launch is marked as such; the raw crash dump is never attached, as it holds a copy of memory)
+            crash-summary.txt     the last native crash in words: the signal, the address that faulted, the thread that crashed and the top of its call stack; it says so when it is not a crash but call stacks the system asked for
+                                  (a trace from before the last launch is marked as such; the raw crash dump is never attached, as it holds a copy of memory)
             install.txt           for a failed install: the error, the download folder and what its APKs say about themselves
             events.txt            what GamePort did for this game: download (and what it held besides the APK), patch, install and their errors, each line with the version of GamePort
             gameport-log.txt      GamePort's own warnings, errors and messages about this game, from a little before the last launch

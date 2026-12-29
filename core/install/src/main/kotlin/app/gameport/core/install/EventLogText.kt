@@ -35,6 +35,12 @@ object EventLogText {
         return found
     }
 
+    /** What follows [start] in the first line of the last entry of [appId] whose message starts with it (after the version of GamePort), or null. */
+    fun lastMessageOf(text: String, appId: Int, start: String): String? = text.lineSequence().mapNotNull { line ->
+        val match = header.find(line)?.takeIf { it.groupValues[2] == appId.toString() } ?: return@mapNotNull null
+        line.substring(match.range.last + 1).substringAfter(" ", "").takeIf { it.startsWith(start) }?.removePrefix(start)
+    }.lastOrNull()
+
     private fun filter(text: String, keep: (time: String, appId: String) -> Boolean): String {
         val out = StringBuilder()
         var keeping = true

@@ -356,11 +356,23 @@ class PackageGateway @Inject constructor(
             val outcome = if (confirmTimeoutMs == null) await() else withTimeoutOrNull(confirmTimeoutMs) { await() }
                 ?: Outcome.Cancelled.also { note("install: the confirmation did not come in time, the install is given up") }
             installed = outcome == Outcome.Success
+            if (outcome is Outcome.Conflict) runCatching { note(conflictNote(outcome, android.os.Process.myUid() / UIDS_PER_USER, apks.firstOrNull()?.let(::packageNameOf)?.let(::presenceOf))) }
             return outcome
         } finally {
             // Not installed (cancelled, refused, timed out, or the job ended): the session does not stay behind with its copy of the game.
             if (!installed) runCatching { installer.abandonSession(sessionId) }
         }
+    }
+
+    /** What the system says of [packageName] at this moment, for the report of a refused install: a package may be out of this account's sight and still hold its name. */
+    private fun presenceOf(packageName: String): Presence {
+        fun answers(read: () -> Unit) = runCatching(read).isSuccess
+        return Presence(
+            packageName,
+            seen = answers { packageManager.getPackageInfo(packageName, 0) },
+            known = answers { packageManager.getPackageInfo(packageName, PackageManager.MATCH_UNINSTALLED_PACKAGES) },
+            hasUid = answers { packageManager.getPackageUid(packageName, PackageManager.MATCH_UNINSTALLED_PACKAGES) },
+        )
     }
 
     /** What an APK says about itself, enough to tell the builds of one game apart. Null when it cannot be read. */
@@ -412,17 +424,8 @@ class PackageGateway @Inject constructor(
                         }
                         else -> {
                             context.unregisterReceiver(this)
-                            val message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
-                            if (continuation.isActive) {
-                                continuation.resume(
-                                    when (status) {
-                                        PackageInstaller.STATUS_SUCCESS -> Outcome.Success
-                                        PackageInstaller.STATUS_FAILURE_ABORTED -> Outcome.Cancelled
-                                        PackageInstaller.STATUS_FAILURE_CONFLICT -> Outcome.Conflict
-                                        else -> Outcome.Failure(message)
-                                    },
-                                )
-                            }
+                            val outcome = Outcome.of(status, intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE), intent.getStringExtra(PackageInstaller.EXTRA_OTHER_PACKAGE_NAME))
+                            if (continuation.isActive) continuation.resume(outcome)
                         }
                     }
                 }
@@ -442,16 +445,32 @@ class PackageGateway @Inject constructor(
             }
         }
 
+    /** Whether the system shows a package to this account ([seen]), knows it when asked for removed ones too ([known]), and gives it a number ([hasUid]). */
+    internal data class Presence(val packageName: String, val seen: Boolean, val known: Boolean, val hasUid: Boolean)
+
     sealed interface Outcome {
         data object Success : Outcome
 
         /** The user dismissed the confirmation. */
         data object Cancelled : Outcome
 
-        /** Another version signed with a different key is installed. */
-        data object Conflict : Outcome
+        /**
+         * Something already installed stands in the way: another version signed with a different key most often, but also a permission or a provider another app holds. [reason] is
+         * Android's own message, the only one that tells which, and [other] the package it names, when it names one.
+         */
+        data class Conflict(val reason: String?, val other: String? = null) : Outcome
 
         data class Failure(val reason: String?) : Outcome
+
+        companion object {
+            /** What Android's answer (a status of [PackageInstaller], its message and the other package it names) says of the install. */
+            fun of(status: Int, message: String?, other: String? = null): Outcome = when (status) {
+                PackageInstaller.STATUS_SUCCESS -> Success
+                PackageInstaller.STATUS_FAILURE_ABORTED -> Cancelled
+                PackageInstaller.STATUS_FAILURE_CONFLICT -> Conflict(message, other)
+                else -> Failure(message)
+            }
+        }
     }
 
     /** Emits whenever any package is added or removed on the device. */
@@ -476,6 +495,20 @@ class PackageGateway @Inject constructor(
 private const val COPY_BUFFER_BYTES = 1 shl 20
 private const val COPY_REPORT_EVERY_MS = 250L
 private const val UNINSTALL_WAIT_MS = 60_000L
+
+/** Android gives each user of the device its own range of app numbers of this size: the user is the number divided by it. */
+private const val UIDS_PER_USER = 100_000
+
+/** The line the report gets when the system refuses an install for a conflict. */
+internal fun conflictNote(outcome: PackageGateway.Outcome.Conflict, user: Int, presence: PackageGateway.Presence?): String = buildString {
+    append("install: refused by the system for a conflict: ${outcome.reason ?: "it gave no reason"}")
+    outcome.other?.let { append(", other package $it") }
+    append(", Android user $user")
+    presence?.let {
+        append(", ${it.packageName} is ${if (it.seen) "installed for this user" else "not seen by this user"}")
+        append(", ${if (it.known) "known" else "not known"} when removed packages are asked for too, ${if (it.hasUid) "with" else "without"} an app number")
+    }
+}
 
 /** The facts about an APK that decide which build of a game suits a device. */
 data class ApkInfo(

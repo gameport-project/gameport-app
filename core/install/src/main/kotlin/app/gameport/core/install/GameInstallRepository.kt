@@ -138,6 +138,8 @@ class GameInstallRepository @Inject constructor(
     private val steppingAside = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
     private val realignPrefs = context.getSharedPreferences("gameport_apk_realign", android.content.Context.MODE_PRIVATE)
     private val signatureRepairPrefs = context.getSharedPreferences("gameport_signature_repair", android.content.Context.MODE_PRIVATE)
+    /** The games whose own name Android refused on this device (see [NameConflict]). */
+    private val refusedNamePrefs = context.getSharedPreferences("gameport_refused_names", android.content.Context.MODE_PRIVATE)
 
     init {
         // Closing GamePort stops "patch all": nobody is looking at it any more.
@@ -657,7 +659,7 @@ class GameInstallRepository @Inject constructor(
                         patched
                     } }
                 }
-                val packageName = packages.packageNameOf(apks.first()) ?: return@launch fail(game.appId, InstallError.UnreadableApk)
+                var packageName = packages.packageNameOf(apks.first()) ?: return@launch fail(game.appId, InstallError.UnreadableApk)
                 if (!settleDuplicate(game.appId, packageName)) {
                     directory.deleteRecursively()
                     return@launch clearState(game.appId)
@@ -674,11 +676,40 @@ class GameInstallRepository @Inject constructor(
                 // The build this download holds, read now: the folder no longer has it once the files are placed.
                 val downloadedManifests = DownloadedManifests.read(directory)
                 setState(game.appId, InstallState.Installing())
-                val installOutcome = if (alreadyOnDevice) PackageGateway.Outcome.Success else packages.install(
+                suspend fun handOver() = packages.install(
                     apks,
                     note = { events.note(game.appId, it) },
                     onStep = { step, progress -> setState(game.appId, InstallState.Installing(step, progress)) },
                 )
+                var installOutcome = if (alreadyOnDevice) PackageGateway.Outcome.Success else handOver()
+                if (installOutcome is PackageGateway.Outcome.Conflict && NameConflict.mayRename(conflictFacts(game.appId, packageName, apkOnly = realign != null))) {
+                    // The game was refused and is not here: another account of the device holds its name. The APK already patched takes GamePort's own, nothing is downloaded again.
+                    // An error that stops this waits for the player: gone on with at the next start, it would open Android's window for the refused name once more.
+                    fun waitForThePlayer(error: InstallError) {
+                        runCatching { File(directory, FAILED_FILE).createNewFile() }
+                        fail(game.appId, error)
+                    }
+                    val account = (auth.authState.value as? AuthState.SignedIn)?.account ?: return@launch waitForThePlayer(InstallError.NotSignedIn)
+                    notEnoughSpaceToPatch(directory, apks)?.let { return@launch waitForThePlayer(it) }
+                    val ownName = RenamedPackages.nameFor(game.appId)
+                    events.note(game.appId, "$packageName is refused and no copy of it is in sight: the game is installed as $ownName instead")
+                    // Written before the patch, so that a GamePort stopped on the way goes on under that name. A later install does not go through the refusal again.
+                    keepOwnNameAfterRefusal(game.appId)
+                    setState(game.appId, InstallState.Patching)
+                    apks = renamePatched(game, account, directory, apks, ownName)
+                    packageName = ownName
+                    if (!settleDuplicate(game.appId, packageName)) {
+                        directory.deleteRecursively()
+                        return@launch clearState(game.appId)
+                    }
+                    setState(game.appId, InstallState.Installing())
+                    installOutcome = handOver()
+                }
+                if (installOutcome is PackageGateway.Outcome.Conflict) events.note(game.appId, "refused and not renamed: ${conflictFacts(game.appId, packageName, apkOnly = realign != null)}")
+                if (installOutcome is PackageGateway.Outcome.Conflict && !packages.isInstalled(packageName)) {
+                    val way = NameConflict.wayOut(packageName, gameSettings.get(game.appId).packageName, installed = copyOnDevice(game.appId) != null)
+                    return@launch fail(game.appId, InstallError.CopyOutOfSight(way))
+                }
                 when (val outcome = installOutcome) {
                     PackageGateway.Outcome.Success -> {
                         if (!alreadyOnDevice) events.note(game.appId, "installed $packageName")
@@ -756,7 +787,7 @@ class GameInstallRepository @Inject constructor(
                     }
                     // The player closed Android's window: nothing was installed. The card stays where it was, waiting for that confirmation, so the page offers to bring it back.
                     PackageGateway.Outcome.Cancelled -> setState(game.appId, InstallState.Installing(app.gameport.core.model.InstallStep.AWAITING_CONFIRMATION, 1f))
-                    PackageGateway.Outcome.Conflict -> fail(game.appId, InstallError.VersionConflict)
+                    is PackageGateway.Outcome.Conflict -> fail(game.appId, InstallError.VersionConflict)
                     is PackageGateway.Outcome.Failure -> fail(game.appId, InstallError.Other(outcome.reason))
                 }
             } catch (e: CancellationException) {
@@ -776,6 +807,48 @@ class GameInstallRepository @Inject constructor(
         job.invokeOnCompletion { keepAlive(start = false) }
         jobs[game.appId] = job
         job.start()
+    }
+
+    /** Android refused the game's own name on this device: GamePort's is the game's choice from now on, and the refusal is remembered. */
+    private fun keepOwnNameAfterRefusal(appId: Int) {
+        gameSettings.set(appId, gameSettings.get(appId).copy(packageName = PackageNameMode.ON))
+        refusedNamePrefs.edit().putBoolean(appId.toString(), true).apply()
+    }
+
+    private fun conflictFacts(appId: Int, refused: String, apkOnly: Boolean) = NameConflict.Facts(
+        refused = refused,
+        mode = gameSettings.get(appId).packageName,
+        recordedHere = copyOnDevice(appId) != null,
+        seen = packages.isInstalled(refused),
+        known = runCatching { context.packageManager.getPackageInfo(refused, android.content.pm.PackageManager.MATCH_UNINSTALLED_PACKAGES) }.isSuccess,
+        apkOnly = apkOnly,
+    )
+
+    /** Patches the patched APKs of a download once more so that they carry [name], and returns them. */
+    private suspend fun renamePatched(game: Game, account: app.gameport.core.model.SteamAccount, directory: File, apks: List<File>, name: String): List<File> {
+        val shimFiles = shimAchievements(game.appId)
+        val ownedDlc = ownedDlcOf(game)
+        runCatching { gameDefaults.refreshIfStale(GameDefaults.FOR_A_PATCH_MS) }
+        val flat = detectFlat(game.appId, apks)
+        // Both folders are beside the downloads, under names that are cleaned at the next start when GamePort is stopped meanwhile.
+        val work = File(downloadsRoot(), "$EARLY_PREFIX${game.appId}-${System.nanoTime()}")
+        return patchLock.withLock {
+            NameConflict.replaceAll(patchedDirectory(directory), apks, work, leftoverFolder(game.appId)) { input, output ->
+                patcher.patch(input, output, patchContext(game, account, directory, null, shimFiles, ownedDlc, flat, input).copy(renamedPackage = name, restorePackageName = false))
+            }
+        }
+    }
+
+    /**
+     * True, once for a download, when its install is one Android refused for a name nothing here holds, left by a GamePort that had no way out of it: it goes on by itself, and ends
+     * under GamePort's own name if it is refused again.
+     */
+    private fun leavesRefusedName(appId: Int, directory: File): Boolean {
+        val failed = File(directory, FAILED_FILE).exists()
+        val retried = File(directory, CONFLICT_RETRIED_FILE).exists()
+        if (!failed || retried || jobs[appId]?.isActive == true) return false
+        val refused = patchedApks(directory).firstOrNull()?.let(packages::packageNameOf) ?: return false
+        return NameConflict.goesOnByItself(conflictFacts(appId, refused, apkOnly = false), failed, retried, events.lastMessageOf(appId, FAILURE_NOTE))
     }
 
     /** Installs Steam's newer build of an installed game over it, with the DLC it was installed with. Saves stay. */
@@ -1479,7 +1552,9 @@ class GameInstallRepository @Inject constructor(
             return fail(appId, InstallError.NotEnoughSpace(neededBytes = needed, freeBytes = directory.usableSpace))
         }
         keepAlive(start = true)
-        val move = GameMove(savesBeforeRemoval, leftCopies, appId, packageName, unattended, agreedFor)
+        // Going back to a name this device refused may be refused again: the copy that works stays until the new one is in.
+        val backToRefused = restorePackageNameFor(appId) && refusedNamePrefs.getBoolean(appId.toString(), false)
+        val move = GameMove(savesBeforeRemoval, leftCopies, appId, packageName, unattended, agreedFor, mayBeRefused = backToRefused)
         fun stopped(result: GameMove.Result) {
             events.note(appId, "the game is left as it is: " + if (result is GameMove.Result.SavesAtRisk) "its saves are not known to be on Steam (${result.proof})" else "it is open")
             clearState(appId)
@@ -1547,7 +1622,7 @@ class GameInstallRepository @Inject constructor(
                     }
                     // The player closed Android's window: the patch was not applied. The card stays where it was, waiting for that confirmation, so the page offers to bring it back.
                     PackageGateway.Outcome.Cancelled -> setState(appId, InstallState.Installing(app.gameport.core.model.InstallStep.AWAITING_CONFIRMATION, 1f))
-                    PackageGateway.Outcome.Conflict -> fail(appId, InstallError.VersionConflict)
+                    is PackageGateway.Outcome.Conflict -> fail(appId, InstallError.VersionConflict)
                     is PackageGateway.Outcome.Failure -> fail(appId, InstallError.Other(outcome.reason))
                 }
                 if (!renamed) {
@@ -1560,7 +1635,17 @@ class GameInstallRepository @Inject constructor(
 
                     override suspend fun install(onTurn: () -> Unit): Boolean {
                         val outcome = place(onTurn)
-                        if (outcome != PackageGateway.Outcome.Success) settle(outcome)
+                        // Never renamed from here: the game is on the device with its saves, and stays as it is.
+                        if (outcome is PackageGateway.Outcome.Conflict && !packages.isInstalled(installName)) {
+                            // The way back to the game's own name is closed: the copy that stays has GamePort's, and the later updates must go over it, not be refused in turn.
+                            val stillThere = packages.isInstalled(packageName)
+                            val backToOurs = NameConflict.staysRenamed(packageName, installName)
+                            if (backToOurs) {
+                                events.note(appId, "$installName is refused: " + (if (stillThere) "the game stays installed as $packageName, and that name" else "$packageName") + " is its choice again")
+                                keepOwnNameAfterRefusal(appId)
+                            }
+                            fail(appId, InstallError.CopyOutOfSight(NameConflict.wayOut(installName, gameSettings.get(appId).packageName, installed = stillThere, movedToOurs = backToOurs)))
+                        } else if (outcome != PackageGateway.Outcome.Success) settle(outcome)
                         return outcome == PackageGateway.Outcome.Success
                     }
 
@@ -2123,17 +2208,20 @@ class GameInstallRepository @Inject constructor(
         for (appId in leftoverIds()) {
             val directory = downloadDirectory(appId)
             if (jobs[appId]?.isActive != true && discardPatchAgainLeftover(appId, directory)) continue
+            val refusedName = leavesRefusedName(appId, directory)
             val action = InterruptedWork.resume(
                 // A game left without its data is not installed yet, even when the list still holds the version it replaces.
                 installed = installed.all()[appId]?.let(packages::isInstalled) == true && appId !in incomplete.all(),
                 hasUpdateMarker = File(directory, UPDATE_FILE).exists(),
                 paused = File(directory, PAUSED_FILE).exists(),
-                failed = File(directory, FAILED_FILE).exists(),
+                failed = File(directory, FAILED_FILE).exists() && !refusedName,
                 running = jobs[appId]?.isActive == true,
             )
             if (action == InterruptedWork.Resume.NO) continue
             val game = kotlinx.coroutines.withTimeoutOrNull(RESUME_LOOKUP_MS) { library.observeGame(appId).first() } ?: continue
-            events.note(appId, if (action == InterruptedWork.Resume.UPDATE) "update left half done: going on with it" else "download left half done: going on with it")
+            // Written before the try, so that it is made once whatever comes of it.
+            if (refusedName && !runCatching { File(directory, CONFLICT_RETRIED_FILE).createNewFile() }.getOrDefault(false)) continue
+            events.note(appId, if (refusedName) "install refused for a name nothing here holds: going on with it" else if (action == InterruptedWork.Resume.UPDATE) "update left half done: going on with it" else "download left half done: going on with it")
             if (action == InterruptedWork.Resume.UPDATE) update(game) else install(game, null)
         }
     }
@@ -2576,7 +2664,7 @@ class GameInstallRepository @Inject constructor(
     }
 
     private fun fail(appId: Int, error: InstallError): Unit {
-        events.note(appId, "failed: $error")
+        events.note(appId, "$FAILURE_NOTE$error")
         // Failures needing a report, and ones waiting for a player action, are not tried again by themselves at the next start.
         if (error.reportable || error == InstallError.ExpansionStoragePermission) {
             runCatching { downloadDirectory(appId).takeIf { it.exists() }?.let { File(it, FAILED_FILE).createNewFile() } }
@@ -2680,6 +2768,10 @@ private const val ALLOCATED_EVERY_MS = 3_000L
 /** Written in a download's folder when the player pauses it, or when it failed for a reason of its own: GamePort does not resume it by itself. */
 private const val PAUSED_FILE = ".gameport-paused"
 private const val FAILED_FILE = ".gameport-failed"
+/** Written in the folder of a download whose install was refused for its name, once it was tried again by itself (see [NameConflict]). */
+private const val CONFLICT_RETRIED_FILE = ".gameport-conflict-retried"
+/** How the event log says that a work on a game failed; the error follows. */
+private const val FAILURE_NOTE = "failed: "
 /** Kept in the download folder of an installed game while its update runs, so that an update cut short goes on by itself like any download. */
 private const val UPDATE_FILE = ".gameport-update"
 

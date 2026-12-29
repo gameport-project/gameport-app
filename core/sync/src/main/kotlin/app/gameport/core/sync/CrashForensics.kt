@@ -143,7 +143,7 @@ object CrashForensics {
             }
             if (summary != null) {
                 appendLine()
-                appendLine("binary tombstone of the newest crash, read:")
+                appendLine("newest binary trace the system kept, read:")
                 appendLine(summary)
             }
             if (stacks.isEmpty()) {
