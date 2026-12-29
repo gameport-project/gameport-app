@@ -9,7 +9,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/** What became of the runs with Valve's own Steam client, kept on this device. The rules are in [OfficialClientBook]; this keeps it. Nothing is written for a player who never turned it on. */
+/** What became of the runs with Valve's own Steam client, kept on this device. The rules are in [OfficialClientBook]; this keeps it. */
 @Singleton
 class OfficialClientStore @Inject constructor(@ApplicationContext context: Context) {
     private val prefs = context.getSharedPreferences("gameport_official_client", Context.MODE_PRIVATE)

@@ -121,4 +121,20 @@ class ReportRedactorStrictTest {
         assertEquals(null, ReportRedactor.deviceName("Quest 3", "Quest 3"))
         assertEquals("Living room", ReportRedactor.deviceName("Living room", "Quest 3"))
     }
+
+    @Test
+    fun `a Steam session never goes in, in any text`() {
+        val session = "eyJ0eXAiOiAiSldUIiwgImFsZyI6ICJFZERTQSJ9.eyJpc3MiOiAic3RlYW0iLCAic3ViIjogIjEifQ.c2lnbmF0dXJl" // gitleaks:allow (made up)
+        val cleaned = ReportRedactor.clean("official Steam client: given $session here")
+        assertFalse(cleaned, cleaned.contains("eyJ"))
+    }
+
+    @Test
+    fun `a session token whose header starts another way is hidden, and dotted names are not`() {
+        // Made up: the header is `{ "typ": "JWT" }`, which gives "eyA".
+        val token = "eyAidHlwIjogIkpXVCIgfQ.bWFkZS11cC1wYXlsb2Fk.c2lnbmF0dXJl" // gitleaks:allow (made up)
+        for (strict in listOf(false, true)) assertEquals("session [secret] given", ReportRedactor.clean("session $token given", strict = strict))
+        val names = "eyeTracking.manager.start eyebrows.asset.bundle they.were.there libeyAnimation.so eyAvatarLoader.cs.meta"
+        assertEquals(names, ReportRedactor.clean(names))
+    }
 }

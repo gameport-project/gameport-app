@@ -24,24 +24,40 @@ object OvrPluginStandIn {
 
 /**
  * Valve's own Steam client run inside the game next to GamePort's stand-in, for the lobbies of Steam and its network only: the stand-in answers all the rest. It is not asked of the layer, so it is not among
- * [Workarounds.KNOWN]. The game is then handed the session of the player's Steam account: only the player's own choice for that game turns it on, never the developer's list, which can only
- * recommend it.
+ * [Workarounds.KNOWN]. The game is then handed the session of the Steam account. It is on for every game GamePort prepared for the signed-in account, unless the player turns it off for that game.
  */
 object OfficialSteamClient {
     const val ID = "official_steam_client"
 
     val TEXT = WorkaroundText(
-        nameEn = "Steam lobbies and network (trial)",
-        nameFr = "Salons et réseau de Steam (essai)",
-        textEn = "For games whose online play goes through Steam's own lobbies. Valve's Steam client then runs in the game for these, and GamePort keeps the rest. The game is given access to the Steam account. It may not work.",
-        textFr = "Pour les jeux dont le jeu en ligne passe par les salons de Steam. Le client Steam de Valve tourne alors dans le jeu pour cette partie, et GamePort garde le reste. Le jeu reçoit l'accès au compte Steam. Le résultat n'est pas garanti.",
+        nameEn = "Steam lobbies and network",
+        nameFr = "Salons et réseau de Steam",
+        textEn = "For online play through Steam's own lobbies. Valve's Steam client runs in the game for these, and GamePort keeps the rest. The game is given access to the Steam account. No password is given, but the game's code could use the Steam session in the name of this account. When the client fails, the game runs as with this option off.",
+        textFr = "Pour le jeu en ligne par les salons de Steam. Le client Steam de Valve tourne dans le jeu pour cette partie, et GamePort garde le reste. Le jeu reçoit l'accès au compte Steam. Aucun mot de passe n'est donné, mais le code du jeu pourrait utiliser la session Steam au nom de ce compte. Quand le client échoue, le jeu fonctionne comme avec cette option désactivée.",
     )
 
-    /** Whether the game may have the session of [account]: only of the one whose player agreed to it, never of someone who signs in on this device later. */
-    fun allowed(settings: GameSettings, account: Long): Boolean = account != 0L && settings.officialClientAccount == account
+    /**
+     * Whether the game may have the session of [account]: the player did not turn it off, and [gameAccount], the account the game was prepared for, is the one that is signed in. A game of
+     * someone who signed in before is never given the session of the account that signs in after.
+     */
+    fun allowed(settings: GameSettings, account: Long, gameAccount: Long): Boolean = settings.officialClient && account != 0L && gameAccount == account
 
-    /** Whether the game is given the client now: the player's choice, unless the developer paused it. The pause can only take away, and it leaves the choice as it is. */
-    fun runs(settings: GameSettings, account: Long, appId: Int, list: GameDefaultsList): Boolean = allowed(settings, account) && !list.pausesOfficialClient(appId)
+    /** Why the game is not given the client now, or null when it is. The developer's pause and the setting aside after failures only take it away, and leave the choice as it is. */
+    fun offBecause(settings: GameSettings, account: Long, gameAccount: Long, appId: Int, list: GameDefaultsList, setAside: Boolean = false): OfficialClientOff? = when {
+        !settings.officialClient -> OfficialClientOff.TURNED_OFF
+        !allowed(settings, account, gameAccount) -> OfficialClientOff.OTHER_ACCOUNT
+        list.pausesOfficialClient(appId) -> OfficialClientOff.PAUSED
+        setAside -> OfficialClientOff.SET_ASIDE
+        else -> null
+    }
+}
+
+/** Why a game is not given Valve's Steam client, in the words of a problem report. */
+enum class OfficialClientOff(val words: String) {
+    TURNED_OFF("turned off for this game"),
+    OTHER_ACCOUNT("the game was not prepared for the account that is signed in"),
+    PAUSED("paused from the console"),
+    SET_ASIDE("set aside after runs that ended early or crashed in it"),
 }
 
 object Workarounds {

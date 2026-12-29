@@ -63,4 +63,11 @@ class OfficialClientFilesTest {
         )
         assertEquals("no_file", app.gameport.hook.OfficialClientReason.NO_FILE)
     }
+
+    @Test
+    fun `the account a game was prepared for is read from the stand-in's configuration`() {
+        assertEquals(7L, OfficialClientFiles.preparedAccount("appid=42\nsteamid=7\nname=Someone\n"))
+        assertEquals(0L, OfficialClientFiles.preparedAccount("appid=42\nname=Someone\n"))
+        assertEquals(0L, OfficialClientFiles.preparedAccount("steamid=\n"))
+    }
 }

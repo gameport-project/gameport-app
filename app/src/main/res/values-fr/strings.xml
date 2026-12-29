@@ -30,11 +30,6 @@
     <string name="stale_patch_action">Patcher le jeu</string>
     <string name="stale_patch_failed">Le patch n\'a pas pu démarrer maintenant.</string>
     <string name="stale_progress_action">Voir l\'avancement</string>
-    <string name="official_client_title">%1$s : salons de Steam indisponibles</string>
-    <string name="official_client_body">Le client Steam de Valve n\'était pas prêt pour ce jeu. GamePort a géré tout le jeu, le jeu en ligne par les salons de Steam n\'était donc pas disponible.</string>
-    <string name="official_client_choice">L\'option peut être désactivée pour ce jeu, ou gardée : elle est alors retentée à chaque lancement.</string>
-    <string name="official_client_turn_off">Désactiver pour ce jeu</string>
-    <string name="official_client_keep">Garder l\'option</string>
     <string name="verdict_later">Pas maintenant</string>
     <string name="report_title">Merci pour la réponse</string>
     <string name="report_short_run">Le jeu n\'a tourné que quelques secondes. Décrire ce qui est apparu à l\'écran, ou le problème constaté après avoir joué un peu plus longtemps, rend le rapport bien plus utile.</string>

@@ -113,7 +113,7 @@ class RunNotes @Inject constructor(
             sizeWidth = answer.getInt("xrResolution"), sizeHeight = answer.getInt("xrResolutionHeight"),
             refreshRate = answer.getInt("xrRefreshRate"), cpuLevel = answer.getInt("xrCpuLevel", -1), gpuLevel = answer.getInt("xrGpuLevel", -1),
             sharpenFlags = answer.getInt("xrImageFilter"), handTilt = answer.getString("xrHandTilt").orEmpty(), workarounds = answer.getString("xrWorkarounds").orEmpty(),
-            officialClient = answer.getBoolean("steamDuo"), seated = answer.getBoolean("seated"), eyeCm = answer.getInt("eyeCm"),
+            officialClient = answer.getBoolean("steamDuo"), officialClientOff = answer.getString("steamDuoOff").orEmpty(), seated = answer.getBoolean("seated"), eyeCm = answer.getInt("eyeCm"),
             recenter = answer.getString("xrRecenter").orEmpty(), eyeFoveation = answer.getString("xrEyeFoveation").orEmpty(), haptics = answer.getInt("xrHaptics", 100),
             present = answer.getString("xrPresent").orEmpty(), mapping = answer.getString("xrMap").orEmpty(),
         )

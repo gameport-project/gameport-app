@@ -39,6 +39,8 @@ data class RunChoices(
     /** The option of Valve's Steam client was on for this run, and what came of it: [CLIENT_READY], [CLIENT_NEEDS_PATCH], the reason the game gave, or empty as long as it said nothing. */
     val officialClient: Boolean = false,
     val officialClientOutcome: String = "",
+    /** Why the option was not on for this run ([OfficialClientOff.words]), empty when it was or when it is not known. */
+    val officialClientOff: String = "",
     val seated: Boolean = false,
     val eyeCm: Int = 0,
     val recenter: String = "",
@@ -82,11 +84,11 @@ data class RunChoices(
     /** Who had the lobbies and the network of Steam in this run, for a report. */
     val officialClientSaid: String
         get() = when {
-            !officialClient -> "off"
-            officialClientOutcome == CLIENT_NEEDS_PATCH -> "off (chosen, but the game was patched before the option existed)"
+            !officialClient -> if (officialClientOff.isEmpty()) "off" else "off ($officialClientOff)"
+            officialClientOutcome == CLIENT_NEEDS_PATCH -> "off (the game was patched before the option existed)"
             officialClientOutcome == CLIENT_READY -> "on (ready)"
             officialClientOutcome.isEmpty() -> "asked for (the game did not say what came of it)"
-            else -> "off (chosen, but not used: $officialClientOutcome)"
+            else -> "off (asked for, but not used: $officialClientOutcome)"
         }
 
     /** The sharpening of the whole run, or empty when it cannot be said in one word: changed during the run, or not possible in this game. */

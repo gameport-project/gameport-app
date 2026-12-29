@@ -12,7 +12,7 @@ import java.io.IOException;
 import java.io.InputStream;
 
 /**
- * Valve's own Steam client next to GamePort's stand-in, for a game whose player turned it on: the lobbies of Steam and its network need it, and it answers nothing else. The stand-in loads it,
+ * Valve's own Steam client next to GamePort's stand-in, for a game that has it on: the lobbies of Steam and its network need it, and it answers nothing else. The stand-in loads it,
  * signs it in with the player's account and hands it those calls (gp_duo.cpp). When it is not ready for the game's first call to a lobby or to the network, the stand-in answers these too, for
  * the whole run. GamePort alone tells Steam that the game is played, and gives its tickets as without the client.
  *
@@ -107,6 +107,8 @@ final class SteamHost {
             teller.start();
             return;
         }
+        final long asked = android.os.SystemClock.elapsedRealtime();
+        Log.i(TAG, "official Steam client: asked for this run");
         Thread worker = new Thread(new Runnable() {
             @Override public void run() {
                 boolean official = false;
@@ -124,7 +126,8 @@ final class SteamHost {
                     // The message only: nothing of what GamePort answered.
                     giveUp(t.getClass().getSimpleName() + ": " + t.getMessage());
                 }
-                Log.i(TAG, "official Steam client: " + (official ? "ready for the lobbies and the network of this game" : "not used (" + reason + ")"));
+                Log.i(TAG, "official Steam client: " + (official ? "ready for the lobbies and the network of this game" : "not used (" + reason + (result != 0 ? ", result " + result : "") + ")")
+                        + ", " + (android.os.SystemClock.elapsedRealtime() - asked) + " ms after it was asked");
                 tell(context, official, reason, result);
             }
         }, "gameport-steam-client");
@@ -180,6 +183,7 @@ final class SteamHost {
         // With the witness of life of the game, so that GamePort knows when the process ends right after the client started.
         Bundle asked = new Bundle();
         asked.putBinder("life", life);
+        putExits(context, asked);
         Bundle session = null;
         try {
             // Asked twice when GamePort is stopped meanwhile: without a session there is no playing together for the whole run.
@@ -189,7 +193,31 @@ final class SteamHost {
         }
         String token = session == null ? null : session.getString("token");
         if (token == null || token.isEmpty()) throw new OfficialClientReason.Problem(OfficialClientReason.NO_SESSION, "GamePort gave no session" + (session == null ? "" : " (" + session.getString("why") + ")"));
+        Log.i(TAG, "official Steam client: its file and the session are there, starting it");
         start(library.getParent(), home.getPath(), certificates.getPath(), token, session.getString("account"), session.getLong("steamId"), session.getInt("appId"));
+    }
+
+    /** How the last processes of the game ended, so that GamePort tells a crash of the run before from a game that was closed. Before Android 11 nothing says it. */
+    private static void putExits(Context context, Bundle asked) {
+        if (android.os.Build.VERSION.SDK_INT < 30) return;
+        try {
+            android.app.ActivityManager manager = (android.app.ActivityManager) context.getSystemService(Context.ACTIVITY_SERVICE);
+            java.util.List<android.app.ApplicationExitInfo> exits = manager.getHistoricalProcessExitReasons(context.getPackageName(), 0, 5);
+            int[] pids = new int[exits.size()];
+            long[] times = new long[exits.size()];
+            boolean[] crashed = new boolean[exits.size()];
+            for (int i = 0; i < pids.length; i++) {
+                android.app.ApplicationExitInfo exit = exits.get(i);
+                pids[i] = exit.getPid();
+                times[i] = exit.getTimestamp();
+                crashed[i] = ExitKinds.crashed(exit.getReason(), exit.getStatus());
+            }
+            asked.putIntArray("exitPids", pids);
+            asked.putLongArray("exitTimes", times);
+            asked.putBooleanArray("exitCrashed", crashed);
+        } catch (Throwable t) {
+            Log.w(TAG, "how the last runs ended could not be read", t);
+        }
     }
 
     private static void delete(File file) {

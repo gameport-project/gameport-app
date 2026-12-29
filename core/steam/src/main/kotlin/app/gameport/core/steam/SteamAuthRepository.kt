@@ -54,8 +54,8 @@ interface SteamAuthRepository {
      */
     suspend fun sessionForGame(mayReconnect: Boolean): GameSession? = null
 
-    /** From now on GamePort's connections take a number of their own, so that Valve's client in a game and GamePort do not close each other's. The present connection is left as it is. */
-    fun leaveUsualLoginId() {}
+    /** The name the account signs in with, to hide it from reports; null when nobody is signed in. */
+    val loginName: String? get() = null
 
     /** Starts a QR sign-in; returns when the flow succeeded, failed or was cancelled. */
     suspend fun beginQrSignIn()

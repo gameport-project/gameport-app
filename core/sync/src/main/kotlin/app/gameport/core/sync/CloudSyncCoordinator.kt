@@ -221,8 +221,6 @@ class CloudSyncCoordinator @Inject constructor(
         }
     }
 
-    /** Kept among the game's events, for a problem report: who answers the lobbies and the network of the game when the official client is on. GamePort answers the rest either way. */
-    fun noteOfficialClient(appId: Int, on: Boolean, why: String? = null) = events.note(appId, if (on) "the official Steam client is ready for the lobbies and the network, GamePort answers the rest" else "the official Steam client was asked for but is not used${why?.let { " ($it)" }.orEmpty()}: GamePort answers the lobbies and the network too")
 
     /**
      * The real encrypted app ticket of the game (`ISteamUser::RequestEncryptedAppTicket`), for the games whose own service verifies it: mod.io answers `STEAM_APP_TICKET_INVALID` to the placeholder

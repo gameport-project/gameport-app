@@ -58,7 +58,7 @@ class GamePortApplication : Application() {
         steamAchievements.get().start()
         // The same goes for the scores of the leaderboards.
         steamScores.get().start()
-        officialClient.get().settle()
+        officialClient.get().follow()
         // Saves of a game played without a connection are sent once Steam can be reached again.
         saveCatchUp.get().start()
         // Quitting GamePort closes its connection to Steam too (see [ConnectionKeeper]).
@@ -67,7 +67,7 @@ class GamePortApplication : Application() {
         verdictSender.get().start()
         // What the player says about the controls of a game goes the same way.
         controllerFeedbackSender.get().start()
-        // And the runs where Valve's own Steam client, chosen by the player, did not connect.
+        // And the runs where Valve's own Steam client did not connect.
         officialClientSender.get().start()
         reportSender.get().start()
         // What the players say about the games is read when GamePort starts (and when a page opens, if what is kept is old).

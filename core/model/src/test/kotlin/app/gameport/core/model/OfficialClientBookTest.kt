@@ -10,8 +10,8 @@ class OfficialClientBookTest {
     private val fine = OfficialClientConditions(network = true, connection = SteamConnection.ONLINE, sessionAlive = true, takenElsewhere = false, allowed = true)
     private val refused = OfficialClientProblem.REFUSED
 
-    private fun OfficialClientBook.fails(appId: Int = 10, problem: OfficialClientProblem = refused, build: String = "a", at: Long = 1_000, day: String = "2026-12-26", send: Boolean = true) =
-        failed(appId, problem, 5, build, at, day, send)
+    private fun OfficialClientBook.fails(appId: Int = 10, problem: OfficialClientProblem = refused, build: String = "a", at: Long = 1_000, day: String = "2026-12-26") =
+        failed(appId, problem, 5, build, at, day)
 
     @Test
     fun `a failure counts only when the device and GamePort's own session were fine`() {
@@ -34,111 +34,80 @@ class OfficialClientBookTest {
     }
 
     @Test
-    fun `what says nothing of the client is told to the player and never sent`() {
-        val local = OfficialClientProblem.entries.filter { it.local }
-        assertEquals(listOf("late", "not_listed", "other_account", "storage", "no_session", "no_file"), local.map { it.code })
-        for (problem in local) {
-            assertFalse(problem.uncertain)
-            val book = OfficialClientBook().fails(problem = problem, send = !problem.local).runEnded(10)
-            assertEquals(setOf(10), book.toTell("a"))
-            assertTrue(book.unsent.isEmpty())
-        }
-    }
-
-    @Test
-    fun `the player is told whatever the cause, unless the choice is off, paused or of another account`() {
-        // GamePort without a connection has no session to give: that is told, though nothing is counted.
-        val alone = fine.copy(network = false, sessionAlive = false, connection = SteamConnection.UNREACHABLE)
-        for (problem in OfficialClientProblem.entries) {
-            assertEquals(problem, OfficialClientRule.toldOf(problem.code, alone))
-            assertNull(OfficialClientRule.problemOf(problem.code, 0, alone))
-            assertNull(OfficialClientRule.toldOf(problem.code, fine.copy(allowed = false)))
-        }
-        for (reason in listOf(null, "", "something new")) assertNull(OfficialClientRule.toldOf(reason, fine))
-    }
-
-    @Test
-    fun `the player is told once the run is over, and once until something changes`() {
-        val failed = OfficialClientBook().fails()
-        assertEquals(emptySet<Int>(), failed.toTell("a"))
-        val over = failed.runEnded(10)
-        assertEquals(setOf(10), over.toTell("a"))
-        // Another failure before the answer does not take the window away.
-        assertEquals(setOf(10), over.fails(at = 5_000).toTell("a"))
-        val told = over.answered(10)
-        assertEquals(emptySet<Int>(), told.fails(at = 9_000).runEnded(10).toTell("a"))
-        // A run where the client worked, or the option chosen again.
-        assertEquals(setOf(10), told.cleared(10).fails(at = 9_000).runEnded(10).toTell("a"))
-        // Another build of the client.
-        assertEquals(setOf(10), told.fails(at = 9_000, build = "b").runEnded(10).toTell("b"))
-        // Another game.
-        assertEquals(setOf(11), told.fails(appId = 11).runEnded(11).toTell("a"))
-    }
-
-    @Test
-    fun `what was said of an older build or before a success is not shown`() {
-        val over = OfficialClientBook().fails().runEnded(10)
-        assertEquals(emptySet<Int>(), over.toTell("b"))
-        assertEquals(emptySet<Int>(), over.cleared(10).toTell("a"))
-    }
-
-    @Test
-    fun `nothing is told of another account, a paused or removed choice, or an older build`() {
-        val over = OfficialClientBook().fails().runEnded(10)
-        val chosen = { _: Int -> GameSettings(officialClientAccount = 5) }
-        val nothing = GameDefaultsList()
-        assertEquals(setOf(10), over.toTell("a", 5, chosen, nothing))
-        assertEquals(emptySet<Int>(), over.toTell("a", 6, chosen, nothing))
-        assertEquals(emptySet<Int>(), over.toTell("a", 0, chosen, nothing))
-        assertEquals(emptySet<Int>(), over.toTell("b", 5, chosen, nothing))
-        assertEquals(emptySet<Int>(), over.toTell("a", 5, { GameSettings() }, nothing))
-        for (paused in listOf("""{"v":1,"official_client":"off","games":{}}""", """{"v":1,"games":{"10":{"official_client":"off"}}}"""))
-            assertEquals(emptySet<Int>(), over.toTell("a", 5, chosen, GameDefaultsList.fromRelay(paused)!!))
-        // The run is not over yet.
-        assertEquals(emptySet<Int>(), OfficialClientBook().fails().toTell("a", 5, chosen, nothing))
-    }
-
-    @Test
-    fun `a run whose end was never told is over after a while, unless the game still runs`() {
-        val failed = OfficialClientBook().fails(at = 1_000)
-        assertEquals(emptySet<Int>(), failed.settled(2_000, emptySet()).toTell("a"))
-        val later = 1_001 + OfficialClientBook.START_MS
-        assertEquals(emptySet<Int>(), failed.settled(later, setOf(10)).toTell("a"))
-        assertEquals(setOf(10), failed.settled(later, emptySet()).toTell("a"))
-    }
-
-    @Test
-    fun `an uncertain end is sent apart and never told`() {
-        val book = OfficialClientBook().fails(problem = OfficialClientProblem.ENDED_EARLY)
-        assertTrue(book.notices.isEmpty())
-        assertEquals(listOf("ended_early"), book.unsent.map { it.problem })
-        // It does not keep a real failure of the same day from being told and sent.
-        val both = book.fails()
-        assertEquals(listOf("ended_early", "refused"), both.unsent.map { it.problem })
-        assertEquals(setOf(10), both.notices.keys)
+    fun `an uncertain end does not keep a real failure of the same day from being sent`() {
+        val book = OfficialClientBook().fails(problem = OfficialClientProblem.ENDED_EARLY).fails()
+        assertEquals(listOf("ended_early", "refused"), book.unsent.map { it.problem })
     }
 
     @Test
     fun `one failure is sent for a game, a build and a day`() {
         val once = OfficialClientBook().fails()
         assertEquals(1, once.fails().fails(problem = OfficialClientProblem.NO_ANSWER).unsent.size)
-        assertEquals(1, once.sent(once.unsent[0]).fails().let { it.unsent.size + 1 })
+        assertEquals(0, once.sent(once.unsent[0]).fails().unsent.size)
         assertEquals(2, once.fails(day = "2026-12-27").unsent.size)
         assertEquals(2, once.fails(build = "b").unsent.size)
         assertEquals(2, once.fails(appId = 11).unsent.size)
-        // A player who shares nothing: nothing waits, and they are told all the same.
-        val quiet = OfficialClientBook().fails(send = false)
-        assertTrue(quiet.unsent.isEmpty())
-        assertEquals(setOf(10), quiet.notices.keys)
     }
 
     @Test
     fun `what waited more than a day is dropped, and the book is read back`() {
-        val book = OfficialClientBook().fails(at = 1_000)
+        val book = OfficialClientBook().fails(at = 1_000).endedEarly(10, "a")
         assertEquals(book, book.withoutOld(2_000))
         assertTrue(book.withoutOld(1_001 + OfficialClientBook.KEEP_MS).unsent.isEmpty())
         assertEquals(book, OfficialClientBook.fromJson(book.toJson()))
         assertEquals(OfficialClientBook(), OfficialClientBook.fromJson("not json"))
+        // What a version before kept is read without what is gone.
+        assertEquals(OfficialClientBook(), OfficialClientBook.fromJson("""{"notices":{},"told":{"10":"a"}}"""))
+    }
+
+    @Test
+    fun `two ends in a row set the client aside, until a new build or a new choice`() {
+        val once = OfficialClientBook().endedEarly(10, "a")
+        assertFalse(once.setAside(10, "a"))
+        // A run that went on in between: not in a row.
+        assertFalse(once.heldUp(10, "a").endedEarly(10, "a").setAside(10, "a"))
+        val twice = once.endedEarly(10, "a")
+        assertTrue(twice.setAside(10, "a"))
+        assertFalse(twice.setAside(11, "a"))
+        assertFalse(twice.setAside(10, "b"))
+        assertTrue(twice.heldUp(10, "a").setAside(10, "a"))
+        assertFalse(twice.chosenAgain(10).setAside(10, "a"))
+    }
+
+    @Test
+    fun `a crash inside the client sets it aside at once, and the same crash counts once`() {
+        val crashed = OfficialClientBook().crashed(10, "a", 5_000)
+        assertTrue(crashed.setAside(10, "a"))
+        // The system hands the same trace over at the next run, after the player chose the option again.
+        assertFalse(crashed.chosenAgain(10).crashed(10, "a", 5_000).setAside(10, "a"))
+        assertTrue(crashed.chosenAgain(10).crashed(10, "a", 6_000).setAside(10, "a"))
+    }
+
+    @Test
+    fun `only two early crashes in a row set the client aside, told by the next run`() {
+        fun OfficialClientBook.run(pid: Int, lived: Long, crashed: Boolean, since: Long = 0) =
+            started(10, pid, 100_000, "a").previousExits(10, listOf(OfficialClientExit(pid, 100_000 + lived, crashed)), "a", since)
+        // Killed by the system or from the menu: never held against the client.
+        assertTrue(OfficialClientBook().run(1, 5_000, false).run(2, 5_000, false).strikes.isEmpty())
+        val once = OfficialClientBook().run(1, 5_000, true)
+        assertFalse(once.setAside(10, "a"))
+        assertTrue(once.run(2, 5_000, true).setAside(10, "a"))
+        // A run that went on in between: not in a row.
+        assertFalse(once.run(2, 60_000, true).run(3, 5_000, true).setAside(10, "a"))
+    }
+
+    @Test
+    fun `an exit of another process, of another build or from before an update is not counted`() {
+        val started = OfficialClientBook().started(10, 7, 100_000, "a")
+        val crash = listOf(OfficialClientExit(7, 101_000, true))
+        assertEquals(started, started.previousExits(10, listOf(OfficialClientExit(8, 101_000, true), OfficialClientExit(7, 99_000, true)), "a", 0))
+        assertTrue(started.previousExits(10, crash, "b", 0).strikes.isEmpty())
+        assertTrue(started.previousExits(10, crash, "a", 102_000).strikes.isEmpty())
+        assertFalse(OfficialClientBook().crashed(10, "b", 5_000, since = 6_000).setAside(10, "b"))
+        // Closed by the game itself: nothing is left to look at, unless another process says so.
+        assertEquals(started, started.forgetStart(10, 8))
+        assertTrue(started.forgetStart(10, 7).starts.isEmpty())
+        assertEquals(started, OfficialClientBook.fromJson(started.toJson()))
     }
 
     @Test
@@ -152,24 +121,30 @@ class OfficialClientBookTest {
     }
 
     @Test
+    fun `on by default, for the account the game was prepared for`() {
+        assertTrue(OfficialSteamClient.allowed(GameSettings(), 5, 5))
+        // Another account signed in since, a game whose account cannot be read, nobody signed in.
+        assertFalse(OfficialSteamClient.allowed(GameSettings(), 6, 5))
+        assertFalse(OfficialSteamClient.allowed(GameSettings(), 5, 0))
+        assertFalse(OfficialSteamClient.allowed(GameSettings(), 0, 0))
+        // Turned off stays off, whatever the console says.
+        val off = GameSettings(officialClient = false)
+        assertFalse(OfficialSteamClient.allowed(off, 5, 5))
+        assertEquals(OfficialClientOff.TURNED_OFF, OfficialSteamClient.offBecause(off, 5, 5, 10, GameDefaultsList()))
+    }
+
+    @Test
     fun `the pause of the console can only take the client away, and leaves the choice as it is`() {
-        val chosen = GameSettings(officialClientAccount = 5)
         fun list(text: String) = GameDefaultsList.fromRelay(text)!!
-        val nothing = list("""{"v":1,"games":{}}""")
+        fun why(list: GameDefaultsList, appId: Int = 10, setAside: Boolean = false) = OfficialSteamClient.offBecause(GameSettings(), 5, 5, appId, list, setAside)
         val everyGame = list("""{"v":1,"official_client":"off","games":{}}""")
         val oneGame = list("""{"v":1,"games":{"10":{"official_client":"off"}}}""")
-        assertTrue(OfficialSteamClient.runs(chosen, 5, 10, nothing))
-        assertTrue(OfficialSteamClient.runs(chosen, 5, 10, GameDefaultsList()))
-        assertFalse(OfficialSteamClient.runs(chosen, 5, 10, everyGame))
-        assertFalse(OfficialSteamClient.runs(chosen, 5, 10, oneGame))
-        assertTrue(OfficialSteamClient.runs(chosen, 5, 11, oneGame))
-        assertTrue(OfficialSteamClient.allowed(chosen, 5))
-        // Whatever the console says, a choice that is off, or another account's, stays so.
-        for (word in listOf("on", "off", "true", "")) {
-            val said = list("""{"v":1,"official_client":"$word","games":{"10":{"official_client":"$word"}}}""")
-            assertFalse(OfficialSteamClient.runs(GameSettings(), 5, 10, said))
-            assertFalse(OfficialSteamClient.runs(chosen, 6, 10, said))
-        }
+        assertNull(why(GameDefaultsList()))
+        assertEquals(OfficialClientOff.PAUSED, why(everyGame))
+        assertEquals(OfficialClientOff.PAUSED, why(oneGame))
+        assertNull(why(oneGame, appId = 11))
+        assertEquals(OfficialClientOff.SET_ASIDE, why(GameDefaultsList(), setAside = true))
+        assertEquals(OfficialClientOff.OTHER_ACCOUNT, OfficialSteamClient.offBecause(GameSettings(), 6, 5, 10, GameDefaultsList()))
         // A value that is not one pauses nothing and loses nothing of the list.
         assertFalse(list("""{"v":1,"official_client":{"x":1},"games":{"10":{"official_client":[1]}}}""").pausesOfficialClient(10))
     }

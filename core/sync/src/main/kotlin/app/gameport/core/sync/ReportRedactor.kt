@@ -27,6 +27,8 @@ object ReportRedactor {
     private val bearer = Regex("""\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=\-]{8,}""", RegexOption.IGNORE_CASE)
     private val authorization = Regex("""(\bauthorization\s*[:=]\s*)(?:(?:Bearer|Basic|Token|Digest)\s+)?\S+""", RegexOption.IGNORE_CASE)
     private val jwt = Regex("""\beyJ[A-Za-z0-9_\-]{5,}\.[A-Za-z0-9_\-]{5,}(?:\.[A-Za-z0-9_\-]*)?""")
+    // The same with a header written another way (a space after the brace gives "eyA"): three parts, the first one checked to be JSON so that dotted names (`eyeTracking.manager.start`) stay.
+    private val jwtOther = Regex("""\b(ey[A-Za-z0-9_\-]{6,})\.[A-Za-z0-9_\-]{5,}\.[A-Za-z0-9_\-]*""")
     private val secretColon = Regex("""\b((?:[A-Za-z_]*(?:ticket|token|password|passwd|secret|apikey|api_key)[A-Za-z_]*)\s*[:=]\s*"?)([^\s",;&]{6,})""", RegexOption.IGNORE_CASE)
     private val secretWord = Regex("""\b(token|ticket|password|secret)\s+([A-Za-z0-9_\-./+=]{12,})""", RegexOption.IGNORE_CASE)
     private val queryParam = Regex("""([?&;](?:auth|sig|signature|key|session|sessionid|session_id|sid|code|access_token|refresh_token|token|ticket|apikey|api_key|password|pass)=)[^&\s"']+""", RegexOption.IGNORE_CASE)
@@ -56,6 +58,9 @@ object ReportRedactor {
             .replace(mac, "[mac]")
             .replace(secretJson) { it.groupValues[1] + "[secret]" + it.groupValues[3] }
             .replace(secretPair) { it.groupValues[1] + "[secret]" }
+            // A Steam session is one of these, and a game is given it: hidden wherever it shows.
+            .replace(jwt, "[secret]")
+            .replace(jwtOther) { match -> if (isJson(match.groupValues[1])) "[secret]" else match.value }
             .replace(longHex, "[hex]")
             .replace(steamIdHex, "[steamid]")
             .replace(steamIdBracket, "[steamid]")
@@ -74,7 +79,6 @@ object ReportRedactor {
      */
     private fun strictly(text: String): String {
         var out = text
-            .replace(jwt, "[secret]")
             .replace(bearer) { it.groupValues[1] + " [secret]" }
             .replace(authorization) { it.groupValues[1] + "[secret]" }
             .replace(queryParam) { it.groupValues[1] + "[secret]" }
@@ -87,6 +91,13 @@ object ReportRedactor {
         if (whoLine.containsMatchIn(out)) out = out.lineSequence().joinToString("\n") { line -> if (whoLine.containsMatchIn(line)) line.replace(opaqueId, "[id]") else line }
         return out
     }
+
+    /** Whether [part], base64 for links, is the start of a JSON object. */
+    private fun isJson(part: String): Boolean = runCatching {
+        val whole = part.take(part.length / 4 * 4)
+        val text = String(java.util.Base64.getUrlDecoder().decode(whole), Charsets.UTF_8)
+        text.startsWith("{") && text.drop(1).trimStart().startsWith("\"")
+    }.getOrDefault(false)
 
     /** Whether a match of the address pattern is a file or a path of the system: it follows a folder's slash, or ends like a file name. */
     private fun isFile(text: String, match: MatchResult): Boolean {

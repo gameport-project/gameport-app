@@ -49,7 +49,7 @@ public final class GamePortHookProvider extends ContentProvider {
     private volatile boolean catchUpMode;
     private boolean startedUp;
     private final Object startLock = new Object();
-    // The player turned on Valve's own Steam client for the lobbies and the network of this game (see SteamHost).
+    // Valve's own Steam client is on for the lobbies and the network of this game (see SteamHost).
     private boolean officialClient;
     // GamePort said it is off, which is not the same as GamePort not answering.
     private boolean officialClientOff;
@@ -1479,6 +1479,7 @@ public final class GamePortHookProvider extends ContentProvider {
             // Not kept for a start without GamePort: the client needs the session GamePort gives.
             officialClient = config.getBoolean("steamDuo");
             officialClientOff = !officialClient;
+            if (officialClientOff && !"".equals(config.getString("steamDuoOff", ""))) Log.i(TAG, "official Steam client: off (" + config.getString("steamDuoOff") + ")");
             eyeCm = String.valueOf(config.getInt("eyeCm"));
             String map = config.getString("xrMap");
             controls = map == null ? "" : map;

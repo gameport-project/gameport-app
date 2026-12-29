@@ -115,8 +115,9 @@ class VerdictSenderTest {
         fun said(chosen: Boolean, outcome: String = "") = runFacts(run.copy(officialClient = chosen, officialClientOutcome = outcome)).substringAfter("steamLobbiesByOfficialClient=").substringBefore(" steamFramePlugin")
         assertEquals("off", said(false))
         assertEquals("on (ready)", said(true, RunChoices.CLIENT_READY))
-        assertTrue(said(true, RunChoices.CLIENT_NEEDS_PATCH).startsWith("off (chosen, but the game was patched before"))
-        assertEquals("off (chosen, but not used: no_session)", said(true, "no_session"))
+        assertTrue(said(true, RunChoices.CLIENT_NEEDS_PATCH).startsWith("off (the game was patched before"))
+        assertEquals("off (asked for, but not used: no_session)", said(true, "no_session"))
+        assertEquals("off (turned off for this game)", runFacts(run.copy(officialClientOff = "turned off for this game")).substringAfter("steamLobbiesByOfficialClient=").substringBefore(" steamFramePlugin"))
         assertTrue(said(true).startsWith("asked for"))
     }
 

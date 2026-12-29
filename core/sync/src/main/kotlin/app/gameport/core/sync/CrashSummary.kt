@@ -11,6 +11,19 @@ object CrashSummary {
     /** The signal Android's crash dumper sends to a process that runs, to get its call stacks (bionic's BIONIC_SIGNAL_DEBUGGER): nothing crashed. */
     private const val DUMP_ASKED_FOR = 35L
 
+    /** Whether the thread that crashed was running code of a library whose path holds [folder], in [bytes], a tombstone. */
+    fun crashedIn(bytes: ByteArray, folder: String): Boolean = runCatching {
+        var crashingTid = -1L
+        var asked = false
+        val threads = mutableMapOf<Long, Thread>()
+        for (field in Fields(bytes)) when (field.number) {
+            6 -> crashingTid = field.number()
+            10 -> field.bytes?.let { asked = readSignal(it).number == DUMP_ASKED_FOR }
+            16 -> field.bytes?.let { entry -> readThreadEntry(entry)?.let { threads[it.id] = it } }
+        }
+        !asked && threads[crashingTid]?.frames.orEmpty().take(MAX_FRAMES).any { it.file?.contains(folder) == true }
+    }.getOrDefault(false)
+
     /** The summary in plain text, or null when [bytes] is not a tombstone. */
     fun of(bytes: ByteArray): String? = runCatching { read(bytes) }.getOrNull()
 

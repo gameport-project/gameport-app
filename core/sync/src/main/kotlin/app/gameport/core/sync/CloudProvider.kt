@@ -79,6 +79,24 @@ internal interface CloudEntryPoint {
     fun installedBuilds(): app.gameport.core.install.InstalledBuilds
 }
 
+/** Whether a starting game is told to use Valve's own Steam client, and the words for the report when not. */
+internal class DuoState(val on: Boolean, val off: app.gameport.core.model.OfficialClientOff?, val words: String)
+
+/** [computed]: why the game goes without the client, null when nothing says it should; null itself for a game GamePort does not know. A failure to tell means off. */
+internal fun duoState(computed: Result<app.gameport.core.model.OfficialClientOff?>?): DuoState = when {
+    computed == null -> DuoState(false, null, "")
+    computed.isFailure -> DuoState(false, null, "whether it is allowed could not be told")
+    else -> computed.getOrNull().let { DuoState(it == null, it, it?.words.orEmpty()) }
+}
+
+/** The last ends of the game's processes, as the hook read them from the system (Android 11 and later; none before). */
+private fun officialClientExits(extras: Bundle): List<app.gameport.core.model.OfficialClientExit> {
+    val pids = extras.getIntArray("exitPids") ?: return emptyList()
+    val times = extras.getLongArray("exitTimes") ?: return emptyList()
+    val crashed = extras.getBooleanArray("exitCrashed") ?: return emptyList()
+    return (0 until minOf(pids.size, times.size, crashed.size)).map { app.gameport.core.model.OfficialClientExit(pids[it], times[it], crashed[it]) }
+}
+
 /**
  * The door patched games knock on. Android starts GamePort's process to answer, even when it was
  * closed or force-stopped. Every request is accepted only from the game it is about: the package
@@ -96,7 +114,7 @@ internal interface CloudEntryPoint {
  * - `resumed`, `alive`, `paused` -> the game is on screen, still there, gone: its playing time
  * - `log` (its last log lines, how its last runs ended) -> kept for a problem report
  * - `achievement` (the names) -> the game unlocked achievements: they are announced
- * - `official_client` -> the session of the account for Valve's own client inside the game, only when the player turned it on for that game; `official_client_state` -> whether it is ready for the lobbies and the network of the game
+ * - `official_client` -> the session of the account for Valve's own client inside the game, unless the player turned it off for that game; `official_client_state` -> whether it is ready for the lobbies and the network of the game
  * - `closed` -> the game's process is ending
  * - `workshop` (the ids of Workshop items the game asks for) -> the state of each, started when new (see [app.gameport.core.install.WorkshopRepository])
  * - `dlc` (the ids of extra contents the game asks to install) -> the state of each, installing the ones that are not there
@@ -187,10 +205,12 @@ class CloudProvider : ContentProvider() {
             val appId = entryPoint.installedGames().all().entries.firstOrNull { it.value == packageName }?.key
             val settings = appId?.let { entryPoint.gameSettings().get(it) }
             // The developer can pause the official Steam client: the list is read again aside when it is old, for a game that has it on. This start uses the last one read.
-            if (settings != null && app.gameport.core.model.OfficialSteamClient.allowed(settings, entryPoint.auth().knownAccount)) entryPoint.gameDefaults().start()
+            val duo = duoState(appId?.let { runCatching { entryPoint.officialClient().offBecause(it) } })
+            if (appId != null && (duo.on || duo.off == app.gameport.core.model.OfficialClientOff.PAUSED)) entryPoint.gameDefaults().start()
             Bundle().apply {
                 // A name of its own: a game patched before, whose hook gave all its calls to Valve's client, reads another one and stays with GamePort's stand-in until it is patched again.
-                putBoolean("steamDuo", settings != null && app.gameport.core.model.OfficialSteamClient.runs(settings, entryPoint.auth().knownAccount, appId, entryPoint.gameDefaults().list))
+                putBoolean("steamDuo", duo.on)
+                putString("steamDuoOff", duo.words)
                 // The extra contents that are on the device now (the ones the account has and whose files are placed): the game is told only these are installed.
                 putString("dlcInstalled", appId?.let { id -> runCatching { runBlocking { kotlinx.coroutines.withTimeoutOrNull(3_000) { entryPoint.installs().observeInstalledDlc(id).first().first } } }.getOrNull() }.orEmpty().sorted().joinToString(","))
                 putString("ownedApps", runCatching { runBlocking { entryPoint.inGameDlc().ownedApps() } }.getOrDefault(emptySet()).sorted().joinToString(","))
@@ -294,7 +314,7 @@ class CloudProvider : ContentProvider() {
         // The game's process is ending (it quit by itself, or its last screen closed): how long it lasted shows a problem.
         // Saves it could not send are then sent by GamePort itself (see [SaveCatchUp]).
         "closed" -> okAfter {
-            entryPoint.officialClientRuns().closed(packageName)
+            entryPoint.officialClientRuns().closed(packageName, android.os.Binder.getCallingPid())
             entryPoint.verdictAsker().gameClosed(packageName)
             entryPoint.playDecisions().clear(packageName)
             entryPoint.reports().left(packageName)
@@ -306,6 +326,8 @@ class CloudProvider : ContentProvider() {
         "log" -> okAfter {
             val appId = entryPoint.installedGames().all().entries.firstOrNull { it.value == packageName }?.key
             entryPoint.reports().saveGameData(packageName, extras, trustedRates = !needsSupportedDevices(appId), pid = android.os.Binder.getCallingPid())
+            // A crash inside Valve's Steam client sets it aside for this game.
+            if (extras.containsKey("traceGz")) entryPoint.reports().bytes(packageName, "tombstone.pb")?.let { entryPoint.officialClientRuns().lookAtCrash(packageName, it, extras.getLong("traceTime")) }
             // What the game wrote about its expansion files (mounted, not found, downloader started): observations kept with the rule's journal.
             extras.getString("obbSignals")?.takeIf { it.isNotBlank() }?.let { app.gameport.core.install.ObbJournal.write(context!!, packageName, app.gameport.core.install.ObbJournal.SIGNALS, it) }
             resetRefusedRate(packageName)
@@ -378,18 +400,27 @@ class CloudProvider : ContentProvider() {
             }
             if (ticket != null) Bundle().apply { putByteArray("ticket", ticket) } else Bundle().apply { putString(STATUS, ERROR) }
         }
-        // The session of the account, for Valve's own client inside this game. It goes to a game this GamePort signed and whose player turned the option on, in the answer only: it is
+        // The session of the account, for Valve's own client inside this game. It goes to a game this GamePort signed and prepared for that account, with the option on, in the answer only: it is
         // never written nor logged on the way.
         "official_client" -> Bundle().apply {
-            val appId = entryPoint.officialClient().appIdFor(packageName)
-            val session = if (appId == null) null else runBlocking { kotlinx.coroutines.withTimeoutOrNull(OFFICIAL_CLIENT_WAIT_MS) { entryPoint.auth().sessionForGame(mayReconnect = !entryPoint.installs().anyWork()) } }
-            // Looked at again after the wait: the list of the developer may have been read meanwhile.
-            val allowed = appId != null && session != null && app.gameport.core.model.OfficialSteamClient.runs(entryPoint.gameSettings().get(appId), session.steamId, appId, entryPoint.gameDefaults().list)
-            if (appId == null || session == null || !allowed) {
+            val asked = android.os.SystemClock.elapsedRealtime()
+            val files = entryPoint.officialClient()
+            val pid = android.os.Binder.getCallingPid()
+            // How the last run with the client ended is counted first: it decides whether this one is given it.
+            entryPoint.officialClientRuns().previousExits(packageName, officialClientExits(extras))
+            val appId = files.appIdFor(packageName)
+            // Without a network there is no sign-in: said at once, so that the game does not wait for a client that cannot come.
+            val online = context!!.hasNetwork()
+            val session = if (appId == null || !online) null else runBlocking { kotlinx.coroutines.withTimeoutOrNull(OFFICIAL_CLIENT_WAIT_MS) { entryPoint.auth().sessionForGame(mayReconnect = !entryPoint.installs().anyWork()) } }
+            // Looked at again after the wait, for the account of the session itself: the list of the developer may have been read meanwhile.
+            val off = if (appId == null || session == null) null else files.offBecause(appId, session.steamId)
+            if (appId == null || session == null || off != null) {
+                val why = off?.words ?: if (appId == null) "the option is not on for this game" else if (!online) "no network" else "not connected to Steam, or a download is under way"
                 putString(STATUS, ERROR)
-                putString("why", if (appId == null) "not turned on for this game, or paused" else if (session == null) "not connected to Steam, or a download is under way" else "turned on by another account, or paused")
+                putString("why", why)
+                entryPoint.installedGames().all().entries.firstOrNull { it.value == packageName }?.key?.let { entryPoint.officialClientRuns().refused(it, why) }
             } else {
-                entryPoint.officialClientRuns().started(packageName, appId, extras.getBinder("life"))
+                entryPoint.officialClientRuns().started(packageName, appId, pid, extras.getBinder("life"), android.os.SystemClock.elapsedRealtime() - asked)
                 putString(STATUS, OK)
                 putString("token", session.token)
                 putString("account", session.accountName)
@@ -400,12 +431,13 @@ class CloudProvider : ContentProvider() {
         "official_client_state" -> okAfter {
             val on = extras.getBoolean("on")
             val pid = android.os.Binder.getCallingPid()
-            entryPoint.officialClient().appIdFor(packageName)?.let {
+            // By the game's package: the option may have changed, or been set aside, since the game started.
+            entryPoint.installedGames().all().entries.firstOrNull { it.value == packageName }?.key?.let {
                 val result = extras.getInt("result")
-                val reason = extras.getString("reason")?.take(40)?.let { why -> if (result != 0) "$why, result $result" else why }
-                coordinator.noteOfficialClient(it, on, reason)
-                aside(packageName) { entryPoint.runNotes().officialClient(packageName, pid, if (on) app.gameport.core.model.RunChoices.CLIENT_READY else reason ?: "no reason given") }
-                entryPoint.officialClientRuns().ended(packageName, it, on, extras.getString("reason"), result)
+                val reason = extras.getString("reason")?.take(40)
+                val said = reason?.let { why -> if (result != 0) "$why, result $result" else why }
+                aside(packageName) { entryPoint.runNotes().officialClient(packageName, pid, if (on) app.gameport.core.model.RunChoices.CLIENT_READY else said ?: "no reason given") }
+                entryPoint.officialClientRuns().ended(packageName, it, pid, on, reason, result)
             }
         }
         // The player's answer to that question: PENDING while it is open, then QUIT, KICK or PLAY.
@@ -564,7 +596,7 @@ class CloudProvider : ContentProvider() {
                     ?: throw FileNotFoundException("workshop file unavailable")
                 ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
             }
-            // Valve's own Steam client, for a game whose player turned it on.
+            // Valve's own Steam client, for a game that has it on.
             "steam_client" -> {
                 val file = entryPoint.officialClient().forGame(packageName, uri.getQueryParameter("sha256").orEmpty()) ?: throw FileNotFoundException("the client is not there")
                 ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)

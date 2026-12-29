@@ -152,6 +152,8 @@ class ReportStore @Inject constructor(
         extras.getByteArray("ownLogPrevGz")?.let { gunzip(it, MAX_OWN_LOG_BYTES)?.let { text -> File(folder, OWN_LOG_PREVIOUS).writeBytes(text) } }
         // What each Steam ticket request came to (the hook's lines, never a ticket), replaced at every hand-over: the hook counts them from the start of the run.
         extras.getString("ticketEvents")?.let { events -> if (events.isEmpty()) File(folder, TICKET_EVENTS).delete() else File(folder, TICKET_EVENTS).writeText(events.takeLast(MAX_CHARS)) }
+        // What was written of Valve's Steam client, the lobbies and the network in this run.
+        extras.getString("lobbyEvents")?.let { events -> if (events.isEmpty()) File(folder, LOBBY_EVENTS).delete() else File(folder, LOBBY_EVENTS).writeText(events.takeLast(MAX_CHARS)) }
         // What the Steam stand-in and the OpenXR layer wrote about this run and the one before, replaced at every hand-over.
         for ((key, file) in NativeReportFiles.FILES) extras.getString(key)?.let { text -> if (text.isEmpty()) File(folder, file).delete() else File(folder, file).writeText(text.take(MAX_NATIVE_CHARS)) }
         // The first lines of the trace the system kept for each of the last runs that ended badly, as text when it is text.
@@ -400,6 +402,7 @@ class ReportStore @Inject constructor(
         const val OWN_LOG = "game-own-log.txt"
         const val OWN_LOG_PREVIOUS = "game-own-log-prev.txt"
         const val TICKET_EVENTS = "ticket-events.txt"
+        const val LOBBY_EVENTS = "steam-lobbies.txt"
         const val EXIT_TRACES = "exit-traces.txt"
         const val MAX_NATIVE_CHARS = 40_000
         const val MAX_OWN_LOG_BYTES = 400_000

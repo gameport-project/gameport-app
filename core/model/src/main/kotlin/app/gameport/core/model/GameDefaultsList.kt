@@ -23,7 +23,7 @@ data class GameDefaultsList(
     val workaroundsPico: Map<Int, Set<String>> = emptyMap(),
     /** The names of the files the developer asks the players of a game for: ticked beforehand in the window of a report. */
     val wantedFiles: Map<Int, Set<String>> = emptyMap(),
-    /** The developer paused Valve's own Steam client, for every game or for these ones: nothing here can turn it on (see [OfficialSteamClient.runs]). */
+    /** The developer paused Valve's own Steam client, for every game or for these ones: nothing here can turn it on (see [OfficialSteamClient.offBecause]). */
     val officialClientPaused: Boolean = false,
     val officialClientPausedFor: Set<Int> = emptySet(),
 ) {

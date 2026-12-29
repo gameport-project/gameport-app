@@ -2,6 +2,7 @@ package app.gameport.core.sync
 
 import java.io.ByteArrayOutputStream
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -34,6 +35,16 @@ class CrashSummaryTest {
                 frame(0x7abab5c, "FVulkanCommandBufferManager::SubmitActiveCmdBufferFromPresent(bool)", 120, "/data/app/~~x==/com.example.game-y==/lib/arm64/libUE4.so"),
                 frame(0x7b05248, null, 0, "/data/app/~~x==/com.example.game-y==/lib/arm64/libgodot.so")) +
             thread(26785, "GameThread") + thread(26800, "RHIThread")
+
+    @Test
+    fun `a crash is put down to a folder only when the crashing thread was in it`() {
+        fun crash(tid: Long, library: String) = number(6, tid) + bytes(10, number(1, 11)) + thread(1, "Main", frame(1, null, 0, library)) + thread(2, "Other", frame(1, null, 0, "/system/lib64/libc.so"))
+        val client = "/data/user/0/com.example.game/no_backup/steam-client/abc/libsteamclient.so"
+        assertTrue(CrashSummary.crashedIn(crash(1, client), "/no_backup/steam-client/"))
+        assertFalse(CrashSummary.crashedIn(crash(2, client), "/no_backup/steam-client/"))
+        assertFalse(CrashSummary.crashedIn(crash(1, "/data/app/x/lib/arm64/libsteamclient.so"), "/no_backup/steam-client/"))
+        assertFalse(CrashSummary.crashedIn(ByteArray(3) { -1 }, "/no_backup/steam-client/"))
+    }
 
     @Test
     fun `the signal, the address and the cause are told`() {

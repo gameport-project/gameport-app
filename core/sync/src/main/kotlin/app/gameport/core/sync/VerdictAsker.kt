@@ -40,8 +40,6 @@ class VerdictAsker @Inject constructor(
     private val settings: UserSettings,
     private val controllerFeedback: app.gameport.core.settings.ControllerFeedbackStore,
     private val steadier: SteadierNotifier,
-    private val officialClient: app.gameport.core.settings.OfficialClientStore,
-    private val officialClientRuns: OfficialClientRuns,
     private val reports: ReportStore,
     private val notes: RunNotes,
 ) : PlaytimeTracker.SessionListener {
@@ -77,7 +75,6 @@ class VerdictAsker @Inject constructor(
         runCatching {
             val now = System.currentTimeMillis()
             val book = verdicts.book.value
-            officialClient.update { it.settled(now, book.openRuns.keys) }
             val stale = book.staleRuns(now)
             if (stale.isNotEmpty()) {
                 Log.i(TAG, "games being played: ${book.openRuns.map { (id, run) -> "$id seen ${(now - run.at) / 1000}s ago${if (run.paused) " (left the screen)" else ""}" }}; ended: $stale")
@@ -113,7 +110,6 @@ class VerdictAsker @Inject constructor(
         // This run is no longer followed, whatever is decided next.
         appIdOf(packageName)?.let { id ->
             verdicts.update { it.runEnded(id) }
-            officialClient.update { it.runEnded(id) }
             notes.over(id, packageName)
         }
         if (!ends.firstWithin(packageName, System.currentTimeMillis())) {
@@ -142,7 +138,7 @@ class VerdictAsker @Inject constructor(
             verdicts.update { it.closed(appId, version, LocalDate.now().toString(), always = testBuild, incompatible = true) }
             val waits = appId in verdicts.book.value.pending
             Log.i(TAG, "$packageName: a game known as incompatible, only 'it worked' is asked; the question waits: $waits")
-            if (waits || tellsAboutClient(appId)) bringGamePortBack()
+            if (waits) bringGamePortBack()
             return
         }
         // A run of this game ended: the card about its controllers is only asked once one has ended since the mapping last changed.
@@ -155,11 +151,8 @@ class VerdictAsker @Inject constructor(
         verdicts.update { it.closed(appId, version, LocalDate.now().toString(), offlineRun, always = testBuild) }
         val waits = appId in verdicts.book.value.pending
         Log.i(TAG, "$packageName: the run is over; the question waits: $waits (offline run: $offlineRun)")
-        if (waits || tellsAboutClient(appId)) bringGamePortBack()
+        if (waits) bringGamePortBack()
     }
-
-    /** The player is to be told that the official Steam client did not connect for this game: what the window itself asks, so that GamePort never comes back with nothing to show. */
-    private fun tellsAboutClient(appId: Int): Boolean = appId in officialClientRuns.toTellNow()
 
     /**
      * The question can only be seen with GamePort on screen: when the player left a game, GamePort comes back by itself, as the setting

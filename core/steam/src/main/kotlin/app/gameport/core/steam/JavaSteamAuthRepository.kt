@@ -85,7 +85,7 @@ class JavaSteamAuthRepository @Inject constructor(
     private val deviceName = "GamePort (${Build.MODEL})"
 
     /** Replaced by the tests: a session of their own, without Steam. */
-    internal var makeSession: () -> SteamSession = { SteamSession(region.cellId.value, accountRegion::update, identities.ownLoginId()) }
+    internal var makeSession: () -> SteamSession = { SteamSession(region.cellId.value, accountRegion::update, identities.run { makeOwnLoginId(); ownLoginId() }) }
 
     /** The pauses between the tries at logging on after a sign-in. Shorter in the tests. */
     internal var logOnPausesMs = listOf(1_000L, 3_000L, 6_000L)
@@ -105,7 +105,7 @@ class JavaSteamAuthRepository @Inject constructor(
         restoreLock.withLock { restoreOnce() }
     }
 
-    override fun leaveUsualLoginId() = identities.makeOwnLoginId()
+    override val loginName: String? get() = runCatching { tokenStore.load()?.accountName }.getOrNull()
 
     override suspend fun sessionForGame(mayReconnect: Boolean): GameSession? = withContext(Dispatchers.IO) {
         if (identities.offlineMode.value) return@withContext null

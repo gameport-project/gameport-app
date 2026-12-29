@@ -77,8 +77,8 @@ class IncompatibleNoticeViewModel @Inject constructor(
 fun IncompatibleNoticeHost(viewModel: IncompatibleNoticeViewModel = hiltViewModel()) {
     val notices by viewModel.notices.collectAsStateWithLifecycle()
     if (notices.isEmpty()) {
-        // Nothing to tell about incompatible games: then the runs where the official Steam client did not connect, and last the question whether a game worked.
-        OfficialClientNoticeHost()
+        // Nothing to tell about incompatible games: then the question whether a game worked.
+        VerdictAskHost()
         return
     }
     val language = LocalConfiguration.current.locales[0].language

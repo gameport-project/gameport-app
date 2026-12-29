@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
@@ -143,9 +144,6 @@ class GameCompatViewModel @Inject constructor(
     /** Whether Valve's own Steam client is on this device yet, for the games that have it on. */
     val officialClientState: StateFlow<app.gameport.core.install.OfficialClientFiles.State> = officialClientFiles.state
 
-    /** True when the developer's list names this game among those the official client helps: it is only said, the player turns it on. */
-    val officialClientRecommended: Boolean get() = app.gameport.core.model.OfficialSteamClient.ID in gameDefaults.list.workaroundsFor(appId, deviceFamily)
-
     /** The developer paused the official client, for every game or for this one: the player's choice is kept, and does nothing meanwhile. */
     val officialClientPaused: StateFlow<Boolean> = gameDefaults.lists.map { it.pausesOfficialClient(appId) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, gameDefaults.list.pausesOfficialClient(appId))
@@ -154,18 +152,23 @@ class GameCompatViewModel @Inject constructor(
     val officialClientFits: StateFlow<Boolean> = installer.observeSteamDuo(appId).map { it != false }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), true)
 
-    private val account: Long get() = auth.knownAccount
+    /** The player's choice: on unless turned off for this game. */
+    val officialClientOn: StateFlow<Boolean> = gameSettings.map { it.officialClient }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, gameSettings.value.officialClient)
 
-    /** On for the account that is signed in now: the agreement of another one does not count. */
-    val officialClientOn: StateFlow<Boolean> = combine(gameSettings, auth.authState) { chosen, _ -> app.gameport.core.model.OfficialSteamClient.allowed(chosen, account) }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+    /** The installed game was prepared for another account than the signed-in one: it is not given the session (see [app.gameport.core.model.OfficialSteamClient]). */
+    val officialClientOtherAccount: StateFlow<Boolean> = combine(installer.observeSteamDuo(appId), auth.authState) { _, _ ->
+        officialClientFiles.offBecause(appId) == app.gameport.core.model.OfficialClientOff.OTHER_ACCOUNT && installer.runsSteamDuo(appId) == true
+    }.flowOn(kotlinx.coroutines.Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), false)
 
-    /** On hands the game the session of the Steam account: called once the player agreed to it on the page. */
+    /** Set aside for this game after runs that ended early or crashed in the client. */
+    val officialClientSetAside: StateFlow<Boolean> = officialClientStore.book.map { it.setAside(appId, officialClientFiles.trialBuild) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), false)
+
     fun onOfficialClientChosen(on: Boolean) {
-        settings.set(appId, gameSettings.value.copy(officialClientAccount = if (on) account else 0L))
-        // What was said of the runs before no longer holds: a failure is told again.
-        officialClientStore.update { it.cleared(appId) }
-        if (on) auth.leaveUsualLoginId()
+        settings.set(appId, gameSettings.value.copy(officialClient = on))
+        // Chosen again: what set it aside before no longer counts.
+        officialClientStore.update { it.chosenAgain(appId) }
         officialClientFiles.settle()
     }
 

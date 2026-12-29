@@ -56,6 +56,7 @@ class ProblemReporter @Inject constructor(
     private val builds: app.gameport.core.install.InstalledBuilds,
     private val updates: app.gameport.core.install.GameUpdatesRepository,
     private val engines: app.gameport.core.install.GameEngines,
+    private val officialClient: app.gameport.core.install.OfficialClientFiles,
 ) {
     /** Writes the report to the Downloads folder and returns where it is. */
     suspend fun save(game: Game, installFailure: String? = null, description: String? = null, symptoms: Set<app.gameport.core.model.Symptom> = emptySet(), reached: app.gameport.core.model.Reached? = null): SavedReport? = withContext(Dispatchers.IO) {
@@ -124,6 +125,8 @@ class ProblemReporter @Inject constructor(
             listOfNotNull(
                 (auth.authState.value as? AuthState.SignedIn)?.account?.displayName,
                 verdicts.discordName.value,
+                // The account's sign-in name: Valve's client, run inside a game, could write it in the log.
+                auth.loginName,
                 ReportRedactor.deviceName(android.provider.Settings.Global.getString(context.contentResolver, "device_name"), android.os.Build.MODEL),
                 ReportRedactor.deviceName(android.provider.Settings.Secure.getString(context.contentResolver, "bluetooth_name"), android.os.Build.MODEL),
             )
@@ -172,6 +175,7 @@ class ProblemReporter @Inject constructor(
                 part("launch.txt") { entry("launch.txt", clean(launchFacts(packageName))) }
                 part("loaded-libraries.txt") { entry("loaded-libraries.txt", clean(NoiseTrimmer.loadedLibraries(store.text(packageName, "libraries.txt").ifBlank { "(the game has not handed it over yet)" }))) }
                 part("log-digest.txt") { store.text(packageName, "log-digest.txt").takeIf { it.isNotBlank() }?.let { entry("log-digest.txt", clean(it)) } }
+                part("steam-lobbies.txt") { store.text(packageName, "steam-lobbies.txt").takeIf { it.isNotBlank() }?.let { entry("steam-lobbies.txt", clean(it)) } }
                 part("steam-calls.txt") { store.text(packageName, "steam-calls.txt").takeIf { it.isNotBlank() }?.let { entry("steam-calls.txt", clean(it)) } }
                 // What each action of the game answered, as the OpenXR layer counted it: which control does what, in one file.
                 part("actions.txt") { store.text(packageName, "actions.txt").takeIf { it.isNotBlank() }?.let { entry("actions.txt", clean(it)) } }
@@ -432,7 +436,7 @@ class ProblemReporter @Inject constructor(
                 " refreshRate=${if (performance.refreshRate == 0) "default" else performance.refreshRate} cpuLevel=${if (performance.cpuLevel < 0) "default" else performance.cpuLevel} gpuLevel=${if (performance.gpuLevel < 0) "default" else performance.gpuLevel}" +
                 " sharpening=${sharpeningOf(appId).ifEmpty { "not offered" }}" + (sharpenAreaOf(appId).takeIf { it > 0 }?.let { " sharpenArea=$it%" } ?: "") +
                 " workarounds=${app.gameport.core.model.Workarounds.active(appId, gameSettings.get(appId).workarounds, gameDefaults.list.workaroundsFor(appId, device.vrPlatform?.id) + installer.detectedWorkarounds(appId, device.vrPlatform?.id)).joinToString(",").ifEmpty { "none" }}" +
-                " steamLobbiesByOfficialClient=${if (settings.officialClientAccount == 0L) "off" else if (app.gameport.core.model.OfficialSteamClient.allowed(settings, auth.knownAccount)) (if (gameDefaults.list.pausesOfficialClient(appId)) "on (paused from the console)" else if (installer.runsSteamDuo(appId) == false) "on (without effect, the game was patched before the option existed)" else "on") else "off (another account)"}" +
+                " steamLobbiesByOfficialClient=${officialClient.offBecause(appId)?.words?.let { "off ($it)" } ?: if (installer.runsSteamDuo(appId) == false) "off (the game was patched before the option existed)" else "on"}" +
                 " ovrPluginStandIn=${gameSettings.get(appId).ovrPluginStandIn.name.lowercase()} listed=${app.gameport.core.model.OvrPluginStandIn.listed(gameDefaults.list, appId, device.vrPlatform?.id)}"
         )
         // What the game carries at its next patch, where it comes from, and what the copy on the device really wears: the choice alone would not tell.

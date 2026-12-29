@@ -70,7 +70,7 @@ class GameSettingsStore @Inject constructor(
             else -> app.gameport.core.model.WorkaroundMode.OFF
         },
         steamFramePlugin = prefs.getBoolean("steam_frame_plugin_$appId", true),
-        officialClientAccount = prefs.getLong("official_client_$appId", 0),
+        officialClient = !prefs.getBoolean("official_client_off_$appId", false),
         passthrough = passthroughOf(appId),
         packageName = packageNameOf(appId),
         picoDisguise = StoreDisguise.choiceOf(if (prefs.contains("pico_disguise_$appId")) prefs.getBoolean("pico_disguise_$appId", false) else null),
@@ -271,7 +271,9 @@ class GameSettingsStore @Inject constructor(
             val mode = settings.workarounds[id]
             if (mode == null || mode == app.gameport.core.model.WorkaroundMode.AUTO) editor.remove("workaround_${id}_$appId") else editor.putString("workaround_${id}_$appId", mode.name.lowercase())
         }
-        if (settings.officialClientAccount == 0L) editor.remove("official_client_$appId") else editor.putLong("official_client_$appId", settings.officialClientAccount)
+        // The key of the trial, when the option was off unless turned on: the account it named is not needed any more.
+        editor.remove("official_client_$appId")
+        if (settings.officialClient) editor.remove("official_client_off_$appId") else editor.putBoolean("official_client_off_$appId", true)
         when (settings.recenter) {
             RecenterMode.AUTO -> editor.remove("recenter_$appId")
             RecenterMode.ON -> editor.putString("recenter_$appId", "on")

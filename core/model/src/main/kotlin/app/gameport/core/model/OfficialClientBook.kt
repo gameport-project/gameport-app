@@ -5,7 +5,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-/** Why Valve's own Steam client was not used by a game, in the words the relay knows. [local]: it says nothing of the client itself, so the player is told and the relay is not. */
+/** Why Valve's own Steam client was not used by a game, in the words the relay knows. [local]: it says nothing of the client itself, so the relay is not told. */
 enum class OfficialClientProblem(val code: String, val local: Boolean = false) {
     /** Valve's file could not be downloaded, or is no longer the one GamePort knows. */
     DOWNLOAD_FAILED("download_failed"),
@@ -53,7 +53,7 @@ data class OfficialClientConditions(
     val sessionAlive: Boolean,
     /** Steam says another device plays with the account. */
     val takenElsewhere: Boolean,
-    /** The account that is signed in is the one whose player turned the option on, and the option is not paused. */
+    /** The option is on for the game and the account that is signed in, and not paused. */
     val allowed: Boolean,
 ) {
     /** Whether a failure then says something of the client. */
@@ -64,9 +64,6 @@ object OfficialClientRule {
     // The client gives the result of its first try, even when it was about to try again: one that passes says nothing of it.
     private val PASSING = SteamResults.TRANSIENT + SteamResults.SESSION_TAKEN
 
-    /** What the player is told of a run without the client, whatever caused it, or null when there is nothing to tell: the option is off or paused for this account, or [reason] is not known. */
-    fun toldOf(reason: String?, conditions: OfficialClientConditions): OfficialClientProblem? = OfficialClientProblem.entries.firstOrNull { it.code == reason }?.takeIf { conditions.allowed }
-
     /** What a run without the client is counted as, or null when it says nothing of the client: [reason] is one of [OfficialClientProblem], anything else is not known or is not the client's doing. */
     fun problemOf(reason: String?, result: Int, conditions: OfficialClientConditions): OfficialClientProblem? {
         val problem = OfficialClientProblem.entries.firstOrNull { it.code == reason && !it.local } ?: return null
@@ -75,61 +72,82 @@ object OfficialClientRule {
     }
 }
 
-/** A failure the player is to be told about. [due]: the run it happened in is over. */
-@Serializable
-data class OfficialClientNotice(val build: String, val at: Long, val due: Boolean = false)
-
 /** A failure that waits to go to the relay. */
 @Serializable
 data class OfficialClientEvent(val appId: Int, val problem: String, val result: Int, val build: String, val at: Long)
 
+/** How many runs in a row of a game ended early or crashed with the client, with [build] (the client's and GamePort's). */
+@Serializable
+data class OfficialClientStrikes(val build: String, val count: Int)
+
+/** A run that was given the client: the process of the game, when, and the build it was given for. */
+@Serializable
+data class OfficialClientStart(val pid: Int, val at: Long, val build: String)
+
+/** How a process of a game ended, as the system recorded it. */
+data class OfficialClientExit(val pid: Int, val at: Long, val crashed: Boolean)
+
 /**
- * What became of the runs with Valve's own Steam client, as plain data so the rules are tested without a device: the games whose player is to be told that it did not connect, those who were
- * told, and what waits to be sent. A game is told about once, until something changes: a run where the client worked, the option chosen again, or another build of the client.
+ * What became of the runs with Valve's own Steam client, as plain data so the rules are tested without a device: what waits to be sent, and the games the client is set aside for. The client
+ * runs inside the game: one that ends the game cannot fall back during that run, so the next ones go without it, as with the option off.
  */
 @Serializable
 data class OfficialClientBook(
-    val notices: Map<Int, OfficialClientNotice> = emptyMap(),
-    /** The build of the client each game was told about. */
-    val told: Map<Int, String> = emptyMap(),
     /** The last build and day each game was reported for, failures and uncertain ends apart. */
     val reported: Map<String, String> = emptyMap(),
     val unsent: List<OfficialClientEvent> = emptyList(),
+    val strikes: Map<Int, OfficialClientStrikes> = emptyMap(),
+    /** The time of the last crash in the client taken into account for each game: the system hands the same one over again. */
+    val crashes: Map<Int, Long> = emptyMap(),
+    /** The last run of each game given the client, until it is known how it ended. */
+    val starts: Map<Int, OfficialClientStart> = emptyMap(),
 ) {
-    /** The client answered the game, or the player chose the option again: what was said of the runs before no longer holds. */
-    fun cleared(appId: Int): OfficialClientBook = copy(notices = notices - appId, told = told - appId)
-
-    /** A run failed. [day] is the day, YYYY-MM-DD, [send] false when the player shares nothing: at most one failure goes for a game, a build and a day. */
-    fun failed(appId: Int, problem: OfficialClientProblem, result: Int, build: String, at: Long, day: String, send: Boolean): OfficialClientBook {
-        val tell = !problem.uncertain && told[appId] != build && notices[appId]?.build != build
+    /** A run failed. [day] is the day, YYYY-MM-DD: at most one failure goes for a game, a build and a day. */
+    fun failed(appId: Int, problem: OfficialClientProblem, result: Int, build: String, at: Long, day: String): OfficialClientBook {
         val key = if (problem.uncertain) "$appId?" else "$appId"
-        val report = send && reported[key] != "$build $day"
-        return copy(
-            notices = if (tell) notices + (appId to OfficialClientNotice(build, at)) else notices,
-            reported = if (report) reported + (key to "$build $day") else reported,
-            unsent = if (report) (unsent + OfficialClientEvent(appId, problem.code, result, build, at)).takeLast(MAX_UNSENT) else unsent,
-        )
+        if (reported[key] == "$build $day") return this
+        return copy(reported = reported + (key to "$build $day"), unsent = (unsent + OfficialClientEvent(appId, problem.code, result, build, at)).takeLast(MAX_UNSENT))
     }
 
-    /** A run of the game is over: its player can be told. */
-    fun runEnded(appId: Int): OfficialClientBook = notices[appId]?.takeIf { !it.due }?.let { copy(notices = notices + (appId to it.copy(due = true))) } ?: this
+    /** A run that was given the client crashed soon after. */
+    fun endedEarly(appId: Int, build: String): OfficialClientBook {
+        val before = strikes[appId]?.takeIf { it.build == build }?.count ?: 0
+        return copy(strikes = strikes + (appId to OfficialClientStrikes(build, before + 1)))
+    }
 
-    /** The failures of runs whose end was never told ([playing]: the games that still run). */
-    fun settled(now: Long, playing: Set<Int>): OfficialClientBook =
-        notices.filter { (appId, notice) -> !notice.due && appId !in playing && now - notice.at !in 0..START_MS }.keys.fold(this) { book, appId -> book.runEnded(appId) }
+    fun started(appId: Int, pid: Int, at: Long, build: String): OfficialClientBook = copy(starts = starts + (appId to OfficialClientStart(pid, at, build)))
 
-    /** The games to tell about now, for the [build] of the client in use. */
-    fun toTell(build: String): Set<Int> = notices.filterValues { it.due && it.build == build }.keys
+    /** The run of the process [pid] ended in a way that needs no look at what the system recorded. */
+    fun forgetStart(appId: Int, pid: Int): OfficialClientBook = if (starts[appId]?.pid != pid) this else copy(starts = starts - appId)
 
     /**
-     * The games to tell the player of [account] about now: those where the client would still be started. Someone else's choice, one that is off or one the console paused is not spoken of.
-     * The window and the return of GamePort to the screen both ask this.
+     * What the system recorded of the last run with the client, told by the next one. Only a crash soon after the start counts: a game closed from the system's menu or stopped for memory
+     * says nothing of the client. Nothing of a run that ended before [since] (the last update of GamePort or of the game) or of another build is counted.
      */
-    fun toTell(build: String, account: Long, settings: (Int) -> GameSettings, list: GameDefaultsList): Set<Int> =
-        toTell(build).filterTo(mutableSetOf()) { OfficialSteamClient.runs(settings(it), account, it, list) }
+    fun previousExits(appId: Int, exits: List<OfficialClientExit>, build: String, since: Long): OfficialClientBook {
+        val start = starts[appId] ?: return this
+        val exit = exits.firstOrNull { it.pid == start.pid && it.at >= start.at } ?: return this
+        val looked = copy(starts = starts - appId)
+        return when {
+            start.build != build || exit.at < since -> looked
+            exit.at - start.at >= EARLY_MS -> looked.heldUp(appId, build)
+            exit.crashed -> looked.endedEarly(appId, build)
+            else -> looked
+        }
+    }
 
-    /** The player was told. */
-    fun answered(appId: Int): OfficialClientBook = notices[appId]?.let { copy(notices = notices - appId, told = told + (appId to it.build)) } ?: this
+    /** The system says that the run which ended at [at] crashed inside the client: once is enough. One from before [since], an update, is not this version's. */
+    fun crashed(appId: Int, build: String, at: Long, since: Long = 0): OfficialClientBook =
+        if (crashes[appId] == at || at < since) this else copy(strikes = strikes + (appId to OfficialClientStrikes(build, MAX_STRIKES)), crashes = crashes + (appId to at))
+
+    /** A run with the client went on: what ended early before was not repeated. One already set aside stays so. */
+    fun heldUp(appId: Int, build: String): OfficialClientBook = if (setAside(appId, build) || appId !in strikes) this else copy(strikes = strikes - appId)
+
+    /** The player chose the option again: it is tried again. */
+    fun chosenAgain(appId: Int): OfficialClientBook =
+        if (appId !in strikes && appId !in starts) this else copy(strikes = strikes - appId, starts = starts - appId)
+
+    fun setAside(appId: Int, build: String): Boolean = strikes[appId]?.let { it.build == build && it.count >= MAX_STRIKES } == true
 
     fun sent(event: OfficialClientEvent): OfficialClientBook = copy(unsent = unsent - event)
 
@@ -140,12 +158,13 @@ data class OfficialClientBook(
 
     companion object {
         const val MAX_UNSENT = 20
+        const val MAX_STRIKES = 2
+
+        /** A process that ends this soon after it was given the session may have been ended by the client. */
+        const val EARLY_MS = 30_000L
 
         /** How long a failure can wait for a connection. */
         const val KEEP_MS = 24 * 60 * 60 * 1000L
-
-        /** A game that just failed to get the client may not have said yet that it is on screen. */
-        const val START_MS = 2 * 60 * 1000L
 
         private val json = Json { ignoreUnknownKeys = true }
 

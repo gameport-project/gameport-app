@@ -375,6 +375,24 @@ final class SessionLog {
         }
     }
 
+    private static final int MAX_LOBBY_EVENTS = 200;
+    /** The lines of this run about Valve's Steam client, the lobbies and the network (see LobbyEvents): the report keeps them whatever the log loses. */
+    private final java.util.ArrayDeque<String> lobbyEvents = new java.util.ArrayDeque<>();
+
+    private void noteLobbyEvent(String line) {
+        if (!LobbyEvents.is(line)) return;
+        synchronized (lobbyEvents) {
+            lobbyEvents.addLast(line);
+            // The first ones tell of the start: the ones in the middle go.
+            if (lobbyEvents.size() > MAX_LOBBY_EVENTS) {
+                java.util.Iterator<String> at = lobbyEvents.iterator();
+                for (int i = 0; i < 40; i++) at.next();
+                at.next();
+                at.remove();
+            }
+        }
+    }
+
     private void follow() {
         try {
             // Everything from information up, minus the tags that only repeat themselves every second.
@@ -395,6 +413,7 @@ final class SessionLog {
                 nativeGaps.scan(line);
                 noteObbSignal(line);
                 noteTicketEvent(line);
+                noteLobbyEvent(line);
                 // A line that came again and again is counted by the digest and not kept: it filled the kept lines in seconds and hid the rest of the run.
                 if (!digest.scan(line)) continue;
                 keeper.add(line);
@@ -497,6 +516,9 @@ final class SessionLog {
         StringBuilder tickets = new StringBuilder();
         synchronized (ticketEvents) { for (String line : ticketEvents) tickets.append(line).append('\n'); }
         extras.putString("ticketEvents", tickets.toString());
+        StringBuilder lobbies = new StringBuilder();
+        synchronized (lobbyEvents) { for (String line : lobbyEvents) lobbies.append(line).append('\n'); }
+        extras.putString("lobbyEvents", lobbies.toString());
         // What the OpenXR layer left of the frame rate (asked, answered, accepted, observed): GamePort tells the player when a rate was refused or not kept.
         extras.putString("refreshReport", refreshReport());
         // What each action of the game answered (the layer's table, see xrlayer/action_trace.h): the report says which control does what.
@@ -919,13 +941,15 @@ final class SessionLog {
                 boolean interesting = reason == ApplicationExitInfo.REASON_CRASH_NATIVE || reason == ApplicationExitInfo.REASON_ANR || reason == ApplicationExitInfo.REASON_CRASH
                         || reason == ApplicationExitInfo.REASON_INITIALIZATION_FAILURE || fault;
                 if (interesting) {
-                    // A native crash is written with pieces of the memory: not for a run that had the account's session.
-                    boolean kept = (reason == ApplicationExitInfo.REASON_CRASH_NATIVE || fault) && SteamHost.couldHoldSession(context, info.getTimestamp());
-                    if (kept) {
-                        traces.append("### time=").append(info.getTimestamp()).append(" pid=").append(info.getPid()).append(" reason=").append(reasonName(reason)).append(" trace=left out (the official Steam client was on)\n");
-                        continue;
-                    }
                     byte[] trace = readTrace(info);
+                    // A native crash is written with pieces of the memory: for a run that had the account's session, they are taken out, and a trace that cannot be cleaned is left out.
+                    if (trace != null && trace.length > 0 && (reason == ApplicationExitInfo.REASON_CRASH_NATIVE || fault) && SteamHost.couldHoldSession(context, info.getTimestamp())) {
+                        trace = looksLikeText(trace) ? null : TombstoneFilter.withoutMemory(trace);
+                        if (trace == null) {
+                            traces.append("### time=").append(info.getTimestamp()).append(" pid=").append(info.getPid()).append(" reason=").append(reasonName(reason)).append(" trace=left out (the official Steam client was on)\n");
+                            continue;
+                        }
+                    }
                     if (trace != null && trace.length > 0) {
                         // A trace in text (an ANR's, and the crash dump of some systems) is kept as its first lines for each of the last three runs; a binary one (Android's own tombstone) goes whole, once.
                         if (tracesKept < 3) {
