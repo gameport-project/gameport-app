@@ -4408,8 +4408,9 @@ XrResult XRAPI_CALL Layer_xrCreateApiLayerInstance(const XrInstanceCreateInfo* i
         };
         // The Steam Frame's extensions are offered to a game with Valve's Unreal plugin on any device whose runtime lacks them (see the patcher): its engine enables them when it sees them, and then
         // stops skipping the keys of the Frame's d-pad. Some builds of the plugin require them all, the performance counters too, and are left out by the engine when one is missing. They are not passed
-        // on to a runtime that has none: the first two hold no function, and the layer answers those of the counters itself (see g_metricsOffered).
-        static const char* const kSteamFrameExtensions[] = {"XR_VALVE_frame_controller_interaction", "XR_EXT_dpad_binding", kPerformanceMetrics};
+        // on to a runtime that has none: the first two hold no function, and the layer answers those of the counters itself (see g_metricsOffered), and the one of
+        // the foveation that follows the eyes, which Sushi Ben requires (see Layer_xrGetFoveationEyeTrackedStateMETA).
+        static const char* const kSteamFrameExtensions[] = {"XR_VALVE_frame_controller_interaction", "XR_EXT_dpad_binding", kPerformanceMetrics, kEyeFoveation};
         // Cases for an extension the game enabled (game asked) that the layer may have offered: the runtime offers it -> passed on as it is; the runtime lacks it and it is one of the layer's offers
         // (Meta's controllers on a Pico, the Steam Frame's on any device) -> dropped, the layer offered it; any other extension -> passed on. The runtime's list is asked once for each name.
         std::map<std::string, bool> runtimeOffers;

@@ -32,6 +32,7 @@ import com.reandroid.json.JSONObject
  * | game                                                         | device                | offered                                                                  |
  * |--------------------------------------------------------------|-----------------------|--------------------------------------------------------------------------|
  * | Unreal game with Valve's plugin in its engine library        | any headset           | the three names (the layer drops them before a runtime that lacks them)  |
+ * | Sushi Ben and its demo                                       | any headset           | the three names and XR_META_foveation_eye_tracked, dropped the same way  |
  * | Unreal game without the plugin, Unity game, any other        | any                   | nothing, the manifest stays the one of [XrLayerPatch]                    |
  * | flat game, or the layer was not added to the game            | any                   | nothing is done                                                          |
  * A runtime that already offers a name gets it passed on as it is. A second patch of an already patched game starts again from [XrLayerPatch]'s manifest, so the result is the same.
@@ -135,8 +136,16 @@ object SteamFrameExtensionsPatch : ApkPatch {
         if (!decision.offered) return
         // What the layer's manifest already offers (Meta's controllers, on a Pico) is kept.
         val keepsMeta = XrLayerPatch.META_CONTROLLER_EXTENSIONS.all { current.contains(it) }
-        session.addFile(XrLayerPatch.MANIFEST_PATH, XrLayerPatch.manifest(offersMetaControllers = keepsMeta, offersSteamFrame = true).toByteArray())
+        session.addFile(XrLayerPatch.MANIFEST_PATH, XrLayerPatch.manifest(offersMetaControllers = keepsMeta, offersSteamFrame = true, more = alsoRequiredBy(context.steamAppId)).toByteArray())
     }
+
+    /**
+     * Sushi Ben and its demo: their build of the plugin requires the foveation that follows the eyes too, which no Quest without eye tracking has. Offered to them alone: for the other games known
+     * it is optional, and would turn on something the device does not do. The layer answers its one function with a gaze held in the middle of the view.
+     */
+    internal fun alsoRequiredBy(appId: Int): List<String> = if (appId in REQUIRING_EYE_FOVEATION) listOf("XR_META_foveation_eye_tracked") else emptyList()
+
+    private val REQUIRING_EYE_FOVEATION = setOf(2419240, 2773840)
 
     /** Writes or takes away one mark the app reads, once. */
     internal fun mark(manifest: JSONObject, key: String, present: Boolean) {

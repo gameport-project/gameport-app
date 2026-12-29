@@ -66,8 +66,10 @@ PFN_xrVoidFunction Ask(const char* name) {
 }
 
 void WithoutTheRuntimesTheLayerAnswers() {
-    MakeInstance(false, {"XR_KHR_vulkan_enable", "XR_VALVE_frame_controller_interaction", "XR_EXT_dpad_binding", "XR_META_performance_metrics"});
+    MakeInstance(false, {"XR_KHR_vulkan_enable", "XR_VALVE_frame_controller_interaction", "XR_EXT_dpad_binding", "XR_META_performance_metrics", "XR_META_foveation_eye_tracked"});
     CHECK(PassedOn("XR_KHR_vulkan_enable"));
+    CHECK(!PassedOn("XR_META_foveation_eye_tracked"));
+    CHECK(Ask("xrGetFoveationEyeTrackedStateMETA") != nullptr);
     CHECK(!PassedOn("XR_META_performance_metrics"));
     CHECK(!PassedOn("XR_EXT_dpad_binding"));
     for (const char* name : kNames) CHECK(Ask(name) != nullptr);

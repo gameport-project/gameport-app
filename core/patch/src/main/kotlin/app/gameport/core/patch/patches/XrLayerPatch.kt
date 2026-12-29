@@ -40,10 +40,10 @@ object XrLayerPatch : ApkPatch {
 
     /**
      * The manifest of the layer: it also offers [META_CONTROLLER_EXTENSIONS] when the game is patched on a Pico and carries Meta's OVRPlugin, and [STEAM_FRAME_EXTENSIONS] when
-     * [SteamFrameExtensionsPatch] asks for them. Nowhere else is it changed.
+     * [SteamFrameExtensionsPatch] asks for them, with [more] when one game requires others. Nowhere else is it changed.
      */
-    internal fun manifest(offersMetaControllers: Boolean, offersSteamFrame: Boolean = false): String {
-        val names = (if (offersMetaControllers) META_CONTROLLER_EXTENSIONS else emptyList()) + (if (offersSteamFrame) STEAM_FRAME_EXTENSIONS else emptyList())
+    internal fun manifest(offersMetaControllers: Boolean, offersSteamFrame: Boolean = false, more: List<String> = emptyList()): String {
+        val names = (if (offersMetaControllers) META_CONTROLLER_EXTENSIONS else emptyList()) + (if (offersSteamFrame) STEAM_FRAME_EXTENSIONS + more else emptyList())
         if (names.isEmpty()) return MANIFEST
         val offered = names.joinToString(",") { """{"name":"$it","extension_version":"1"}""" }
         return MANIFEST.replace("\"disable_environment\"", "\"instance_extensions\":[$offered],\"disable_environment\"")

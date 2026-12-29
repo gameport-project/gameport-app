@@ -23,7 +23,7 @@ class SteamFrameExtensionsPatchTest {
     val folder = TemporaryFolder()
 
     /** The layer's manifest once both patches ran, in their order, on an Unreal game whose engine library holds [engine] and which came with [files]. Null when none is written. */
-    private fun layerManifestAfterPatching(engine: String, files: Map<String, ByteArray> = emptyMap(), withLayer: Boolean = true): String? {
+    private fun layerManifestAfterPatching(engine: String, files: Map<String, ByteArray> = emptyMap(), withLayer: Boolean = true, appId: Int = 1): String? {
         val android = AndroidManifestBlock().apply {
             packageName = "com.example.game"
             getOrCreateApplicationElement()
@@ -41,7 +41,7 @@ class SteamFrameExtensionsPatchTest {
         val archive = ArchiveFile(ZipFileInput(zip))
         return ApkModule("base", archive.createZipEntryMap()).apply { setCloseable(archive) }.use { apk ->
             val session = PatchSession(apk, null, folder.newFolder())
-            val context = PatchContext(steamAppId = 1, steamId = 1L, personaName = "player", isVr = true, deviceFamily = "pico")
+            val context = PatchContext(steamAppId = appId, steamId = 1L, personaName = "player", isVr = true, deviceFamily = "pico")
             val none = BinarySource { ByteArray(0).inputStream() }
             val assets = PatchAssets(shim = none, hookDex = none, xrLayer = if (withLayer) BinarySource { ByteArray(4).inputStream() } else null)
             XrLayerPatch.apply(session, context, assets)
@@ -65,6 +65,15 @@ class SteamFrameExtensionsPatchTest {
     fun `a fresh game without the plugin, or without the layer, is offered nothing`() {
         assertEquals(XrLayerPatch.manifest(offersMetaControllers = false), layerManifestAfterPatching("xx LogOpenXR yy"))
         assertEquals(null, layerManifestAfterPatching("xx LogSteamFrame yy", withLayer = false))
+    }
+
+    @Test
+    fun `Sushi Ben and its demo alone are offered the foveation that follows the eyes, and only with the plugin`() {
+        for (id in listOf(2419240, 2773840)) {
+            assertTrue(layerManifestAfterPatching("xx LogSteamFrame yy", appId = id)!!.contains("XR_META_foveation_eye_tracked"))
+            assertFalse(layerManifestAfterPatching("xx LogOpenXR yy", appId = id)!!.contains("XR_META_foveation_eye_tracked"))
+        }
+        assertFalse(layerManifestAfterPatching("xx LogSteamFrame yy")!!.contains("XR_META_foveation_eye_tracked"))
     }
 
     @Test
