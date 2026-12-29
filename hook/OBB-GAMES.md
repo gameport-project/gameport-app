@@ -50,4 +50,8 @@ and a player already in the wrong state is repaired on the update that brings th
 - 2026-12-02: the rule is written once for every game, after the same class of bug came back more than ten times.
 - 2026-12-03: Red Matter 2 stuck on a black screen on alpha.19 and alpha.20: pairing by exact size answered "mismatch" because of the 3 bytes above, so nothing was
   renamed. It worked on alpha.18 (older rule).
+- 2026-12-29: Unity games stuck after an update, on the old main. The look at package changes ran while the install job was still placing the files, with the plan of the
+  build before: the new main was set aside and the old one took its name. The GUID guard passed (any `main.*.obb` matched), and later did not read the file set aside.
+  Now: a game being worked on is left alone; the GUID counts only at a size the plan lists for main; a main set aside at that size counts too, so the rule restores it.
+  A main file with the right GUID but not the size of the plan is now treated as a different build, so nothing is renamed.
 - The test fixtures use rounded sizes (2779, 3220): they never showed the 3-byte gap. New cases use the real sizes.

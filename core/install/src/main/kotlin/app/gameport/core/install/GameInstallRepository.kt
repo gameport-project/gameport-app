@@ -801,7 +801,12 @@ class GameInstallRepository @Inject constructor(
                 fail(game.appId, InstallError.Other(e.message))
             }
         }
-        job.invokeOnCompletion { keepAlive(start = false) }
+        job.invokeOnCompletion {
+            keepAlive(start = false)
+            // The package changes seen during the work were left alone (see [alignAllObbVersions]): an APK put right alone, or files placed again by a later try, are
+            // named now. A game still without its data is left as it is.
+            scope.launch { if (!isBusy(game.appId) && game.appId !in incomplete.all()) installed.all()[game.appId]?.let(::alignObbVersion) }
+        }
         jobs[game.appId] = job
         job.start()
     }
@@ -2563,7 +2568,7 @@ class GameInstallRepository @Inject constructor(
             .codes(installedCode, packages.originalVersionCodeOf(packageName) ?: -1L)
             .packages(packageName, listOfNotNull(originalPackageOf(packageName)))
             .apkSizes(facts.sizes)
-            .sameBuild(sameBuildOf(packageName, facts))
+            .sameBuild(sameBuildOf(packageName, facts, plan))
     }
 
     /** The rule right after a placement: the APK and the files come from the same download, so they are of the same build. */
@@ -2577,20 +2582,14 @@ class GameInstallRepository @Inject constructor(
 
     /**
      * Whether the files are of the APK's build, by a sign other than the sizes: the release file of an Unreal game (see [ExpansionRelease]) and the GUID a Unity game
-     * carries in its APK and its main file. Null when nothing tells.
+     * carries in its APK and its main file (see [ExpansionFiles.sameUnityBuild]). Null when nothing tells.
      */
-    private fun sameBuildOf(packageName: String, facts: ApkEngine.Facts): Boolean? {
+    private fun sameBuildOf(packageName: String, facts: ApkEngine.Facts, plan: List<app.gameport.hook.ObbRule.PlanFile>?): Boolean? {
         val folder = obbFolder(packageName)
         val releaseInfo = runCatching { File(folder, "ReleaseInfo.txt").takeIf { it.isFile }?.readText() }.getOrNull()
         if (releaseInfo != null && ExpansionRelease.apkBehindFiles(packages.versionNameOf(packageName), releaseInfo)) return false
         val guid = facts.unityGuid ?: return null
-        val mains = folder.listFiles()?.filter { it.isFile && it.name.startsWith("main.") && it.name.endsWith(".obb") && it.length() > 0 }.orEmpty()
-        val found = mains.map { ApkEngine.unityGuidOfObb(it) }
-        return when {
-            found.any { it == guid } -> true
-            found.isNotEmpty() && found.all { it != null } -> false
-            else -> null
-        }
+        return ExpansionFiles.sameUnityBuild(folder, guid, plan)
     }
 
     /** The facts of the installed APK (see [ApkEngine]), read once per update of the package: reading an engine library takes a few seconds. */
@@ -2635,10 +2634,15 @@ class GameInstallRepository @Inject constructor(
 
     private fun belongsToOtherGamePort(packageName: String) = otherGamePortOf(packageName) != null
 
-    /** Every installed game gets its expansion files named after the version it has now, whoever installed it and whenever. */
+    /**
+     * Every installed game gets its expansion files named after the version it has now, whoever installed it and whenever. A game being worked on is left to that work: its
+     * files are being placed while the record still holds the plan of the build before, and naming them from it would put the old file back over the new one.
+     */
     private fun alignAllObbVersions() {
         restoreLeftExpansionFiles()
-        installed.all().values.forEach(::alignObbVersion)
+        for ((appId, packageName) in installed.all()) {
+            if (!isBusy(appId) && appId !in incomplete.all() && packageName !in steppingAside) alignObbVersion(packageName)
+        }
     }
 
     private fun setState(appId: Int, state: InstallState) = operations.update { it + (appId to state) }

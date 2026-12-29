@@ -125,6 +125,34 @@ internal object ExpansionFiles {
             .distinctBy { it.name }
     }
 
+    /**
+     * Whether the Unity files of [folder] are of the APK's build, whose GUID is [guid]: true when a main file carries it, false when the main files all carry another one,
+     * null when nothing tells.
+     *
+     * With a [plan], a main file carrying the GUID counts only at a size the plan lists for main: at another size the plan is not that build's (an update whose new files
+     * are placed and not yet recorded), and naming by it would put the old file over the new one, so the answer is false. A main file set aside under such a size also
+     * counts: it is the right file, left aside by a naming made from an old plan, and the rule then brings it back. A file set aside never makes the answer false.
+     */
+    fun sameUnityBuild(folder: File, guid: String, plan: List<ObbRule.PlanFile>?, guidOf: (File) -> String? = ApkEngine::unityGuidOfObb): Boolean? {
+        val sizes = plan.orEmpty().filter { isMainName(it.name) }.map { it.size }.toSet()
+        val files = folder.listFiles()?.filter { it.isFile && it.name.startsWith("main.") && it.length() > 0 }.orEmpty()
+        val present = files.filter { it.name.endsWith(".obb") }.map { it.length() to guidOf(it) }
+        if (present.any { (size, found) -> found == guid && (sizes.isEmpty() || size in sizes) }) return true
+        val setAside = files.filter { it.name.endsWith(ObbRule.ASIDE) && it.name.replace(ObbRule.ASIDE, "").endsWith(".obb") }
+        if (setAside.any { it.length() in sizes && guidOf(it) == guid }) return true
+        return when {
+            present.any { it.second == guid } -> false
+            present.isNotEmpty() && present.all { it.second != null } -> false
+            else -> null
+        }
+    }
+
+    /** A main file as a plan names it: `main[.<n>].<package>.obb`, or a depot's own `<name>.main.obb`. Not an asset pack (`<name>.main.<package>.obb`). */
+    private fun isMainName(name: String): Boolean =
+        '/' !in name && (name.startsWith("main.") && name.endsWith(".obb") || OWN_MAIN.matches(name))
+
+    private val OWN_MAIN = Regex("(?:.*[._-])?main\\.obb", RegexOption.IGNORE_CASE)
+
     /** What [place] is about to put on the device, in bytes: measured before the files move, since afterwards the download no longer holds them. */
     fun bytesToPlace(downloaded: File, packageName: String, skipped: String, original: String? = null): Long = select(downloaded, packageName, skipped, original).sumOf { it.first.length() }
 
