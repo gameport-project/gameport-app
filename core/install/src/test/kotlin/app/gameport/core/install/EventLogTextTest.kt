@@ -63,4 +63,18 @@ class EventLogTextTest {
         assertEquals(format.parse("2026-10-15 09:30:00")!!.time, EventLogText.lastTimeOf(log, 2, "launch requested"))
         assertEquals(null, EventLogText.lastTimeOf(log, 3, "launch requested"))
     }
+
+    @Test
+    fun `the last failure of a game is found after the version that wrote it`() {
+        val log = """
+            2026-12-08 19:00:37 app=1 gp=0.9.6 failed: Other(message=no space)
+            2026-12-08 19:00:48 app=1 gp=0.9.6 failed: VersionConflict
+                at a.b.C.d(C.kt:1)
+            2026-12-08 19:01:00 app=1 gp=0.9.6 install requested
+            2026-12-08 19:02:00 app=2 gp=0.9.6 failed: NoApk
+        """.trimIndent()
+        assertEquals("VersionConflict", EventLogText.lastMessageOf(log, 1, "failed: "))
+        assertEquals("NoApk", EventLogText.lastMessageOf(log, 2, "failed: "))
+        assertEquals(null, EventLogText.lastMessageOf(log, 3, "failed: "))
+    }
 }

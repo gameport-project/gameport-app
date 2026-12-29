@@ -40,6 +40,10 @@ class GameEventLog @Inject constructor(
     @Synchronized
     fun lastTimeOf(appId: Int, message: String): Long? = runCatching { EventLogText.lastTimeOf(file.readText(), appId, message) }.getOrNull()
 
+    /** What follows [start] in the last entry of [appId] that starts with it, or null when there is none. */
+    @Synchronized
+    fun lastMessageOf(appId: Int, start: String): String? = runCatching { EventLogText.lastMessageOf(file.readText(), appId, start) }.getOrNull()
+
     @Synchronized
     fun purgeOlderThan(cutoffMillis: Long) = rewrite { EventLogText.purgeOlderThan(it, cutoffMillis) }
 

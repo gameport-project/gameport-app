@@ -18,6 +18,7 @@ class InstallErrorTest {
         assertTrue(InstallError.NoApk.reportable)
         assertTrue(InstallError.UnreadableApk.reportable)
         assertTrue(InstallError.VersionConflict.reportable)
+        for (way in InstallError.CopyOutOfSight.Way.entries) assertTrue(InstallError.CopyOutOfSight(way).reportable)
         assertTrue(InstallError.Other("boom").reportable)
     }
 }
