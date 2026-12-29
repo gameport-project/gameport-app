@@ -19,7 +19,7 @@ data class CachedIdentity(val steamId: Long, val displayName: String) {
 class SteamIdentityStore @Inject constructor(
     @ApplicationContext context: Context,
 ) {
-    private val prefs = context.getSharedPreferences("gameport_steam_identity", Context.MODE_PRIVATE)
+    private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     private val _offlineMode = MutableStateFlow(prefs.getBoolean(KEY_OFFLINE, false))
 
     /** True when the player asked GamePort not to contact Steam. */
@@ -54,10 +54,15 @@ class SteamIdentityStore @Inject constructor(
         _offlineMode.value = false
     }
 
-    private companion object {
-        const val KEY_OFFLINE = "offline_mode"
-        const val KEY_STEAM_ID = "steam_id"
-        const val KEY_NAME = "display_name"
-        const val KEY_LOGIN_ID = "own_login_id"
+    companion object {
+        /** The display name kept from the last sign-in, read with nothing of the app built: the crash log takes it out of its entries. */
+        fun displayNameOf(context: Context): String? =
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_NAME, null)?.takeIf { it.isNotBlank() }
+
+        private const val PREFS = "gameport_steam_identity"
+        private const val KEY_OFFLINE = "offline_mode"
+        private const val KEY_STEAM_ID = "steam_id"
+        private const val KEY_NAME = "display_name"
+        private const val KEY_LOGIN_ID = "own_login_id"
     }
 }

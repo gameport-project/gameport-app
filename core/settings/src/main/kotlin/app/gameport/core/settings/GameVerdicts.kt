@@ -17,7 +17,7 @@ import kotlinx.coroutines.flow.asStateFlow
  */
 @Singleton
 class GameVerdicts @Inject constructor(@ApplicationContext context: Context, private val launches: LaunchRecords, private val runs: RunRecords) {
-    private val prefs = context.getSharedPreferences("gameport_verdicts", Context.MODE_PRIVATE)
+    private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     private val _book = MutableStateFlow(VerdictBook.fromJson(prefs.getString(BOOK, null)))
     private val _share = MutableStateFlow(prefs.getBoolean(SHARE, true))
 
@@ -76,12 +76,22 @@ class GameVerdicts @Inject constructor(@ApplicationContext context: Context, pri
     /** What the player ticked as going wrong with the answer they gave for [appId]: it goes to the relay with that answer (see [VerdictBook.withIssues]). */
     fun setIssues(appId: Int, symptoms: Set<app.gameport.core.model.Symptom>) = update { it.withIssues(appId, symptoms, send = _share.value) }
 
-    private fun newVoterId(): String = ByteArray(16).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
+    companion object {
+        private const val PREFS = "gameport_verdicts"
+        private const val BOOK = "book"
+        private const val SHARE = "share"
+        private const val VOTER = "voter"
+        private const val DISCORD = "discord"
 
-    private companion object {
-        const val BOOK = "book"
-        const val SHARE = "share"
-        const val VOTER = "voter"
-        const val DISCORD = "discord"
+        private fun newVoterId(): String = ByteArray(16).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
+
+        /** [voterId] read straight from the preferences, for the crash screen, which works without anything injected. */
+        fun voterIdOf(context: Context): String {
+            val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            return prefs.getString(VOTER, null)?.takeIf { it.length == 32 } ?: newVoterId().also { prefs.edit().putString(VOTER, it).apply() }
+        }
+
+        /** The Discord name the player typed, read the same way, to take it out of a crash log. */
+        fun discordNameOf(context: Context): String? = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(DISCORD, null)
     }
 }

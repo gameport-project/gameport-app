@@ -20,6 +20,31 @@ internal fun isQuit(inUse: Boolean, quitForMs: Long, graceMs: Long): Boolean = !
 internal fun shouldRelease(quit: Boolean, working: Boolean): Boolean = quit && !working
 
 /**
+ * The windows of GamePort that are open. A window whose opening was not seen (open before GamePort started to follow them, as the crash screen is) is not counted when it
+ * closes either.
+ */
+internal class OpenWindows {
+    private val open = mutableMapOf<String, Int>()
+
+    val count: Int
+        @Synchronized get() = open.values.sum()
+
+    /** True when it is the first one open. */
+    @Synchronized
+    fun opened(name: String): Boolean {
+        val first = open.isEmpty()
+        open[name] = (open[name] ?: 0) + 1
+        return first
+    }
+
+    @Synchronized
+    fun closed(name: String) {
+        val count = open[name] ?: return
+        if (count == 1) open -= name else open[name] = count - 1
+    }
+}
+
+/**
  * Quitting GamePort quits it: Android keeps the process of a closed app for a while, and with it the downloads and the connection to Steam,
  * which another GamePort on the device (the released one next to a test build) would then fight for. So once no screen of GamePort is open
  * (a few seconds, so a dialog of the system does not count as leaving) and no game runs, the downloads stop, keeping their files, and the
@@ -35,7 +60,7 @@ class ConnectionKeeper @Inject constructor(
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
-    @Volatile private var screens = 0
+    private val windows = OpenWindows()
     @Volatile private var inUseAt = SystemClock.elapsedRealtime()
     private var started = false
     private var lastWhy = ""
@@ -44,10 +69,10 @@ class ConnectionKeeper @Inject constructor(
      * A window of GamePort was opened. On a headset, looking at another window or the home does not close it: it stays, hidden, until the
      * player closes it, and what it started goes on. Only closing the last one is quitting.
      */
-    fun screenOpened() {
-        screens++
+    fun screenOpened(name: String) {
+        val first = windows.opened(name)
         inUseAt = SystemClock.elapsedRealtime()
-        if (screens == 1) scope.launch {
+        if (first) scope.launch {
             // Opened again: connected at once, even if another GamePort had taken the session a moment ago, and the downloads go on.
             runCatching { auth.resume() }
             installer.resumeInterruptedDownloads()
@@ -55,9 +80,9 @@ class ConnectionKeeper @Inject constructor(
     }
 
     /** A window of GamePort was closed. */
-    fun screenClosed() {
-        screens = (screens - 1).coerceAtLeast(0)
-        if (screens == 0) inUseAt = SystemClock.elapsedRealtime()
+    fun screenClosed(name: String) {
+        windows.closed(name)
+        if (windows.count == 0) inUseAt = SystemClock.elapsedRealtime()
     }
 
     /** A window of GamePort is shown again (it was hidden behind another): what was left half done goes on. */
@@ -76,6 +101,7 @@ class ConnectionKeeper @Inject constructor(
                 val now = SystemClock.elapsedRealtime()
                 val gameThere = playtime.hasActiveGame()
                 installer.holdForRunningGame(gameThere)
+                val screens = windows.count
                 val inUse = screens > 0 || gameThere
                 if (inUse) inUseAt = now
                 val why = if (inUse) "screens=$screens, game=${playtime.hasActiveGame()}" else "nothing"

@@ -139,8 +139,8 @@ class ProblemReporter @Inject constructor(
             listOfNotNull(
                 (auth.authState.value as? AuthState.SignedIn)?.account?.displayName,
                 verdicts.discordName.value,
-                android.provider.Settings.Global.getString(context.contentResolver, "device_name"),
-                android.provider.Settings.Secure.getString(context.contentResolver, "bluetooth_name"),
+                ReportRedactor.deviceName(android.provider.Settings.Global.getString(context.contentResolver, "device_name"), android.os.Build.MODEL),
+                ReportRedactor.deviceName(android.provider.Settings.Secure.getString(context.contentResolver, "bluetooth_name"), android.os.Build.MODEL),
             )
         }.getOrDefault(emptyList())
         fun clean(text: String) = ReportRedactor.clean(text, names)
@@ -243,6 +243,8 @@ class ProblemReporter @Inject constructor(
             part("gameport-log.txt") { entry("gameport-log.txt", clean(ownLog(packageName ?: "", events.lastTimeOf(game.appId, app.gameport.core.install.LAUNCH_NOTE)?.minus(60_000L)))) }
             // How GamePort's own process ended lately: a headset stops GamePort while a game runs, and what the game handed over to it is lost with it.
             part("gameport-exits.txt") { entry("gameport-exits.txt", clean(ownExits())) }
+            // The unexpected ends of GamePort itself, when there were any: a game can suffer from them.
+            part("gameport-crash.txt") { AppCrashLog.history().takeIf { it.isNotBlank() }?.let { entry("gameport-crash.txt", clean(it)) } }
             part("part-218") { extras?.invoke(zip) }
         }
     }
@@ -855,6 +857,7 @@ class ProblemReporter @Inject constructor(
             events.txt            what GamePort did for this game: download (and what it held besides the APK), patch, install and their errors, each line with the version of GamePort
             gameport-log.txt      GamePort's own warnings, errors and messages about this game, from a little before the last launch
             gameport-exits.txt    how GamePort's own process ended lately, as Android recorded it (a headset stops GamePort while a game runs)
+            gameport-crash.txt    only when GamePort itself ended unexpectedly or froze: the last times it did, with the error and the last actions before it
 
             Account numbers, tickets and keys, e-mail addresses, network addresses and the account's display name are removed from every text file.
         """.trimIndent() + "\n"

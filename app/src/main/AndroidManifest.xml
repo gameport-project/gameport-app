@@ -39,6 +39,13 @@
                 <data android:pathPattern="/app/.*/workshop.*" />
             </intent-filter>
         </activity>
+        <!-- Shown instead of the app when GamePort keeps ending before its home screen: plain framework views, nothing of the app behind it. -->
+        <activity
+            android:name=".CrashRecoveryActivity"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|density"
+            android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
     </application>
 
 </manifest>

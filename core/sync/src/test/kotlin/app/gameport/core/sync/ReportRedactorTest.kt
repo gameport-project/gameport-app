@@ -115,4 +115,10 @@ class ReportRedactorStrictTest {
     fun `the plain form leaves build numbers alone`() {
         org.junit.Assert.assertEquals("display=5.1.2.3 v8.8.8.8", ReportRedactor.clean("display=5.1.2.3 v8.8.8.8"))
     }
+
+    @Test
+    fun `a device still named after its model keeps the model in reports`() {
+        assertEquals(null, ReportRedactor.deviceName("Quest 3", "Quest 3"))
+        assertEquals("Living room", ReportRedactor.deviceName("Living room", "Quest 3"))
+    }
 }

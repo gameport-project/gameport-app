@@ -198,8 +198,8 @@ class ReportSender @Inject constructor(
     /** Sends what waited for a network, when GamePort starts. */
     fun start() {
         scope.launch {
-            if (!verdicts.share.value) return@launch
-            for (appId in outbox.waiting()) lock.withLock { deliverReport(outbox, meta(appId), transport).also { Log.i(TAG, "$appId: a report that waited: $it") } }
+            // A report about GamePort itself is only ever kept after the player asked to send it: it goes whatever the switch says.
+            for (appId in outbox.waiting().filter { verdicts.share.value || it == AppCrashLog.REPORT_APP_ID }) lock.withLock { deliverReport(outbox, meta(appId), transport).also { Log.i(TAG, "$appId: a report that waited: $it") } }
         }
     }
 

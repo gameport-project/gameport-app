@@ -25,6 +25,7 @@ class GameEventLog @Inject constructor(
 
     @Synchronized
     fun note(appId: Int, message: String) {
+        app.gameport.core.model.AppTrail.note("app=$appId $message")
         runCatching { file.appendText("${format.format(Date())} app=$appId gp=$version $message\n") }
     }
 

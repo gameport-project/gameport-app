@@ -137,7 +137,15 @@ class CloudProvider : ContentProvider() {
 
     override fun onCreate(): Boolean = true
 
-    override fun call(method: String, arg: String?, extras: Bundle?): Bundle? {
+    override fun call(method: String, arg: String?, extras: Bundle?): Bundle? = try {
+        answer(method, arg, extras)
+    } catch (e: Throwable) {
+        // The error goes back to the game and GamePort runs on: not a crash, but an action worth keeping in GamePort's own log.
+        app.gameport.core.model.AppTrail.note("call $method from a game failed: ${e.javaClass.name}")
+        throw e
+    }
+
+    private fun answer(method: String, arg: String?, extras: Bundle?): Bundle? {
         val packageName = arg
         if (packageName == null || callingPackage != packageName) {
             Log.w(TAG, "refused $method from $callingPackage for $packageName")

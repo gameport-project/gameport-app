@@ -191,4 +191,18 @@
     <string name="expansion_notice_title">Games that may be missing files</string>
     <string name="expansion_notice_text">These games have large files beside their app, and GamePort cannot check that they are all in place:\n\n%1$s\n\nIf one does not start or lacks content, open its page and press Repair: its large files are downloaded again, and the game stays installed.</string>
     <string name="expansion_notice_ok">Understood</string>
+    <string name="crash_title">GamePort closed unexpectedly</string>
+    <string name="crash_text">A report about what happened is kept on this device. It holds no personal data and can be sent to the project.</string>
+    <string name="crash_loop_title">GamePort could not start</string>
+    <string name="crash_loop_text">GamePort ended several times before the home screen. A report about what happened is kept on this device. It holds no personal data. It can be sent to the project or saved in Downloads.</string>
+    <string name="crash_send">Send the report</string>
+    <string name="crash_dismiss">Close</string>
+    <string name="crash_save">Save the report</string>
+    <string name="crash_open">Open GamePort</string>
+    <string name="crash_sending">Sending…</string>
+    <string name="crash_sent">The report has been sent.</string>
+    <string name="crash_waiting">No answer from the server. The report is kept and will be sent at a later start of GamePort.</string>
+    <string name="crash_failed">The report could not be sent.</string>
+    <string name="crash_saved">Saved in Downloads: %1$s</string>
+    <string name="crash_not_saved">The report could not be saved.</string>
 </resources>

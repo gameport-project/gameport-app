@@ -42,6 +42,9 @@ object ReportRedactor {
     /** A file name with one of these endings is a file, not the end of an address (`android.hardware.graphics.common@1.2.so`). */
     private val fileEndings = listOf(".so", ".jar", ".apk", ".dex", ".odex", ".vdex", ".art", ".oat", ".prof", ".bin", ".json", ".xml", ".txt", ".cfg", ".idmap")
 
+    /** The name the device gives itself, as a word to hide: null when it is only the [model], which says nothing of a person and belongs in a report. */
+    fun deviceName(name: String?, model: String): String? = name?.takeUnless { it.trim().equals(model.trim(), ignoreCase = true) }
+
     /**
      * [names] are words to hide wherever they appear as a word (the account's display name): inside another word they are left, as `rue` is in
      * `true`. Names under three letters are ignored: they would hide too much, and so are the words the system uses itself.

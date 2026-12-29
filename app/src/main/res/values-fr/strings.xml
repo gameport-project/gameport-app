@@ -192,4 +192,18 @@
     <string name="expansion_notice_title">Jeux auxquels il peut manquer des fichiers</string>
     <string name="expansion_notice_text">Ces jeux ont de gros fichiers à côté de leur application, et GamePort ne peut pas vérifier qu\'ils sont tous en place :\n\n%1$s\n\nSi l\'un d\'eux ne démarre pas ou manque de contenu, ouvrir sa page et appuyer sur Réparer : ses gros fichiers sont téléchargés à nouveau, et le jeu reste installé.</string>
     <string name="expansion_notice_ok">Compris</string>
+    <string name="crash_title">GamePort s’est fermé de façon inattendue</string>
+    <string name="crash_text">Un rapport sur ce qui s’est passé est conservé sur cet appareil. Il ne contient aucune donnée personnelle et peut être envoyé au projet.</string>
+    <string name="crash_loop_title">GamePort n’a pas pu démarrer</string>
+    <string name="crash_loop_text">GamePort s’est arrêté plusieurs fois avant l’écran d’accueil. Un rapport sur ce qui s’est passé est conservé sur cet appareil. Il ne contient aucune donnée personnelle. Il peut être envoyé au projet ou enregistré dans Téléchargements.</string>
+    <string name="crash_send">Envoyer le rapport</string>
+    <string name="crash_dismiss">Fermer</string>
+    <string name="crash_save">Enregistrer le rapport</string>
+    <string name="crash_open">Ouvrir GamePort</string>
+    <string name="crash_sending">Envoi en cours…</string>
+    <string name="crash_sent">Le rapport a été envoyé.</string>
+    <string name="crash_waiting">Aucune réponse du serveur. Le rapport est conservé et sera envoyé à un prochain démarrage de GamePort.</string>
+    <string name="crash_failed">Le rapport n’a pas pu être envoyé.</string>
+    <string name="crash_saved">Enregistré dans Téléchargements : %1$s</string>
+    <string name="crash_not_saved">Le rapport n’a pas pu être enregistré.</string>
 </resources>

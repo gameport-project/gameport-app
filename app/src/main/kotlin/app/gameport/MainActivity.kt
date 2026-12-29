@@ -19,19 +19,19 @@ import javax.inject.Inject
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
-    @Inject lateinit var settings: UserSettings
+    @Inject lateinit var settings: dagger.Lazy<UserSettings>
 
-    @Inject lateinit var appUpdater: app.gameport.core.install.AppUpdater
+    @Inject lateinit var appUpdater: dagger.Lazy<app.gameport.core.install.AppUpdater>
 
-    @Inject lateinit var logRetention: app.gameport.core.sync.LogRetention
+    @Inject lateinit var logRetention: dagger.Lazy<app.gameport.core.sync.LogRetention>
 
-    @Inject lateinit var device: app.gameport.core.device.DeviceProfile
+    @Inject lateinit var device: dagger.Lazy<app.gameport.core.device.DeviceProfile>
 
-    @Inject lateinit var achievements: app.gameport.core.sync.AchievementNotifier
+    @Inject lateinit var achievements: dagger.Lazy<app.gameport.core.sync.AchievementNotifier>
 
-    @Inject lateinit var alertStore: app.gameport.core.settings.AndroidAlertStore
+    @Inject lateinit var alertStore: dagger.Lazy<app.gameport.core.settings.AndroidAlertStore>
 
-    @Inject lateinit var installer: app.gameport.core.install.GameInstallRepository
+    @Inject lateinit var installer: dagger.Lazy<app.gameport.core.install.GameInstallRepository>
 
     /** The game whose Workshop page was asked for from outside (a game's "browse" button), until the screen has opened it. */
     private val workshopRequest = androidx.compose.runtime.mutableStateOf<Int?>(null)
@@ -51,7 +51,7 @@ class MainActivity : ComponentActivity() {
     private fun askForNotifications() {
         if (android.os.Build.VERSION.SDK_INT < 33) return
         lifecycleScope.launch {
-            alertStore.display.first { it != app.gameport.core.model.AlertDisplay.OFF }
+            alertStore.get().display.first { it != app.gameport.core.model.AlertDisplay.OFF }
             if (checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
                 runCatching { notificationPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS) }
             }
@@ -62,22 +62,29 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // GamePort keeps ending before its home screen: the crash screen takes its place, before anything of the app is built.
+        if (app.gameport.core.sync.AppCrashLog.recovery) {
+            startActivity(android.content.Intent(this, CrashRecoveryActivity::class.java))
+            finish()
+            return
+        }
+        app.gameport.core.sync.AppCrashLog.screenStarting()
         acknowledgeAchievement(intent)
         // A turn of the screen starts the activity again with the same intent: the page is not opened a second time.
         if (savedInstanceState == null) workshopRequest.value = workshopAppId(intent)
         // (Read every time: a phone turns the screen at start-up, which starts the activity again, and the page asked for must survive it.)
         mockupRequest.value = wantsMockup(intent)
         // Looks for a newer GamePort when the last look is old enough (and the player has not turned it off).
-        appUpdater.checkIfDue()
+        appUpdater.get().checkIfDue()
         // Logs kept for problem reports: a week at most, and not for a game that was uninstalled.
-        lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) { logRetention.run() }
+        lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) { logRetention.get().run() }
         // The manifest starts every device in landscape, which is what a headset's panel needs (it cuts a portrait one off);
         // a phone or a tablet is then let turn as it is held.
-        if (!device.isHeadset) requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_USER
+        if (!device.get().isHeadset) requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_USER
         askForNotifications()
         enableEdgeToEdge()
         setContent {
-            val display by settings.display.collectAsState()
+            val display by settings.get().display.collectAsState()
             GamePortTheme(accent = Color(display.accent), gradientStart = Color(display.gradientStart), gradientEnd = Color(display.gradientEnd)) {
                 GamePortApp(
                     openWorkshop = workshopRequest.value, onWorkshopOpened = { workshopRequest.value = null },
@@ -90,7 +97,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         // The player is here to see Android's window: the copies that renamed installs left behind are removed now, not while nobody wears the headset.
-        installer.removeLeftoverCopies()
+        installer.get().removeLeftoverCopies()
     }
 
     override fun onNewIntent(intent: android.content.Intent) {
@@ -102,6 +109,6 @@ class MainActivity : ComponentActivity() {
 
     /** GamePort was opened from the notification of an achievement: it is not brought back any more. */
     private fun acknowledgeAchievement(intent: android.content.Intent?) {
-        intent?.getStringExtra(app.gameport.core.sync.AchievementNotifier.EXTRA_OPENED)?.let(achievements::opened)
+        intent?.getStringExtra(app.gameport.core.sync.AchievementNotifier.EXTRA_OPENED)?.let { achievements.get().opened(it) }
     }
 }

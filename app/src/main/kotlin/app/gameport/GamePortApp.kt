@@ -84,6 +84,14 @@ private fun GamePortContent(viewModel: AppViewModel, openWorkshop: Int?, onWorks
         onDispose { window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
     }
     val navController = rememberNavController()
+    // The pages shown are kept among the last actions of GamePort's crash log. The pattern of the route only, never what is in it.
+    DisposableEffect(navController) {
+        val listener = NavController.OnDestinationChangedListener { _, destination, _ ->
+            app.gameport.core.sync.AppCrashLog.pageShown(destination.route?.substringBefore('/')?.substringBefore('?')?.substringAfterLast('.') ?: "?")
+        }
+        navController.addOnDestinationChangedListener(listener)
+        onDispose { navController.removeOnDestinationChangedListener(listener) }
+    }
     val signedIn = authState is AuthState.SignedIn
 
     LaunchedEffect(signedIn) {
@@ -165,6 +173,8 @@ private fun GamePortContent(viewModel: AppViewModel, openWorkshop: Int?, onWorks
     }
     if (signedIn) app.gameport.whatsnew.ExpansionNoticeHost()
     if (signedIn) TourHost(navController, viewModel)
+    // Last, so it is in front: GamePort closed unexpectedly the time before. With or without a Steam account.
+    AppCrashWindow()
     }
 }
 
