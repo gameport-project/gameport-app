@@ -21,6 +21,8 @@ final class SaveSync {
 
     private final SaveRoots roots;
     private final File backupRoot;
+    /** Where a download is gathered before any save is touched. In the backup folder, which is never read as saves. */
+    private final File incoming;
     private final GamePortLink link;
     private final Log log;
     private final long conflictWaitMs;
@@ -45,6 +47,7 @@ final class SaveSync {
     SaveSync(SaveRoots roots, File backupRoot, GamePortLink link, Log log, long conflictWaitMs) {
         this.roots = roots;
         this.backupRoot = backupRoot;
+        this.incoming = new File(backupRoot, ".incoming");
         this.link = link;
         this.log = log;
         this.conflictWaitMs = conflictWaitMs;
@@ -75,6 +78,15 @@ final class SaveSync {
 
     private boolean alwaysLook;
 
+    /**
+     * GamePort's errand in the game's process. [running]: the game is being played or left open, so it sends its own saves, once they have stopped changing (see [poll]): a GamePort
+     * that was just started again knows nothing of it, and sending here could take a save being written.
+     */
+    void errand(boolean look, boolean running) {
+        if (look) uploadAndLook();
+        else if (!running) uploadIfChanged();
+    }
+
     /** How long before a send that did not go through is tried again while the game is played. */
     static final long RETRY_AFTER_MS = 60_000;
 
@@ -91,11 +103,16 @@ final class SaveSync {
             List<LocalFile> files = new LocalScanner(roots).scan(knownRules);
             lastScannedSignature = signature(files);
             if (!lastScannedSignature.equals(lastReportedSignature)) {
-                link.observe(files);
-                lastReportedSignature = lastScannedSignature;
+                try {
+                    link.observe(files);
+                    lastReportedSignature = lastScannedSignature;
+                } catch (IOException e) {
+                    // Told at the next look. What is to be sent is still to be sent.
+                    log.info("could not tell GamePort what the saves are: " + e);
+                }
             }
         } catch (IOException e) {
-            log.info("could not tell GamePort what the saves are: " + e);
+            log.info("could not look at the saves: " + e);
             return false;
         }
         return !lastScannedSignature.equals(lastSyncedSignature);
@@ -141,15 +158,42 @@ final class SaveSync {
     }
 
     private void run(boolean launch) {
+        finishCutDownload();
         currentBackup = null;
         // GamePort may want more than one look at Steam Cloud (the Windows saves, then the Android ones). Each is a whole sync of its own.
         int pass = 0;
-        while (runPass(launch, pass) == NEXT) pass++;
+        boolean again = true;
+        while (true) {
+            int result = runPass(launch, pass);
+            if (result == NEXT) {
+                pass++;
+            } else if (result == CUT && again) {
+                // GamePort was stopped in the middle, most likely. The call starts it again, and the look is made afresh from what Steam holds now: nothing of the cut one is
+                // carried over, so a save that changed on Steam meanwhile is seen as such. Once only: the end of a game waits for this.
+                again = false;
+                log.info("the sync was cut, tried once more");
+            } else {
+                return;
+            }
+        }
+    }
+
+    private boolean lookedForCutDownload;
+
+    /** A process that ended while it put downloaded saves in place left it half done: finished (or undone) before anything looks at the saves. Once in a run. */
+    private void finishCutDownload() {
+        // One that could not be done stays for the next start: the game may be running by now.
+        if (lookedForCutDownload) return;
+        lookedForCutDownload = true;
+        String done = new SaveSwap(incoming).recover();
+        if (done != null) log.info(done);
     }
 
     private static final int FAILED = 0;
     private static final int NEXT = 1;
     private static final int DONE = 2;
+    /** The look did not come to an answer: GamePort was stopped while it was made. */
+    private static final int CUT = 3;
 
     /** One look at Steam Cloud. */
     private int runPass(boolean launch, int pass) {
@@ -187,8 +231,12 @@ final class SaveSync {
             lastSyncedSignature = signature(scanner.scan(begin.rules));
             return DONE;
         } catch (Exception e) {
-            log.info("sync failed, leaving saves untouched: " + e);
-            return FAILED;
+            log.info("sync failed: " + e);
+            // Only a GamePort that was stopped is worth another try at once: a file that does not match or that Steam does not give would be downloaded twice.
+            if (!Again.wentAway(e)) return FAILED;
+            // A GamePort that was started again does not know what it was last told.
+            lastReportedSignature = "";
+            return CUT;
         } finally {
             link.end();
         }
@@ -199,6 +247,7 @@ final class SaveSync {
      * asked of Steam. Asked by GamePort, with the game not running. Returns how many files were put aside.
      */
     synchronized int putLocalSavesAside(List<SaveRule> rules) throws IOException {
+        finishCutDownload();
         List<LocalFile> files = new LocalScanner(roots).scan(rules);
         int moved = 0;
         currentBackup = null;
@@ -215,6 +264,8 @@ final class SaveSync {
         lastSyncedSignature = "";
         lastScannedSignature = "";
         lastReportedSignature = "";
+        // Nor does a download left to be finished: it would bring back what was just put aside.
+        new SaveSwap(incoming).clear();
         log.info("put " + moved + " save file(s) of this device aside in the backup folder");
         return moved;
     }
@@ -245,42 +296,41 @@ final class SaveSync {
         return null;
     }
 
+    /** The whole download first, away from the saves, then all of it in place, or nothing (see {@link SaveSwap}). */
     private void applyDownload(GamePortLink.Plan plan, LocalScanner scanner, List<SaveRule> rules) throws IOException {
-        for (GamePortLink.Download download : plan.downloads) {
-            File target = roots.resolve(download.rel);
-            File temp = new File(target.getPath() + ".gpdl");
-            File parent = target.getParentFile();
-            if (parent != null) parent.mkdirs();
-            try (InputStream in = link.fetch(download.cloudName); OutputStream out = new FileOutputStream(temp)) {
-                copy(in, out);
-            }
-            if (!LocalScanner.sha1(temp).equals(download.sha1)) {
-                temp.delete();
-                throw new IOException("downloaded file does not match: " + download.rel);
-            }
-            if (target.exists()) moveToBackup(target, download.rel);
-            if (!temp.renameTo(target)) throw new IOException("could not place " + download.rel);
-            if (download.timestamp > 0) target.setLastModified(download.timestamp);
-            // While it is not known where the game looks for its saves, they are put in both places: it finds them either way.
-            File other = roots.alternate(download.rel);
-            if (other != null) {
-                if (other.getParentFile() != null) other.getParentFile().mkdirs();
-                // What is in the second place is a save of the game too (it may be the one it really writes): it is put aside before the cloud's replaces it.
-                if (other.exists()) moveToBackup(other, download.rel + ".other-place");
-                try (InputStream in = new java.io.FileInputStream(target); OutputStream out = new FileOutputStream(other)) {
+        SaveSwap swap = new SaveSwap(incoming);
+        swap.prepare();
+        try {
+            for (int i = 0; i < plan.downloads.size(); i++) {
+                GamePortLink.Download download = plan.downloads.get(i);
+                File staged = swap.staged(i);
+                try (InputStream in = link.fetch(download.cloudName); OutputStream out = new FileOutputStream(staged)) {
                     copy(in, out);
                 }
-                if (download.timestamp > 0) other.setLastModified(download.timestamp);
+                if (!LocalScanner.sha1(staged).equals(download.sha1)) throw new IOException("downloaded file does not match: " + download.rel);
+                swap.replace(roots.resolve(download.rel), staged, download.sha1, download.timestamp, backupOf(download.rel));
+                // While it is not known where the game looks for its saves, they are put in both places: it finds them either way.
+                // What is in the second place is a save of the game too (it may be the one it really writes): it is put aside before the cloud's replaces it.
+                File other = roots.alternate(download.rel);
+                if (other != null) swap.replace(other, staged, download.sha1, download.timestamp, backupOf(download.rel + ".other-place"));
             }
+            for (String rel : plan.deleteLocal) {
+                swap.remove(roots.resolve(rel), backupOf(rel));
+                File other = roots.alternate(rel);
+                if (other != null) swap.remove(other, backupOf(rel + ".other-place"));
+            }
+        } catch (IOException | RuntimeException e) {
+            // No save was touched.
+            swap.clear();
+            throw e;
         }
-        for (String rel : plan.deleteLocal) {
-            File file = roots.resolve(rel);
-            if (file.exists()) moveToBackup(file, rel);
-            File other = roots.alternate(rel);
-            if (other != null && other.exists()) moveToBackup(other, rel + ".other-place");
-        }
+        swap.run();
         link.acknowledge(scanner.scan(rules));
         log.info("downloaded " + plan.downloads.size() + " file(s), removed " + plan.deleteLocal.size());
+    }
+
+    private File backupOf(String rel) {
+        return new File(backupDir(), shortPath(rel));
     }
 
     private boolean applyUpload(GamePortLink.Plan plan) throws IOException {

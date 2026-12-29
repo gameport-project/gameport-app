@@ -21,6 +21,7 @@ class ObservedStatusTest {
     @Test
     fun `saves that agree end what was to be sent`() {
         assertEquals(SyncStatus.OK, statusAfterObserving(SyncStatus.PENDING, same, same))
+        assertEquals(SyncStatus.OK, statusAfterObserving(SyncStatus.WAITING, same, same))
         assertEquals(null, statusAfterObserving(SyncStatus.OK, same, same))
     }
 
@@ -29,5 +30,26 @@ class ObservedStatusTest {
         assertEquals(null, statusAfterObserving(SyncStatus.OFFLINE, other, same))
         assertEquals(null, statusAfterObserving(SyncStatus.FAILED, other, same))
         assertEquals(null, statusAfterObserving(SyncStatus.OFFLINE, same, same))
+        assertEquals(null, statusAfterObserving(SyncStatus.WAITING, other, same))
+    }
+
+    private val summary = SideSummary(1, 1, 1)
+    private val conflict = SyncAction.Conflict(summary, summary)
+    private val download = SyncAction.Download(emptyList(), emptyList())
+
+    @Test
+    fun `a comparison only settles what is settled`() {
+        assertEquals(SyncStatus.OK, statusAfterPlan(SyncAction.None, launch = true, last = true, cloudChosen = false))
+        assertEquals("the Android saves are still to be looked at", null, statusAfterPlan(SyncAction.None, launch = true, last = false, cloudChosen = false))
+        assertEquals(null, statusAfterPlan(SyncAction.Upload(emptyList(), emptyList()), launch = false, last = true, cloudChosen = false))
+        assertEquals(null, statusAfterPlan(download, launch = true, last = true, cloudChosen = false))
+        assertEquals(SyncStatus.WAITING, statusAfterPlan(conflict, launch = false, last = true, cloudChosen = false))
+    }
+
+    @Test
+    fun `newer saves on Steam leave nothing to send, unless they were chosen over the ones here`() {
+        assertEquals(SyncStatus.OK, statusAfterPlan(download, launch = false, last = true, cloudChosen = false))
+        assertEquals(SyncStatus.WAITING, statusAfterPlan(download, launch = false, last = true, cloudChosen = true))
+        assertEquals(SyncStatus.WAITING, statusAfterPlan(download, launch = false, last = false, cloudChosen = false))
     }
 }

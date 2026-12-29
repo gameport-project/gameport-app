@@ -153,6 +153,11 @@ class CloudProvider : ContentProvider() {
         }
         // The game is there: GamePort stays connected for it (see [ConnectionKeeper]), except when it says it is leaving.
         if (method != "closed" && method != "end" && !method.startsWith("obb_")) entryPoint.playtime().gameCalled()
+        // GamePort was stopped since this look began, and knows nothing of it any more: no answer, rather than one that would pass for "nothing to do". The game looks again.
+        if (method in OF_A_LOOK && !coordinator.isLooking(packageName)) {
+            Log.w(TAG, "$method of $packageName: the look at Steam Cloud it belongs to was cut")
+            return null
+        }
         val callerPid = android.os.Binder.getCallingPid()
         val startedAt = android.os.SystemClock.elapsedRealtime()
         val answer = try {
@@ -307,10 +312,12 @@ class CloudProvider : ContentProvider() {
         }
         // The game unlocked achievements, which the shim recorded: they are announced with a notification.
         // They are also added to the Steam account when the player chose so (see [SteamAchievementSync]).
-        "achievement" -> okAfter {
+        "achievement" -> {
             val names = extras.getStringArray("names").orEmpty().toList()
-            entryPoint.achievementNotifier().unlocked(packageName, names, extras.getLongArray("times"))
-            entryPoint.steamAchievements().unlocked(packageName, names)
+            // Kept before the game hears that they are: it tells them again otherwise, even after GamePort or itself was stopped.
+            val kept = entryPoint.steamAchievements().unlocked(packageName, names, extras.getLong("account", 0L), leftFromEarlierRun = extras.getBoolean("left"))
+            if (kept) entryPoint.achievementNotifier().unlocked(packageName, names, extras.getLongArray("times"))
+            Bundle().apply { putString(STATUS, if (kept) OK else ERROR) }
         }
         // The game is starting: its record of unlocked achievements, in return with what the Steam account has added to it.
         "earned" -> {
@@ -593,6 +600,9 @@ class CloudProvider : ContentProvider() {
         const val TAG = "GPSync"
         const val STATUS = "status"
         const val ACTION = "action"
+
+        /** The calls that go on with a look at Steam Cloud, and mean nothing without its `begin`. */
+        val OF_A_LOOK = setOf("plan", "conflict", "ack", "commit")
         const val CHOICE = "choice"
         const val RULES = "rules"
         const val FILES = "files"

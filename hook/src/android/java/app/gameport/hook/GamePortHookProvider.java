@@ -31,6 +31,7 @@ public final class GamePortHookProvider extends ContentProvider {
     // How often the saves are looked at while the game runs (see [SaveSync#poll]), and how long the game's end waits for them to be sent.
     private static final long SAVE_POLL_MS = 4_000;
     private static final long EXIT_FLUSH_MS = 10_000;
+    private static final long ACHIEVEMENTS_EXIT_MS = 1_000;
     private static final long ALIVE_INTERVAL_MS = 30_000L;
     private static final long WARM_INTERVAL_MS = 25_000;
     private static final long FILTER_POLL_MS = 1_000;
@@ -184,6 +185,7 @@ public final class GamePortHookProvider extends ContentProvider {
             watchRelayRequests(context, "workshop");
             watchRelayRequests(context, "dlc");
             watchBrowseRequests(context);
+            recallAchievements(context);
             pullAchievementsFromSteam(context);
             watchAchievements(context);
             reportControllerProfile(context);
@@ -209,7 +211,14 @@ public final class GamePortHookProvider extends ContentProvider {
                     }
                     // Asked now, it leaves Steam while the saves are sent, and is waited for after them.
                     SteamHost.end(0);
+                    // One unlocked in the last seconds is told now; what cannot be is told at the next start.
+                    Thread lastAchievements = new Thread(new Runnable() {
+                        @Override public void run() { lookAtAchievements(closing); }
+                    }, "gameport-achievements-exit");
+                    lastAchievements.setDaemon(true);
+                    lastAchievements.start();
                     flushSavesBeforeExit();
+                    try { lastAchievements.join(ACHIEVEMENTS_EXIT_MS); } catch (InterruptedException ignored) { }
                     SteamHost.end(STEAM_EXIT_MS);
                     // After the saves are sent, and never for long: a walk of a big folder must not hold the end of the game.
                     Thread listing = new Thread(new Runnable() {
@@ -309,7 +318,7 @@ public final class GamePortHookProvider extends ContentProvider {
         Bundle out = new Bundle();
         try {
             // Before it removes this copy, GamePort asks for a whole look at Steam Cloud.
-            if (extras != null && extras.getBoolean("look")) sync.uploadAndLook(); else sync.uploadIfChanged();
+            sync.errand(extras != null && extras.getBoolean("look"), !catchUpMode);
             out.putString("status", "OK");
         } catch (Throwable t) {
             Log.w(TAG, "could not send the saves", t);
@@ -519,7 +528,7 @@ public final class GamePortHookProvider extends ContentProvider {
         File target = new File(dir, "steam_ticket.bin");
         target.delete();
         try {
-            Bundle result = Calls.call(context, Owner.cloud(context), "ticket", context.getPackageName(), null);
+            Bundle result = Calls.callAgain(context, Owner.cloud(context), "ticket", context.getPackageName(), null);
             if (result != null && "BLOCKED".equals(result.getString("status"))) {
                 noteTicket("session", "start", "", startedAt, "blocked", null);
                 // Steam says another device plays with the account: the player decides, in front of the game, before it goes on.
@@ -531,7 +540,7 @@ public final class GamePortHookProvider extends ContentProvider {
                 } else if ("KICK".equals(choice)) {
                     Bundle takeOver = new Bundle();
                     takeOver.putBoolean("takeOver", true);
-                    result = Calls.call(context, Owner.cloud(context), "ticket", context.getPackageName(), takeOver);
+                    result = Calls.callAgain(context, Owner.cloud(context), "ticket", context.getPackageName(), takeOver);
                 } else {
                     Log.i(TAG, "the player chose to play without the Steam ticket");
                     result = null;
@@ -772,7 +781,14 @@ public final class GamePortHookProvider extends ContentProvider {
                             Bundle quiet = new Bundle();
                             quiet.putBoolean("quiet", true);
                             if (identity != null && !identity.isEmpty()) quiet.putString("identity", identity);
-                            Bundle result = Calls.call(context, Owner.cloud(context), "ticket", context.getPackageName(), quiet);
+                            Bundle result = null;
+                            boolean gone = false;
+                            try {
+                                result = Calls.callAgain(context, Owner.cloud(context), "ticket", context.getPackageName(), quiet);
+                            } catch (GamePortGone e) {
+                                // Twice: no ticket, which the game is told now rather than after its whole wait.
+                                gone = true;
+                            }
                             byte[] ticket = result == null ? null : result.getByteArray("ticket");
                             if (ticket != null && ticket.length > 0) {
                                 writeAll(ticketFile, ticket);
@@ -781,7 +797,7 @@ public final class GamePortHookProvider extends ContentProvider {
                             } else {
                                 ticketFile.delete();
                                 Log.i(TAG, "no fresh Steam ticket for request " + id);
-                                noteTicket(identity != null && !identity.isEmpty() ? "web" : "session", id, identity, begun, result == null ? "no-answer" : "none", null);
+                                noteTicket(identity != null && !identity.isEmpty() ? "web" : "session", id, identity, begun, gone ? "gone" : result == null ? "no-answer" : "none", null);
                             }
                             writeAll(ready, (id == null ? "" : id).getBytes("UTF-8"));
                         }
@@ -795,7 +811,12 @@ public final class GamePortHookProvider extends ContentProvider {
                             if (asked != null) {
                                 Bundle extras = new Bundle();
                                 extras.putByteArray("userdata", asked.userdata);
-                                Bundle result = Calls.call(context, Owner.cloud(context), "encryptedticket", context.getPackageName(), extras);
+                                Bundle result = null;
+                                try {
+                                    result = Calls.callAgain(context, Owner.cloud(context), "encryptedticket", context.getPackageName(), extras);
+                                } catch (GamePortGone e) {
+                                    Log.w(TAG, "GamePort went away twice while it was asked for an encrypted ticket");
+                                }
                                 ticket = result == null ? null : result.getByteArray("ticket");
                             }
                             if (ticket != null && ticket.length > 0) {
@@ -1142,11 +1163,8 @@ public final class GamePortHookProvider extends ContentProvider {
     private void pullAchievementsFromSteam(Context context) {
         try {
             File files = context.getExternalFilesDir(null);
-            File dir = new File(files != null ? files : context.getFilesDir(), "gameport");
-            String appId = readLine(new File(dir, "appid.txt"));
-            if (appId == null || appId.trim().isEmpty()) appId = configValue(readAsset(context, "gameport/steam.cfg"), "appid");
-            if (appId == null || appId.trim().isEmpty()) return;
-            File record = new File(dir, "Goldberg SteamEmu Saves/" + appId.trim() + "/achievements.json");
+            File record = achievementsFile(context, new File(files != null ? files : context.getFilesDir(), "gameport"));
+            if (record == null) return;
             String current = record.isFile() ? readText(record) : "";
             // A call carries little: a record too big, or one that cannot be read, is not touched.
             if (current == null || current.length() > 400_000) return;
@@ -1155,6 +1173,13 @@ public final class GamePortHookProvider extends ContentProvider {
             Bundle result = Calls.call(context, Owner.cloud(context), "earned", context.getPackageName(), extras);
             String merged = result == null ? null : result.getString("merged");
             if (merged == null || merged.isEmpty()) return;
+            // What the account already has is not news: written down first, so that it is never told back.
+            java.util.Map<String, Long> before = earnedTimes(current);
+            java.util.Map<String, Long> after = earnedTimes(merged);
+            if (before == null || after == null || told == null) return;
+            java.util.Set<String> added = new java.util.HashSet<>(after.keySet());
+            added.removeAll(before.keySet());
+            told.known(added);
             File parent = record.getParentFile();
             if (parent != null) parent.mkdirs();
             File temp = new File(parent, "achievements.json.gameport");
@@ -1179,44 +1204,43 @@ public final class GamePortHookProvider extends ContentProvider {
         return null;
     }
 
+    // What GamePort was told of, kept between the runs (see ToldAchievements), and the account the game was patched for.
+    private volatile ToldAchievements told;
+    private String achievementsAccount;
+    private final Object achievementsLock = new Object();
+    private long achievementsModified = -1;
+    private long achievementsLength = -1;
+
+    /** Before the game or GamePort adds anything to the record of the unlocked achievements: what of it GamePort was already told of. */
+    private void recallAchievements(Context context) {
+        try {
+            File files = context.getExternalFilesDir(null);
+            java.util.Map<String, Long> given = earnedTimes(readAsset(context, "gameport/achievements_earned.json"));
+            achievementsAccount = configValue(readAsset(context, "gameport/steam.cfg"), "steamid");
+            ToldAchievements memory = new ToldAchievements(new File(context.getFilesDir(), "gameport/achievements_told"), achievementsAccount,
+                    given == null ? java.util.Collections.<String>emptySet() : given.keySet());
+            File record = achievementsFile(context, new File(files != null ? files : context.getFilesDir(), "gameport"));
+            java.util.Map<String, Long> earned = record != null && record.isFile() ? earnedTimes(readText(record)) : new java.util.HashMap<String, Long>();
+            // One that cannot be read now is looked at again by the watcher.
+            if (earned != null) memory.begin(earned.keySet());
+            told = memory;
+        } catch (Throwable t) {
+            Log.w(TAG, "could not recall the achievements GamePort was told of", t);
+        }
+    }
+
     /**
      * The Steamworks shim records the achievements a game unlocks in a file of its own, which is read every couple of seconds. GamePort is told
-     * of the ones that are new, to announce them. What was unlocked before the game started does not count: that is the file as it was found,
-     * and what GamePort baked into the game from the account's own unlocks.
+     * of the ones it was not, to announce them and add them to the account. One whose telling was cut is told again, a few seconds later or at the next start.
      */
     private void watchAchievements(final Context context) {
-        File files = context.getExternalFilesDir(null);
-        final File dir = new File(files != null ? files : context.getFilesDir(), "gameport");
-        final java.util.Set<String> known = new java.util.HashSet<>();
-        known.addAll(earnedTimes(readAsset(context, "gameport/achievements_earned.json")).keySet());
         Thread watcher = new Thread(new Runnable() {
             @Override public void run() {
-                long modified = -1;
-                long length = -1;
-                boolean existedAtStart = achievementsFile(dir) != null && achievementsFile(dir).isFile();
-                boolean baselined = false;
                 while (!Thread.currentThread().isInterrupted()) {
                     try {
-                        File file = achievementsFile(dir);
-                        if (file != null && file.isFile() && (file.lastModified() != modified || file.length() != length)) {
-                            modified = file.lastModified();
-                            length = file.length();
-                            java.util.Map<String, Long> earned = earnedTimes(readText(file));
-                            if (!baselined && existedAtStart) {
-                                known.addAll(earned.keySet());
-                            } else {
-                                java.util.List<String> fresh = new java.util.ArrayList<>();
-                                for (String name : earned.keySet()) if (!known.contains(name)) fresh.add(name);
-                                if (!fresh.isEmpty() && tellAchievements(context, fresh, earned)) known.addAll(fresh);
-                            }
-                            baselined = true;
-                        }
-                        Thread.sleep(2_000);
+                        Thread.sleep(lookAtAchievements(context) ? 2_000 : 5_000);
                     } catch (InterruptedException e) {
                         return;
-                    } catch (Throwable t) {
-                        Log.w(TAG, "could not read the achievements", t);
-                        try { Thread.sleep(5_000); } catch (InterruptedException e) { return; }
                     }
                 }
             }
@@ -1225,14 +1249,51 @@ public final class GamePortHookProvider extends ContentProvider {
         watcher.start();
     }
 
-    /** The file of the unlocked achievements of the shim, once the game's app id is known; null before. */
-    private static File achievementsFile(File gameportDir) {
+    /** False when something could not be read or told: it is looked at again. */
+    private boolean lookAtAchievements(Context context) {
+        ToldAchievements memory = told;
+        if (memory == null) return true;
+        synchronized (achievementsLock) {
+            try {
+                File files = context.getExternalFilesDir(null);
+                File file = achievementsFile(context, new File(files != null ? files : context.getFilesDir(), "gameport"));
+                if (file == null || !file.isFile()) return true;
+                long modified = file.lastModified();
+                long length = file.length();
+                if (modified == achievementsModified && length == achievementsLength) return true;
+                java.util.Map<String, Long> earned = earnedTimes(readText(file));
+                // Being written: read at the next look.
+                if (earned == null) return false;
+                if (!memory.begun()) memory.begin(earned.keySet());
+                java.util.List<String> now = new java.util.ArrayList<>();
+                java.util.List<String> left = new java.util.ArrayList<>();
+                for (String name : memory.untold(earned.keySet())) (memory.isLeft(name) ? left : now).add(name);
+                boolean all = true;
+                for (java.util.List<String> names : java.util.Arrays.asList(left, now)) {
+                    if (names.isEmpty()) continue;
+                    if (tellAchievements(context, names, earned, names == left)) memory.known(names); else all = false;
+                }
+                if (!all) return false;
+                achievementsModified = modified;
+                achievementsLength = length;
+                return true;
+            } catch (Throwable t) {
+                Log.w(TAG, "could not read the achievements", t);
+                return false;
+            }
+        }
+    }
+
+    /** The file of the unlocked achievements of the shim; null when the game's app id is not known. */
+    private static File achievementsFile(Context context, File gameportDir) {
         String appId = readLine(new File(gameportDir, "appid.txt"));
+        if (appId == null || appId.trim().isEmpty()) appId = configValue(readAsset(context, "gameport/steam.cfg"), "appid");
         if (appId == null || appId.trim().isEmpty()) return null;
         return new File(gameportDir, "Goldberg SteamEmu Saves/" + appId.trim() + "/achievements.json");
     }
 
-    private static boolean tellAchievements(Context context, java.util.List<String> names, java.util.Map<String, Long> earned) {
+    /** [left]: unlocked in an earlier run, with the account the game was patched for. */
+    private boolean tellAchievements(Context context, java.util.List<String> names, java.util.Map<String, Long> earned, boolean left) {
         try {
             Bundle extras = new Bundle();
             extras.putStringArray("names", names.toArray(new String[0]));
@@ -1243,19 +1304,23 @@ public final class GamePortHookProvider extends ContentProvider {
                 times[i] = at == null ? 0L : at;
             }
             extras.putLongArray("times", times);
+            extras.putBoolean("left", left);
+            try { extras.putLong("account", Long.parseLong(achievementsAccount)); } catch (NumberFormatException ignored) { }
             Bundle result = Calls.call(context, Owner.cloud(context), "achievement", context.getPackageName(), extras);
-            Log.i(TAG, "told GamePort about " + names.size() + " unlocked achievement(s)");
-            return result != null && "OK".equals(result.getString("status"));
+            boolean ok = result != null && "OK".equals(result.getString("status"));
+            Log.i(TAG, (ok ? "told GamePort about " : "GamePort did not take ") + names.size() + (left ? " achievement(s) left from an earlier run" : " unlocked achievement(s)"));
+            return ok;
         } catch (Throwable t) {
             Log.w(TAG, "could not tell GamePort about the achievements", t);
             return false;
         }
     }
 
-    /** The achievements marked as earned in a JSON object of `{"name": {"earned": true, "earned_time": seconds}}`, with their times (0 when unknown). */
+    /** The achievements marked as earned in a JSON object of `{"name": {"earned": true, "earned_time": seconds}}`, with their times (0 when unknown); null when it cannot be read. */
     private static java.util.Map<String, Long> earnedTimes(String json) {
         java.util.Map<String, Long> earned = new java.util.LinkedHashMap<>();
-        if (json == null || json.trim().isEmpty()) return earned;
+        if (json == null) return null;
+        if (json.trim().isEmpty()) return earned;
         try {
             org.json.JSONObject all = new org.json.JSONObject(json);
             java.util.Iterator<String> keys = all.keys();
@@ -1266,6 +1331,7 @@ public final class GamePortHookProvider extends ContentProvider {
             }
         } catch (Throwable t) {
             // A file being written, or not ours: nothing to read yet.
+            return null;
         }
         return earned;
     }
@@ -1398,7 +1464,7 @@ public final class GamePortHookProvider extends ContentProvider {
         String cpuLevel = "-1";
         String gpuLevel = "-1";
         try {
-            Bundle config = Calls.call(context, Owner.cloud(context), "config", context.getPackageName(), null);
+            Bundle config = Calls.callAgain(context, Owner.cloud(context), "config", context.getPackageName(), null);
             if (config == null) throw new java.io.IOException("no answer");
             seated = config.getBoolean("seated") ? "1" : "0";
             // The player asked for the shader caches to be cleared: done before the engine reads them, then GamePort is told so that it asks only once.

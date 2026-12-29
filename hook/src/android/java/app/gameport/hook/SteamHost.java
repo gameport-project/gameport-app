@@ -147,7 +147,7 @@ final class SteamHost {
         }
     }
 
-    private static void prepare(Context context, android.os.IBinder life) throws IOException {
+    private static void prepare(final Context context, android.os.IBinder life) throws IOException {
         File root = root(context);
         File home = new File(root, "home");
         File library = new File(new File(root, OfficialClientBuild.SHA256.substring(0, 12)), OfficialClientBuild.LIBRARY);
@@ -156,11 +156,13 @@ final class SteamHost {
         if (!home.isDirectory() && !home.mkdirs()) throw new OfficialClientReason.Problem(OfficialClientReason.STORAGE, "no folder for the client");
         if (!CheckedCopy.is(library, OfficialClientBuild.SHA256, OfficialClientBuild.SIZE)) {
             delete(library.getParentFile());
-            Uri from = Owner.cloud(context).buildUpon().appendPath("steam_client").appendQueryParameter("pkg", context.getPackageName())
+            final Uri from = Owner.cloud(context).buildUpon().appendPath("steam_client").appendQueryParameter("pkg", context.getPackageName())
                     .appendQueryParameter("sha256", OfficialClientBuild.SHA256).build();
             ParcelFileDescriptor file = null;
             try {
-                file = Calls.openFile(context, from, "r");
+                file = Again.once(new Again.Ask<ParcelFileDescriptor>() {
+                    @Override public ParcelFileDescriptor ask() throws IOException { return Calls.openFile(context, from, "r"); }
+                });
             } catch (IOException e) {
                 // Told below, like no answer: GamePort does not have it, or went away.
             }
@@ -180,9 +182,10 @@ final class SteamHost {
         asked.putBinder("life", life);
         Bundle session = null;
         try {
-            session = Calls.call(context, Owner.cloud(context), "official_client", context.getPackageName(), asked);
+            // Asked twice when GamePort is stopped meanwhile: without a session there is no playing together for the whole run.
+            session = Calls.callAgain(context, Owner.cloud(context), "official_client", context.getPackageName(), asked);
         } catch (RuntimeException e) {
-            // GamePort went away: told below, like no answer.
+            // GamePort went away twice: told below, like no answer.
         }
         String token = session == null ? null : session.getString("token");
         if (token == null || token.isEmpty()) throw new OfficialClientReason.Problem(OfficialClientReason.NO_SESSION, "GamePort gave no session" + (session == null ? "" : " (" + session.getString("why") + ")"));

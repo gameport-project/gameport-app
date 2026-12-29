@@ -36,6 +36,27 @@ class SyncPlannerTest {
         assertTrue(action is SyncAction.Conflict)
     }
 
+    private val two = Baseline(changeNumber = 5, files = mapOf("a" to "1", "b" to "1"))
+
+    @Test
+    fun `a download cut half done goes on`() {
+        val action = SyncPlanner.plan(local("a" to "2", "b" to "1"), cloud("a" to "2", "b" to "2"), 6, two)
+        assertEquals(listOf("b"), (action as SyncAction.Download).files.map { it.rel })
+    }
+
+    @Test
+    fun `a sending cut half done goes on`() {
+        val action = SyncPlanner.plan(local("a" to "2", "b" to "2"), cloud("a" to "2", "b" to "1"), 6, two)
+        assertEquals(listOf("b"), (action as SyncAction.Upload).files.map { it.rel })
+        assertTrue(action.deleteCloud.isEmpty())
+    }
+
+    @Test
+    fun `a half done download the game was played on is a conflict`() {
+        assertTrue(SyncPlanner.plan(local("a" to "2", "b" to "3"), cloud("a" to "2", "b" to "2"), 6, two) is SyncAction.Conflict)
+        assertTrue(SyncPlanner.plan(local("a" to "3", "b" to "1"), cloud("a" to "2", "b" to "2"), 6, two) is SyncAction.Conflict)
+    }
+
     // The game started over because its saves were not seen (the rules were read wrongly): its new file is not the player's progress.
     private val startedOver = local("save" to "blank")
     private val progress = cloud("save" to "progress")

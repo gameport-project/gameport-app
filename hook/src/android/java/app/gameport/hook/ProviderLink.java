@@ -26,7 +26,16 @@ final class ProviderLink implements GamePortLink {
     }
 
     private Bundle call(String method, Bundle extras) throws IOException {
-        Bundle result = Calls.call(context, base, method, pkg, extras);
+        Bundle result;
+        try {
+            result = Calls.call(context, base, method, pkg, extras);
+        } catch (GamePortGone e) {
+            throw new IOException(e.getMessage(), e);
+        }
+        // The calls that go on with a look get no answer from a GamePort that was stopped since it began, and knows nothing of it.
+        if (result == null && ("plan".equals(method) || "conflict".equals(method) || "ack".equals(method) || "commit".equals(method))) {
+            throw new IOException("the look was cut: " + method, new GamePortGone("GamePort no longer knows this look", null));
+        }
         if (result == null) throw new IOException("GamePort refused or did not answer: " + method);
         return result;
     }
@@ -79,7 +88,7 @@ final class ProviderLink implements GamePortLink {
     @Override
     public InputStream fetch(String cloudName) throws IOException {
         Uri uri = base.buildUpon().appendPath("fetch").appendQueryParameter("pkg", pkg).appendQueryParameter("name", cloudName).build();
-        ParcelFileDescriptor descriptor = Calls.openFile(context, uri, "r");
+        ParcelFileDescriptor descriptor = open(uri, "r");
         if (descriptor == null) throw new FileNotFoundException("no download for " + cloudName);
         return new ParcelFileDescriptor.AutoCloseInputStream(descriptor);
     }
@@ -87,9 +96,19 @@ final class ProviderLink implements GamePortLink {
     @Override
     public OutputStream push(String rel) throws IOException {
         Uri uri = base.buildUpon().appendPath("push").appendQueryParameter("pkg", pkg).appendQueryParameter("rel", rel).build();
-        ParcelFileDescriptor descriptor = Calls.openFile(context, uri, "w");
+        ParcelFileDescriptor descriptor = open(uri, "w");
         if (descriptor == null) throw new FileNotFoundException("no upload target for " + rel);
         return new ParcelFileDescriptor.AutoCloseOutputStream(descriptor);
+    }
+
+    private ParcelFileDescriptor open(Uri uri, String mode) throws IOException {
+        try {
+            return Calls.openFile(context, uri, mode);
+        } catch (FileNotFoundException e) {
+            // Refused for one file: asking about the look tells whether GamePort still knows it, and throws if it was stopped meanwhile.
+            conflictChoice();
+            throw e;
+        }
     }
 
     @Override

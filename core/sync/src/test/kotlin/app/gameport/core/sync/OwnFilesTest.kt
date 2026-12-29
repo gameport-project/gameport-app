@@ -11,6 +11,11 @@ class OwnFilesTest {
     }
 
     @Test
+    fun `a save that was being written is not one`() {
+        assertEquals(true, OwnFiles.isOwn("%R%Studio/Game/Slot_0/a.es3.gpdl"))
+    }
+
+    @Test
     fun `leaves real saves alone`() {
         assertEquals(false, OwnFiles.isOwn("%R%Studio/Game/Slot_0/a.es3"))
         assertEquals(false, OwnFiles.isOwn("%R%Studio/Game/save_metadata.json"))

@@ -59,7 +59,7 @@ class SaveSnapshotStore @Inject constructor(
 
     private fun update(appId: Int, change: (SaveSnapshot) -> SaveSnapshot) {
         directory.mkdirs()
-        file(appId).writeText(json.encodeToString(SaveSnapshot.serializer(), change(load(appId))))
+        file(appId).writeWhole(json.encodeToString(SaveSnapshot.serializer(), change(load(appId))))
         changes.value += 1
     }
 

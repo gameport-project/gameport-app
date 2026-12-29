@@ -28,6 +28,9 @@ internal interface SyncRecords {
     /** The player's choice waiting on the page of the saves, as this look follows it (see [choiceOf]); null when there is none. [asked]: GamePort asked before it removes the copy. */
     fun waitingChoice(asked: Boolean): Side?
 
+    /** [side], the waiting choice a look followed, has come true: it is used up. */
+    fun applied(side: Side)
+
     /** False when a conflict is not put to the player. */
     val asksPlayer: Boolean
 }
@@ -45,7 +48,9 @@ internal class LeftCopyRecords(private val pending: () -> Side?, private val las
     override fun agree(accountId: Long, pass: SavePass, baseline: Baseline) = Unit
 
     /** The choice is about the game, and is its next start's: a copy left behind only sends nothing over it. */
-    override fun waitingChoice(asked: Boolean): Side? = choiceOf(asked = true, peek = pending, take = { null })
+    override fun waitingChoice(asked: Boolean): Side? = choiceOf(asked = true, peek = pending)
+
+    override fun applied(side: Side) = Unit
 
     override val asksPlayer = false
 }
@@ -68,7 +73,12 @@ internal class GameRecords(
 
     override fun agree(accountId: Long, pass: SavePass, baseline: Baseline) = baselines.save(accountId, key(pass), baseline)
 
-    override fun waitingChoice(asked: Boolean): Side? = choiceOf(asked, peek = { pending.peek(appId) }, take = { pending.take(appId) })
+    override fun waitingChoice(asked: Boolean): Side? = choiceOf(asked, peek = { pending.peek(appId) })
+
+    override fun applied(side: Side) {
+        // Another one made meanwhile on the page stays.
+        if (pending.peek(appId) == side) pending.clear(appId)
+    }
 
     override val asksPlayer = true
 
@@ -77,10 +87,10 @@ internal class GameRecords(
 }
 
 /**
- * The player's waiting choice as a look follows it. It is used up by the first one, so that what is played afterwards is sent as usual and never replaced by an old choice. Only the look
- * GamePort asks for before it removes a copy ([asked]) leaves it to the next start: Steam's saves, when they were chosen, have nothing sent over them, and nothing else is followed.
+ * The player's waiting choice as a look follows it. A look never uses it up: it stays until it has come true (see [SyncRecords.applied]), so a sync that is cut and made again follows the
+ * same side. The look GamePort asks for before it removes a copy ([asked]) only follows Steam's saves, when they were chosen, and has nothing sent over them.
  */
-internal fun choiceOf(asked: Boolean, peek: () -> Side?, take: () -> Side?): Side? = if (asked) peek().takeIf { it == Side.CLOUD } else take()
+internal fun choiceOf(asked: Boolean, peek: () -> Side?): Side? = peek().takeIf { !asked || it == Side.CLOUD }
 
 /** The records a sync writes: the game's own, or the ones of a copy left behind, which touch nothing of the game's. */
 internal fun recordsOf(copy: AskedCopy, game: (appId: Int) -> SyncRecords, left: () -> SyncRecords): SyncRecords = if (copy.leftBehind) left() else game(copy.appId)

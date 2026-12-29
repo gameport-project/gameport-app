@@ -22,8 +22,6 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import org.json.JSONArray
-import org.json.JSONObject
 
 /**
  * Adds the achievements a game unlocked to the Steam account, when the player turned that on. The game's hook says what the shim
@@ -42,24 +40,31 @@ class SteamAchievementSync @Inject constructor(
     private val events: GameEventLog,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val store = File(context.filesDir, "pending-steam-achievements.json")
-    private val lock = Mutex()
+    private val pending = PendingAchievements(File(context.filesDir, "pending-steam-achievements.json"))
+    private val sending = Mutex()
 
-    /** Sends what waits as soon as Steam can be reached, and again each time the connection comes back. */
+    /** Sends what waits when GamePort starts (the sending signs in by itself), and again each time the connection comes back. */
     fun start() {
         scope.launch {
             auth.connection.collect { connection -> if (connection == SteamConnection.ONLINE) flush() }
         }
     }
 
-    /** [names] are the achievements [packageName] just unlocked (the names the game uses). */
-    fun unlocked(packageName: String, names: List<String>) {
-        if (names.isEmpty() || !settings.sendAchievementsToSteam.value) return
-        val appId = installed.all().entries.firstOrNull { it.value == packageName }?.key ?: return
-        scope.launch {
-            lock.withLock { save(load().toMutableMap().also { it[appId] = (it[appId].orEmpty() + names).distinct() }) }
-            flush()
+    /**
+     * [names] are the achievements [packageName] just unlocked (the names the game uses), or unlocked in an earlier run without GamePort hearing of it ([leftFromEarlierRun]). [gameAccount] is the
+     * account the game was patched for, 0 when its hook does not say. They are written down before this returns, then sent aside. False when they could not be: the game says them again.
+     */
+    fun unlocked(packageName: String, names: List<String>, gameAccount: Long = 0L, leftFromEarlierRun: Boolean = false): Boolean {
+        if (names.isEmpty() || !settings.sendAchievementsToSteam.value) return true
+        val appId = installed.all().entries.firstOrNull { it.value == packageName }?.key ?: return true
+        val owner = ownerOfAchievements(auth.knownAccount, gameAccount, leftFromEarlierRun)
+        if (owner == null) {
+            events.note(appId, "${names.size} achievement(s) left from an earlier run are not sent: another account is signed in")
+            return true
         }
+        if (!pending.add(owner, appId, names)) return false
+        scope.launch { flush() }
+        return true
     }
 
     /**
@@ -76,40 +81,23 @@ class SteamAchievementSync @Inject constructor(
         return merged
     }
 
-    private suspend fun flush() = lock.withLock {
+    private suspend fun flush() = sending.withLock {
         if (!settings.sendAchievementsToSteam.value) return@withLock
-        val waiting = load()
-        if (waiting.isEmpty()) return@withLock
-        val remaining = waiting.toMutableMap()
-        for ((appId, names) in waiting) {
+        pending.forEachWaiting({ auth.knownAccount }) { waiting ->
+            val (_, appId, names) = waiting
             val outcome = runCatching { uploader.upload(appId, names) }.getOrElse {
                 events.failure(appId, "adding achievements to Steam", it)
-                continue
+                return@forEachWaiting
             }
             when (outcome) {
-                is AchievementUpload.Sent -> { events.note(appId, "added to Steam: ${outcome.names.joinToString()}"); remaining.remove(appId) }
+                is AchievementUpload.Sent -> { events.note(appId, "added to Steam: ${outcome.names.joinToString()}"); pending.settle(waiting) }
                 is AchievementUpload.NothingToSend -> {
                     events.note(appId, "nothing to add to Steam (already there: ${outcome.already.size}, unknown to the game: ${outcome.unknown.joinToString()})")
-                    remaining.remove(appId)
+                    pending.settle(waiting)
                 }
-                is AchievementUpload.Refused -> { events.note(appId, "Steam refused the achievements ${names.joinToString()}: ${outcome.reason}"); remaining.remove(appId) }
+                is AchievementUpload.Refused -> { events.note(appId, "Steam refused the achievements ${names.joinToString()}: ${outcome.reason}"); pending.settle(waiting) }
                 is AchievementUpload.Planned, AchievementUpload.Offline -> Log.i(TAG, "app $appId: waiting for Steam")
             }
-        }
-        if (remaining != waiting) save(remaining)
-    }
-
-    private fun load(): Map<Int, List<String>> = runCatching {
-        val json = JSONObject(store.takeIf { it.isFile }?.readText() ?: return emptyMap())
-        json.keys().asSequence().associate { key ->
-            val array = json.getJSONArray(key)
-            key.toInt() to (0 until array.length()).map { array.getString(it) }
-        }
-    }.getOrDefault(emptyMap())
-
-    private fun save(waiting: Map<Int, List<String>>) {
-        runCatching {
-            if (waiting.isEmpty()) store.delete() else store.writeText(JSONObject().also { json -> waiting.forEach { (appId, names) -> json.put(appId.toString(), JSONArray(names)) } }.toString())
         }
     }
 

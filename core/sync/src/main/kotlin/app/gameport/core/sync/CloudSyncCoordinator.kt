@@ -97,9 +97,17 @@ class CloudSyncCoordinator @Inject constructor(
         val asked: Boolean = false,
         /** Where what is learnt is kept: nowhere for a copy left behind (see [recordsOf]). */
         val records: SyncRecords,
+        /** The sync before the game reads its saves: the only one that can bring some down. */
+        val launch: Boolean = true,
+        /** No other place of Steam Cloud is looked at after this one: what comes of it is what comes of the sync. */
+        val last: Boolean = true,
     ) {
+        /** True once the saves of the device were compared with Steam's. */
+        var compared = false
         var local: Map<String, LocalFile> = emptyMap()
         var plan: SyncAction = SyncAction.None
+        /** The side the player chose that [plan] carries out, to be used up once it has. */
+        var following: Side? = null
         val pushed = ConcurrentHashMap<String, File>()
         val accountId: Long get() = session.accountId
     }
@@ -375,10 +383,11 @@ class CloudSyncCoordinator @Inject constructor(
                 .also { Log.i(TAG, "stray file cleanup returned change number $it") }
                 ?.let { changeNumber = it }
         }
-        active[packageName] = Active(packageName, appId, game.name, session, paths, cloud, changeNumber, thisPass, uncovered, asked = !launch && isCatchUp(packageName) && askedFor.containsKey(packageName), records = records)
+        active[packageName] = Active(packageName, appId, game.name, session, paths, cloud, changeNumber, thisPass, uncovered, asked = !launch && isCatchUp(packageName) && askedFor.containsKey(packageName), records = records, launch = launch, last = pass == passes.size - 1)
         gate.setSyncing(true)
         records.cloud(thisPass, cloud.values.map { SnapFile(it.rel, it.size, it.timestamp, it.sha1) })
-        records.status(SyncStatus.OK)
+        // Nothing is settled yet: if GamePort is stopped from here on, it looks again by itself when it comes back (see [SaveCatchUp]).
+        records.status(SyncStatus.PENDING)
         return BeginResult.Ready(paths.expandedRules(), more = pass < passes.size - 1)
     }
 
@@ -395,6 +404,16 @@ class CloudSyncCoordinator @Inject constructor(
             ?.let { syncStatus.record(appId, it) }
     }
 
+    /** False when the look of [packageName] is not known: GamePort was stopped since it began, and what is asked about it has no answer. */
+    fun isLooking(packageName: String): Boolean = active.containsKey(packageName)
+
+    /** The games an earlier version left behind (see [leftBehind]) have something to send again. Done once, when GamePort starts after the update. */
+    fun lookOverSyncs() {
+        if (!syncStatus.toLookOver) return
+        syncStatus.statuses.value.filterValues { it == SyncStatus.OK }.keys.filter { leftBehind(snapshots.load(it)) }.forEach { syncStatus.record(it, SyncStatus.PENDING) }
+        syncStatus.lookedOver()
+    }
+
     /** Compares the game's [local] files with the cloud. [force] applies the player's choice. */
     fun plan(packageName: String, local: List<LocalFile>, force: Side? = null): SyncAction {
         val sync = active[packageName] ?: return SyncAction.None
@@ -403,11 +422,18 @@ class CloudSyncCoordinator @Inject constructor(
         sync.records.local(sync.local.values.map { SnapFile(it.rel, it.size, it.mtime, it.sha1) })
         val baseline = sync.records.agreed(sync.accountId, sync.pass)
         // The player's choice on the saves page counts as one made at the conflict screen, for the Android saves, which that page shows.
-        val choice = force ?: if (sync.pass == SavePass.ANDROID) sync.records.waitingChoice(sync.asked) else null
+        var choice = force ?: if (sync.pass == SavePass.ANDROID) sync.records.waitingChoice(sync.asked) else null
+        // Already true when both sides hold the same. And "send this device's saves" with none left on the device could only remove Steam's (see [afterLocalCleared]).
+        if (force == null && !sync.asked && choice != null && (sameSaves(sync.local, sync.cloud) || (choice == Side.LOCAL && sync.local.isEmpty()))) {
+            sync.records.applied(choice)
+            choice = null
+        }
+        sync.following = choice
         val planned = SyncPlanner.plan(sync.local, sync.cloud, sync.changeNumber, baseline, choice)
         // The Windows saves are only read: sending what this device holds is not done, and is remembered as seen so it is not asked again.
         val action = if (sync.pass == SavePass.PC_DOWNLOAD) readOnly(sync, planned) else planned
         sync.plan = action
+        sync.compared = true
         // The Windows saves say nothing of the Android ones, which are looked at after them.
         if (sync.pass == SavePass.ANDROID) keepProof(sync, sync.cloud.mapValues { it.value.sha1 }, baseline?.files, steamChosen = sync.asked && choice == Side.CLOUD)
         when (action) {
@@ -417,6 +443,7 @@ class CloudSyncCoordinator @Inject constructor(
             SyncAction.None -> recordAgreement(sync)
             else -> Unit
         }
+        statusAfterPlan(action, sync.launch, sync.last, cloudChosen = choice == Side.CLOUD)?.let(sync.records::status)
         return action
     }
 
@@ -471,6 +498,8 @@ class CloudSyncCoordinator @Inject constructor(
         sync.records.agree(sync.accountId, sync.pass, Baseline(sync.changeNumber, sync.local.mapValues { it.value.sha1 }))
         sync.records.local(sync.local.values.map { SnapFile(it.rel, it.size, it.mtime, it.sha1) })
         sync.plan = SyncAction.None
+        sync.following?.let(sync.records::applied)
+        if (sync.last) sync.records.status(SyncStatus.OK)
         clearConflict(packageName)
     }
 
@@ -665,11 +694,12 @@ class CloudSyncCoordinator @Inject constructor(
         val newChange = sent.change
 
         sync.changeNumber = newChange
-        // The cloud now holds what this device does.
-        sync.records.status(SyncStatus.OK)
+        // The cloud now holds what this device does. Said last, once what was agreed on is written.
         sync.records.cloud(sync.pass, sync.local.values.map { SnapFile(it.rel, it.size, it.mtime, it.sha1) })
         sync.records.agree(sync.accountId, sync.pass, Baseline(newChange, sync.local.mapValues { it.value.sha1 }))
         if (sync.pass == SavePass.ANDROID) keepProof(sync, sync.local.mapValues { it.value.sha1 }, agreed = null)
+        sync.following?.let(sync.records::applied)
+        if (sync.last) sync.records.status(SyncStatus.OK)
         sync.pushed.values.forEach { it.delete() }
         sync.pushed.clear()
         sync.plan = SyncAction.None
@@ -694,7 +724,11 @@ class CloudSyncCoordinator @Inject constructor(
 
     /** The game is done (or gone) for this launch. */
     fun end(packageName: String) {
-        active.remove(packageName)?.pushed?.values?.forEach { it.delete() }
+        active.remove(packageName)?.let { sync ->
+            sync.pushed.values.forEach { it.delete() }
+            // The game had nothing to compare: its saves are as it last said they are.
+            if (!sync.compared) sync.records.status(if (leftBehind(snapshots.load(sync.appId))) SyncStatus.PENDING else SyncStatus.OK)
+        }
         gate.setSyncing(active.isNotEmpty())
         clearConflict(packageName)
     }
@@ -702,9 +736,11 @@ class CloudSyncCoordinator @Inject constructor(
     /** Both sides were already identical or unchanged: remember it, so a later change is seen as one. */
     private fun recordAgreement(sync: Active) {
         if (sync.local.isEmpty() && sync.cloud.isEmpty()) return
-        val identical = sync.local.keys == sync.cloud.keys && sync.local.all { (rel, file) -> sync.cloud.getValue(rel).sha1 == file.sha1 }
-        if (identical) sync.records.agree(sync.accountId, sync.pass, Baseline(sync.changeNumber, sync.local.mapValues { it.value.sha1 }))
+        if (sameSaves(sync.local, sync.cloud)) sync.records.agree(sync.accountId, sync.pass, Baseline(sync.changeNumber, sync.local.mapValues { it.value.sha1 }))
     }
+
+    private fun sameSaves(local: Map<String, LocalFile>, cloud: Map<String, CloudFile>) =
+        local.keys == cloud.keys && local.all { (rel, file) -> cloud.getValue(rel).sha1 == file.sha1 }
 
     private suspend fun backupCloudFiles(sync: Active, files: List<CloudFile>) {
         if (files.isEmpty()) return
@@ -757,8 +793,23 @@ private fun String.hexToBytes() = ByteArray(length / 2) { substring(it * 2, it *
  * sent; a status that already says a sync did not go through (offline, failed) stays, and one that said "to send" ends when they agree.
  */
 internal fun statusAfterObserving(current: SyncStatus?, local: Map<String, String>, cloud: Map<String, String>): SyncStatus? = when {
-    local == cloud -> if (current == SyncStatus.PENDING) SyncStatus.OK else null
+    local == cloud -> if (current == SyncStatus.PENDING || current == SyncStatus.WAITING) SyncStatus.OK else null
     current == null || current == SyncStatus.OK -> SyncStatus.PENDING
     else -> null
 }
 
+/**
+ * The status a comparison leaves, or null when what follows says it (an upload that goes through or not, a download the game applies, another place of Steam Cloud still to be looked at).
+ * [cloudChosen]: Steam's saves are wanted by the player whatever this device holds.
+ */
+internal fun statusAfterPlan(action: SyncAction, launch: Boolean, last: Boolean, cloudChosen: Boolean): SyncStatus? = when (action) {
+    SyncAction.None -> SyncStatus.OK.takeIf { last }
+    is SyncAction.Conflict -> SyncStatus.WAITING
+    // Only a start brings saves down. Nothing of this device is left to send then, unless the player gave it up for Steam's or the look stops before the last place.
+    is SyncAction.Download -> if (launch) null else if (last && !cloudChosen) SyncStatus.OK else SyncStatus.WAITING
+    is SyncAction.Upload -> null
+}
+
+/** True when the saves the game last said it has are not the ones Steam was last seen to hold. */
+internal fun leftBehind(seen: SaveSnapshot): Boolean =
+    seen.local.isNotEmpty() && seen.cloudAt > 0 && seen.local.associate { it.rel to it.sha1 } != seen.cloud.associate { it.rel to it.sha1 }

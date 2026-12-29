@@ -409,6 +409,163 @@ public class SaveSyncTest {
         assertFalse(inPrivate.exists());
     }
 
+    private GamePortLink.Plan twoFiles() throws IOException {
+        link.cloudContent.put("cloud/a", "cloud a");
+        link.cloudContent.put("cloud/b", "cloud b");
+        return new GamePortLink.Plan("DOWNLOAD", Arrays.asList(new GamePortLink.Download("cloud/a", "g/a.sav", sha1("cloud a"), 5_000L), new GamePortLink.Download("cloud/b", "g/b.sav", sha1("cloud b"), 5_000L)),
+                Collections.<String>emptyList(), Collections.<String>emptyList());
+    }
+
+    @Test
+    public void aSendingCutAtAnyCallIsMadeAgainOnce() throws IOException {
+        // begin, plan, push, commit
+        for (int at = 0; at < 4; at++) {
+            link = new FakeLink();
+            write("g/a.sav", "progress");
+            link.plan = upload("g/a.sav");
+            link.cutAt = at;
+            sync().uploadIfChanged();
+            assertTrue("cut at " + at, link.committed);
+            assertEquals("a whole new look", at + 1 + 4, link.calls);
+        }
+    }
+
+    @Test
+    public void aSendingCutTwiceIsLeftForLater() throws IOException {
+        write("g/a.sav", "progress");
+        link.plan = upload("g/a.sav");
+        link.cutAt = 0;
+        link.cuts = 2;
+        SaveSync sync = sync();
+        sync.uploadIfChanged();
+        assertFalse(link.committed);
+        assertEquals(2, link.calls);
+        sync.uploadIfChanged();
+        assertTrue("still to be sent", link.committed);
+    }
+
+    @Test
+    public void aSendingSteamRefusedIsNotMadeAgainAtOnce() throws IOException {
+        write("g/a.sav", "progress");
+        link.plan = upload("g/a.sav");
+        link.commitResult = false;
+        sync().uploadIfChanged();
+        assertEquals(1, link.planCalls);
+    }
+
+    @Test
+    public void theLastLookSendsEvenWhenGamePortIsStoppedWhileItIsToldOfTheSaves() throws IOException {
+        SaveSync sync = sync();
+        sync.syncAtLaunch();
+        write("g/a.sav", "last progress");
+        link.plan = upload("g/a.sav");
+        link.cutAt = link.calls;
+        assertTrue(sync.flush());
+        assertEquals("last progress", link.pushed.get("g/a.sav"));
+    }
+
+    @Test
+    public void aGamePortStartedAgainIsToldTheSavesAgain() throws IOException {
+        SaveSync sync = sync();
+        sync.syncAtLaunch();
+        write("g/a.sav", "progress");
+        link.plan = upload("g/a.sav");
+        sync.reportLocal();
+        link.cutAt = link.calls;
+        link.cuts = 2;
+        sync.uploadIfChanged();
+        int before = link.observed;
+        sync.reportLocal();
+        assertEquals(before + 1, link.observed);
+    }
+
+    @Test
+    public void aDownloadCutAtAnyCallEndsWhole() throws IOException {
+        // begin, plan, fetch, fetch, acknowledge
+        for (int at = 0; at < 5; at++) {
+            link = new FakeLink();
+            write("g/a.sav", "old a");
+            write("g/b.sav", "old b");
+            link.plan = twoFiles();
+            link.cutAt = at;
+            sync().syncAtLaunch();
+            assertEquals("cut at " + at, "cloud a", read("g/a.sav"));
+            assertEquals("cut at " + at, "cloud b", read("g/b.sav"));
+            assertTrue(link.acknowledged);
+        }
+    }
+
+    @Test
+    public void aDownloadThatNeverComesWholeTouchesNoSave() throws IOException {
+        write("g/a.sav", "old a");
+        write("g/b.sav", "old b");
+        link.plan = twoFiles();
+        link.cloudContent.put("cloud/b", "not that one");
+        sync().syncAtLaunch();
+        assertEquals("old a", read("g/a.sav"));
+        assertEquals("old b", read("g/b.sav"));
+        assertEquals("no trace of it", 0, backups.listFiles().length);
+        assertEquals("not downloaded a second time", 1, link.planCalls);
+    }
+
+    @Test
+    public void aFileSteamDoesNotGiveIsNotAskedForTwice() throws IOException {
+        link.plan = twoFiles();
+        link.fetchFails = true;
+        sync().syncAtLaunch();
+        assertEquals(1, link.planCalls);
+    }
+
+    @Test
+    public void anErrandInARunningGameSendsNothing() throws IOException {
+        write("g/a.sav", "being written");
+        link.plan = upload("g/a.sav");
+        sync().errand(false, true);
+        assertEquals(0, link.calls);
+        sync().errand(false, false);
+        assertTrue(link.committed);
+    }
+
+    @Test
+    public void aDownloadLeftHalfDoneIsFinishedBeforeAnythingIsSaidToGamePort() throws IOException {
+        write("g/a.sav", "old a");
+        SaveSwap cut = new SaveSwap(new File(backups, ".incoming"));
+        cut.prepare();
+        Files.write(cut.staged(0).toPath(), "cloud a".getBytes("UTF-8"));
+        cut.replace(new File(root, "g/a.sav"), cut.staged(0), sha1("cloud a"), 5_000L, new File(backups, "day/g/a.sav"));
+        cut.moment = new Runnable() {
+            private int left = 2;
+            @Override public void run() { if (left-- <= 0) throw new Error("the process ends"); }
+        };
+        try { cut.run(); } catch (Error ended) { /* the process is gone */ }
+        assertEquals("old a", read("g/a.sav"));
+
+        // Even without a connection.
+        link.status = "OFFLINE";
+        sync().syncAtLaunch();
+        assertEquals("cloud a", read("g/a.sav"));
+    }
+
+    @Test
+    public void aConflictCutWhileThePlayerIsAskedIsAskedAgainAndNothingIsChosenForThem() throws IOException {
+        write("g/a.sav", "local save");
+        link.plan = new GamePortLink.Plan("CONFLICT", Collections.<GamePortLink.Download>emptyList(), Collections.<String>emptyList(), Collections.<String>emptyList());
+        link.choice = "LATER";
+        link.cutAt = 2;
+        sync().syncAtLaunch();
+        assertEquals(2, link.planCalls);
+        assertEquals("local save", read("g/a.sav"));
+        assertFalse(link.committed);
+        assertFalse(link.acknowledged);
+    }
+
+    @Test
+    public void aFileLeftByAnEarlierVersionIsNotASave() throws IOException {
+        write("g/a.sav", "real save");
+        write("g/a.sav.gpdl", "half of one");
+        assertEquals(1, new LocalScanner(root).scan(Arrays.asList(new SaveRule("g", "*", true))).size());
+    }
+
     private final class FakeLink implements GamePortLink {
         String status = "READY";
         Plan plan = new Plan("NONE", Collections.<Download>emptyList(), Collections.<String>emptyList(), Collections.<String>emptyList());
@@ -424,21 +581,30 @@ public class SaveSyncTest {
         String ruleDir = "g";
         final List<String> begun = new ArrayList<>();
 
-        @Override public Begin begin(boolean launch, int pass) {
+        /** The call to GamePort (from 0) during which it is stopped, and how many in a row are; none by default. */
+        int cutAt = -1, cuts = 1, calls;
+        private void call() throws IOException {
+            int number = calls++;
+            if (cutAt >= 0 && number >= cutAt && number < cutAt + cuts) throw new IOException("cut", new GamePortGone("stopped", null));
+        }
+
+        @Override public Begin begin(boolean launch, int pass) throws IOException { call();
             begun.add((launch ? "launch" : "play") + pass);
             if (pass == failingPass) return new Begin("OFFLINE", new ArrayList<SaveRule>());
             return new Begin(status, new ArrayList<>(Arrays.asList(new SaveRule(ruleDir, "*.sav", true))), pass < passes - 1);
         }
-        @Override public Plan plan(List<LocalFile> files, String force) {
+        @Override public Plan plan(List<LocalFile> files, String force) throws IOException { call();
             planCalls++;
             return force != null && forcedPlans.containsKey(force) ? forcedPlans.get(force) : plan;
         }
-        @Override public String conflictChoice() { return choice; }
+        @Override public String conflictChoice() throws IOException { call(); return choice; }
         @Override public void showConflict() { conflictShown = true; }
-        @Override public InputStream fetch(String cloudName) throws IOException {
+        boolean fetchFails;
+        @Override public InputStream fetch(String cloudName) throws IOException { call();
+            if (fetchFails) throw new java.io.FileNotFoundException("cloud file unavailable");
             return new ByteArrayInputStream(cloudContent.get(cloudName).getBytes("UTF-8"));
         }
-        @Override public OutputStream push(final String rel) {
+        @Override public OutputStream push(final String rel) throws IOException { call();
             return new ByteArrayOutputStream() {
                 @Override public void close() throws IOException {
                     super.close();
@@ -446,9 +612,9 @@ public class SaveSyncTest {
                 }
             };
         }
-        @Override public boolean acknowledge(List<LocalFile> files) { acknowledged = true; return true; }
-        @Override public boolean observe(List<LocalFile> files) { observed++; return true; }
-        @Override public boolean commit() { committed = true; return commitResult; }
+        @Override public boolean acknowledge(List<LocalFile> files) throws IOException { call(); acknowledged = true; return true; }
+        @Override public boolean observe(List<LocalFile> files) throws IOException { call(); observed++; return true; }
+        @Override public boolean commit() throws IOException { call(); committed = true; return commitResult; }
         @Override public void end() { ended = true; }
     }
 }

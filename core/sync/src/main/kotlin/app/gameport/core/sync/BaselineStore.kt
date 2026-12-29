@@ -59,7 +59,7 @@ class BaselineStore @Inject constructor(
 
     private fun write(file: File, baseline: Baseline) {
         directory.mkdirs()
-        file.writeText(json.encodeToString(StoredBaseline.serializer(), StoredBaseline(baseline.changeNumber, baseline.files)))
+        file.writeWhole(json.encodeToString(StoredBaseline.serializer(), StoredBaseline(baseline.changeNumber, baseline.files)))
     }
 
     private fun copyFile(accountId: Long, packageName: String) = File(directory, "${accountId}_copy_$packageName.json")

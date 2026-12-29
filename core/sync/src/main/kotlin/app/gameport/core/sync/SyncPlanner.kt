@@ -37,12 +37,20 @@ object SyncPlanner {
             // Both moved. An empty side has nothing to lose, so the other one simply wins.
             local.isEmpty() -> download(local, cloud)
             cloud.isEmpty() -> upload(local, cloud)
+            // Everything one side changed is already the same on the other: it did not go its own way, it is a sync that was cut half done. The rest of it is done,
+            // and it only replaces files that are as both sides last agreed.
+            baseline != null && follows(local.mapValues { it.value.sha1 }, cloud.mapValues { it.value.sha1 }, baseline.files) -> download(local, cloud)
+            baseline != null && follows(cloud.mapValues { it.value.sha1 }, local.mapValues { it.value.sha1 }, baseline.files) -> upload(local, cloud)
             else -> SyncAction.Conflict(
                 local = SideSummary(local.size, local.values.sumOf { it.size }, local.values.maxOf { it.mtime }),
                 cloud = SideSummary(cloud.size, cloud.values.sumOf { it.size }, cloud.values.maxOf { it.timestamp }),
             )
         }
     }
+
+    /** True when each file [side] added, changed or removed since [agreed] is the same on the [other] side. */
+    private fun follows(side: Map<String, String>, other: Map<String, String>, agreed: Map<String, String>) =
+        (side.keys + agreed.keys).all { side[it] == agreed[it] || side[it] == other[it] }
 
     private fun identical(local: Map<String, LocalFile>, cloud: Map<String, CloudFile>) =
         local.keys == cloud.keys && local.all { (rel, file) -> cloud.getValue(rel).sha1 == file.sha1 }

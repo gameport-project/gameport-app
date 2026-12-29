@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.map
 
 /**
  * A choice the player made on the game's saves page ("use the cloud", "send mine"), applied the next
- * time the game starts, when its hook can copy files. Consumed by the sync that applies it.
+ * time the game starts, when its hook can copy files. Kept until a sync has applied it.
  */
 @Singleton
 class PendingSyncStore @Inject constructor(
@@ -32,9 +32,6 @@ class PendingSyncStore @Inject constructor(
     }
 
     fun peek(appId: Int): Side? = state.value[appId]
-
-    /** The pending choice, removed as it is applied. */
-    fun take(appId: Int): Side? = state.value[appId]?.also { clear(appId) }
 
     fun clearAll() {
         prefs.edit().clear().apply()

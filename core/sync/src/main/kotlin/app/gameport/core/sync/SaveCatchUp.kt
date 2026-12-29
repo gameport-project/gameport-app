@@ -22,11 +22,11 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * The games whose saves still have to be sent: the ones whose last sync could not be made (no connection, or it failed), installed and
- * not on screen. Pure, so it is easy to check.
+ * The games whose saves still have to be sent: the ones whose last sync could not be made (no connection, or it failed) or was cut, installed and
+ * not on screen. The ones only their next start can settle are left to it. Pure, so it is easy to check.
  */
 internal fun gamesToCatchUp(statuses: Map<Int, SyncStatus>, installed: Map<Int, String>, onScreen: (String) -> Boolean): List<String> =
-    statuses.filterValues { it != SyncStatus.OK }.keys.sorted()
+    statuses.filterValues { it != SyncStatus.OK && it != SyncStatus.WAITING }.keys.sorted()
         .mapNotNull { installed[it] }
         .filterNot(onScreen)
 
@@ -55,6 +55,7 @@ class SaveCatchUp @Inject constructor(
     /** The call to the hook and the clock are Android's: a test puts its own. */
     internal var hook: CatchUpHook = ProviderCatchUpHook(context)
     internal var clock: () -> Long = SystemClock::elapsedRealtime
+    internal var onScreen: (String) -> Boolean = { playtime.isOnScreen(it) }
 
     override suspend fun prove(appId: Int, packageName: String): SavesProof {
         coordinator.forgetProof(packageName)
@@ -73,9 +74,10 @@ class SaveCatchUp @Inject constructor(
 
     override fun isOpen(packageName: String): Boolean = playtime.isOpen(packageName) || openAnswers.isOpen(packageName, clock())
 
-    /** Looks each time the connection to Steam comes (back). */
+    /** Looks when GamePort starts, whoever started it (the look signs in by itself), and each time the connection to Steam comes back. */
     fun start() {
         scope.launch {
+            runCatching { coordinator.lookOverSyncs() }
             auth.connection.collect { connection -> if (connection == SteamConnection.ONLINE) runDue() }
         }
     }
@@ -87,13 +89,19 @@ class SaveCatchUp @Inject constructor(
     fun afterClose() {
         scope.launch {
             delay(AFTER_CLOSE_DELAY_MS)
-            if (auth.connection.value == SteamConnection.ONLINE) runDue()
+            if (auth.connection.value == SteamConnection.ONLINE) runDue() else connectIfDue()
         }
     }
 
+    /** What waits is then sent by the look made when the connection comes. */
+    private suspend fun connectIfDue() {
+        if (auth.connection.value != SteamConnection.ONLINE && due().isNotEmpty()) runCatching { auth.restoreSession() }
+    }
+
+    private fun due() = gamesToCatchUp(syncStatus.statuses.value, installed.all(), onScreen)
+
     private suspend fun runDue() = lock.withLock {
-        val due = gamesToCatchUp(syncStatus.statuses.value, installed.all(), playtime::isOnScreen)
-        for ((index, packageName) in due.withIndex()) {
+        for ((index, packageName) in due().withIndex()) {
             // The connection may have gone again while the previous one was sent.
             if (auth.connection.value != SteamConnection.ONLINE) return@withLock
             if (index > 0) delay(PAUSE_BETWEEN_GAMES_MS)

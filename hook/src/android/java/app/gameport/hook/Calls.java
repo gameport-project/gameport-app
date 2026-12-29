@@ -27,20 +27,32 @@ final class Calls {
         try {
             return client.openFile(uri, mode);
         } catch (RemoteException e) {
-            throw new IOException("GamePort went away while opening " + uri.getLastPathSegment(), e);
+            throw new IOException("GamePort went away while opening " + uri.getLastPathSegment(), new GamePortGone("while opening a file", e));
         } finally {
             client.close();
         }
     }
 
-    /** Same as {@code ContentResolver.call}: the answer, or null when GamePort gave none; an exception when it is gone. */
+    /** The same, asked once more when GamePort was stopped while it had the question: for the ones a game has no second chance to ask. */
+    static Bundle callAgain(final Context context, final Uri uri, final String method, final String arg, final Bundle extras) {
+        try {
+            return Again.once(new Again.Ask<Bundle>() {
+                @Override public Bundle ask() { return call(context, uri, method, arg, extras); }
+            });
+        } catch (IOException e) {
+            // A call throws none.
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** Same as {@code ContentResolver.call}: the answer, or null when GamePort gave none; a {@link GamePortGone} when it was stopped meanwhile. */
     static Bundle call(Context context, Uri uri, String method, String arg, Bundle extras) {
         ContentProviderClient client = context.getContentResolver().acquireUnstableContentProviderClient(uri);
         if (client == null) return null;
         try {
             return client.call(method, arg, extras);
         } catch (RemoteException e) {
-            throw new IllegalStateException("GamePort went away during " + method, e);
+            throw new GamePortGone("GamePort went away during " + method, e);
         } finally {
             client.close();
         }

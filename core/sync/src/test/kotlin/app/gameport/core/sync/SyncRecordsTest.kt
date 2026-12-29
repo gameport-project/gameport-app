@@ -37,20 +37,14 @@ class SyncRecordsTest {
 
     /** The choice made on the page of the saves, and what a look makes of it. */
     private class Page(var waiting: Side?) {
-        fun look(asked: Boolean) = choiceOf(asked, peek = { waiting }, take = { waiting.also { waiting = null } })
+        fun look(asked: Boolean) = choiceOf(asked, peek = { waiting })
     }
 
     @Test
-    fun `chosen, then played on - the progress made since is never replaced without a question`() {
-        val agreed = Baseline(1, mapOf("a" to "old"))
-        val steam = mapOf("a" to CloudFile("a", "a", "old", 1, 1))
-        val played = mapOf("a" to LocalFile("a", "new", 1, 2))
+    fun `a look does not use the choice up`() {
         val page = Page(Side.CLOUD)
-        // A look while the game is played: Steam's saves are not brought in then, and the choice is used up.
         assertEquals(Side.CLOUD, page.look(asked = false))
-        assertNull(page.waiting)
-        // The next looks and the next start know of no choice: what was played is sent.
-        assertTrue(SyncPlanner.plan(played, steam, 1, agreed, page.look(asked = false)) is SyncAction.Upload)
+        assertEquals(Side.CLOUD, page.look(asked = false))
     }
 
     @Test

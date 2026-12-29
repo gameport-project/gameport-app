@@ -38,4 +38,9 @@ class SaveCatchUpTest {
         val due = gamesToCatchUp(mapOf(1 to SyncStatus.PENDING, 2 to SyncStatus.OK), installed) { false }
         assertEquals(listOf("pkg.one"), due)
     }
+
+    @Test
+    fun `what only the next start can settle is left to it`() {
+        assertEquals(emptyList<String>(), gamesToCatchUp(mapOf(1 to SyncStatus.WAITING), installed) { false })
+    }
 }

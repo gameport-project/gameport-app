@@ -49,7 +49,7 @@ final class LocalScanner {
             String rel = relDir.isEmpty() ? child.getName() : relDir + "/" + child.getName();
             if (child.isDirectory()) {
                 if (rule.recursive && !isOwnFolder(child.getName())) walk(child, rel, rule, out);
-            } else if (Glob.matches(rule.pattern, child.getName())) {
+            } else if (!child.getName().endsWith(SaveSwap.PART) && Glob.matches(rule.pattern, child.getName())) {
                 out.add(new LocalFile(rel, sha1(child), child.length(), child.lastModified()));
             }
         }
