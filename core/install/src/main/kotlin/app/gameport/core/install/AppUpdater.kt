@@ -147,7 +147,7 @@ class AppUpdater @Inject constructor(
             _state.value = when (val outcome = packages.install(listOf(file))) {
                 PackageGateway.Outcome.Success -> AppUpdateState.UpToDate(System.currentTimeMillis())
                 PackageGateway.Outcome.Cancelled -> AppUpdateState.Available(release, prefs.getLong(KEY_CHECKED, 0L))
-                PackageGateway.Outcome.Conflict -> AppUpdateState.Failed(release, AppUpdateFailure.REFUSED)
+                is PackageGateway.Outcome.Conflict -> AppUpdateState.Failed(release, AppUpdateFailure.REFUSED).also { android.util.Log.w(TAG, "update refused for a conflict: ${outcome.reason}") }
                 is PackageGateway.Outcome.Failure -> AppUpdateState.Failed(release, AppUpdateFailure.OTHER).also { android.util.Log.w(TAG, "update not installed: ${outcome.reason}") }
             }
         } catch (e: UpdateFailure) {

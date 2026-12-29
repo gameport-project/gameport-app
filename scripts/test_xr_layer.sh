@@ -31,6 +31,14 @@ trap 'rm -rf "$out"' EXIT
 "${CXX:-c++}" -std=c++17 -Wall -Wextra -o "$out/obb_redirect_test" "$root/xrlayer/test/obb_redirect_test.cpp"
 "$out/obb_redirect_test"
 
+# What is taken off a swapchain for the Pico 4's Vulkan driver, and what is read of that driver for the report (xrlayer/density_offset.h).
+"${CXX:-c++}" -std=c++17 -Wall -Wextra -o "$out/density_offset_test" "$root/xrlayer/test/density_offset_test.cpp"
+"$out/density_offset_test"
+
+# The launches of a game on such a device, one line each, told by the log of the last one (xrlayer/launch_list.h).
+"${CXX:-c++}" -std=c++17 -Wall -Wextra -o "$out/launch_list_test" "$root/xrlayer/test/launch_list_test.cpp"
+"$out/launch_list_test"
+
 # Buttons moved to the other hand: which hand hears them, and when their answer counts (xrlayer/cross_hand.h).
 "${CXX:-c++}" -std=c++17 -Wall -Wextra -o "$out/cross_hand_test" "$root/xrlayer/test/cross_hand_test.cpp"
 "$out/cross_hand_test"
@@ -68,7 +76,7 @@ if [[ -d "$headers" ]]; then
   # What the layer does with the game's tables when it attaches its actions, in the automatic mode (calls to the runtime and log lines, recorded before the player could choose
   # the controllers presented to the game), the buttons moved to the other hand and the hand that hears them, and the choices of the player, and the size of image given to the
   # game for the player's choice; each case runs in its own process.
-  for name in emulate_golden_test moved_buttons_test frame_identity_test present_test unnamed_profile_test image_size_layer_test; do
+  for name in emulate_golden_test moved_buttons_test frame_identity_test present_test unnamed_profile_test image_size_layer_test density_offset_layer_test; do
     [[ -f "$root/xrlayer/test/$name.cpp" ]] || continue
     "${CXX:-c++}" -std=c++17 -Wall -Wno-unused-function -Wno-unused-variable -I "$root/xrlayer/test/stubs" -I "$headers" -o "$out/$name" "$root/xrlayer/test/$name.cpp"
     "$out/$name"

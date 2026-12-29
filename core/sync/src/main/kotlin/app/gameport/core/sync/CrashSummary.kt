@@ -8,6 +8,9 @@ package app.gameport.core.sync
 object CrashSummary {
     private const val MAX_FRAMES = 14
 
+    /** The signal Android's crash dumper sends to a process that runs, to get its call stacks (bionic's BIONIC_SIGNAL_DEBUGGER): nothing crashed. */
+    private const val DUMP_ASKED_FOR = 35L
+
     /** The summary in plain text, or null when [bytes] is not a tombstone. */
     fun of(bytes: ByteArray): String? = runCatching { read(bytes) }.getOrNull()
 
@@ -36,14 +39,16 @@ object CrashSummary {
         }
         if (signal == null && threads.isEmpty()) return null
         return buildString {
-            appendLine("Native crash of ${command.firstOrNull() ?: "the game"}${timestamp?.let { " at $it" }.orEmpty()}")
+            val asked = signal?.number == DUMP_ASKED_FOR
+            val whose = "${command.firstOrNull() ?: "the game"}${timestamp?.let { " at $it" }.orEmpty()}"
+            appendLine(if (asked) "Not a crash: the call stacks of $whose, which the system asked for while it was running" else "Native crash of $whose")
             signal?.let { appendLine("signal ${it.number} (${it.name}), code ${it.code} (${it.codeName})${it.fault?.let { address -> ", fault address 0x${address.toString(16)}" }.orEmpty()}") }
             causes.forEach { appendLine("cause: $it") }
             abort?.takeIf { it.isNotBlank() }?.let { appendLine("abort message: $it") }
             val crashed = threads[crashingTid]
             if (crashed != null) {
                 appendLine()
-                appendLine("crashing thread: ${crashed.name} (tid $crashingTid)")
+                appendLine("${if (asked) "thread it was asked of" else "crashing thread"}: ${crashed.name} (tid $crashingTid)")
                 crashed.frames.take(MAX_FRAMES).forEachIndexed { index, frame -> appendLine("  #${index.toString().padStart(2, '0')} ${frame.describe()}") }
                 if (crashed.frames.size > MAX_FRAMES) appendLine("  … ${crashed.frames.size - MAX_FRAMES} more")
             }

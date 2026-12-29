@@ -488,7 +488,7 @@ class PortInstaller @Inject constructor(
                 placeData(manifest, got, chosen)
             }
             PackageGateway.Outcome.Cancelled -> set(id, PortInstallState.Failed(PortError.NOT_CONFIRMED))
-            PackageGateway.Outcome.Conflict -> set(id, PortInstallState.Failed(PortError.INSTALL_REFUSED))
+            is PackageGateway.Outcome.Conflict -> set(id, PortInstallState.Failed(PortError.INSTALL_REFUSED)).also { android.util.Log.w(TAG, "install refused for a conflict: ${outcome.reason}") }
             is PackageGateway.Outcome.Failure -> set(id, PortInstallState.Failed(PortError.INSTALL_REFUSED)).also { android.util.Log.w(TAG, "install refused: ${outcome.reason}") }
         }
     }

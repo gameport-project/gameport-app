@@ -753,7 +753,7 @@ class GameInstallRepository @Inject constructor(
                     }
                     // The player closed Android's window: nothing was installed. The card stays where it was, waiting for that confirmation, so the page offers to bring it back.
                     PackageGateway.Outcome.Cancelled -> setState(game.appId, InstallState.Installing(app.gameport.core.model.InstallStep.AWAITING_CONFIRMATION, 1f))
-                    PackageGateway.Outcome.Conflict -> fail(game.appId, InstallError.VersionConflict)
+                    is PackageGateway.Outcome.Conflict -> fail(game.appId, InstallError.VersionConflict)
                     is PackageGateway.Outcome.Failure -> fail(game.appId, InstallError.Other(outcome.reason))
                 }
             } catch (e: CancellationException) {
@@ -1532,7 +1532,7 @@ class GameInstallRepository @Inject constructor(
                     }
                     // The player closed Android's window: the patch was not applied. The card stays where it was, waiting for that confirmation, so the page offers to bring it back.
                     PackageGateway.Outcome.Cancelled -> setState(appId, InstallState.Installing(app.gameport.core.model.InstallStep.AWAITING_CONFIRMATION, 1f))
-                    PackageGateway.Outcome.Conflict -> fail(appId, InstallError.VersionConflict)
+                    is PackageGateway.Outcome.Conflict -> fail(appId, InstallError.VersionConflict)
                     is PackageGateway.Outcome.Failure -> fail(appId, InstallError.Other(outcome.reason))
                 }
                 if (!renamed) {

@@ -82,6 +82,16 @@ class CrashSummaryTest {
     }
 
     @Test
+    fun `call stacks the system asked for are not called a crash`() {
+        val dump = text(9, "com.example.game") + number(6, 5) + bytes(10, number(1, 35) + text(2, "<debuggerd signal>") + number(3, -1L and 0xffffffffL)) + thread(5, "Main", frame(1, "f", 0, "/lib/libc.so"))
+        val text = CrashSummary.of(dump)!!
+        assertTrue(text, text.startsWith("Not a crash: the call stacks of com.example.game"))
+        assertTrue(text, text.contains("signal 35 (<debuggerd signal>)"))
+        assertTrue(text, text.contains("thread it was asked of: Main (tid 5)"))
+        assertTrue(text, !text.contains("Native crash") && !text.contains("crashing thread"))
+    }
+
+    @Test
     fun `a frame carries its relative address and the build id of its library`() {
         val withId = frame(0x16da00, "FRenderer::Draw(bool)", 120, "/data/app/x/lib/arm64/libUnreal.so") + text(8, "0123456789abcdef0123456789abcdef01234567")
         val trace = bytes(10, number(1, 11) + text(2, "SIGSEGV") + number(3, 1) + text(4, "SEGV_MAPERR") + number(9, 0x1c)) + number(6, 5) + thread(5, "Main", withId)
