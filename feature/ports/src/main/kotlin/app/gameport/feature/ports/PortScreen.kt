@@ -1,5 +1,7 @@
 package app.gameport.feature.ports
 
+import app.gameport.core.install.ExpansionStorageAccess
+import app.gameport.core.install.SharedStorageAccess
 import android.content.ActivityNotFoundException
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -167,7 +169,10 @@ private fun PortPage(ui: PortUi, entry: PortEntry, viewModel: PortViewModel) {
                     onUninstall = viewModel::onUninstall,
                     onUpdate = viewModel::onUpdate,
                     onSignIn = viewModel::onSignIn,
-                    onAllowFiles = { runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } },
+                    onAllowFiles = {
+                        if (SharedStorageAccess.usesPermission()) ExpansionStorageAccess.openSettings(context)
+                        else runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    },
                     onPlay = { viewModel.launchIntent()?.let { runCatching { context.startActivity(it) }.onFailure { if (it !is ActivityNotFoundException) throw it } } },
                 )
                 if (entry.withdrawn) Text(stringResource(R.string.port_withdrawn), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -217,7 +222,7 @@ private fun Actions(
                 when (state.error) {
                     // What is missing is one tap away: the account, or the permission.
                     PortError.NOT_SIGNED_IN -> Button(onClick = onSignIn, modifier = Modifier.height(ACTION_HEIGHT)) { Text(stringResource(R.string.port_sign_in)) }
-                    PortError.NEEDS_STORAGE_ACCESS -> Button(onClick = onAllowFiles, modifier = Modifier.height(ACTION_HEIGHT)) { Text(stringResource(R.string.port_allow_files)) }
+                    PortError.NEEDS_STORAGE_ACCESS -> Button(onClick = onAllowFiles, modifier = Modifier.height(ACTION_HEIGHT)) { Text(stringResource(if (SharedStorageAccess.usesPermission()) R.string.port_allow_storage else R.string.port_allow_files)) }
                     // Another folder has to be chosen, or nothing can be done from here.
                     PortError.NOT_INSTALLABLE, PortError.MANUAL_NOT_FOUND, PortError.MANUAL_OVERLAP -> Unit
                     else -> Button(onClick = onRetry, modifier = Modifier.height(ACTION_HEIGHT)) {

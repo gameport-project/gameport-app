@@ -21,6 +21,7 @@
     <string name="game_error_copy_out_of_sight_again">Android refuse le jeu sous son propre nom de paquet, car une autre copie est encore présente sur cet appareil, peut-être sous un autre compte. Une nouvelle installation place le jeu sous un nom propre à GamePort.</string>
     <string name="game_error_copy_out_of_sight_own_name">Android refuse cette installation, car une autre copie du jeu est encore présente sur cet appareil, peut-être sous un autre compte. Le jeu est réglé pour garder son propre nom de paquet. Sur la page Compatibilité du jeu, l\'option « Installer sous un nom propre à GamePort », sur Automatique ou Activé, permet l\'installation.</string>
     <string name="game_error_expansion_storage_permission">GamePort a besoin de l’accès à tous les fichiers pour placer les données de ce jeu sur cet appareil. Une fois l’accès accordé, l’installation peut reprendre.</string>
+    <string name="game_error_expansion_storage_permission_legacy">GamePort a besoin de l’accès au stockage pour placer les données de ce jeu sur cet appareil. Une fois l’accès accordé, l’installation reprend.</string>
     <string name="game_error_expansion_storage_open">Autoriser l’accès au stockage</string>
     <string name="discord_join">Rejoindre le Discord</string>
     <string name="discord_name_label">Pseudo Discord (facultatif)</string>

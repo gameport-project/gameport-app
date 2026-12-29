@@ -321,7 +321,7 @@ private fun EntryRow(
                     DangerButton(onClick = onCancel) { Text(stringResource(R.string.downloads_cancel)) }
                 }
                 InstallState.Interrupted, is InstallState.Failed -> {
-                    if ((entry.state as? InstallState.Failed)?.error.let { it == InstallError.ExpansionStoragePermission || it == InstallError.ExpansionFiles }) {
+                    if ((entry.state as? InstallState.Failed)?.error.let { it == InstallError.ExpansionStoragePermission || it == InstallError.ExpansionFiles } && ExpansionStorageAccess.offered(entryContext)) {
                         OutlinedButton(onClick = { ExpansionStorageAccess.openSettings(entryContext) }) {
                             androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.Settings, contentDescription = null, modifier = Modifier.size(18.dp))
                             androidx.compose.foundation.layout.Spacer(Modifier.width(8.dp))

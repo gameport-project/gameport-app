@@ -6,10 +6,15 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- PICO 4 Ultra (Android 14) requires user-granted special access for Android/obb writes. -->
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
+    <!-- Android 10 and earlier have no access to all files: the expansion files of a game are written with the storage permission, under the storage of before, which
+         the application below asks for. Later versions ignore both. -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
 
     <application
         android:name=".GamePortApplication"
         android:allowBackup="false"
+        android:requestLegacyExternalStorage="true"
         android:usesCleartextTraffic="true"
         android:largeHeap="true"
         android:icon="@mipmap/ic_launcher"

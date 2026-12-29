@@ -99,11 +99,13 @@
     <string name="port_step_place">Finish</string>
     <string name="port_error_not_signed_in">The files come from Steam, so an account has to be signed in.</string>
     <string name="port_error_storage">The files go in a fixed folder, which needs the access to all files. It is allowed once, in the settings.</string>
+    <string name="port_error_storage_legacy">The files go in a fixed folder, which needs access to the storage. It is allowed once.</string>
     <string name="port_error_not_owned">The Steam account does not own this game. Its files can come from a personal copy: the folder button of the game.</string>
     <string name="port_error_no_files">This game has none of the files the port reads.</string>
     <string name="port_error_space">There is not enough free space for these files.</string>
     <string name="port_error_data">The download of the game files failed.</string>
     <string name="port_allow_files">Allow the access to all files</string>
+    <string name="port_allow_storage">Allow storage access</string>
     <string name="port_sign_in">Sign in to Steam</string>
     <string name="port_data_missing">The files of the games are not on this device yet.</string>
     <string name="port_data_download">Download the games from Steam</string>

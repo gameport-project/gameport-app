@@ -1366,7 +1366,7 @@ private fun InstallActions(
                 color = MaterialTheme.colorScheme.error,
             )
             FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (install.error == InstallError.ExpansionStoragePermission || install.error == InstallError.ExpansionFiles) {
+                if ((install.error == InstallError.ExpansionStoragePermission || install.error == InstallError.ExpansionFiles) && ExpansionStorageAccess.offered(installContext)) {
                     OutlinedButton(onClick = { ExpansionStorageAccess.openSettings(installContext) }) {
                         Icon(Icons.Filled.Settings, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))

@@ -160,7 +160,7 @@ class GameInstallRepository @Inject constructor(
             kotlinx.coroutines.delay(RESUME_DELAY_MS)
             runCatching { realignApksWithFiles() }
             // Then the expansion files of every installed game are named by the rule with the plan of their build, and only the files still missing are downloaded.
-            runCatching { repairExpansionFiles() }
+            runCatching { expansionRepair.withLock { repairExpansionFiles() } }
             // A game whose APK carries a fingerprint check needs its original signing certificate kept at install time: on an install made before this was written down, the APK is
             // downloaded again and the game is repaired here.
             runCatching { repairMissingSignatures() }
@@ -189,6 +189,49 @@ class GameInstallRepository @Inject constructor(
     }
 
     private val obbRepairPrefs = context.getSharedPreferences("gameport_obb_repair", android.content.Context.MODE_PRIVATE)
+
+    /** One repair of the expansion files at a time: each one starts by emptying the folder they download to. */
+    private val expansionRepair = Mutex()
+    private val storageRetryPrefs = context.getSharedPreferences("gameport_storage_repair", android.content.Context.MODE_PRIVATE)
+    private val storageRepairStarted = java.util.concurrent.atomic.AtomicBoolean()
+
+    /**
+     * On Android 10 and earlier, once the storage permission is given: puts right, without the player doing anything, what GamePort could not do without it. The installs
+     * left without their expansion files go on, the installed games get their missing files, and their names follow. Once for each start of GamePort.
+     */
+    fun repairAfterStorageAccess() {
+        if (!SharedStorageAccess.usesPermission() || !SharedStorageAccess.granted(context) || storageRepairStarted.get()) return
+        scope.launch {
+            // The one try of this start is not used up before it can reach Steam: it waits for the connection, and for an update of GamePort to be over.
+            kotlinx.coroutines.flow.combine(auth.authState, auth.offline, gate.updating) { state, offline, updating -> state is AuthState.SignedIn && !offline && !updating }.first { it }
+            if (!storageRepairStarted.compareAndSet(false, true)) return@launch
+            // The system gives the process its new view of the storage a moment after the answer.
+            kotlinx.coroutines.delay(RESUME_DELAY_MS)
+            runCatching { retryInstallsWithoutExpansion() }
+            runCatching { expansionRepair.withLock { repairExpansionFiles() } }
+            runCatching { alignAllObbVersions() }
+        }
+    }
+
+    /** Takes the mark of failure off the installs that stopped at the expansion files, then lets them go on like any interrupted work (see [resumeInterrupted]). */
+    private suspend fun retryInstallsWithoutExpansion() {
+        if (auth.offline.value || gate.updating.value) return
+        withContext(Dispatchers.IO) {
+            for ((appId, packageName) in incomplete.all()) {
+                val failed = File(downloadDirectory(appId), FAILED_FILE)
+                val retry = StorageRepair.retries(
+                    failed = failed.exists(),
+                    alreadyRetried = storageRetryPrefs.getBoolean(appId.toString(), false),
+                    installed = packages.isInstalled(packageName) && !belongsToOtherGamePort(packageName),
+                    busy = isBusy(appId),
+                ) { canWriteObbFolder(packageName) }
+                if (!retry || !failed.delete()) continue
+                storageRetryPrefs.edit().putBoolean(appId.toString(), true).apply()
+                events.note(appId, "the storage access is given: the install left without its expansion files goes on")
+            }
+        }
+        resumeInterrupted()
+    }
 
     /**
      * Puts right the expansion files of every installed game without the player doing anything, whatever an older GamePort left (see `notes` of the rule in
@@ -732,8 +775,8 @@ class GameInstallRepository @Inject constructor(
                             builds.remove(game.appId)
                             // Neither GamePort nor the game's own folder could take the files. The access to all files is a last resort: offered only now, when
                             // both tries have failed, and only on a device that has a page for it.
-                            val offerAccess = !hasAllFilesAccess() && ExpansionStorageAccess.settingsPageExists(context)
-                            events.note(game.appId, "the game is incomplete: its expansion files could not be placed, the download is kept" + if (offerAccess) " (access to all files may help)" else "")
+                            val offerAccess = !hasAllFilesAccess() && ExpansionStorageAccess.canAsk(context)
+                            events.note(game.appId, "the game is incomplete: its expansion files could not be placed, the download is kept" + if (offerAccess) " (access to the storage may help)" else "")
                             return@launch fail(game.appId, if (offerAccess) InstallError.ExpansionStoragePermission else InstallError.ExpansionFiles)
                         }
                         verdicts.forget(game.appId)
@@ -2457,7 +2500,18 @@ class GameInstallRepository @Inject constructor(
      * where Android does not let GamePort write that folder, whatever access it has, they are kept and the game places them in its own folder. False when they are not in place.
      */
     private suspend fun placeExpansionFiles(appId: Int, directory: File, packageName: String): Boolean = withContext(Dispatchers.IO) {
-        if (handoff.hasStaged(packageName)) return@withContext deliverByGame(appId, packageName)
+        if (handoff.hasStaged(packageName)) {
+            // Files that waited for the game, on a device where GamePort can now write its folder (Android 10 once the permission is given): GamePort places them.
+            if (!SharedStorageAccess.usesPermission() || !canWriteObbFolder(packageName)) return@withContext deliverByGame(appId, packageName)
+            val stagedProblems = mutableListOf<String>()
+            val moved = ExpansionFiles.placeStaged(handoff.stagedNamed(packageName), obbFolder(packageName), stagedProblems)
+            events.note(appId, "placed in Android/obb/$packageName what waited for the game: ${moved.size} file(s)")
+            if (stagedProblems.isNotEmpty()) {
+                events.note(appId, stagedProblems.take(MAX_PLACED_LISTED).joinToString("; "))
+                return@withContext deliverByGame(appId, packageName)
+            }
+            handoff.clear(packageName)
+        }
         val problems = mutableListOf<String>()
         val original = originalPackageOf(packageName)
         val placedDirectly = runCatching {
@@ -2673,7 +2727,8 @@ class GameInstallRepository @Inject constructor(
      * not the access alone: some devices let the folder be written without it, and some refuse it even with it (the game then places its own files, see [ExpansionHandoff]).
      */
     private fun placementBlockedByAccess(directory: File, downloaded: List<File>): Boolean {
-        if (hasAllFilesAccess() || !ExpansionStorageAccess.settingsPageExists(context)) return false
+        // Android 10 and earlier: a refusal does not stop the install, the game can still place its own files (see [placeExpansionFiles]).
+        if (SharedStorageAccess.usesPermission() || hasAllFilesAccess() || !ExpansionStorageAccess.canAsk(context)) return false
         val packageName = downloaded.firstNotNullOfOrNull { packages.packageNameOf(it) } ?: return false
         if (ExpansionFiles.select(directory, packageName, PATCHED_DIR).isEmpty()) return false
         return !canWriteObbFolder(packageName)
@@ -2689,9 +2744,8 @@ class GameInstallRepository @Inject constructor(
         }.isSuccess
     }
 
-    /** True when GamePort has the special access to all files (Android 11 and later), which a game's expansion files may need. */
-    private fun hasAllFilesAccess(): Boolean =
-        android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.R || Environment.isExternalStorageManager()
+    /** True when GamePort has the access to the shared storage a game's expansion files may need (see [SharedStorageAccess]). */
+    private fun hasAllFilesAccess(): Boolean = SharedStorageAccess.granted(context)
 }
 
 private const val PATCHED_DIR = "patched"

@@ -60,7 +60,7 @@ class GameFootprints @Inject constructor(
 
     private fun expansionBytes(packageName: String): Long? = ExpansionSize.of(Environment.getExternalStorageDirectory(), packageName, hasAllFilesAccess())
 
-    private fun hasAllFilesAccess(): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.R || Environment.isExternalStorageManager()
+    private fun hasAllFilesAccess(): Boolean = SharedStorageAccess.granted(context)
 
     private fun treeBytes(root: File): Long = ExpansionSize.treeBytes(root)
 }

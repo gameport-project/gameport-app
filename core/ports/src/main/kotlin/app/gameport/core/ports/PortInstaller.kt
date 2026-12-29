@@ -37,6 +37,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -222,11 +223,11 @@ class PortInstaller @Inject constructor(
     fun toProvide(manifest: PortManifest, present: Set<String>): List<PortNeed> {
         val destination = PortDestination.resolve(manifest.data?.destination, manifest.apk.packageName, Environment.getExternalStorageDirectory())
         // Without the access to all files, what others wrote does not show at all.
-        return UserFiles.missing(manifest, present, destination?.folder, readable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && Environment.isExternalStorageManager())
+        return UserFiles.missing(manifest, present, destination?.folder, readable = hasAllFilesAccess())
     }
 
     /** Below Android 11 there is no such access to ask for, nor a settings page to send the player to. */
-    private fun hasAllFilesAccess(): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.R || Environment.isExternalStorageManager()
+    private fun hasAllFilesAccess(): Boolean = app.gameport.core.install.SharedStorageAccess.granted(context)
 
     /** Whether the version of the port on this device is one its author calls a pre-release. */
     fun isPreRelease(portId: String): Boolean = dataStore.isPreRelease(portId)
@@ -362,6 +363,16 @@ class PortInstaller @Inject constructor(
     fun retry(id: String) {
         clear(id)
         again[id]?.invoke()
+    }
+
+    /** Called when GamePort comes back to the front: the installs that stopped for want of the storage access start again by themselves once it is given. */
+    fun retryAfterStorageAccess() {
+        if (!hasAllFilesAccess() || stoppedForAccess(_states.value).isEmpty()) return
+        scope.launch {
+            // The system gives the process its new view of the storage a moment after the answer.
+            delay(STORAGE_VIEW_DELAY_MS)
+            stoppedForAccess(_states.value).forEach(::retry)
+        }
     }
 
     fun cancel(id: String) {
@@ -1026,6 +1037,11 @@ class PortInstaller @Inject constructor(
 
         /** How long the confirmation of an install is waited for: meanwhile the other installs, and GamePort's own update, wait too. */
         private const val CONFIRM_MS = 5 * 60_000L
+
+        private const val STORAGE_VIEW_DELAY_MS = 1_000L
+
+        internal fun stoppedForAccess(states: Map<String, PortInstallState>): List<String> =
+            states.filterValues { (it as? PortInstallState.Failed)?.error == PortError.NEEDS_STORAGE_ACCESS }.keys.toList()
 
         /** The room an app takes to be installed: its file, the copy handed to the system, and the app itself. */
         internal fun roomForApp(asset: ReleaseAsset): Long = asset.size * 3

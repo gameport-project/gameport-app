@@ -32,6 +32,7 @@ class MainActivity : ComponentActivity() {
     @Inject lateinit var alertStore: dagger.Lazy<app.gameport.core.settings.AndroidAlertStore>
 
     @Inject lateinit var installer: dagger.Lazy<app.gameport.core.install.GameInstallRepository>
+    @Inject lateinit var ports: dagger.Lazy<app.gameport.core.ports.PortInstaller>
 
     /** The game whose Workshop page was asked for from outside (a game's "browse" button), until the screen has opened it. */
     private val workshopRequest = androidx.compose.runtime.mutableStateOf<Int?>(null)
@@ -58,6 +59,17 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private val storagePermission = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { }
+
+    /**
+     * Android 10 and earlier write a game's expansion files only with the storage permission: the system's window is shown once per start while it is not given. What
+     * failed without it is put right when the answer comes back (see [onResume]).
+     */
+    private fun askForStorage() {
+        if (!app.gameport.core.install.SharedStorageAccess.usesPermission() || app.gameport.core.install.SharedStorageAccess.granted(this)) return
+        runCatching { storagePermission.launch(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) }
+    }
+
     override fun attachBaseContext(newBase: Context) = super.attachBaseContext(AppLocale.wrap(newBase))
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -82,6 +94,8 @@ class MainActivity : ComponentActivity() {
         // a phone or a tablet is then let turn as it is held.
         if (!device.get().isHeadset) requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_USER
         askForNotifications()
+        // Not again when a turn of the screen starts the activity anew.
+        if (savedInstanceState == null) askForStorage()
         enableEdgeToEdge()
         setContent {
             val display by settings.get().display.collectAsState()
@@ -98,6 +112,8 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         // The player is here to see Android's window: the copies that renamed installs left behind are removed now, not while nobody wears the headset.
         installer.get().removeLeftoverCopies()
+        installer.get().repairAfterStorageAccess()
+        ports.get().retryAfterStorageAccess()
     }
 
     override fun onNewIntent(intent: android.content.Intent) {

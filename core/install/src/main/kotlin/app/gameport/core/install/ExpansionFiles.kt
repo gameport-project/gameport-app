@@ -34,6 +34,17 @@ internal object ExpansionFiles {
         val files = select(downloaded, packageName, skipped, original)
         if (files.isEmpty()) return emptyList()
         if (!target.mkdirs() && !target.isDirectory) problems += "the folder ${target.path} cannot be created (exists=${target.exists()}, parent writable=${target.parentFile?.canWrite()})"
+        return move(files, target, problems)
+    }
+
+    /** The files that waited for the game (see [HandoffStaging]), already named by their path under its folder, moved there by GamePort once it can write it. */
+    fun placeStaged(staged: List<Pair<String, File>>, target: File, problems: MutableList<String>): List<String> {
+        if (staged.isEmpty()) return emptyList()
+        if (!target.mkdirs() && !target.isDirectory) problems += "the folder ${target.path} cannot be created (exists=${target.exists()}, parent writable=${target.parentFile?.canWrite()})"
+        return move(staged.map { (name, file) -> file to name }, target, problems)
+    }
+
+    private fun move(files: List<Pair<File, String>>, target: File, problems: MutableList<String>): List<String> {
         val placed = mutableListOf<String>()
         for ((file, relative) in files) {
             runCatching {

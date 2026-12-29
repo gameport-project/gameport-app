@@ -30,7 +30,10 @@ fun installErrorText(error: InstallError): String {
                 InstallError.CopyOutOfSight.Way.REMOVE -> R.string.game_error_copy_out_of_sight
             },
         )
-        InstallError.ExpansionStoragePermission -> stringResource(R.string.game_error_expansion_storage_permission)
+        // Android 10 and earlier ask for the storage permission: there is no access to all files.
+        InstallError.ExpansionStoragePermission -> stringResource(
+            if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.R) R.string.game_error_expansion_storage_permission_legacy else R.string.game_error_expansion_storage_permission,
+        )
         InstallError.ExpansionFiles -> stringResource(R.string.game_error_expansion_files)
         is InstallError.Other -> stringResource(R.string.game_install_failed, error.message.orEmpty())
     }

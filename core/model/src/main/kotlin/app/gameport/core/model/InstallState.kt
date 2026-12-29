@@ -94,7 +94,7 @@ sealed interface InstallError {
         }
     }
 
-    /** The player has to give GamePort access to all files before it can place a game's expansion files. */
+    /** The player has to give GamePort access to the storage (all files on Android 11 and later, the permission before) before it can place a game's expansion files. */
     data object ExpansionStoragePermission : InstallError
 
     /** Android accepted the APK, but GamePort could not place the expansion files: the game is incomplete, and its download is kept. */

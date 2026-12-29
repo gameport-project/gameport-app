@@ -99,11 +99,13 @@
     <string name="port_step_place">Finalisation</string>
     <string name="port_error_not_signed_in">Les fichiers viennent de Steam, un compte doit donc être connecté.</string>
     <string name="port_error_storage">Les fichiers vont dans un dossier fixe, ce qui demande l\'accès à tous les fichiers. Il s\'autorise une fois, dans les réglages.</string>
+    <string name="port_error_storage_legacy">Les fichiers vont dans un dossier fixe, ce qui demande l\'accès au stockage. Il s\'autorise une fois.</string>
     <string name="port_error_not_owned">Le compte Steam ne possède pas ce jeu. Ses fichiers peuvent venir d\'une copie personnelle : bouton dossier du jeu.</string>
     <string name="port_error_no_files">Ce jeu n\'a aucun des fichiers que lit le port.</string>
     <string name="port_error_space">Il n\'y a pas assez de place libre pour ces fichiers.</string>
     <string name="port_error_data">Le téléchargement des fichiers du jeu a échoué.</string>
     <string name="port_allow_files">Autoriser l\'accès à tous les fichiers</string>
+    <string name="port_allow_storage">Autoriser l\'accès au stockage</string>
     <string name="port_sign_in">Se connecter à Steam</string>
     <string name="port_data_missing">Les fichiers des jeux ne sont pas encore sur cet appareil.</string>
     <string name="port_data_download">Télécharger les jeux depuis Steam</string>

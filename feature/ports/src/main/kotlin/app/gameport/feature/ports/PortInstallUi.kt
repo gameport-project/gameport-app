@@ -121,7 +121,7 @@ private fun errorText(error: PortError): Int = when (error) {
     PortError.INSTALL_REFUSED -> R.string.port_error_refused
     PortError.NOT_CONFIRMED -> R.string.port_error_not_confirmed
     PortError.NOT_SIGNED_IN -> R.string.port_error_not_signed_in
-    PortError.NEEDS_STORAGE_ACCESS -> R.string.port_error_storage
+    PortError.NEEDS_STORAGE_ACCESS -> if (app.gameport.core.install.SharedStorageAccess.usesPermission()) R.string.port_error_storage_legacy else R.string.port_error_storage
     PortError.NOT_OWNED -> R.string.port_error_not_owned
     PortError.NO_FILES -> R.string.port_error_no_files
     PortError.NOT_ENOUGH_SPACE -> R.string.port_error_space
