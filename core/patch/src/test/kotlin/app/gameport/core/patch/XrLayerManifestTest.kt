@@ -29,6 +29,7 @@ class XrLayerManifestTest {
     fun `a game with Valve's Unreal plugin is offered the extensions of the Steam Frame`() {
         val offered = XrLayerPatch.manifest(offersMetaControllers = false, offersSteamFrame = true)
         XrLayerPatch.STEAM_FRAME_EXTENSIONS.forEach { assertTrue(offered.contains(it)) }
+        assertTrue(offered.contains("XR_META_performance_metrics"))
         assertFalse(offered.contains("XR_FB_touch_controller_pro"))
         assertEquals(offered.count { it == '{' }, offered.count { it == '}' })
         val both = XrLayerPatch.manifest(offersMetaControllers = true, offersSteamFrame = true)
