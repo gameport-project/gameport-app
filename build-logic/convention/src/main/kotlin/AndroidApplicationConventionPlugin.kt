@@ -10,6 +10,8 @@ class AndroidApplicationConventionPlugin : Plugin<Project> {
             extensions.configure<ApplicationExtension> {
                 configureAndroid(this)
                 defaultConfig.targetSdk = TARGET_SDK
+                // The app's vital lint reports what the libraries' analysis found too, not only its own sources.
+                lint.checkDependencies = true
             }
         }
     }

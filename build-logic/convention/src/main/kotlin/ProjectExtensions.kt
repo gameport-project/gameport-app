@@ -17,4 +17,6 @@ internal fun configureAndroid(extension: CommonExtension) {
     extension.defaultConfig.minSdk = MIN_SDK
     extension.compileOptions.sourceCompatibility = JavaVersion.VERSION_17
     extension.compileOptions.targetCompatibility = JavaVersion.VERSION_17
+    // A call above MIN_SDK only fails on the older devices, where it closes GamePort: fatal, so that assembleRelease stops on it (lintVitalRelease).
+    extension.lint.fatal += "NewApi"
 }
