@@ -22,6 +22,14 @@ fun installErrorText(error: InstallError): String {
         InstallError.NoApk -> stringResource(R.string.game_error_no_apk)
         InstallError.UnreadableApk -> stringResource(R.string.game_error_unreadable)
         InstallError.VersionConflict -> stringResource(R.string.game_error_conflict)
+        is InstallError.CopyOutOfSight -> stringResource(
+            when (error.way) {
+                InstallError.CopyOutOfSight.Way.KEPT -> R.string.game_error_copy_out_of_sight_kept
+                InstallError.CopyOutOfSight.Way.INSTALL_AGAIN -> R.string.game_error_copy_out_of_sight_again
+                InstallError.CopyOutOfSight.Way.NAME_OPTION -> R.string.game_error_copy_out_of_sight_own_name
+                InstallError.CopyOutOfSight.Way.REMOVE -> R.string.game_error_copy_out_of_sight
+            },
+        )
         InstallError.ExpansionStoragePermission -> stringResource(R.string.game_error_expansion_storage_permission)
         InstallError.ExpansionFiles -> stringResource(R.string.game_error_expansion_files)
         is InstallError.Other -> stringResource(R.string.game_install_failed, error.message.orEmpty())

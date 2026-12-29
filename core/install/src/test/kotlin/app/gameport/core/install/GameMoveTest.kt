@@ -15,7 +15,7 @@ class GameMoveTest {
         val done = mutableListOf<String>()
         var question: SavesQuestion? = null
         private var oldThere = true
-        private val left = LeftCopies(this, this, ask = { _, it -> question = it }, note = { _, _ -> }, isInstalled = { oldThere }, remove = { _, _ -> done += "remove after"; true })
+        val left = LeftCopies(this, this, ask = { _, it -> question = it }, note = { _, _ -> }, isInstalled = { oldThere }, remove = { _, _ -> done += "remove after"; true })
         var disguise = false
 
         override suspend fun prove(appId: Int, packageName: String) = proof.also { check(appId == 10 && packageName == "a.b"); done += "prove" }
@@ -149,5 +149,16 @@ class GameMoveTest {
         assertEquals("g", GameMove.nameToCome("g", "a.b", "g", restored = false))
         assertEquals("a.b", GameMove.nameToCome("g", "a.b", null, restored = true))
         assertEquals("g", GameMove.nameToCome("g", "a.b", null, restored = false))
+    }
+
+    @Test
+    fun `a copy that works stays until the new one is in when the name to come was refused before`() = runTest {
+        fun moveOf(steps: Fake) = GameMove(steps, steps.left, 10, "a.b", unattended = false, agreedFor = null, mayBeRefused = true)
+        val refused = Fake(SavesProof.HELD, installs = false)
+        assertEquals(GameMove.Result.NotInstalled, moveOf(refused).run(refused))
+        assertEquals(listOf("prove", "wait", "install"), refused.done)
+        val taken = Fake(SavesProof.HELD)
+        assertEquals(GameMove.Result.Moved, moveOf(taken).run(taken))
+        assertEquals(listOf("prove", "wait", "install", "record", "prove", "remove after"), taken.done)
     }
 }

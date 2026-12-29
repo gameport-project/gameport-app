@@ -9,6 +9,7 @@ import app.gameport.core.model.SavesProof
  * [unattended]: several games are moved at once with nobody looking at each. The old copy then stays until the new one is in, so that a confirmation nobody answers never leaves the
  * player without the game, and a game that is open is left alone. Otherwise the player asked for this game: only one on screen is spared, and the old copy goes first when it may, as
  * two copies take room an almost full device does not have. [agreedFor]: the copy whose progress, only on this device, the player agreed to lose; it says nothing of another one.
+ * [mayBeRefused]: the system already refused the name to come on this device, so the old copy stays until the new one is in, as in a run.
  */
 internal class GameMove(
     private val saves: SavesBeforeRemoval,
@@ -17,6 +18,7 @@ internal class GameMove(
     private val packageName: String,
     private val unattended: Boolean,
     private val agreedFor: String?,
+    private val mayBeRefused: Boolean = false,
 ) {
     /** The player agreed to lose what this copy holds alone. */
     val accepted = agreedFor == packageName
@@ -68,7 +70,7 @@ internal class GameMove(
         val (proof, stop) = look()
         if (stop != null || proof == null) return stop ?: Result.Open
         // Without the proof the old copy stays until the new one is in, even when the player agreed: an install that fails must not cost them the game.
-        if (!unattended && copyMayGo(proof, accepted = false, running = inUse())) steps.removeOldFirst()
+        if (!unattended && !mayBeRefused && copyMayGo(proof, accepted = false, running = inUse())) steps.removeOldFirst()
         // Written before the install: GamePort can be closed between the two, and the game would lose its disguise at the next patch. It says nothing of a game still under its own name.
         val before = if (unattended) steps.keepDisguise(true) else false
         var installed = false
