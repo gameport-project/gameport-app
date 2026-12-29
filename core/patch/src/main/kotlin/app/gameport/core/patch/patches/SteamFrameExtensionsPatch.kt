@@ -93,9 +93,9 @@ object SteamFrameExtensionsPatch : ApkPatch {
     /**
      * True when one of the game's native libraries carries Valve's Unreal plugin for the Steam Frame. A library that cannot be read (the device is short of memory while several games are
      * being worked on, an entry that fails to open) counts as carrying it: a false match costs nothing, the layer drops the names before a runtime that lacks them, whereas a miss would
-     * leave the game without them for good, since nothing patches it again until the patch changes.
+     * leave the game without them for good, since nothing patches it again until the patch changes. A caller for which a false match is not free passes [ifUnreadable] false.
      */
-    internal fun carriesSteamFramePlugin(session: PatchSession): Boolean =
+    internal fun carriesSteamFramePlugin(session: PatchSession, ifUnreadable: Boolean = true): Boolean =
         session.paths("lib/arm64-v8a/").filter { path ->
             val name = path.substringAfterLast('/')
             name.endsWith(".so") && (name.startsWith("libUE") || name.startsWith("libUnreal"))
@@ -103,8 +103,8 @@ object SteamFrameExtensionsPatch : ApkPatch {
             try {
                 session.openFile(path)?.use { streamContainsAny(it, STEAM_FRAME_PLUGIN_MARKS) } == true
             } catch (e: Throwable) {
-                android.util.Log.w("GPPatch", "the engine library $path could not be read (${e.javaClass.simpleName}): taken as carrying the Steam Frame plugin")
-                true
+                android.util.Log.w("GPPatch", "the engine library $path could not be read (${e.javaClass.simpleName}): taken as ${if (ifUnreadable) "carrying" else "not carrying"} the Steam Frame plugin")
+                ifUnreadable
             }
         }
 
