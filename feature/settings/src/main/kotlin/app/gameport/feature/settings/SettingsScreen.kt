@@ -124,6 +124,8 @@ fun SettingsScreen(onBack: () -> Unit, onOpenGame: (Int) -> Unit = {}, startOnUp
     val updateState by viewModel.updateState.collectAsStateWithLifecycle()
     val updateBlocker by viewModel.updateBlocker.collectAsStateWithLifecycle(null)
     val checkHours by viewModel.updateCheckHours.collectAsStateWithLifecycle()
+    val hasPorts by viewModel.hasPorts.collectAsStateWithLifecycle()
+    val portCheckHours by viewModel.portUpdateCheckHours.collectAsStateWithLifecycle()
     val activity = LocalContext.current as? Activity
     // The window of "patch all", opened by its button; closing it stops nothing.
     var patchWindow by rememberSaveable { mutableStateOf(false) }
@@ -185,7 +187,7 @@ fun SettingsScreen(onBack: () -> Unit, onOpenGame: (Int) -> Unit = {}, startOnUp
                             Category.ACCOUNT -> AccountSection(accountName, offline, viewModel::onOfflineModeChanged, countPlaytime, viewModel::onCountPlaytimeOnSteamChanged, sendAchievements, viewModel::onSendAchievementsToSteamChanged, shareVerdicts, viewModel::onShareVerdictsChanged, returnMode, viewModel::onReturnModeChanged, viewModel::onRefreshLibrary, viewModel::onSignOut)
                             Category.DOWNLOADS -> DownloadsSection(speedUnit, viewModel::onSpeedUnitSelected, viewModel.downloadRegionId.collectAsStateWithLifecycle().value, viewModel::onDownloadRegionSelected, viewModel.downloadsAtOnce.collectAsStateWithLifecycle().value, viewModel::onDownloadsAtOnceChanged)
                             Category.APPEARANCE -> AppearanceSection(display, viewModel::onDisplayChanged)
-                            Category.HOME -> HomeSection(display, viewModel.isHeadset, viewModel::onDisplayChanged)
+                            Category.HOME -> HomeSection(display, viewModel.isHeadset, hasPorts, viewModel::onDisplayChanged)
                             Category.LANGUAGE -> LanguageSection(language) { chosen ->
                                 viewModel.onLanguageSelected(chosen)
                                 // The texts are read again in the new language.
@@ -194,9 +196,10 @@ fun SettingsScreen(onBack: () -> Unit, onOpenGame: (Int) -> Unit = {}, startOnUp
                             Category.UPDATES -> {
                                 UpdatesSection(
                                     viewModel.installedVersion, updateState, updateBlocker, viewModel.canUpdateInPlace,
-                                    checkHours, viewModel::onUpdateCheckHoursChanged, viewModel::onCheckForUpdate, viewModel::onUpdate,
+                                    checkHours, viewModel::onUpdateCheckHoursChanged, hasPorts, portCheckHours, viewModel::onPortUpdateCheckHoursChanged, viewModel::onCheckForUpdate, viewModel::onUpdate,
                                     onNotesFocused = { pageScope.launch { pageScroll.animateScrollTo(0) } },
                                 )
+                                if (hasPorts) PortListRow(viewModel.portList.collectAsStateWithLifecycle().value, viewModel::onRefreshPortList)
                                 PatchAllRow(patchAll) {
                                     if (!patchAll.running) viewModel.onPatchAll()
                                     patchWindow = true

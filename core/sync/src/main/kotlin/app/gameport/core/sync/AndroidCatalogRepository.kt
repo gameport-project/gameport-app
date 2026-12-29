@@ -1,69 +1,21 @@
 package app.gameport.core.sync
 
 import android.content.Context
+import app.gameport.core.catalog.CatalogAnswer
+import app.gameport.core.catalog.CatalogTransport
+import app.gameport.core.catalog.HttpCatalogTransport
 import app.gameport.core.model.AndroidCatalog
 import app.gameport.core.model.Withdrawal
 import app.gameport.core.model.visibleTo
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
-
-/** What the place the catalog is published at answers to a request for one of its files. */
-sealed interface CatalogAnswer {
-    /** The file is the one already held (the answer to a conditional request). */
-    data object NotModified : CatalogAnswer
-
-    /** The file, with the tag that names this version of it. */
-    data class Body(val text: String, val etag: String?) : CatalogAnswer
-
-    /** No answer worth keeping: no network, an error, a missing file. */
-    data object Unavailable : CatalogAnswer
-}
-
-fun interface CatalogTransport {
-    /** Asks for [path], and for the file only if it is no longer the version named by [etag]. */
-    suspend fun get(path: String, etag: String?): CatalogAnswer
-}
-
-class HttpCatalogTransport(private val base: String = BASE) : CatalogTransport {
-    override suspend fun get(path: String, etag: String?): CatalogAnswer = withContext(Dispatchers.IO) {
-        val connection = URL("$base/$path").openConnection() as HttpURLConnection
-        try {
-            connection.connectTimeout = TIMEOUT_MS
-            connection.readTimeout = TIMEOUT_MS
-            if (etag != null) connection.setRequestProperty("If-None-Match", etag)
-            val code = connection.responseCode
-            android.util.Log.i("GPCatalog", "$path: $code")
-            when (code) {
-                HttpURLConnection.HTTP_OK -> CatalogAnswer.Body(connection.inputStream.bufferedReader().use { it.readText() }, connection.getHeaderField("ETag"))
-                HttpURLConnection.HTTP_NOT_MODIFIED -> CatalogAnswer.NotModified
-                else -> CatalogAnswer.Unavailable
-            }
-        } catch (e: java.io.IOException) {
-            android.util.Log.i("GPCatalog", "$path: ${e.javaClass.simpleName} ${e.message}")
-            CatalogAnswer.Unavailable
-        } finally {
-            connection.disconnect()
-        }
-    }
-
-    companion object {
-        private const val TIMEOUT_MS = 10_000
-
-        /** Where the catalog repository publishes its files. The only place that names it: changing where they are served from is a change of this line. */
-        const val BASE = "https://raw.githubusercontent.com/gameport-project/gameport-catalog/main"
-    }
-}
 
 /** How long the network is left alone after it gave no answer. */
 private const val RETRY_AFTER_MS = 10 * 60 * 1000L
@@ -94,7 +46,7 @@ internal class KeptFile(
         if (failedAt != 0L && now() - failedAt < RETRY_AFTER_MS) return null
         when (val answer = transport.get(path, etag = etagFile.takeIf { file.exists() && it.exists() }?.readText())) {
             CatalogAnswer.NotModified -> file.setLastModified(now())
-            CatalogAnswer.Unavailable -> failedAt = now()
+            CatalogAnswer.Unavailable, CatalogAnswer.Missing, CatalogAnswer.TooLarge -> failedAt = now()
             is CatalogAnswer.Body -> {
                 if (!accepts(answer.text)) return null
                 val temporary = File(folder, "$name.tmp")
@@ -102,7 +54,7 @@ internal class KeptFile(
                     temporary.writeText(answer.text)
                     temporary.renameTo(file)
                     file.setLastModified(now())
-                    if (answer.etag != null) etagFile.writeText(answer.etag) else etagFile.delete()
+                    answer.etag?.let(etagFile::writeText) ?: etagFile.delete()
                 }
                 return answer.text
             }

@@ -18,6 +18,8 @@
     <string name="library_row_continue">Continuer</string>
     <string name="library_row_favorites">Favoris</string>
     <string name="library_row_all">Tous les jeux</string>
+    <string name="library_row_ports">Ports installés</string>
+    <string name="library_ports_hide">Masquer</string>
     <string name="library_play">Jouer</string>
     <string name="library_open">Ouvrir</string>
     <string name="library_sort">Trier : %1$s</string>
@@ -64,6 +66,7 @@
     <string name="card_fails">Problèmes signalés sur cet appareil</string>
     <string name="library_row_new_android">Nouveautés avec une version Android</string>
     <string name="library_store">Jeux Android</string>
+    <string name="library_ports">Ports</string>
     <string name="alerts_bell">Alertes</string>
     <string name="alerts_title">Notifications</string>
     <string name="alerts_line">%1$s a une version Android · %2$s</string>

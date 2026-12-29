@@ -14,6 +14,7 @@ import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.future.await
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -42,6 +43,8 @@ class JavaSteamGameDownloader @Inject constructor(
             // Resuming: the downloader must check what is already there, not believe its own notes (see [DownloadState]).
             DownloadState.forgetForResume(directory)
             val failure = AtomicReference<Throwable?>()
+            // The downloader reports a failure but does not always finish: waiting for its completion alone would wait for ever.
+            val failed = kotlinx.coroutines.CompletableDeferred<Unit>()
             // Each depot reports the fraction of its own download; the overall figure weighs each by its size.
             val fractionByDepot = ConcurrentHashMap<Int, Float>()
 
@@ -74,7 +77,9 @@ class JavaSteamGameDownloader @Inject constructor(
                     }
 
                     override fun onDownloadFailed(item: DownloadItem, error: Throwable) {
+                        android.util.Log.w("GPDownloader", "download failed", error)
                         failure.set(error)
+                        failed.complete(Unit)
                     }
                 })
                 // Named depots only. Filtering by operating system would also pick up untagged
@@ -85,7 +90,13 @@ class JavaSteamGameDownloader @Inject constructor(
                 // The worker threads run at background priority while this goes on, and only then (see [DownloadThreads]).
                 DownloadThreads.begin()
                 try {
-                    downloader.getCompletion().await()
+                    kotlinx.coroutines.coroutineScope {
+                        val completion = async { downloader.getCompletion().await() }
+                        kotlinx.coroutines.selects.select<Unit> {
+                            completion.onAwait { }
+                            failed.onAwait { completion.cancel() }
+                        }
+                    }
                 } finally {
                     ticker.cancel()
                     DownloadThreads.end()

@@ -20,6 +20,8 @@
     <string name="library_row_continue">Continue</string>
     <string name="library_row_favorites">Favorites</string>
     <string name="library_row_all">All games</string>
+    <string name="library_row_ports">Installed ports</string>
+    <string name="library_ports_hide">Hide</string>
     <string name="library_play">Play</string>
     <string name="library_open">Open</string>
     <string name="library_sort">Sort: %1$s</string>
@@ -66,6 +68,7 @@
     <string name="card_fails">Problems reported on this device</string>
     <string name="library_row_new_android">New with an Android version</string>
     <string name="library_store">Android games</string>
+    <string name="library_ports">Ports</string>
     <string name="alerts_bell">Alerts</string>
     <string name="alerts_title">Notifications</string>
     <string name="alerts_line">%1$s has an Android version · %2$s</string>

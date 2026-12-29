@@ -1,5 +1,7 @@
 package app.gameport.core.sync
 
+import app.gameport.core.catalog.CatalogAnswer
+import app.gameport.core.catalog.CatalogTransport
 import java.io.File
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking

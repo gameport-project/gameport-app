@@ -7,6 +7,7 @@ import kotlinx.serialization.Serializable
 @Serializable
 data object AuthRoute
 
-fun NavGraphBuilder.authScreen() {
-    composable<AuthRoute> { AuthScreen() }
+/** [offerPorts]: whether there is anything to use without an account, which is the ports. */
+fun NavGraphBuilder.authScreen(offerPorts: () -> Boolean = { true }) {
+    composable<AuthRoute> { AuthScreen(offerPorts = offerPorts()) }
 }

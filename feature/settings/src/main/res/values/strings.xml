@@ -64,6 +64,8 @@
     <string name="settings_home_continue_description">The games started most recently.</string>
     <string name="settings_home_favorites">“Favorites” row</string>
     <string name="settings_home_favorites_description">The games marked with a star.</string>
+    <string name="settings_home_ports">“Installed ports” row</string>
+    <string name="settings_home_ports_description">The ports installed from the ports store, next to the games.</string>
     <string name="settings_hide_uninstalled">Hide games that are not installed</string>
     <string name="settings_hide_uninstalled_description">Only the games ready to play are listed.</string>
     <string name="settings_accent_description">The colour of buttons, switches and the ring around a highlighted cover. The rainbow circle picks any other colour.</string>
@@ -127,7 +129,7 @@
     <string name="settings_updates_failed_other">The update could not be installed.</string>
     <string name="settings_updates_whats_new">What\'s new</string>
     <string name="settings_updates_dev_build">This is a development build: it cannot be replaced by a release. Releases are installed on the normal build only.</string>
-    <string name="settings_updates_blocked_games">A game is being downloaded, patched or installed. The update waits until it is done, and games cannot be installed while GamePort updates.</string>
+    <string name="settings_updates_blocked_games">A game or a port is being downloaded or installed. The update waits until it is done, and nothing can be installed while GamePort updates.</string>
     <string name="settings_updates_blocked_sync">Saves are being synchronised. The update waits until it is done.</string>
     <string name="settings_updates_update">Update to %1$s</string>
     <string name="settings_updates_check">Check for updates</string>
@@ -169,6 +171,8 @@
     <string name="settings_new_rail_compact">Compact</string>
     <string name="settings_new_rail_medium">Medium</string>
     <string name="settings_new_rail_wide">Wide</string>
+    <string name="settings_updates_ports">Look for updates of the installed ports</string>
+    <string name="settings_updates_ports_description">GamePort looks at the latest release page of each installed port on GitHub, if the last look is older than the chosen time. The game files of a port are looked at with those of the games, when the library opens. Nothing is downloaded without a tap.</string>
     <string name="settings_category_help">Help</string>
     <string name="help_description">Guided tours, and every label, notice and button of the app explained.</string>
     <string name="help_tours_title">Guided tours</string>
@@ -320,4 +324,21 @@
     <string name="settings_sharpness_low">Low</string>
     <string name="settings_sharpness_medium">Medium</string>
     <string name="settings_sharpness_high">High</string>
+    <string name="settings_port_list">List of the community ports</string>
+    <string name="settings_port_list_description">GamePort gets the list from its catalog on GitHub, keeps it on this device, and looks for a newer one twice a day at most, when it is open. This button looks right now. Nothing installed is changed.</string>
+    <string name="settings_port_list_button">Refresh now</string>
+    <string name="settings_port_list_running">Looking for a newer list…</string>
+    <string name="settings_port_list_added">Added: %1$d.</string>
+    <string name="settings_port_list_removed">Removed: %1$d.</string>
+    <string name="settings_port_list_no_answer">The list could not be downloaded. The previous one is kept. Check the connection, then a new try is possible.</string>
+    <string name="settings_port_list_not_a_list">The list that was received cannot be used by this version of GamePort. The previous one is kept.</string>
+    <string name="settings_port_list_not_saved">The new list could not be saved on this device. The previous one is kept.</string>
+    <plurals name="settings_port_list_same">
+        <item quantity="one">The list is already up to date: %1$d port.</item>
+        <item quantity="other">The list is already up to date: %1$d ports.</item>
+    </plurals>
+    <plurals name="settings_port_list_updated">
+        <item quantity="one">The list is updated: %1$d port.</item>
+        <item quantity="other">The list is updated: %1$d ports.</item>
+    </plurals>
 </resources>

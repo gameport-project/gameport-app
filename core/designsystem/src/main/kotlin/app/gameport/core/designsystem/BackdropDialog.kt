@@ -2,6 +2,7 @@ package app.gameport.core.designsystem
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,12 +27,13 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 
 /**
  * A dialog on the background the player chose for the app (the gradient behind the pages), instead of the stock
  * Material surface. Every dialog in GamePort uses this one.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BackdropDialog(
     onDismissRequest: () -> Unit,
@@ -47,8 +49,10 @@ fun BackdropDialog(
     maxHeight: Dp = Dp.Unspecified,
     /** Shown between the text and the buttons, always in view: it does not scroll with the text. */
     pinned: (@Composable () -> Unit)? = null,
+    /** Lets [maxWidth] go past the 560 dp the system's dialogs stop at, for a window its pictures carry; a margin is kept on a small screen. */
+    wide: Boolean = false,
 ) {
-    BasicAlertDialog(onDismissRequest = onDismissRequest, modifier = modifier) {
+    DialogFrame(onDismissRequest, modifier, wide) {
         val shape = RoundedCornerShape(28.dp)
         Surface(shape = shape, color = Color.Transparent, contentColor = MaterialTheme.colorScheme.onSurface) {
             Column(
@@ -77,6 +81,16 @@ fun BackdropDialog(
                 }
             }
         }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DialogFrame(onDismissRequest: () -> Unit, modifier: Modifier, wide: Boolean, content: @Composable () -> Unit) {
+    if (wide) {
+        Dialog(onDismissRequest = onDismissRequest, properties = DialogProperties(usePlatformDefaultWidth = false)) { Box(modifier.padding(horizontal = 20.dp, vertical = 12.dp)) { content() } }
+    } else {
+        BasicAlertDialog(onDismissRequest = onDismissRequest, modifier = modifier) { content() }
     }
 }
 

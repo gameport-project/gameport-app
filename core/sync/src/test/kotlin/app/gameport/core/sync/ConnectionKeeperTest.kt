@@ -35,9 +35,39 @@ class ConnectionKeeperTest {
         // "Open GamePort" on the crash screen: the main window opens, then the crash screen closes.
         val windows = OpenWindows()
         assertTrue(windows.opened("main"))
-        windows.closed("recovery")
+        windows.destroyed("recovery", closedByPlayer = true)
         assertEquals(1, windows.count)
-        windows.closed("main")
+        windows.destroyed("main", closedByPlayer = true)
         assertEquals(0, windows.count)
+    }
+
+    @Test
+    fun `a window the system put aside counts while a download goes on, and GamePort is quit once it ends`() {
+        val windows = OpenWindows()
+        assertTrue(windows.opened("main"))
+        windows.destroyed("main", closedByPlayer = false)
+        assertTrue(windows.inUse(working = true) { true })
+        assertFalse("never built again", windows.inUse(working = false) { true })
+        assertFalse(windows.inUse(working = true) { true })
+        assertTrue("opened again, it is the first", windows.opened("main"))
+    }
+
+    @Test
+    fun `a window put aside no longer counts when the player closes GamePort in the list of apps`() {
+        val windows = OpenWindows()
+        windows.opened("main")
+        windows.destroyed("main", closedByPlayer = false)
+        assertFalse(windows.inUse(working = true) { false })
+    }
+
+    @Test
+    fun `a window the player closes is quitting, the last one only`() {
+        val windows = OpenWindows()
+        windows.opened("main")
+        assertFalse(windows.opened("sync"))
+        windows.destroyed("main", closedByPlayer = true)
+        assertTrue(windows.inUse(working = false) { false })
+        windows.destroyed("sync", closedByPlayer = true)
+        assertFalse(windows.inUse(working = true) { true })
     }
 }

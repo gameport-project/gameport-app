@@ -95,7 +95,7 @@ class GamePortApplication : Application() {
             override fun onActivityResumed(activity: android.app.Activity) {}
             override fun onActivityPaused(activity: android.app.Activity) {}
             override fun onActivitySaveInstanceState(activity: android.app.Activity, outState: android.os.Bundle) {}
-            override fun onActivityDestroyed(activity: android.app.Activity) = connectionKeeper.get().screenClosed(activity.javaClass.name)
+            override fun onActivityDestroyed(activity: android.app.Activity) = connectionKeeper.get().screenClosed(activity.javaClass.name, activity.isFinishing)
         })
     }
 }

@@ -42,7 +42,6 @@ import app.gameport.core.steam.GameDownloader
 import app.gameport.core.steam.SteamAuthRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
-import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
@@ -77,6 +76,7 @@ import kotlinx.coroutines.withContext
 @Singleton
 class GameInstallRepository @Inject constructor(
     @ApplicationContext private val context: Context,
+    private val foreground: ForegroundWork,
     private val downloader: GameDownloader,
     private val auth: SteamAuthRepository,
     private val patcher: GamePatcher,
@@ -124,11 +124,8 @@ class GameInstallRepository @Inject constructor(
     private val installingExtra: MutableSet<Int> = java.util.concurrent.ConcurrentHashMap.newKeySet()
     private val paused = java.util.Collections.synchronizedSet(HashSet<Int>())
     private val repatching = java.util.Collections.synchronizedSet(HashSet<Int>())
-    private val activeJobs = AtomicInteger()
-    private val _isBusy = MutableStateFlow(false)
-
-    /** True while a game is being downloaded, patched or installed. */
-    val isBusy: StateFlow<Boolean> = _isBusy.asStateFlow()
+    /** True while a game, or a port, is being downloaded, patched or installed. */
+    val isBusy: StateFlow<Boolean> = foreground.busy
     private val _uninstalled = kotlinx.coroutines.flow.MutableSharedFlow<String>(extraBufferCapacity = 8)
 
     /** The package name of each game that was just uninstalled, for what is kept about it elsewhere. */
@@ -885,19 +882,7 @@ class GameInstallRepository @Inject constructor(
         }
     }
 
-    private fun keepAlive(start: Boolean) {
-        val intent = Intent(context, InstallForegroundService::class.java)
-        if (start) {
-            if (activeJobs.getAndIncrement() == 0) runCatching { ContextCompat.startForegroundService(context, intent) }
-        } else if (activeJobs.decrementAndGet() == 0) {
-            // Not stopService: a job that ends at once (a download that fails to start) would stop the service before it announced itself as a foreground service, and
-            // Android ends the whole app for that. The service is asked to stop, and does it after announcing itself.
-            intent.action = InstallForegroundService.ACTION_STOP
-            runCatching { ContextCompat.startForegroundService(context, intent) }.onFailure { context.stopService(intent) }
-        }
-        _isBusy.value = activeJobs.get() > 0
-        gate.setGamesBusy(_isBusy.value)
-    }
+    private fun keepAlive(start: Boolean) = if (start) foreground.begin() else foreground.end()
 
     /** When the game was last installed or updated on this device, in milliseconds, or null if it is not installed. */
     fun installedAt(appId: Int): Long? = installed.all()[appId]?.let(packages::lastUpdateTimeOf)
@@ -2229,8 +2214,8 @@ class GameInstallRepository @Inject constructor(
     /** A work on the game is under way, or was stopped and is still putting its things away. */
     private fun isBusy(appId: Int): Boolean = synchronized(jobs) { jobs[appId]?.isCompleted == false }
 
-    /** Whether a game is being downloaded or installed now: the connection to Steam must not be changed under it. */
-    fun anyWork(): Boolean = synchronized(jobs) { jobs.values.any { !it.isCompleted } }
+    /** Whether a game, or a port, is being downloaded or installed now: the connection to Steam must not be changed under it. */
+    fun anyWork(): Boolean = foreground.isRunning || synchronized(jobs) { jobs.values.any { !it.isCompleted } }
 
     /** Where a folder that is of no use any more is moved before it is deleted, on the same disk: whatever is found under this name goes at the next start. */
     private fun leftoverFolder(appId: Int): File = File(downloadsRoot().apply { mkdirs() }, "$LEFTOVER_PREFIX$appId-${System.nanoTime()}")
@@ -2783,7 +2768,7 @@ private const val RESUME_LOOKUP_MS = 10_000L
  * The download speed, as the average over the last few seconds of what was really received. Samples are kept with their time, so the figure
  * follows the network whether bytes arrive in bursts or steadily, and falls to zero when nothing arrives (it does not stay at the last value).
  */
-internal class SpeedMeter(private val now: () -> Long = System::currentTimeMillis, private val windowMs: Long = WINDOW_MS) {
+class SpeedMeter(private val now: () -> Long = System::currentTimeMillis, private val windowMs: Long = WINDOW_MS) {
     private class Sample(val time: Long, val bytes: Long)
 
     private val samples = ArrayDeque<Sample>()

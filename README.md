@@ -95,6 +95,7 @@ The Workshop of a game opens inside GamePort, already signed in with your accoun
 - **Your library, nicely laid out.** VR and flat games, demos and betas, search, filters, favorites, a "Continue" row with what you played last, and a look you can make yours: cover size, colours, background, language.
 - **A store for the Android versions.** Every Steam game that has one, with its price, its price history and what players say of it on your device. See [the store](#the-store-the-android-versions-of-steam-games).
 - **One tap to install.** GamePort downloads the game, prepares it so it runs on your device, and installs it, with the extra content you pick. One card shows the steps, then each extra content as it goes. It tells you when a game has a new version.
+- **Community ports.** Games ported to VR headsets by their fans, in a list kept apart from the Steam games. GamePort installs the port from the page of its author, and puts the files of a game you own on Steam where the port reads them. GamePort carries no game files: most ports need your own copy of the original game. No Steam account is needed to open the list.
 - **The Steam Workshop, inside GamePort.** A game's Workshop opens in the app, already signed in with your account, and the game's own "Browse" button leads there instead of a browser. What you subscribe to is downloaded and handed to the game, with the extra content of your account.
 - **One page per game.** A bell gathers what wants a look (a new version, a newer patch, saves that do not match Steam), each with its button. A menu holds every action: saves, Workshop, controllers, compatibility options, reporting a problem, the store page, favorite, hide, uninstall. The pictures and the trailer of the game are on its page.
 - **Your Steam account, your saves.** Games run under your own account. Saves are kept in sync with Steam Cloud, and a page per game lets you choose what to restore or send.
@@ -125,6 +126,7 @@ The first time a game needs a permission, GamePort explains why before asking.
 - **Online features may not work** in some games. Single player and saves are the focus today.
 - **One game at a time per Steam account.** Steam only allows a single game to be played on an account at once, so starting a game on your headset pauses one running on your PC. You can switch off play-time counting in the settings if you prefer.
 - **You must own the game.** GamePort only installs games on your account or shared with your Steam family. The store lists the others, with a link to Steam.
+- **Community ports are made by their authors**, not by GamePort, and many were not tried on every device. Their page says what is known, which files are needed, and where they come from.
 - **Prices are a guide.** They come from Steam's public data, in the currency of your account, and the history from a price-history service; the Steam page has the last word.
 
 ## When a game does not work
@@ -147,6 +149,7 @@ A friendly place to ask for help, share which games run well on your device, fol
 - Your sign-in stays on your device. It is never sent anywhere except to Steam.
 - GamePort shows no ads that track you and collects nothing about you.
 - To show the Android versions and the prices, GamePort reads public files of a GitHub repository (about every three hours, and only what changed). It sends nothing about you: GitHub sees your IP address like for any web page. The currency of your Steam account, which picks the prices, stays on your device.
+- The list of the community ports is read from the same repository, twice a day at most. The release page of a port is read on GitHub when it is installed, then to look for its updates (the delay, or Never, is a setting).
 - When it opens, GamePort can look at the latest release page on GitHub to tell you a newer version exists (every 4 hours by default; the delay, or Never, is a setting). It only looks: nothing is downloaded or installed without a tap, and GitHub sees your IP address like for any web page.
 - It is free and will stay free: no paid app, no paywall.
 

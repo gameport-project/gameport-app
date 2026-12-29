@@ -57,6 +57,8 @@ class SettingsViewModel @Inject constructor(
     private val footprints: app.gameport.core.install.GameFootprints,
     private val updatesRepository: app.gameport.core.install.GameUpdatesRepository,
     private val downloadRegion: app.gameport.core.steam.DownloadRegion,
+    private val portCatalog: app.gameport.core.catalog.PortCatalog,
+    devicePorts: app.gameport.core.ports.DevicePorts,
     device: DeviceProfile,
 ) : ViewModel() {
     /** The games hidden in GamePort's library (Steam's own library is untouched), by name. */
@@ -125,6 +127,9 @@ class SettingsViewModel @Inject constructor(
 
     /** Height and seated defaults only exist on a VR device. */
     val isHeadset: Boolean = device.isHeadset
+
+    /** Whether the list has a port for this device: without one, nothing is asked about ports. */
+    val hasPorts: StateFlow<Boolean> = devicePorts.observeAny().stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), device.isHeadset)
 
     /** The configuration every game uses unless it has its own. */
     val playerDefaults: StateFlow<PlayerDefaults> = gameSettings.defaults
@@ -213,6 +218,31 @@ class SettingsViewModel @Inject constructor(
     val updateCheckHours: StateFlow<Int> = settings.updateCheckHours
 
     fun onUpdateCheckHoursChanged(hours: Int) = settings.setUpdateCheckHours(hours)
+
+    val portUpdateCheckHours: StateFlow<Int> = settings.portUpdateCheckHours
+
+    fun onPortUpdateCheckHoursChanged(hours: Int) = settings.setPortUpdateCheckHours(hours)
+
+    private val _portList = kotlinx.coroutines.flow.MutableStateFlow(PortListUi())
+
+    /** The look for a newer list of ports asked for here, and what came of it. */
+    val portList: StateFlow<PortListUi> = _portList
+
+    fun onRefreshPortList() {
+        if (_portList.value.running) return
+        _portList.value = PortListUi(running = true)
+        viewModelScope.launch {
+            val result = try {
+                portCatalog.refresh(force = true)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                android.util.Log.w("GPSettings", "the list of ports could not be refreshed", e)
+                app.gameport.core.catalog.PortListRefresh.Failed(app.gameport.core.catalog.PortListRefresh.Reason.NOT_SAVED)
+            }
+            _portList.value = PortListUi(result = result)
+        }
+    }
 
     /** How many games download at the same time (the installs always go one after the other). */
     val downloadsAtOnce: StateFlow<Int> = settings.downloadsAtOnce

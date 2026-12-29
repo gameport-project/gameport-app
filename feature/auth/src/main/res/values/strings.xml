@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="auth_title">GamePort</string>
+    <string name="auth_continue_without">Continue without a Steam account</string>
+    <string name="auth_without_hint">A Steam account is only needed for the games bought on Steam. It can be added later.</string>
     <string name="auth_sign_in_qr">Sign in with a QR code</string>
     <string name="auth_sign_in_password">Sign in with an account name</string>
     <string name="auth_account_name">Steam account name</string>
@@ -20,12 +22,24 @@
     <string name="auth_code_new_request">The sign-in request had ended. A new one was made, and it needs a new code.</string>
     <string name="auth_code_new_request_email">A new sign-in request was made. Steam sends a new code by e-mail, and only that one works.</string>
     <string name="auth_code_no_answer">Steam did not answer, so the code was not checked. The code can be sent again once this device is connected to the internet.</string>
-    <string name="auth_code_no_answer_email">Steam did not answer, and the code of the last e-mail no longer works. A new e-mail can be requested once this device is connected to the internet.</string>
     <string name="auth_new_email">Request a new e-mail</string>
     <string name="auth_approve_too">Approving the sign-in in the Steam mobile app works too, with no code to type.</string>
     <string name="auth_approve_only">Steam waits for the sign-in to be approved in the Steam mobile app.</string>
     <string name="auth_approval_over">The approval in the Steam mobile app is no longer possible for this request. A code still works.</string>
+    <string name="auth_approval_over_only">The approval in the Steam mobile app is no longer possible for this request. A new one can be requested.</string>
+    <string name="auth_approval_no_answer">The last sign-in request had ended, and Steam did not answer when a new one was made.</string>
+    <string name="auth_ask_approval">Request a new approval</string>
     <string name="auth_steam_answer">Steam\'s answer: %1$s</string>
+    <string name="auth_steam_answer_none">none</string>
+    <string name="auth_reconnecting">Steam does not answer for now. GamePort goes on trying.</string>
+    <string name="auth_new_approval">The last sign-in request had ended. A new one was made, and it can be approved in the Steam mobile app.</string>
+    <string name="auth_not_finished">Steam accepted the code or the approval, but did not open the session.</string>
+    <string name="auth_agreement">Steam asks for an agreement to be accepted with this account first.</string>
+    <string name="auth_details_send">Send the sign-in details</string>
+    <string name="auth_details_hint">They hold the steps of the last tries, the device model and its system, the language, the clock, the kind of network with its VPN, proxy and private DNS settings, and the GamePort version. The random number of this installation goes with them, and may be linked to a Discord name given with an earlier report. No Steam account name, password or code.</string>
+    <string name="auth_details_sent">The details were sent to the project.</string>
+    <string name="auth_details_saved">The details could not be sent. They are saved in Downloads: %1$s</string>
+    <string name="auth_details_failed">The details could be neither sent nor saved.</string>
     <string name="auth_too_many_attempts">Steam refuses new sign-ins for now, after too many attempts. A pause is needed before the next one.</string>
     <string name="auth_no_connection">Steam could not be reached, or stopped answering. The connection of this device to the internet may be the cause.</string>
     <string name="auth_request_over">The sign-in request has ended. A new sign-in is needed.</string>

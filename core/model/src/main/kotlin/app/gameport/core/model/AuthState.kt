@@ -27,12 +27,14 @@ sealed interface AuthState {
         val problem: GuardProblem? = null,
         val steamAnswer: String? = null,
         val attempt: Int = 0,
+        /** The request is over, and a new one can be asked for, to be approved: it is not made by itself, since it rings on the phone. */
+        val canAskApproval: Boolean = false,
     ) : AuthState {
-        /** An e-mail code that is too old, or whose request was lost: only a new e-mail from Steam gets any further. */
+        /** An e-mail code that is too old, or that Steam did not answer: a new e-mail can be asked for. */
         val canAskEmail: Boolean get() = kind == GuardCodeKind.EMAIL && (problem == GuardProblem.EXPIRED_CODE || problem == GuardProblem.NO_ANSWER)
 
-        /** Whether a code can be typed: not the one of an e-mail whose request was lost, which Steam would not take. */
-        val canType: Boolean get() = kind != null && !(kind == GuardCodeKind.EMAIL && problem == GuardProblem.NO_ANSWER)
+        /** Whether a code can be typed: an account may only have the approval. */
+        val canType: Boolean get() = kind != null
     }
 
     /** [problem]: the known reasons, which the screen says in its own words. [reason] is Steam's own name for it, or the error as it came. */
@@ -58,12 +60,29 @@ enum class GuardProblem {
     /** Steam did not answer: the code was not checked. */
     NO_ANSWER,
 
-    /** The approval in the mobile app can no longer be waited for (refused, too late, connection lost); a code still works. */
+    /** The approval in the mobile app can no longer be waited for (refused, or too late); a new one can be asked for, and a code still works when the account has one. */
     APPROVAL_OVER,
+
+    /** The request had ended at Steam and a new one was made: it can be approved. */
+    NEW_APPROVAL,
+
+    /** The request had ended, and Steam did not answer when a new one was asked for. */
+    APPROVAL_NO_ANSWER,
+
+    /** Steam has not answered for a while and is being tried again by itself. */
+    RECONNECTING,
 }
 
 /** Why a sign-in ended without success, when it is known. */
-enum class SignInProblem { BAD_CREDENTIALS, TOO_MANY_ATTEMPTS, NO_CONNECTION, REQUEST_OVER }
+enum class SignInProblem {
+    BAD_CREDENTIALS, TOO_MANY_ATTEMPTS, NO_CONNECTION, REQUEST_OVER,
+
+    /** Steam accepted the code or the approval, then did not open the session. */
+    NOT_FINISHED,
+
+    /** The same, because it asks for an agreement to be accepted with the account. */
+    AGREEMENT,
+}
 
 /** A Steam Guard code as Steam expects it: capitals and digits only, whatever the case, the spaces and the dashes it was typed with. */
 fun steamGuardCode(typed: String): String = typed.filter(Char::isLetterOrDigit).map(Char::uppercaseChar).joinToString("")

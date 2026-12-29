@@ -64,6 +64,8 @@
     <string name="settings_home_continue_description">Les jeux lancés le plus récemment.</string>
     <string name="settings_home_favorites">Rangée « Favoris »</string>
     <string name="settings_home_favorites_description">Les jeux marqués d\'une étoile.</string>
+    <string name="settings_home_ports">Rangée « Ports installés »</string>
+    <string name="settings_home_ports_description">Les ports installés depuis le store des ports, à côté des jeux.</string>
     <string name="settings_hide_uninstalled">Masquer les jeux non installés</string>
     <string name="settings_hide_uninstalled_description">Seuls les jeux prêts à jouer sont listés.</string>
     <string name="settings_accent_description">La couleur des boutons, des interrupteurs et de l\'anneau autour d\'une cover survolée. Le cercle arc-en-ciel permet de choisir n\'importe quelle autre couleur.</string>
@@ -127,7 +129,7 @@
     <string name="settings_updates_failed_other">La mise à jour n\'a pas pu être installée.</string>
     <string name="settings_updates_whats_new">Nouveautés</string>
     <string name="settings_updates_dev_build">Ceci est une version de développement : elle ne peut pas être remplacée par une release. Les releases s\'installent sur la version normale uniquement.</string>
-    <string name="settings_updates_blocked_games">Un jeu est en cours de téléchargement, de patch ou d\'installation. La mise à jour attend la fin, et aucun jeu ne peut être installé pendant que GamePort se met à jour.</string>
+    <string name="settings_updates_blocked_games">Un jeu ou un port est en cours de téléchargement ou d\'installation. La mise à jour attend la fin, et rien ne peut être installé pendant que GamePort se met à jour.</string>
     <string name="settings_updates_blocked_sync">Des sauvegardes sont en cours de synchronisation. La mise à jour attend la fin.</string>
     <string name="settings_updates_update">Mettre à jour vers %1$s</string>
     <string name="settings_updates_check">Rechercher des mises à jour</string>
@@ -169,6 +171,8 @@
     <string name="settings_new_rail_compact">Compact</string>
     <string name="settings_new_rail_medium">Intermédiaire</string>
     <string name="settings_new_rail_wide">Large</string>
+    <string name="settings_updates_ports">Chercher des mises à jour des ports installés</string>
+    <string name="settings_updates_ports_description">GamePort consulte la page de la dernière release de chaque port installé sur GitHub, si la dernière consultation date de plus que le délai choisi. Les fichiers de jeu d\'un port sont regardés avec ceux des jeux, à l\'ouverture de la bibliothèque. Rien n\'est téléchargé sans un appui.</string>
     <string name="settings_category_help">Aide</string>
     <string name="help_description">Les visites guidées, et chaque étiquette, avis et bouton de l\'app expliqués.</string>
     <string name="help_tours_title">Visites guidées</string>
@@ -320,4 +324,21 @@
     <string name="settings_sharpness_low">Faible</string>
     <string name="settings_sharpness_medium">Moyenne</string>
     <string name="settings_sharpness_high">Élevée</string>
+    <string name="settings_port_list">Liste des ports de la communauté</string>
+    <string name="settings_port_list_description">GamePort reprend la liste de son catalogue sur GitHub, la garde sur cet appareil, et en cherche une plus récente deux fois par jour au plus, quand il est ouvert. Ce bouton la cherche tout de suite. Rien de ce qui est installé ne change.</string>
+    <string name="settings_port_list_button">Actualiser maintenant</string>
+    <string name="settings_port_list_running">Recherche d\'une liste plus récente…</string>
+    <string name="settings_port_list_added">Ajoutés : %1$d.</string>
+    <string name="settings_port_list_removed">Retirés : %1$d.</string>
+    <string name="settings_port_list_no_answer">La liste n\'a pas pu être téléchargée. La précédente est gardée. Vérifier la connexion, puis un nouvel essai est possible.</string>
+    <string name="settings_port_list_not_a_list">La liste reçue ne peut pas être utilisée par cette version de GamePort. La précédente est gardée.</string>
+    <string name="settings_port_list_not_saved">La nouvelle liste n\'a pas pu être enregistrée sur cet appareil. La précédente est gardée.</string>
+    <plurals name="settings_port_list_same">
+        <item quantity="one">La liste est déjà à jour : %1$d port.</item>
+        <item quantity="other">La liste est déjà à jour : %1$d ports.</item>
+    </plurals>
+    <plurals name="settings_port_list_updated">
+        <item quantity="one">La liste est mise à jour : %1$d port.</item>
+        <item quantity="other">La liste est mise à jour : %1$d ports.</item>
+    </plurals>
 </resources>
