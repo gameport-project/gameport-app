@@ -22,6 +22,7 @@ import app.gameport.core.patch.patches.UnrealUnityPlayerStubPatch
 import app.gameport.core.patch.patches.SteamFrameLoginPatch
 import app.gameport.core.patch.patches.MetaLoaderStubPatch
 import app.gameport.core.patch.patches.XrLoaderPatch
+import app.gameport.core.patch.patches.UnrealTouchSticksPatch
 import app.gameport.core.patch.patches.OvrPluginStandInPatch
 import app.gameport.core.patch.patches.PassthroughFeaturePatch
 import app.gameport.core.patch.patches.PackageRenamePatch
@@ -82,7 +83,7 @@ class GamePatcher @Inject constructor(
 
 /** Every patch GamePort knows, in the order they are applied. */
 object PatchCatalog {
-    val all: List<ApkPatch> = listOf(PackageRenamePatch, VrLauncherPatch, PicoMetadataPatch, PicoStoreMarksPatch, PicoDisguisePatch, MetaSupportedDevicesPatch, UnityMultiviewViewportsPatch, UnityVertexInputDynamicStatePatch, UnrealUnityPlayerStubPatch, VrGameActivityPatch, OvrPluginStandInPatch, PassthroughFeaturePatch, SteamShimPatch, CloudHookPatch, XrLayerPatch, SteamFrameExtensionsPatch, XrLoaderPatch, MetaLoaderStubPatch, StorageTargetPatch, AllFilesAccessPatch, MinSdkPatch, UsesLibraryPatch, SteamFrameLoginPatch, AppLabelPatch, VersionCodePatch, PatchVersionPatch)
+    val all: List<ApkPatch> = listOf(PackageRenamePatch, VrLauncherPatch, PicoMetadataPatch, PicoStoreMarksPatch, PicoDisguisePatch, MetaSupportedDevicesPatch, UnityMultiviewViewportsPatch, UnityVertexInputDynamicStatePatch, UnrealUnityPlayerStubPatch, UnrealTouchSticksPatch, VrGameActivityPatch, OvrPluginStandInPatch, PassthroughFeaturePatch, SteamShimPatch, CloudHookPatch, XrLayerPatch, SteamFrameExtensionsPatch, XrLoaderPatch, MetaLoaderStubPatch, StorageTargetPatch, AllFilesAccessPatch, MinSdkPatch, UsesLibraryPatch, SteamFrameLoginPatch, AppLabelPatch, VersionCodePatch, PatchVersionPatch)
 
     val recommended: List<ApkPatch> get() = all.filter { it.recommended }
 }
