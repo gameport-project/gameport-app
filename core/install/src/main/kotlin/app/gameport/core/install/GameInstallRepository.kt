@@ -1341,6 +1341,13 @@ class GameInstallRepository @Inject constructor(
         return version != PatchVersionPatch.REMOVED && (PatchVersioning.isOutdated(version, context) || keepsImmersiveEntry(appId, packageName))
     }
 
+    /** The workarounds the installed game asks for by what it ships, without anyone's list (see [app.gameport.core.model.SteamFrameBuild]). */
+    fun detectedWorkarounds(appId: Int, family: String?): Set<String> {
+        val packageName = installed.all()[appId] ?: return emptySet()
+        val info = runCatching { context.packageManager.getApplicationInfo(packageName, 0) }.getOrNull() ?: return emptySet()
+        return app.gameport.core.model.SteamFrameBuild.workarounds(listOf(info.sourceDir) + info.splitSourceDirs.orEmpty(), family)
+    }
+
     /** Whether the patch of the installed game can run Valve's Steam client next to the stand-in: one patched before ignores the option. Null when the game is not installed. */
     fun runsSteamDuo(appId: Int): Boolean? {
         val packageName = installed.all()[appId]?.takeIf(packages::isInstalled) ?: return null

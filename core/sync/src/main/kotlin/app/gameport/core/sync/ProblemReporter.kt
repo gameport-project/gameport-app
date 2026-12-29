@@ -431,7 +431,7 @@ class ProblemReporter @Inject constructor(
             else "chosen ${performance.resolutionPercent}% (GamePort's size choice is in use)") +
                 " refreshRate=${if (performance.refreshRate == 0) "default" else performance.refreshRate} cpuLevel=${if (performance.cpuLevel < 0) "default" else performance.cpuLevel} gpuLevel=${if (performance.gpuLevel < 0) "default" else performance.gpuLevel}" +
                 " sharpening=${sharpeningOf(appId).ifEmpty { "not offered" }}" + (sharpenAreaOf(appId).takeIf { it > 0 }?.let { " sharpenArea=$it%" } ?: "") +
-                " workarounds=${app.gameport.core.model.Workarounds.active(appId, gameSettings.get(appId).workarounds, gameDefaults.list.workaroundsFor(appId, device.vrPlatform?.id)).joinToString(",").ifEmpty { "none" }}" +
+                " workarounds=${app.gameport.core.model.Workarounds.active(appId, gameSettings.get(appId).workarounds, gameDefaults.list.workaroundsFor(appId, device.vrPlatform?.id) + installer.detectedWorkarounds(appId, device.vrPlatform?.id)).joinToString(",").ifEmpty { "none" }}" +
                 " steamLobbiesByOfficialClient=${if (settings.officialClientAccount == 0L) "off" else if (app.gameport.core.model.OfficialSteamClient.allowed(settings, auth.knownAccount)) (if (gameDefaults.list.pausesOfficialClient(appId)) "on (paused from the console)" else if (installer.runsSteamDuo(appId) == false) "on (without effect, the game was patched before the option existed)" else "on") else "off (another account)"}" +
                 " ovrPluginStandIn=${gameSettings.get(appId).ovrPluginStandIn.name.lowercase()} listed=${app.gameport.core.model.OvrPluginStandIn.listed(gameDefaults.list, appId, device.vrPlatform?.id)}"
         )

@@ -16,16 +16,20 @@ import app.gameport.core.settings.GameSettingsStore
 import app.gameport.core.steam.SteamLibraryRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
-/** One workaround of the page: its id, its words and whether the developer's list switches it on for this game. */
+/** One workaround of the page: its id, its words and whether it is switched on by itself for this game (the developer's list, or what the game ships). */
 data class WorkaroundRow(val id: String, val text: app.gameport.core.model.WorkaroundText, val listed: Boolean)
 
-/** What can be turned on for one game that does not work as it should: each switch is off until the player chooses it. */
+/** What can be turned on for one game that does not work as it should: a switch the player does not touch follows what is known of the game. */
 @HiltViewModel
 class GameCompatViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
@@ -165,14 +169,18 @@ class GameCompatViewModel @Inject constructor(
         officialClientFiles.settle()
     }
 
-    /** The workarounds this version can do and the developer's console describes, each with whether the list switches it on for this game here. */
-    val workarounds: List<WorkaroundRow>
-        get() {
-            if (deviceFamily != "meta" && deviceFamily != "pico") return emptyList()
-            val list = gameDefaults.list
-            val listed = list.workaroundsFor(appId, deviceFamily)
-            return app.gameport.core.model.Workarounds.KNOWN.filter { it in app.gameport.core.model.Workarounds.PLAYER_CHOICE }.mapNotNull { id -> (list.workarounds[id] ?: app.gameport.core.model.Workarounds.DEFAULT_TEXT[id])?.let { WorkaroundRow(id, it, id in listed) } }
-        }
+    /**
+     * The workarounds this version can do and the developer's console describes, each with whether the list, or what the game ships, switches it on for this game here.
+     * What the game ships is looked at once, away from the main thread: it opens the installed APKs.
+     */
+    val workarounds: StateFlow<List<WorkaroundRow>> = flow {
+        val family = deviceFamily ?: return@flow
+        val detected = installer.detectedWorkarounds(appId, family)
+        emitAll(gameDefaults.lists.map { list ->
+            val listed = list.workaroundsFor(appId, family) + detected
+            app.gameport.core.model.Workarounds.KNOWN.filter { it in app.gameport.core.model.Workarounds.PLAYER_CHOICE }.mapNotNull { id -> (list.workarounds[id] ?: app.gameport.core.model.Workarounds.DEFAULT_TEXT[id])?.let { WorkaroundRow(id, it, id in listed) } }
+        })
+    }.flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
     fun onLanguageChosen(key: String) = settings.set(appId, gameSettings.value.copy(language = key))
 

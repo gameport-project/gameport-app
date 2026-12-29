@@ -52,15 +52,15 @@ object Workarounds {
     val PLAYER_CHOICE = setOf("presence", "steam_frame_identity", "steam_voice_call", "steam_voice_off")
 
     /**
-     * The words of a workaround the player can choose, for when the developer's console has none: the choice is always on the game's page, off unless the list or the player says otherwise.
+     * The words of a workaround the player can choose, for when the developer's console has none: the choice is always on the game's page, and the player has the last word.
      * The console's own words, when it has some, replace these.
      */
     val DEFAULT_TEXT = mapOf(
         "steam_frame_identity" to WorkaroundText(
             nameEn = "Steam Frame identity",
             nameFr = "Identité Steam Frame",
-            textEn = "The game sees this device as a Steam Frame. For a game made for Steam that checks the Meta store on a Quest and refuses to start. Off unless the list or this choice turns it on.",
-            textFr = "Le jeu voit cet appareil comme un Steam Frame. Pour un jeu fait pour Steam qui vérifie le store Meta sur une Quest et refuse de démarrer. Désactivé sauf si la liste ou ce choix l'active.",
+            textEn = "The game sees this device as a Steam Frame. For a game made for Steam that checks the Meta store on a Quest and refuses to start. Automatic turns it on for a game known or found to need it, and this choice can turn it on or off.",
+            textFr = "Le jeu voit cet appareil comme un Steam Frame. Pour un jeu fait pour Steam qui vérifie le store Meta sur une Quest et refuse de démarrer. En automatique, activé pour un jeu connu ou détecté comme en ayant besoin, et ce choix permet de l'activer ou de le désactiver.",
         ),
         "steam_voice_call" to WorkaroundText(
             nameEn = "Steam microphone in call mode",
