@@ -17,6 +17,7 @@ import app.gameport.core.install.ForegroundWork
 import app.gameport.core.install.PackageGateway
 import app.gameport.core.install.SpeedMeter
 import app.gameport.core.install.UpdateGate
+import app.gameport.core.model.InstallStep
 import app.gameport.core.steam.GameDownloader
 import app.gameport.core.steam.SteamAuthRepository
 import app.gameport.core.steam.session.DepotFile
@@ -62,11 +63,11 @@ sealed interface PortInstallState {
     /** The APK is downloaded and being checked against what the catalog says it must be. */
     data object Checking : PortInstallState
 
-    /** Handed to Android, which may ask the player to confirm. */
-    data object Installing : PortInstallState
+    /** Handed to Android, which may ask the player to confirm: [step] and [progress] say where that is, as for a game. */
+    data class Installing(val step: InstallStep = InstallStep.WORKING, val progress: Float = 0f) : PortInstallState
 
     /** A game of Steam is being downloaded for the port: [source] of [total], counting from 1. [checking] while the files already there are looked at. */
-    data class FetchingData(val source: String, val index: Int, val total: Int, val progress: Float, val bytesPerSecond: Long, val checking: Boolean) : PortInstallState
+    data class FetchingData(val source: String, val index: Int, val total: Int, val progress: Float, val bytesPerSecond: Long, val checking: Boolean, val sourceId: String = "") : PortInstallState
 
     /** The downloaded files are being put where the port reads them. */
     data object PlacingData : PortInstallState
@@ -128,7 +129,7 @@ internal val PortInstallState.phase: PortPhase
         PortInstallState.Resolving -> PortPhase.RESOLVING
         is PortInstallState.Downloading -> PortPhase.DOWNLOADING
         PortInstallState.Checking -> PortPhase.CHECKING
-        PortInstallState.Installing -> PortPhase.INSTALLING
+        is PortInstallState.Installing -> PortPhase.INSTALLING
         is PortInstallState.FetchingData -> PortPhase.FETCHING
         PortInstallState.PlacingData -> PortPhase.PLACING
         is PortInstallState.CopyingData -> PortPhase.COPYING
@@ -170,6 +171,11 @@ class PortInstaller @Inject constructor(
 
     /** The sources (games) each install in progress was asked for, so a page can say which game it is about, not only which port. */
     val requested: StateFlow<Map<String, Set<String>>> = _requested.asStateFlow()
+
+    private val _plans = MutableStateFlow<Map<String, PortPlan>>(emptyMap())
+
+    /** The parts of each install in progress, or failed, by port id. */
+    val plans: StateFlow<Map<String, PortPlan>> = _plans.asStateFlow()
 
     /** What each install is doing, without how far it has got: what is on the device can only have changed when this does. */
     val phases: Flow<Map<String, PortPhase>> = _states.phases()
@@ -308,6 +314,8 @@ class PortInstaller @Inject constructor(
             // Another game of the port asked for while one is downloading: it follows, and what is already there (the game both need) is not
             // downloaded again.
             queued[id] = QueuedInstall(manifest, queued[id]?.request?.with(request) ?: request)
+            // The games asked for meanwhile are listed, waiting for their turn.
+            plan(id) { current -> manifest.steamSources(request.chosen - dataStore.fetched(id)).fold(current) { plan, source -> plan.with(source.id, source.label) } }
             // Kept with what is going on, which is not done: closed now, GamePort goes on with both, the app of the port included.
             dataStore.markPending(dataStore.pendingOf(id)?.with(request) ?: request)
             return
@@ -318,7 +326,7 @@ class PortInstaller @Inject constructor(
         // Remembered until it ends: a download left half done goes on when GamePort is opened again, as those of games do.
         dataStore.markPending(request)
         jobs.start(id, then = { followUp(id) }) {
-            _states.update { it - id }
+            clear(id)
             _requested.update { it + (id to request.chosen) }
             try {
                 run(manifest, request.platformId, request.chosen, request.filesOnly, request.refresh)
@@ -358,6 +366,9 @@ class PortInstaller @Inject constructor(
         set(id, PortInstallState.Failed(errorOf(error)))
         runCatching { giveUp(id) }
     }
+
+    /** Opens again the confirmation Android asked for the install under way. */
+    fun reopenConfirmation(): Boolean = packages.reopenConfirmation()
 
     /** Tries again what failed. */
     fun retry(id: String) {
@@ -424,21 +435,34 @@ class PortInstaller @Inject constructor(
         manifest.apk.packageName?.let { packages.uninstall(it) } ?: PackageGateway.Outcome.Failure("no package name")
 
     private fun clear(id: String) {
+        _plans.update { it - id }
         _states.update { it - id }
         _requested.update { it - id }
     }
 
-    private fun set(id: String, state: PortInstallState) = _states.update { it + (id to state) }
+    private fun set(id: String, state: PortInstallState) {
+        if (state !is PortInstallState.Failed) plan(id) { it.copy(last = state) }
+        _states.update { it + (id to state) }
+    }
+
+    /** Changes the parts of the install of [id], when it has some. */
+    private fun plan(id: String, change: (PortPlan) -> PortPlan) = _plans.update { plans -> plans[id]?.let { plans + (id to change(it)) } ?: plans }
+
+    private fun PortManifest.steamSources(ids: Set<String>): List<DataSource> = data?.sources.orEmpty().filter { it.type == "steam" && it.id in ids }
 
     private suspend fun run(manifest: PortManifest, platformId: String?, chosen: Set<String>, filesOnly: Boolean, refresh: Boolean) {
         val id = manifest.id
         val pkg = manifest.apk.packageName
         val signer = manifest.apk.signerSha256
         if (!ManifestValidator.isInstallable(manifest) || pkg == null || signer == null) return set(id, PortInstallState.Failed(PortError.NOT_INSTALLABLE))
+        val needsApp = !filesOnly && (!isInstalled(manifest) || refresh)
+        _plans.update { it + (id to PortPlan(app = needsApp)) }
         finishPlacements(manifest)?.let { return set(id, PortInstallState.Failed(it)) }
         moveMisplaced(manifest)
         adoptCut(manifest)
-        val needsApp = !filesOnly && (!isInstalled(manifest) || refresh)
+        // Listed once what was left half done is in place: a game finished that way has nothing left to fetch.
+        val expected = manifest.steamSources(if (refresh) chosen else chosen - gamesPresent(manifest))
+        plan(id) { current -> expected.fold(current) { plan, source -> plan.with(source.id, source.label) } }
         if (needsApp) set(id, PortInstallState.Resolving)
         // Looked up before the games are downloaded, for the room its app takes to be counted with theirs.
         val looked = if (needsApp) lookUpApp(manifest, platformId) else null
@@ -460,6 +484,8 @@ class PortInstaller @Inject constructor(
                 set(id, if (problem == PortError.NOT_ENOUGH_SPACE) PortInstallState.Failed(problem) else said)
                 return
             }
+            // They are in place already: nothing of them is left to download nor to move.
+            plan(id) { current -> current.games.fold(current) { plan, game -> plan.done(game.sourceId) } }
             set(id, PortInstallState.Resolving)
             Downloaded(emptyList())
         }
@@ -494,11 +520,13 @@ class PortInstaller @Inject constructor(
             }))
         }
 
-        set(id, PortInstallState.Installing)
-        when (val outcome = packages.install(listOf(apk), confirmTimeoutMs = CONFIRM_MS)) {
+        set(id, PortInstallState.Installing())
+        val onStep = { step: InstallStep, progress: Float -> set(id, PortInstallState.Installing(step, progress)) }
+        when (val outcome = packages.install(listOf(apk), confirmTimeoutMs = CONFIRM_MS, onStep = onStep)) {
             PackageGateway.Outcome.Success -> {
+                plan(id) { it.copy(appDone = true) }
                 dataStore.setApkInstalled(id, releaseKey(asset))
-                dataStore.setApkLatest(id, releaseKey(asset))
+                dataStore.setApkLatest(id, releaseKey(asset), asset.tag)
                 dataStore.setPreRelease(id, asset.isPreRelease)
                 placeData(manifest, got, chosen)
             }
@@ -661,6 +689,7 @@ class PortInstaller @Inject constructor(
             if (gate.updating.value) return set(id, PortInstallState.Failed(PortError.APP_UPDATING))
             jobs.start(id, then = { followUp(id) }) {
                 _requested.update { it + (id to setOf(sourceId)) }
+                _plans.update { it + (id to PortPlan(app = false, copying = sourceId).with(sourceId, source.label)) }
                 set(id, PortInstallState.CopyingData(0f))
                 val error = importManual(manifest, source, folder ?: dropFolder(manifest).also { it.mkdirs() })
                 if (error != null) set(id, PortInstallState.Failed(error)).also { giveUp(id) } else clear(id)
@@ -716,7 +745,8 @@ class PortInstaller @Inject constructor(
             // The name shown is the game that was asked for, whatever else comes with it (the game it needs, the voices of the player's language).
             val label = (manifest.primaryGame(chosen)?.name ?: source.label).inLanguage(locale).ifEmpty { source.id }
             val index = minOf(fullDone + 1, fullCount)
-            val step = { progress: Float, speed: Long, checking: Boolean -> set(id, PortInstallState.FetchingData(label, index, fullCount, progress, speed, checking)) }
+            plan(id) { it.with(source.id, source.label) }
+            val step = { progress: Float, speed: Long, checking: Boolean -> set(id, PortInstallState.FetchingData(label, index, fullCount, progress, speed, checking, source.id)) }
             step(0f, 0L, true)
             val branch = source.branch ?: "public"
             val appId = source.appId ?: return stop(PortError.NO_FILES)
@@ -887,6 +917,7 @@ class PortInstaller @Inject constructor(
             if (!taken.add(source.id)) continue
             val got = fetch(source)
             if (got != null) {
+                plan(id) { it.done(source.id) }
                 staged += got
                 continue
             }
@@ -894,6 +925,7 @@ class PortInstaller @Inject constructor(
             val voices = !refresh && source.id in present
             // What was asked for, already downloaded, does not wait for a game that only completes it, nor for voices.
             if (source.id !in added && !voices) return null.also { set(id, failed) }
+            plan(id) { it.missing(source.id) }
             android.util.Log.w(TAG, "${source.id}: did not come (${failed.error}), the rest goes on without it")
             if (aside == null || aside.voices) aside = DownloadPlan.Aside(failed, voices)
         }

@@ -59,7 +59,10 @@ class PortDataStore @Inject constructor(@ApplicationContext context: Context) {
 
     fun setApkInstalled(portId: String, key: String) = versions.edit().putString("apk.$portId", key).apply()
 
-    fun setApkLatest(portId: String, key: String) = versions.edit().putString("apk.latest.$portId", key).apply()
+    /** The tag of the release the latest app seen comes from, or null when it was not written down. */
+    fun apkLatestTag(portId: String): String? = versions.getString("apk.latest.tag.$portId", null)
+
+    fun setApkLatest(portId: String, key: String, tag: String) = versions.edit().putString("apk.latest.$portId", key).putString("apk.latest.tag.$portId", tag).apply()
 
     /** The app of the port comes from a release its author calls a pre-release. */
     fun isPreRelease(portId: String): Boolean = versions.getBoolean("apk.pre.$portId", false)

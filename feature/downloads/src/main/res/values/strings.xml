@@ -23,4 +23,14 @@
     <string name="downloads_choose_duplicate">A copy is already installed: open the game to choose</string>
     <string name="demo_notice">Preview: made-up values, nothing is installed</string>
     <string name="downloads_open">Open</string>
+    <string name="downloads_part_app">Port app</string>
+    <string name="downloads_part_game">Files of %1$s</string>
+    <string name="downloads_part_placing">Placing the files</string>
+    <string name="downloads_part_waiting">Waiting</string>
+    <string name="downloads_part_done">Done</string>
+    <string name="downloads_part_failed">Failed</string>
+    <string name="downloads_part_missing">Not downloaded</string>
+    <string name="downloads_allow_files">Allow the access to all files</string>
+    <string name="downloads_allow_storage">Allow storage access</string>
+    <string name="downloads_retry">Try again</string>
 </resources>

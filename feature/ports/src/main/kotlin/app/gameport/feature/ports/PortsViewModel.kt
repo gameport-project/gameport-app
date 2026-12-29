@@ -314,6 +314,11 @@ class PortViewModel @Inject constructor(
 
     fun onCancel() = installer.cancel(id)
 
+    /** Opens again the confirmation Android asked for the install under way. */
+    fun onReopenConfirmation() {
+        installer.reopenConfirmation()
+    }
+
     fun onRetry() = installer.retry(id)
 
     fun onDismissError() = installer.dismiss(id)

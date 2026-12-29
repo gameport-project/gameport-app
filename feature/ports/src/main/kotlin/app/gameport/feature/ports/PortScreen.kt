@@ -144,6 +144,7 @@ private fun PortPage(ui: PortUi, entry: PortEntry, viewModel: PortViewModel) {
                     if (focusGame != null) GlassChip(stringResource(R.string.game_via, manifest.name))
                     CompatibilityChip(entry.compatibility)
                     ui.version?.let { GlassChip(stringResource(R.string.port_version, it)) }
+                    app.gameport.core.ports.availableVersion(ui.update.appTag, ui.version)?.let { GlassChip(stringResource(R.string.port_version_available, it)) }
                     if (ui.preRelease) GlassChip(stringResource(R.string.port_pre_release), contentColor = PortColors.Warning, accent = PortColors.Warning)
                     GlassChip(stringResource(categoryName(manifest.category)))
                     manifest.sourcePlatforms.forEach { SourceChip(it) }
@@ -164,6 +165,7 @@ private fun PortPage(ui: PortUi, entry: PortEntry, viewModel: PortViewModel) {
                     },
                     onInstall = viewModel::onInstall,
                     onCancel = viewModel::onCancel,
+                    onReopenConfirmation = viewModel::onReopenConfirmation,
                     onRetry = viewModel::onRetry,
                     onDismissError = viewModel::onDismissError,
                     onUninstall = viewModel::onUninstall,
@@ -205,6 +207,7 @@ private fun Actions(
     github: (@Composable () -> Unit)?,
     onInstall: () -> Unit,
     onCancel: () -> Unit,
+    onReopenConfirmation: () -> Unit,
     onRetry: () -> Unit,
     onDismissError: () -> Unit,
     onUninstall: () -> Unit,
@@ -233,7 +236,7 @@ private fun Actions(
                 GlassButton(onClick = onDismissError) { Text(stringResource(R.string.port_cancel)) }
             }
         }
-        state != null -> PortInstallProgress(state, hasSteamData, onCancel)
+        state != null -> PortInstallProgress(state, hasSteamData, onCancel, onReopenConfirmation)
         // Playable: the port is there and so are the games it needs. Otherwise the same button does what is missing, in the order it must be done.
         // Without the files only the player can bring it is not said to be playable, and can still be opened: several choose them inside.
         ui.canOpen -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {

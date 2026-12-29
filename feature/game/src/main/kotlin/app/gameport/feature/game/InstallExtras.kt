@@ -1,5 +1,6 @@
 package app.gameport.feature.game
 
+import app.gameport.core.designsystem.Stand
 import app.gameport.core.model.ExtraPlanItem
 import app.gameport.core.model.InstallStage
 import app.gameport.core.model.InstallState
@@ -14,9 +15,6 @@ internal fun Repatch.Running.asInstallState(): InstallState = when (stage) {
     RepatchStage.PATCHING -> InstallState.Patching
     RepatchStage.INSTALLING -> InstallState.Installing(step = step ?: app.gameport.core.model.InstallStep.WORKING)
 }
-
-/** Where one line of the card of an install stands: not started, going on, or in place. */
-internal enum class Stand { WAITING, ACTIVE, DONE }
 
 /**
  * Where each extra content chosen for an install stands. The ones in the game's own download are in place as soon as that download is over (whatever step follows it). The others are

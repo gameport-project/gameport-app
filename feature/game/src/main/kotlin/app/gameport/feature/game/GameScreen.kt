@@ -168,7 +168,9 @@ import app.gameport.core.designsystem.AttentionBadge
 import app.gameport.core.designsystem.liftedShadow
 import app.gameport.core.designsystem.pullUp
 import app.gameport.core.designsystem.QuestionBadge
+import app.gameport.core.designsystem.InstallRow
 import app.gameport.core.designsystem.InstallStepper
+import app.gameport.core.designsystem.Stand
 import app.gameport.core.designsystem.installStatusText
 import app.gameport.core.model.stage
 import app.gameport.core.designsystem.UpdateBadge
@@ -1681,42 +1683,6 @@ private const val EXTRAS_SHOWN = 2
 
 /** The width of the buttons of the install card: the one of the confirmation button, which is the widest, so the card keeps the same width from one step to the next. */
 private val BUTTONS_MIN_WIDTH = 190.dp
-
-private val InstallGreen = Color(0xFF4CAF50)
-
-/** One line of the card of an install: the mark of where it stands, its name, and its bar and words when it is going on. */
-@Composable
-private fun InstallRow(name: String, stand: Stand, progress: Float?, status: String?, dimmed: Boolean) {
-    // Its name on the first line; when it is going on, its bar and, under the bar, what it is doing in thin letters. Nothing sits at the right, so nothing has to line up.
-    val thin = MaterialTheme.typography.bodySmall.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Light)
-    Column(Modifier.fillMaxWidth().alpha(if (dimmed) 0.55f else 1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) {
-                when (stand) {
-                    // Green with a white tick once in place.
-                    Stand.DONE -> Box(Modifier.size(20.dp).clip(CircleShape).background(InstallGreen), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Filled.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
-                    }
-                    Stand.ACTIVE -> Box(Modifier.size(20.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)), contentAlignment = Alignment.Center) {
-                        Box(Modifier.size(8.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
-                    }
-                    Stand.WAITING -> Box(Modifier.size(20.dp).clip(CircleShape).background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.18f)))
-                }
-            }
-            Text(name, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-            // Not started: what it is waiting for, right after its name.
-            if (stand != Stand.ACTIVE && status != null) Text(status, style = thin, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-        }
-        if (stand == Stand.ACTIVE) {
-            Column(Modifier.padding(start = 30.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                if (progress != null) LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth()) else LinearProgressIndicator(Modifier.fillMaxWidth())
-                if (status != null) Text(status, style = thin, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-            }
-        } else if (stand == Stand.DONE && dimmed) {
-            LinearProgressIndicator(progress = { 1f }, modifier = Modifier.fillMaxWidth().padding(start = 30.dp))
-        }
-    }
-}
 
 /** Asked when a download holds several builds and none clearly fits this device. */
 @Composable

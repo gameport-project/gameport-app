@@ -17,7 +17,9 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 
 /** A port installed on this device as the home and the downloads list it. [game] is set when the port plays several games and this is one of them. */
-data class InstalledPortItem(val manifest: PortManifest, val game: PortGame?, val ready: Boolean, val hasUpdate: Boolean, /** It can be opened, and needs files only the player can bring. */ val canOpen: Boolean = ready) {
+data class InstalledPortItem(val manifest: PortManifest, val game: PortGame?, val ready: Boolean, val hasUpdate: Boolean, /** It can be opened, and needs files only the player can bring. */ val canOpen: Boolean = ready,
+    /** The version of the installed app, and the one of its newer release when there is one. Null when not known. */
+    val version: String? = null, val availableVersion: String? = null) {
     val key: String get() = manifest.id + "/" + game?.sourceId.orEmpty()
 }
 
@@ -39,13 +41,15 @@ class PortLibrary @Inject constructor(
                 val present = installer.gamesPresent(manifest)
                 val hasUpdate = newer[manifest.id]?.any == true
                 val games = manifest.games
+                val version = installer.installedVersion(manifest)
+                val available = availableVersion(newer[manifest.id]?.appTag, version)
                 val provided = installer.toProvide(manifest, present).isEmpty()
                 if (games.size > 1) {
                     val here = games.filter { it.sourceId in present && present.containsAll(manifest.neededSteam(it.sourceId)) }
-                    if (here.isEmpty()) listOf(InstalledPortItem(manifest, null, false, hasUpdate)) else here.map { InstalledPortItem(manifest, it, provided, hasUpdate, canOpen = true) }
+                    if (here.isEmpty()) listOf(InstalledPortItem(manifest, null, false, hasUpdate, version = version, availableVersion = available)) else here.map { InstalledPortItem(manifest, it, provided, hasUpdate, canOpen = true, version = version, availableVersion = available) }
                 } else {
                     val games = present.containsAll(manifest.neededSteam(null))
-                    listOf(InstalledPortItem(manifest, null, games && provided, hasUpdate, canOpen = games))
+                    listOf(InstalledPortItem(manifest, null, games && provided, hasUpdate, canOpen = games, version = version, availableVersion = available))
                 }
             }
         }

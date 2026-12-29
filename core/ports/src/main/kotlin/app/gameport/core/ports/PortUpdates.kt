@@ -20,7 +20,13 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /** What is newer for an installed port: its app on GitHub, and the games whose files Steam has a newer build of. */
-data class PortUpdate(val app: Boolean = false, val games: Set<String> = emptySet(), val voices: Set<String> = emptySet()) {
+data class PortUpdate(
+    val app: Boolean = false,
+    val games: Set<String> = emptySet(),
+    val voices: Set<String> = emptySet(),
+    /** The tag of the release of the newer app, when [app] and it is known. */
+    val appTag: String? = null,
+) {
     val any: Boolean get() = app || games.isNotEmpty()
 }
 
@@ -68,7 +74,7 @@ class PortUpdates @Inject constructor(
                     }
                     answered = true
                     val key = PortInstaller.releaseKey(asset)
-                    store.setApkLatest(port.id, key)
+                    store.setApkLatest(port.id, key, asset.tag)
                     if (store.apkInstalled(port.id) == null) store.setApkInstalled(port.id, key)
                 }
                 if (answered || ports.isEmpty()) store.lastAppCheck = System.currentTimeMillis()
@@ -118,7 +124,7 @@ class PortUpdates @Inject constructor(
             }.map { it.id }.toSet()
             val games = changed + toAdd
             val voices = toAdd - changed
-            PortUpdate(app, games, voices).takeIf { it.any }?.let { port.id to it }
+            PortUpdate(app, games, voices, appTag = if (app) store.apkLatestTag(port.id) else null).takeIf { it.any }?.let { port.id to it }
         }.toMap()
     }
 

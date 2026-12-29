@@ -64,9 +64,6 @@ import app.gameport.core.model.stage
 import app.gameport.core.model.InstallState
 import app.gameport.core.model.SpeedUnit
 import app.gameport.core.catalog.inLanguage
-import app.gameport.core.ports.PortInstallState
-import app.gameport.feature.ports.PortInstallProgress
-import app.gameport.feature.ports.portErrorText
 import app.gameport.core.model.InstallError
 import app.gameport.core.install.ExpansionStorageAccess
 
@@ -100,6 +97,8 @@ fun DownloadsScreen(
         onPortClick = onPortClick,
         onCancelPort = viewModel::onCancelPort,
         onDismissPort = viewModel::onDismissPort,
+        onRetryPort = viewModel::onRetryPort,
+        onReopenPortConfirmation = viewModel::onReopenPortConfirmation,
         onPlayPort = { port -> viewModel.launchIntent(port)?.let { runCatching { context.startActivity(it) } } },
         onUninstallPort = viewModel::onUninstallPort,
     )
@@ -125,6 +124,8 @@ internal fun DownloadsContent(
     onPortClick: (String, String?) -> Unit = { _, _ -> },
     onCancelPort: (String) -> Unit = {},
     onDismissPort: (String) -> Unit = {},
+    onRetryPort: (String) -> Unit = {},
+    onReopenPortConfirmation: () -> Unit = {},
     onPlayPort: (PortDownload) -> Unit = {},
     onUninstallPort: (PortDownload) -> Unit = {},
 ) {
@@ -171,10 +172,10 @@ internal fun DownloadsContent(
                 }
                 // What is being installed comes before the games; what is installed stays after them, as the games do.
                 items(ports.filter { it.state != null }, key = { it.key }) { port ->
-                    PortRow(
-                        port, onOpen = { onPortClick(port.manifest.id, port.game?.sourceId) },
+                    PortWorkRow(
+                        port, speedUnit, onOpen = { onPortClick(port.manifest.id, port.game?.sourceId) },
                         onCancel = { onCancelPort(port.manifest.id) }, onDismiss = { onDismissPort(port.manifest.id) },
-                        onPlay = {}, onUninstall = {},
+                        onRetry = { onRetryPort(port.manifest.id) }, onReopenConfirmation = onReopenPortConfirmation,
                     )
                 }
                 items(entries, key = DownloadEntry::appId) { entry ->
@@ -196,7 +197,7 @@ internal fun DownloadsContent(
                 }
                 items(ports.filter { it.state == null }, key = { it.key }) { port ->
                     PortRow(
-                        port, onOpen = { onPortClick(port.manifest.id, port.game?.sourceId) }, onCancel = {}, onDismiss = {},
+                        port, onOpen = { onPortClick(port.manifest.id, port.game?.sourceId) },
                         onPlay = { onPlayPort(port) },
                         onUninstall = { onUninstallPort(port) },
                     )
@@ -206,11 +207,10 @@ internal fun DownloadsContent(
     }
 }
 
-/** A port being installed, as a game is: its cover, its name, the steps and where they stand. */
+/** A port that is installed, as a game is: its cover, its name and what can be done with it. One being installed is a [PortWorkRow]. */
 @Composable
-private fun PortRow(port: PortDownload, onOpen: () -> Unit, onCancel: () -> Unit, onDismiss: () -> Unit, onPlay: () -> Unit, onUninstall: () -> Unit) {
+private fun PortRow(port: PortDownload, onOpen: () -> Unit, onPlay: () -> Unit, onUninstall: () -> Unit) {
     val manifest = port.manifest
-    val state = port.state
     Row(
         Modifier.fillMaxWidth().glass(RoundedCornerShape(18.dp)).padding(12.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -231,25 +231,20 @@ private fun PortRow(port: PortDownload, onOpen: () -> Unit, onCancel: () -> Unit
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.bleed(NAME_BLEED).clip(RoundedCornerShape(8.dp)).clickable(onClick = onOpen).padding(horizontal = NAME_BLEED),
             )
-            if (state == null) {
-                // Installed, as a game is: said so, with an update when there is one.
-                if (port.hasUpdate) GlassChip(stringResource(R.string.downloads_update_available), accent = Color(0xFF66BB6A))
-                else Text(stringResource(R.string.downloads_installed))
-            } else if (state is PortInstallState.Failed) Text(portErrorText(state), color = MaterialTheme.colorScheme.error)
-            else PortInstallProgress(state, manifest.data?.sources.orEmpty().any { it.type == "steam" }, onCancel = onCancel, showCancel = false)
+            // Installed, as a game is: said so, with the version, and the newer one when there is one.
+            if (port.hasUpdate) GlassChip(stringResource(R.string.downloads_update_available), accent = Color(0xFF66BB6A))
+            else Text(stringResource(R.string.downloads_installed))
+            app.gameport.feature.ports.PortVersionText(port.version, port.availableVersion)
         }
-        // On the right, as the games: the step where the install cannot be stopped has no button.
-        if (state == null) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (port.ready) Button(onClick = onPlay) { Text(stringResource(R.string.downloads_play)) }
-                else if (port.canOpen) GlassButton(onClick = onPlay) {
-                    Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(20.dp))
-                    Text(stringResource(R.string.downloads_open), modifier = Modifier.padding(start = 8.dp))
-                }
-                DangerTrashButton(onClick = onUninstall, contentDescription = stringResource(R.string.downloads_uninstall))
+        // On the right, as the games.
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (port.ready) Button(onClick = onPlay) { Text(stringResource(R.string.downloads_play)) }
+            else if (port.canOpen) GlassButton(onClick = onPlay) {
+                Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(20.dp))
+                Text(stringResource(R.string.downloads_open), modifier = Modifier.padding(start = 8.dp))
             }
-        } else if (state is PortInstallState.Failed) DangerButton(onClick = onDismiss) { Text(stringResource(R.string.downloads_discard)) }
-        else if (state !is PortInstallState.Installing && state !is PortInstallState.PlacingData) DangerButton(onClick = onCancel) { Text(stringResource(R.string.downloads_cancel)) }
+            DangerTrashButton(onClick = onUninstall, contentDescription = stringResource(R.string.downloads_uninstall))
+        }
     }
 }
 

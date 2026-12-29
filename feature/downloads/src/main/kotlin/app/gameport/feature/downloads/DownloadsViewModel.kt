@@ -46,6 +46,11 @@ data class PortDownload(
     val hasUpdate: Boolean = false,
     /** It can be opened, if only to choose in it a file that only the player can bring. */
     val canOpen: Boolean = false,
+    /** The parts of the install under way, or that failed. */
+    val plan: app.gameport.core.ports.PortPlan? = null,
+    /** The version of the installed app, and the newer one when there is an update of the app. Null when not known. */
+    val version: String? = null,
+    val availableVersion: String? = null,
 ) {
     val key: String get() = "port:" + manifest.id + "/" + game?.sourceId.orEmpty()
 }
@@ -82,9 +87,9 @@ class DownloadsViewModel @Inject constructor(
      * The ports on this page, as the games are: first the ones being installed or that failed, then the ones installed, which stay. An installed
      * port that plays several games is listed by its games, each on its own.
      */
-    val ports: StateFlow<List<PortDownload>> = combine(portManifests, portInstaller.states, portInstaller.requested, portLibrary.observe()) { manifests, states, requested, installed ->
-        val working = states.mapNotNull { (id, state) -> manifests[id]?.let { PortDownload(it, state, it.primaryGame(requested[id].orEmpty())) } }.sortedBy { it.manifest.name }
-        val resting = installed.filter { it.manifest.id !in states }.map { PortDownload(it.manifest, null, it.game, it.ready, it.hasUpdate, it.canOpen) }
+    val ports: StateFlow<List<PortDownload>> = combine(portManifests, portInstaller.states, portInstaller.requested, portLibrary.observe(), portInstaller.plans) { manifests, states, requested, installed, plans ->
+        val working = states.mapNotNull { (id, state) -> manifests[id]?.let { PortDownload(it, state, it.primaryGame(requested[id].orEmpty()), plan = plans[id]) } }.sortedBy { it.manifest.name }
+        val resting = installed.filter { it.manifest.id !in states }.map { PortDownload(it.manifest, null, it.game, it.ready, it.hasUpdate, it.canOpen, version = it.version, availableVersion = it.availableVersion) }
         working + resting
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
 
@@ -97,6 +102,12 @@ class DownloadsViewModel @Inject constructor(
     fun onCancelPort(id: String) = portInstaller.cancel(id)
 
     fun onDismissPort(id: String) = portInstaller.dismiss(id)
+
+    fun onRetryPort(id: String) = portInstaller.retry(id)
+
+    fun onReopenPortConfirmation() {
+        portInstaller.reopenConfirmation()
+    }
 
     init {
         // The page that lists updates asks Steam again when it opens.

@@ -1,6 +1,14 @@
 package app.gameport.feature.ports
 
 import androidx.compose.foundation.layout.Arrangement
+import app.gameport.core.model.InstallStep
+import app.gameport.core.designsystem.GlassButton
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.Icons
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,18 +29,18 @@ import app.gameport.core.ports.PortInstallState
 
 /** The steps of the install and what it is doing, as on the page of a game. A port with games from Steam has two more steps. */
 @Composable
-fun PortInstallProgress(state: PortInstallState, hasSteamData: Boolean, onCancel: () -> Unit, showCancel: Boolean = true) {
+fun PortInstallProgress(state: PortInstallState, hasSteamData: Boolean, onCancel: () -> Unit, onReopenConfirmation: () -> Unit, showCancel: Boolean = true) {
     // With games from Steam they come first: the port is installed once they are there.
     val stage = if (hasSteamData) when (state) {
         is PortInstallState.FetchingData -> 0
         PortInstallState.Resolving, is PortInstallState.Downloading -> 1
         PortInstallState.Checking -> 2
-        PortInstallState.Installing -> 3
+        is PortInstallState.Installing -> 3
         else -> 4
     } else when (state) {
         PortInstallState.Resolving, is PortInstallState.Downloading -> 0
         PortInstallState.Checking -> 1
-        PortInstallState.Installing -> 2
+        is PortInstallState.Installing -> 2
         else -> 3
     }
     val steps = if (hasSteamData) {
@@ -72,7 +80,7 @@ fun PortInstallProgress(state: PortInstallState, hasSteamData: Boolean, onCancel
                     note = if (state.preRelease) stringResource(R.string.port_pre_release_text) else null,
                 )
                 PortInstallState.Checking -> stringResource(R.string.port_status_checking)
-                PortInstallState.Installing -> stringResource(R.string.port_status_installing)
+                is PortInstallState.Installing -> stringResource(R.string.port_status_installing)
                 is PortInstallState.FetchingData ->
                     if (state.checking) stringResource(app.gameport.core.designsystem.R.string.install_verifying, (state.progress * 100).toInt())
                     else stringResource(R.string.port_status_fetching, state.source, state.index, state.total) + "\n${(state.progress * 100).toInt()}%" +
@@ -82,6 +90,17 @@ fun PortInstallProgress(state: PortInstallState, hasSteamData: Boolean, onCancel
             },
             style = MaterialTheme.typography.bodyMedium,
         )
+        // While Android waits for the confirmation: its window can be opened again, and the install can still be given up, as on the downloads page.
+        if (state is PortInstallState.Installing && state.step == InstallStep.AWAITING_CONFIRMATION) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            GlassButton(onClick = onReopenConfirmation) {
+                Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
+                Text(stringResource(R.string.port_reopen_confirmation), modifier = Modifier.padding(start = 8.dp))
+            }
+            if (showCancel) DangerButton(onClick = onCancel) {
+                Icon(Icons.Filled.Close, contentDescription = null, modifier = Modifier.size(18.dp))
+                Text(stringResource(R.string.port_cancel), modifier = Modifier.padding(start = 8.dp))
+            }
+        }
         if (showCancel && state !is PortInstallState.Installing && state !is PortInstallState.PlacingData) DangerButton(onClick = onCancel) { Text(stringResource(R.string.port_cancel)) }
     }
 }

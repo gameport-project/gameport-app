@@ -22,7 +22,7 @@ class PortPhasesTest {
     @Test
     fun `the steps of each port are told apart`() = runBlocking {
         val told = flow {
-            repeat(3) { emit(mapOf("doom" to PortInstallState.Downloading(it / 3f, 1L), "quake" to if (it < 2) PortInstallState.Checking else PortInstallState.Installing)) }
+            repeat(3) { emit(mapOf("doom" to PortInstallState.Downloading(it / 3f, 1L), "quake" to if (it < 2) PortInstallState.Checking else PortInstallState.Installing())) }
         }.phases().toList()
         assertEquals(2, told.size)
     }

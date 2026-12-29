@@ -23,4 +23,14 @@
     <string name="downloads_choose_duplicate">Une copie est déjà installée : ouvrir le jeu pour choisir</string>
     <string name="demo_notice">Aperçu : valeurs inventées, rien n\'est installé</string>
     <string name="downloads_open">Ouvrir</string>
+    <string name="downloads_part_app">Application du port</string>
+    <string name="downloads_part_game">Fichiers de %1$s</string>
+    <string name="downloads_part_placing">Mise en place des fichiers</string>
+    <string name="downloads_part_waiting">En attente</string>
+    <string name="downloads_part_done">Terminé</string>
+    <string name="downloads_part_failed">Échec</string>
+    <string name="downloads_part_missing">Non téléchargé</string>
+    <string name="downloads_allow_files">Autoriser l\'accès à tous les fichiers</string>
+    <string name="downloads_allow_storage">Autoriser l\'accès au stockage</string>
+    <string name="downloads_retry">Réessayer</string>
 </resources>

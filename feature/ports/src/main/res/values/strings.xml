@@ -26,6 +26,7 @@
     <string name="port_play">Play</string>
     <string name="port_uninstall">Uninstall</string>
     <string name="port_cancel">Cancel</string>
+    <string name="port_reopen_confirmation">Open the confirmation</string>
     <string name="port_retry">Try again</string>
     <string name="port_source_title">Where the files come from</string>
     <string name="port_source_from">From %1$s</string>
@@ -131,7 +132,8 @@
     <string name="port_language_title">Language of the games</string>
     <string name="port_language_hint">The voices and texts of the games downloaded from Steam. A language other than English is a download of its own, and comes with each game.</string>
     <string name="port_language_auto">Automatic (language of this device)</string>
-    <string name="port_version">Version %1$s</string>
+    <string name="port_version">Installed version %1$s</string>
+    <string name="port_version_available">Version %1$s available</string>
     <string name="port_update_voices">Add the voices</string>
     <string name="game_state_voices">Voices to add</string>
     <string name="port_error_manual_not_found">This folder does not hold the files of the game.</string>
