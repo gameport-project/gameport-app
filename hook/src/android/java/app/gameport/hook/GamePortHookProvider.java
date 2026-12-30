@@ -710,6 +710,8 @@ public final class GamePortHookProvider extends ContentProvider {
                 Bundle told = new Bundle();
                 told.putString("id", choice.id);
                 told.putString("key", choice.key);
+                // This hook puts the driver in place before the game looks Vulkan up: what failed is the driver itself.
+                told.putBoolean("earlyDriver", true);
                 Calls.call(context, Owner.cloud(context), "gpu_driver_failed", context.getPackageName(), told);
                 return;
             }
@@ -727,6 +729,8 @@ public final class GamePortHookProvider extends ContentProvider {
             android.system.Os.setenv("GAMEPORT_XR_GPU_QUIRKS", choice.quirks, true);
             android.system.Os.setenv("GAMEPORT_XR_GPU_DRIVER", driver.getPath(), true);
             Log.i(TAG, "graphics driver asked for: " + choice.id);
+            // The layer now, before the game's own libraries: Unity looks Vulkan up before it starts OpenXR, and would keep the device's driver.
+            System.loadLibrary("XrApiLayer_gameport");
         } catch (Throwable t) {
             Log.w(TAG, "the chosen graphics driver could not be prepared, the device's driver is used", t);
         }

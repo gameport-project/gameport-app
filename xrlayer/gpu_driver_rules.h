@@ -18,6 +18,13 @@ inline bool GameLibrary(const char* path, const std::string& packageName) {
     return strstr(path, "libXrApiLayer") == nullptr && strstr(path, "libopenxr_loader") == nullptr;
 }
 
+// Whether a device is answered by the maker's own driver and not by a chosen one: by the driver's id (8 is VK_DRIVER_ID_QUALCOMM_PROPRIETARY), else, for a driver that gives none, by
+// the name Qualcomm's gives its chips. A game that looked Vulkan up before GamePort did keeps the device's driver although the chosen one was opened.
+inline bool DeviceDriverAnswers(uint32_t driverId, const char* deviceName) {
+    if (driverId != 0) return driverId == 8;
+    return deviceName != nullptr && strncmp(deviceName, "Adreno", 6) == 0;
+}
+
 // A Vulkan driver version as it is encoded, in the three numbers it is named by ("512.772.0", "26.3.0").
 inline std::string VersionText(uint32_t version) {
     return std::to_string(version >> 22) + "." + std::to_string((version >> 12) & 0x3ffu) + "." + std::to_string(version & 0xfffu);

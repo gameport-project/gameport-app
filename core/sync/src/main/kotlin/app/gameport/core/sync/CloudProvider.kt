@@ -249,7 +249,9 @@ class CloudProvider : ContentProvider() {
                 if (driver != null && driverFiles != null) {
                     putString("xrGpuDriver", driver.id)
                     val updated = runCatching { context!!.packageManager.getPackageInfo(context!!.packageName, 0).lastUpdateTime }.getOrDefault(0L)
-                    putString("xrGpuDriverKey", settings?.gpuDriverKey(driver.id)?.let { "$it@$updated" }.orEmpty())
+                    // The patch of the game is part of the key: a game patched again gets a new try.
+                    val patch = runCatching { context!!.packageManager.getApplicationInfo(packageName, android.content.pm.PackageManager.GET_META_DATA).metaData?.getInt("app.gameport.patch_version") }.getOrNull() ?: 0
+                    putString("xrGpuDriverKey", settings?.gpuDriverKey(driver.id)?.let { "$it@$updated@$patch" }.orEmpty())
                     putStringArray("xrGpuDriverFiles", driverFiles)
                     putString("xrGpuDriverDebug", driver.debug)
                     putString("xrGpuDriverQuirks", driver.quirks)
@@ -396,7 +398,8 @@ class CloudProvider : ContentProvider() {
         "gpu_driver_failed" -> okAfter {
             val appId = entryPoint.installedGames().all().entries.firstOrNull { it.value == packageName }?.key ?: return@okAfter
             val id = extras.getString("id").orEmpty()
-            if (entryPoint.gameSettings().gpuDriverFailed(appId, extras.getString("key").orEmpty(), id)) entryPoint.gpuDriverNotifier().reverted(appId, packageName, id)
+            // A game patched earlier could fail a driver that had never drawn: the player's choice is not taken back on its word.
+            if (extras.getBoolean("earlyDriver") && entryPoint.gameSettings().gpuDriverFailed(appId, extras.getString("key").orEmpty(), id)) entryPoint.gpuDriverNotifier().reverted(appId, packageName, id)
             val pid = android.os.Binder.getCallingPid()
             aside(packageName) { entryPoint.runNotes().gpuReverted(packageName, pid, id) }
         }

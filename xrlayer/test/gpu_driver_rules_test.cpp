@@ -18,6 +18,11 @@ int main() {
     assert(gp::gpu::PackageOfProcess("com.example.game:ue") == game);
     assert(gp::gpu::VersionText((512u << 22) | (772u << 12)) == "512.772.0");
     assert(gp::gpu::VersionText((26u << 22) | (3u << 12)) == "26.3.0");
+    using gp::gpu::DeviceDriverAnswers;
+    assert(DeviceDriverAnswers(8, "Adreno (TM) 650"));
+    assert(!DeviceDriverAnswers(18, "Turnip Adreno (TM) 650"));
+    assert(!DeviceDriverAnswers(18, "Adreno (TM) 650"));
+    assert(DeviceDriverAnswers(0, "Adreno (TM) 650") && !DeviceDriverAnswers(0, "Turnip Adreno (TM) 650") && !DeviceDriverAnswers(0, nullptr));
     using gp::gpu::DensityAt;
     assert(DensityAt(27, 27, 54, 54, 1) == 255 && DensityAt(27, 45, 54, 54, 1) == 127 && DensityAt(0, 0, 54, 54, 1) == 63);
     assert(DensityAt(0, 0, 54, 54, 0) == 255);

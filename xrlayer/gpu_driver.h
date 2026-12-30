@@ -13,6 +13,9 @@
 // hook then starts it with the device's driver (GpuDriverFiles, in the hook).
 //
 // Only games that find Vulkan by dlsym are reached (Unreal, Unity). One linked to libvulkan directly keeps the device's driver, and the report says so.
+//
+// The redirection has to be in place before the game's first lookup. Unity looks Vulkan up before it starts OpenXR, so the hook loads this layer when the game's process
+// starts (InstallEarly).
 #pragma once
 
 #ifndef __ANDROID__
@@ -23,8 +26,10 @@ namespace gpu {
 inline bool Active() { return false; }
 inline bool OwnDensity() { return false; }
 inline void Install() {}
+inline void InstallEarly() {}
 inline void* Loader() { return nullptr; }
 template <class Instance, class Device> inline void NoteDevice(Instance, Device) {}
+inline void NoteNoVulkan() {}
 inline void FrameShown() {}
 }  // namespace gpu
 }  // namespace gp
@@ -62,6 +67,7 @@ struct State {
     std::string driver, hooks, folder, key, debug, package;
     bool fences = false, density = false;
     std::atomic<void*> library{nullptr};
+    std::atomic<bool> bypassed{false};  // the chosen driver was opened, but the game's device is the maker's
     std::atomic<int> frames{0};
     std::once_flag opened;
 };
@@ -95,7 +101,7 @@ inline State& TheState() {
 }
 
 // Whether the game runs on the chosen driver.
-inline bool Active() { return TheState().library.load() != nullptr; }
+inline bool Active() { return TheState().library.load() != nullptr && !TheState().bypassed.load(); }
 
 // Whether the foveation map is GamePort's: only with a chosen driver that needs it, never with the device's own.
 inline bool OwnDensity() { return Active() && TheState().density; }
@@ -136,14 +142,19 @@ inline void* Open() {
     return state.library.load();
 }
 
+// The function [name] of the chosen loader, with what the driver needs around it; null when that loader does not have it.
+inline void* Chosen(void* library, const char* name) {
+    void* found = dlsym(library, name);
+    if (!found || (!TheState().fences && !TheState().density)) return found;
+    return reinterpret_cast<void*>(fence::Wrap(name, reinterpret_cast<PFN_vkVoidFunction>(found)));
+}
+
 // Stands in for dlsym in the game's libraries. The last call stays a tail call, so that dlsym still sees who really asked.
 inline void* HookedDlsym(void* handle, const char* name) {
     if (name && name[0] == 'v' && name[1] == 'k') {
-        if (void* library = Open()) {
-            if (void* found = dlsym(library, name)) {
-                if (!TheState().fences && !TheState().density) return found;
-                return reinterpret_cast<void*>(fence::Wrap(name, reinterpret_cast<PFN_vkVoidFunction>(found)));
-            }
+        void* library = Open();
+        if (library && !TheState().bypassed.load()) {
+            if (void* found = Chosen(library, name)) return found;
         }
     }
     return dlsym(handle, name);
@@ -170,15 +181,23 @@ inline int Redirect(struct dl_phdr_info* info, size_t, void*) {
     }
     if (!symbols || !strings) return 0;
     const long page = sysconf(_SC_PAGESIZE);
+    // A module of a game that looks Vulkan up may also call it directly (Unity's libngfx does): those calls must reach the same loader, or objects of one are handed to the
+    // other and the game dies. Only once the game's own lookups have opened the chosen driver: a game linked to libvulkan alone keeps the device's.
+    void* library = TheState().bypassed.load() ? nullptr : TheState().library.load();
     int changed = 0;
     for (int t = 0; t < 2; t++) {
         for (size_t i = 0; tables[t] && i < sizes[t] / sizeof(ElfW(Rela)); i++) {
             const uint32_t symbol = ELF64_R_SYM(tables[t][i].r_info);
-            if (!symbol || strcmp(strings + symbols[symbol].st_name, "dlsym") != 0) continue;
+            if (!symbol) continue;
+            const char* name = strings + symbols[symbol].st_name;
+            void* stand_in = nullptr;
+            if (strcmp(name, "dlsym") == 0) stand_in = reinterpret_cast<void*>(HookedDlsym);
+            else if (library && symbols[symbol].st_shndx == SHN_UNDEF && name[0] == 'v' && name[1] == 'k') stand_in = Chosen(library, name);  // imports only: a wrapper may define variables of these names
+            if (!stand_in) continue;
             void** slot = reinterpret_cast<void**>(info->dlpi_addr + tables[t][i].r_offset);
             void* start = reinterpret_cast<void*>(reinterpret_cast<uintptr_t>(slot) & ~(uintptr_t)(page - 1));
             if (mprotect(start, page, PROT_READ | PROT_WRITE) != 0) continue;
-            *slot = reinterpret_cast<void*>(HookedDlsym);
+            *slot = stand_in;
             changed++;
         }
     }
@@ -192,9 +211,17 @@ inline void Install() {
     dl_iterate_phdr(Redirect, nullptr);
 }
 
+// Called when the game's process starts, before any of its libraries. Unity's engine is loaded here, ahead of the game, so that its lookups are redirected before it makes
+// the first one; its own loading later finds it already there and starts it as usual. Does nothing without a chosen driver.
+inline void InstallEarly() {
+    if (TheState().driver.empty()) return;
+    if (dlopen("libunity.so", RTLD_NOW)) GP_GPU_LOG("Unity's engine loaded ahead of the game");
+    Install();
+}
+
 // The loader the game's device was made with: GamePort's own Vulkan work goes through the same one.
 inline void* Loader() {
-    if (void* library = TheState().library.load()) return library;
+    if (Active()) return TheState().library.load();
     void* library = dlopen("libvulkan.so", RTLD_NOW | RTLD_NOLOAD);
     return library ? library : dlopen("libvulkan.so", RTLD_NOW);
 }
@@ -209,12 +236,32 @@ inline void NoteDevice(VkInstance instance, VkPhysicalDevice device) {
     if (!read) return;
     VkPhysicalDeviceProperties properties{};
     read(device, &properties);
+    if (TheState().library.load()) {
+        // What answers for the device is the proof, not that the chosen driver was opened.
+        VkPhysicalDeviceDriverProperties driver{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRIVER_PROPERTIES};
+        auto read2 = reinterpret_cast<PFN_vkGetPhysicalDeviceProperties2>(get(instance, "vkGetPhysicalDeviceProperties2"));
+        if (read2) {
+            VkPhysicalDeviceProperties2 all{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, &driver};
+            read2(device, &all);
+        }
+        const bool bypassed = DeviceDriverAnswers(driver.driverID, properties.deviceName);
+        TheState().bypassed.store(bypassed);
+        if (bypassed) {
+            GP_GPU_LOG("the game's device is the maker's driver's: the chosen one is not used");
+        }
+    }
     Write("used", std::string("chosen=") + (Active() ? "1" : "0") + "\nname=" + properties.deviceName + "\nversion=" + VersionText(properties.driverVersion) + "\n");
+}
+
+// A game that renders without Vulkan: a driver opened by a mere lookup is not the one that draws.
+inline void NoteNoVulkan() {
+    if (TheState().library.load()) TheState().bypassed.store(true);
 }
 
 // One frame with something to show. Once there are enough of them the start is made, and the mark of the try is taken away.
 inline void FrameShown() {
-    if (!Active()) return;
+    // Counted when the chosen driver was opened, used or not: a game that goes on leaves no mark behind, one that dies goes back to the device's driver.
+    if (!TheState().library.load()) return;
     if (TheState().frames.fetch_add(1) + 1 == kFramesOfAStart) Remove("trying");
 }
 
