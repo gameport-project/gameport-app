@@ -55,10 +55,11 @@ fun BellCard(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = LocalBackdropColors.current.toList()
+    val veil = glassWindowVeil(LocalGlassTransparency.current)
     val arrowHeight = 11.dp
     val offset = with(LocalDensity.current) { arrowOffsetPx.toDp() }
     // One shape for the card and its arrow: the edge is drawn once, all around, so nothing separates the arrow from the card.
-    val bubble = remember(offset, arrowOnLeft) { BubbleShape(corner = 16.dp, arrowWidth = 22.dp, arrowHeight = arrowHeight, arrowOffset = offset, arrowOnLeft = arrowOnLeft) }
+    val bubble = remember(offset, arrowOnLeft) { BubbleShape(corner = 22.dp, arrowWidth = 22.dp, arrowHeight = arrowHeight, arrowOffset = offset, arrowOnLeft = arrowOnLeft) }
     // The buttons keep the size they are given: without it the cross grows to the 48 dp Android keeps for a finger and sticks out of the card (the game page switches it off for its whole header).
     CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
     Column(
@@ -67,18 +68,18 @@ fun BellCard(
             .widthIn(min = maxOf(minWidth, offset + 36.dp), max = maxOf(maxWidth, minWidth, offset + 36.dp))
             .width(IntrinsicSize.Max)
             .background(Brush.linearGradient(colors), bubble)
-            .background(GlassFill, bubble)
-            .border(1.dp, GlassBorder, bubble)
-            .padding(start = 12.dp, end = 12.dp, top = arrowHeight + 8.dp, bottom = 8.dp),
+            .background(veil, bubble)
+            .border(1.dp, GlassBorderStrong, bubble)
+            .padding(start = 16.dp, end = 16.dp, top = arrowHeight + 12.dp, bottom = 12.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(title, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
-            GlassIconButton(onClick = onClose, modifier = Modifier.size(28.dp)) { Icon(Icons.Filled.Close, contentDescription = closeLabel, modifier = Modifier.size(16.dp)) }
+            Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+            GlassIconButton(onClick = onClose, modifier = Modifier.size(32.dp)) { Icon(Icons.Filled.Close, contentDescription = closeLabel, modifier = Modifier.size(16.dp)) }
         }
         // The title and its cross stay in view; the lines scroll under them when there are more than the card can show.
         Column(
-            Modifier.heightIn(max = if (maxHeight == Dp.Unspecified) Dp.Infinity else maxHeight - arrowHeight - 52.dp).verticalScroll(rememberScrollState()),
+            Modifier.heightIn(max = if (maxHeight == Dp.Unspecified) Dp.Infinity else maxHeight - arrowHeight - 56.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(2.dp),
             content = content,
         )

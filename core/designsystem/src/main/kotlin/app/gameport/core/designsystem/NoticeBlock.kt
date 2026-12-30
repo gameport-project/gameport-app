@@ -1,0 +1,70 @@
+package app.gameport.core.designsystem
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+
+/** One message of a page: its dot colour, a short [title] (when there is one), the words, and what answers it. */
+data class NoticeLine(
+    val text: String,
+    val title: String? = null,
+    val dot: Color = CompatOrange,
+    val actions: (@Composable () -> Unit)? = null,
+)
+
+/**
+ * The messages of a page in one quiet block, a line for each. [blocking] outlines it in red: something stops the player. Draws nothing without a line, and decides nothing: what
+ * is told, and when, stays with the page.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun NoticeBlock(lines: List<NoticeLine>, modifier: Modifier = Modifier, blocking: Boolean = false) {
+    if (lines.isEmpty()) return
+    Column(
+        modifier.fillMaxWidth().glass(Shapes.Card)
+            .then(if (blocking) Modifier.border(1.dp, DangerRed, Shapes.Card) else Modifier)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+    ) {
+        lines.forEach { line ->
+            // What answers a line goes to its far end, or under its words when there is no room beside them.
+            FlowRow(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(Modifier.weight(1f, fill = true).align(Alignment.CenterVertically), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(8.dp).clip(CircleShape).background(line.dot))
+                    Text(
+                        buildAnnotatedString {
+                            line.title?.let {
+                                withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, color = Color.White)) { append(it) }
+                                append("  ")
+                            }
+                            append(line.text)
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                line.actions?.let { actions -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { actions() } }
+            }
+        }
+    }
+}

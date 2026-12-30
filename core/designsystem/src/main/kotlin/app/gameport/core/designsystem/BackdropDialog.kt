@@ -1,6 +1,5 @@
 package app.gameport.core.designsystem
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,7 +9,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -22,8 +20,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -53,13 +49,12 @@ fun BackdropDialog(
     wide: Boolean = false,
 ) {
     DialogFrame(onDismissRequest, modifier, wide) {
-        val shape = RoundedCornerShape(28.dp)
+        val shape = Shapes.Window
         Surface(shape = shape, color = Color.Transparent, contentColor = MaterialTheme.colorScheme.onSurface) {
             Column(
                 Modifier
                     .widthIn(min = minWidth, max = maxWidth)
-                    .clip(shape)
-                    .background(Brush.linearGradient(LocalBackdropColors.current.toList()))
+                    .windowGlass(shape)
                     .then(if (maxHeight != Dp.Unspecified) Modifier.heightIn(max = maxHeight) else Modifier)
                     .padding(padding),
                 verticalArrangement = Arrangement.spacedBy(16.dp),

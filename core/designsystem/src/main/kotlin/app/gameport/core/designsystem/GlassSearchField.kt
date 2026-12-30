@@ -68,4 +68,4 @@ fun GlassSearchField(
     }
 }
 
-private val SEARCH_HEIGHT = 48.dp
+private val SEARCH_HEIGHT = 44.dp

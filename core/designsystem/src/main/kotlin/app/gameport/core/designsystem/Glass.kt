@@ -10,23 +10,61 @@ import androidx.compose.runtime.getValue
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
 
-// The translucent "glass" look shared by the tabs, the search field and the cards.
-val GlassFill = Color.White.copy(alpha = 0.10f)
+/**
+ * The one glass of the interface. Three strengths of the same surface, all driven by the glass transparency of the theme: the card of a block, the control standing alone (header,
+ * secondary button) and the window over a page (dialog, panel, menu).
+ */
+val GlassFill = Color.White.copy(alpha = 0.08f)
 
 /** The blue of a demo or a playtest: not the full game. Soft and slightly see-through, like the other labels. */
 val KindBlue = Color(0xFF4FA8E8)
-val GlassBorder = Color.White.copy(alpha = 0.14f)
 
-fun Modifier.glass(shape: Shape): Modifier = this.clip(shape).background(GlassFill).border(1.dp, GlassBorder, shape)
+/** The fine line around a card, then the one around a control or a window. */
+val GlassBorder = Color.White.copy(alpha = 0.14f)
+val GlassBorderStrong = Color.White.copy(alpha = 0.22f)
+
+private val CardBase = Color(0xFF12121C)
+private val ControlBase = Color(0xFF101018)
+
+private fun solidity(transparency: Int) = 1f - transparency.coerceIn(0, 100) / 100f
+
+/** The two layers of a card: a dark one, then a white veil over it. */
+fun glassCardLayers(transparency: Int): Pair<Color, Color> = solidity(transparency).let {
+    CardBase.copy(alpha = 0.32f * it) to Color.White.copy(alpha = 0.01f + 0.14f * it)
+}
+
+/** The fill of a control standing alone. */
+fun glassControlFill(transparency: Int): Color = ControlBase.copy(alpha = 0.02f + 0.96f * solidity(transparency))
+
+/** The dark veil of a window, over the gradient the player chose. */
+fun glassWindowVeil(transparency: Int): Color = CardBase.copy(alpha = 0.03f + 0.96f * solidity(transparency))
+
+fun Modifier.glass(shape: Shape): Modifier = composed {
+    val (dark, veil) = glassCardLayers(LocalGlassTransparency.current)
+    clip(shape).background(dark).background(veil).border(1.dp, GlassBorder, shape)
+}
 
 /** The glass of a card that informs: a faint blue tint and a fine blue outline, never used for a card that asks for a choice. */
-fun Modifier.infoGlass(shape: Shape): Modifier = this.clip(shape).background(GlassFill).background(KindBlue.copy(alpha = 0.07f), shape).border(1.dp, KindBlue.copy(alpha = 0.35f), shape)
+fun Modifier.infoGlass(shape: Shape): Modifier = glass(shape).background(KindBlue.copy(alpha = 0.07f), shape).border(1.dp, KindBlue.copy(alpha = 0.35f), shape)
+
+/** The glass of a control: round header buttons, navigation, secondary buttons over a picture. */
+fun Modifier.controlGlass(shape: Shape): Modifier = composed {
+    clip(shape).background(glassControlFill(LocalGlassTransparency.current)).border(1.dp, GlassBorderStrong, shape)
+}
+
+/** The surface of every window over a page: the background the player chose, under the glass veil. */
+fun Modifier.windowGlass(shape: Shape): Modifier = composed {
+    val colors = LocalBackdropColors.current.toList()
+    clip(shape).background(Brush.linearGradient(colors)).background(glassWindowVeil(LocalGlassTransparency.current)).border(1.dp, GlassBorderStrong, shape)
+}
 
 @Composable
 fun glassTextFieldColors() = OutlinedTextFieldDefaults.colors(
@@ -101,15 +139,16 @@ fun GlassChip(
     }
 }
 
-/** A button with the glass look: a translucent fill and a fine outline instead of a bare label. */
+/** A secondary button: a pill of glass with an outline. New code uses [PillButton]. */
 @Composable
 fun GlassButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, contentPadding: androidx.compose.foundation.layout.PaddingValues = androidx.compose.material3.ButtonDefaults.ContentPadding, content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
     androidx.compose.material3.OutlinedButton(
         onClick = onClick,
         modifier = modifier,
         enabled = enabled,
-        colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(containerColor = GlassFill, contentColor = Color.White),
-        border = androidx.compose.foundation.BorderStroke(1.dp, GlassBorder),
+        shape = Shapes.Pill,
+        colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(containerColor = glassControlFill(LocalGlassTransparency.current), contentColor = Color.White),
+        border = androidx.compose.foundation.BorderStroke(1.dp, GlassBorderStrong),
         contentPadding = contentPadding,
         content = content,
     )
@@ -121,7 +160,7 @@ fun GlassIconButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled:
     androidx.compose.material3.IconButton(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.glass(androidx.compose.foundation.shape.CircleShape),
+        modifier = modifier.controlGlass(androidx.compose.foundation.shape.CircleShape),
         content = content,
     )
 }

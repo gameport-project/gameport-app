@@ -2,7 +2,11 @@ package app.gameport.core.designsystem
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -14,48 +18,50 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import app.gameport.core.model.StorePrice
 
-private val Mint = Color(0xFF7BD389)
-private val MintDark = Color(0xFF1E7A3C)
-private val MintFillLight = Color(0xFFD7F0DC)
+private val DiscountFill = Color(0xFF3EE58F)
+private val DiscountInk = Color(0xFF06210F)
 private val InkLight = Color(0xFF1B1F24)
 
 /**
- * What a game costs, in one pill: the share off in its own soft green part when it is on sale, then the price; nothing struck out, the old price is on the page
- * of the game. [onLight] is for a light card; otherwise the pill is dark, for a picture or a dark card. A smaller [compact] one fits a narrow cover.
+ * What a game costs, in one pill of clear glass: the share off on its own green when it is on sale, then the price, then, when [showInitial] (a wide picture), the price before,
+ * struck out. [onLight] is for a light card. A smaller [compact] one fits a narrow cover, without the price before.
  */
 @Composable
-fun PricePill(price: StorePrice, modifier: Modifier = Modifier, onLight: Boolean = false, compact: Boolean = false) {
+fun PricePill(price: StorePrice, modifier: Modifier = Modifier, onLight: Boolean = false, compact: Boolean = false, showInitial: Boolean = false) {
     val style = if (compact) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelMedium
-    val side = if (compact) 6.dp else 8.dp
     val shape = RoundedCornerShape(50)
-    val frame = modifier.clip(shape).then(
-        if (onLight) Modifier.border(1.dp, InkLight.copy(alpha = 0.16f), shape)
-        else Modifier.background(Color.Black.copy(alpha = 0.55f)).border(1.dp, Color.White.copy(alpha = 0.25f), shape),
-    )
+    val frame = modifier.clip(shape)
+        .background(if (onLight) InkLight.copy(alpha = 0.06f) else Color.Black.copy(alpha = 0.35f))
+        .background(if (onLight) Color.Transparent else Color.White.copy(alpha = 0.18f))
+        .border(1.dp, if (onLight) InkLight.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.45f), shape)
+        .heightIn(min = if (compact) 22.dp else 28.dp)
     val ink = if (onLight) InkLight else Color.White
-    val green = if (onLight) MintDark else Mint
-    when (price) {
-        StorePrice.Free -> Text(
-            stringResource(R.string.price_free), modifier = frame.padding(horizontal = 10.dp, vertical = 3.dp),
-            style = style, color = green, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false,
-        )
-        is StorePrice.Paid -> Row(frame, verticalAlignment = Alignment.CenterVertically) {
-            if (price.discountPercent > 0) {
-                Text(
-                    "\u2212${price.discountPercent} %",
-                    // The colour first, the margin after it: the green fills the whole height of the pill.
-                    modifier = Modifier.background(if (onLight) MintFillLight else Mint.copy(alpha = 0.22f)).padding(horizontal = side, vertical = 3.dp),
-                    style = style, color = green, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false,
-                )
-            }
-            Text(
-                price.finalText(),
-                modifier = Modifier.padding(horizontal = if (compact) 6.dp else 9.dp, vertical = 3.dp),
-                style = style, color = ink, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false,
+    Row(frame.padding(horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(if (compact) 5.dp else 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        val edge = if (compact) 3.dp else 6.dp
+        when (price) {
+            StorePrice.Free -> Text(
+                stringResource(R.string.price_free), modifier = Modifier.padding(horizontal = edge), style = style, color = ink, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false,
             )
+            is StorePrice.Paid -> {
+                if (price.discountPercent > 0) {
+                    Text(
+                        "\u2212${price.discountPercent} %",
+                        modifier = Modifier.clip(shape).background(DiscountFill).padding(horizontal = if (compact) 5.dp else 8.dp, vertical = 2.dp),
+                        style = style, color = DiscountInk, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false,
+                    )
+                } else {
+                    Spacer(Modifier.width(edge / 2))
+                }
+                Text(price.finalText(), style = style, color = ink, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                if (showInitial && !compact && price.discountPercent > 0) {
+                    Text(price.initialText(), style = style, color = ink.copy(alpha = 0.85f), textDecoration = TextDecoration.LineThrough, maxLines = 1, softWrap = false)
+                }
+                Spacer(Modifier.width(if (compact) 0.dp else edge / 3))
+            }
         }
     }
 }

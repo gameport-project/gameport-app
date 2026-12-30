@@ -54,7 +54,7 @@ fun StatusNotice(
     Row(
         modifier
             .width(StatusNoticeWidth)
-            .height(44.dp)
+            .height(Dimens.Control)
             .clip(shape)
             .background(warm.copy(alpha = 0.16f))
             .border(1.dp, warm.copy(alpha = 0.75f), shape)
