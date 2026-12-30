@@ -99,7 +99,7 @@ class RunStatsTest {
         assertEquals(13, older?.handedOverSeconds)
         assertEquals(RunStats.UNKNOWN, older?.givenWidth)
         assertNull(RunStats.fromHandOver(null))
-        assertNull(RunStats.fromHandOver(IntArray(RunStats.FIELDS - 2)))
+        assertNull(RunStats.fromHandOver(IntArray(RunStats.FIELDS - 3)))
         assertNull(RunStats.fromHandOver(IntArray(RunStats.FIELDS + 1)))
     }
 

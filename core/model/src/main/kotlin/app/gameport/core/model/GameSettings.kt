@@ -295,6 +295,10 @@ data class GameSettings(
     val hapticsPercent: Int = HapticsStrength.NORMAL,
     /** The rotation added to the hands of a game that follows the palm; none by default (see [HandTilt]). */
     val handTilt: HandTilt = HandTilt.NONE,
+    /** The foveation in place of the game's: 0 (off) to 3 (high), or 10 to 100, a free strength for a driver GamePort draws it for. -1 keeps the game's. */
+    val foveation: Int = -1,
+    /** The game's frame generation is kept from the runtime. */
+    val noFrameGeneration: Boolean = false,
     /** The sharpening of this game; null follows [PlayerDefaults.sharpening]. */
     val sharpening: Sharpness? = null,
     /** GamePort's own sharpening stays on even if it slows this game down. */
@@ -310,8 +314,8 @@ data class GameSettings(
     val gpuLevel: Int = -1,
     /** When one of the four performance choices last changed, in milliseconds (0 when none ever did): a problem older than that cannot be put down to them. Kept by the store. */
     val performanceChangedAt: Long = 0,
-    /** The Vulkan driver the game is started with in place of the device's own ([GpuDrivers]); empty for the device's. Applies at the next start. */
-    val gpuDriver: String = GpuDrivers.DEVICE,
+    /** The player's choice of Vulkan driver ([GpuDrivers]): automatic (empty), the device's own, or one GamePort carries. Applies at the next start. */
+    val gpuDriver: String = GpuDrivers.AUTOMATIC,
     /** When the driver was last chosen, in milliseconds: with its id it names this choice, so that a failure is put down to it and not to a later one. Kept by the store. */
     val gpuDriverChosenAt: Long = 0,
     /** The driver the game did not start with, gone back from until another choice is made; empty when none. Kept by the store. */
@@ -364,8 +368,11 @@ data class GameSettings(
     /** The channel to fetch from: the one picked, or the normal one. */
     val channelName: String get() = channel ?: UpdateChannels.NORMAL
 
-    /** The name of the current choice of driver, empty for the device's own. */
-    val gpuDriverKey: String get() = if (gpuDriver.isEmpty()) "" else "$gpuDriver@$gpuDriverChosenAt"
+    /** The name under which the game is started with [driverId] by the current choice: a failure is put down to it. */
+    fun gpuDriverKey(driverId: String): String = if (driverId.isEmpty()) "" else "$driverId@$gpuDriverChosenAt"
+
+    /** True when [key], sent back by the game, is about this choice of [driverId]: the one of [gpuDriverKey], alone or followed by "@" and the time of GamePort's update. */
+    fun isGpuDriverKey(driverId: String, key: String): Boolean = gpuDriverKey(driverId).let { it.isNotEmpty() && (key == it || key.startsWith("$it@")) }
 
     val followsDefaults: Boolean get() = heightCm == null
 

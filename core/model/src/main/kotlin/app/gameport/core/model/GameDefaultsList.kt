@@ -26,6 +26,8 @@ data class GameDefaultsList(
     /** The developer paused Valve's own Steam client, for every game or for these ones: nothing here can turn it on (see [OfficialSteamClient.offBecause]). */
     val officialClientPaused: Boolean = false,
     val officialClientPausedFor: Set<Int> = emptySet(),
+    /** The graphics driver Automatic gives a game, by model, product or family (`meta`, `pico`): a driver's id or "device" (see [GpuDrivers.automatic]). */
+    val gpuDrivers: Map<Int, Map<String, String>> = emptyMap(),
 ) {
     fun pausesOfficialClient(appId: Int): Boolean = officialClientPaused || appId in officialClientPausedFor
 
@@ -78,6 +80,14 @@ data class GameDefaultsList(
                 workaroundsMeta = ids("workarounds_meta"),
                 workaroundsPico = ids("workarounds_pico"),
                 wantedFiles = ids("wanted_files", FILE_NAME),
+                gpuDrivers = games.mapNotNull { (id, settings) ->
+                    val rules = (settings["gpu_driver"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.split(';')?.mapNotNull { rule ->
+                        val scope = rule.substringBefore('=', "").trim()
+                        val driver = rule.substringAfter('=', "").trim()
+                        (scope to driver).takeIf { scope.isNotEmpty() && driver.isNotEmpty() }
+                    }?.toMap()
+                    rules?.takeIf { it.isNotEmpty() }?.let { id to it }
+                }.toMap(),
                 officialClientPaused = (root["official_client"] as? JsonPrimitive)?.contentOrNull == PAUSED,
                 officialClientPausedFor = games.filter { (_, settings) -> (settings["official_client"] as? JsonPrimitive)?.contentOrNull == PAUSED }.map { it.first }.toSet(),
                 mappingQuest = mappings("mapping_quest"),

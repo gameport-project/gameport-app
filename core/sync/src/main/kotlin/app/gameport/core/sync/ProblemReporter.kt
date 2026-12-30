@@ -435,7 +435,7 @@ class ProblemReporter @Inject constructor(
             else "chosen ${performance.resolutionPercent}% (GamePort's size choice is in use)") +
                 " refreshRate=${if (performance.refreshRate == 0) "default" else performance.refreshRate} cpuLevel=${if (performance.cpuLevel < 0) "default" else performance.cpuLevel} gpuLevel=${if (performance.gpuLevel < 0) "default" else performance.gpuLevel}" +
                 " sharpening=${sharpeningOf(appId).ifEmpty { "not offered" }}" + (sharpenAreaOf(appId).takeIf { it > 0 }?.let { " sharpenArea=$it%" } ?: "") +
-                " graphicsDriver=${performance.gpuDriver.ifEmpty { "device" }}" + (performance.gpuDriverFailed.takeIf { it.isNotEmpty() }?.let { " (went back from $it)" } ?: "") +
+                " graphicsDriver=${performance.gpuDriver.ifEmpty { "automatic(" + (app.gameport.core.model.GpuDrivers.automatic(gameDefaults.list.gpuDrivers[appId].orEmpty(), device.vrPlatform?.id, device.countedModel, device.product, performance.gpuDriverFailed)?.id ?: "device") + ")" }}" + (performance.gpuDriverFailed.takeIf { it.isNotEmpty() }?.let { " (went back from $it)" } ?: "") +
                 " workarounds=${app.gameport.core.model.Workarounds.active(appId, gameSettings.get(appId).workarounds, gameDefaults.list.workaroundsFor(appId, device.vrPlatform?.id) + installer.detectedWorkarounds(appId, device.vrPlatform?.id)).joinToString(",").ifEmpty { "none" }}" +
                 " steamLobbiesByOfficialClient=${officialClient.offBecause(appId)?.words?.let { "off ($it)" } ?: if (installer.runsSteamDuo(appId) == false) "off (the game was patched before the option existed)" else "on"}" +
                 " ovrPluginStandIn=${gameSettings.get(appId).ovrPluginStandIn.name.lowercase()} listed=${app.gameport.core.model.OvrPluginStandIn.listed(gameDefaults.list, appId, device.vrPlatform?.id)}"
@@ -865,7 +865,7 @@ internal fun runFacts(run: app.gameport.core.model.RunChoices?): String {
         append(" sharpening=${run.sharpening.ifEmpty { "not offered" }}${if (run.sharpenStopped) " (stopped)" else ""}${if (run.sharpenUnavailable) " (not possible)" else ""}")
         if (run.sharpenArea > 0) append(" sharpenArea=${run.sharpenArea}%")
         appendLine(" workarounds=${run.workarounds.ifEmpty { "none" }} steamLobbiesByOfficialClient=${run.officialClientSaid} steamFramePlugin=${run.framePlugin ?: "none"}")
-        appendLine("graphics driver: in use=${run.gpuInUse.ifEmpty { "not said by the game" }} name=${run.gpuName.ifEmpty { "?" }} version=${run.gpuVersion.ifEmpty { "?" }} chosenByPlayer=${run.gpuAsked.ifEmpty { "no, the device's" }}${if (run.gpuReverted) " (the game did not start with it)" else ""}")
+        appendLine("graphics driver: in use=${run.gpuInUse.ifEmpty { "not said by the game" }} name=${run.gpuName.ifEmpty { "?" }} version=${run.gpuVersion.ifEmpty { "?" }} asked=${run.gpuAsked.ifEmpty { "the device's" }} chosenByPlayer=${(run.gpuChoice ?: run.gpuAsked).ifEmpty { "no, automatic" }}${if (run.gpuReverted) " (the game did not start with it)" else ""}")
         appendLine("seated=${run.seated} eyeCm=${run.eyeCm} recenter=${run.recenter} eyeFoveation=${run.eyeFoveation} haptics=${run.haptics}% handTilt=${run.handTilt} controllers=${run.present} offlineMode=${run.offlineMode}")
         appendLine("layer config: ${run.mapping.ifBlank { "(none)" }}")
         append("changed during the run: ${run.changed.sorted().joinToString(",").ifEmpty { "nothing" }}")

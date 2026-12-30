@@ -56,7 +56,7 @@ namespace gpu {
 #define GP_GPU_LOG(...) __android_log_print(ANDROID_LOG_INFO, "GPVK", __VA_ARGS__)
 
 // Frames with a layer after which a start counts as made.
-constexpr int kFramesOfAStart = 300;
+constexpr int kFramesOfAStart = 3600;  // about a minute: a driver may only fail once the first level loads
 
 struct State {
     std::string driver, hooks, folder, key, debug, package;

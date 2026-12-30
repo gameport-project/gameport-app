@@ -49,7 +49,7 @@ import app.gameport.core.designsystem.SharpnessPink
  * opens a small card under it with what was changed. [resolution] is the percentage of the screen (0 when it was not changed), [sizes] the image that gives for one eye when known, and [refresh] the rate in Hz (0 when it was not changed).
  */
 @Composable
-fun PerformanceShortcut(resolution: Int, sizes: Pair<Int, Int>?, refresh: Int, onClick: () -> Unit, enabled: Boolean, fill: Brush, modifier: Modifier = Modifier, sharpening: String? = null) {
+fun PerformanceShortcut(resolution: Int, sizes: Pair<Int, Int>?, refresh: Int, onClick: () -> Unit, enabled: Boolean, fill: Brush, modifier: Modifier = Modifier, sharpening: String? = null, run: app.gameport.core.model.RunStats? = null) {
     val source = remember { MutableInteractionSource() }
     val hovered by source.collectIsHoveredAsState()
     var closed by remember { mutableStateOf(false) }
@@ -93,6 +93,14 @@ fun PerformanceShortcut(resolution: Int, sizes: Pair<Int, Int>?, refresh: Int, o
                     }
                     if (refresh != 0) TunedLine(PerformanceGreen, stringResource(R.string.gameperf_hover_refresh), stringResource(R.string.gameperf_hover_hertz, refresh), PerformanceGreen, Icons.Filled.Speed)
                     if (sharpening != null) TunedLine(SharpnessPink, stringResource(R.string.gameperf_sharpening), sharpening, SharpnessPink, Icons.Filled.Deblur)
+                    // What the last session showed of the game's own rendering.
+                    if (run != null && run.spaceWarp != app.gameport.core.model.RunStats.UNKNOWN) {
+                        Text(stringResource(if (run.usesSpaceWarp) R.string.game_run_generation_used else if (run.spaceWarp == 2) R.string.game_run_generation_off else R.string.game_run_generation_none), style = MaterialTheme.typography.labelMedium)
+                    }
+                    if (run != null && run.foveation != app.gameport.core.model.RunStats.UNKNOWN) {
+                        val names = listOf(R.string.game_run_foveation_none, R.string.game_run_foveation_off, R.string.game_run_foveation_low, R.string.game_run_foveation_medium, R.string.game_run_foveation_high)
+                        Text(stringResource(names[run.foveation.coerceIn(0, 4)]), style = MaterialTheme.typography.labelMedium)
+                    }
                 }
             }
         }

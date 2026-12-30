@@ -24,6 +24,7 @@ class GamePerformanceViewModel @Inject constructor(
     private val installer: app.gameport.core.install.GameInstallRepository,
     device: app.gameport.core.device.DeviceProfile,
     private val reports: app.gameport.core.sync.ReportStore,
+    gameDefaults: app.gameport.core.settings.GameDefaults,
 ) : ViewModel() {
     private val platform = app.gameport.core.model.vr.VrPlatforms.byId(device.vrPlatform?.id)
 
@@ -78,16 +79,33 @@ class GamePerformanceViewModel @Inject constructor(
     /** The driver proposed for this device; only a proposal. */
     val suggestedDriver = app.gameport.core.model.GpuDrivers.suggested(platform?.id, device.countedModel, device.product)
 
-    /** What can be said of the chosen driver from facts: the game must be patched again to load it, or its last run did without it. */
-    val driverDoubt: StateFlow<DriverDoubt?> = combine(gameSettings, installer.observeAll()) { current, _ ->
+    private val drivers = app.gameport.core.model.GpuDrivers
+    private val driverRules = gameDefaults.lists.map { it.gpuDrivers[appId].orEmpty() }.also { gameDefaults.start() }
+
+    /** What Automatic gives this game now, null for the device's own driver: named beside the choice. */
+    val automaticDriver: StateFlow<app.gameport.core.model.GpuDriver?> = combine(gameSettings, driverRules) { current, rules ->
+        drivers.automatic(rules, platform?.id, device.countedModel, device.product, current.gpuDriverFailed)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
+
+    /** What can be said of the driver in use from facts: the game must be patched again to load it, or its last run did without it. */
+    val driverDoubt: StateFlow<DriverDoubt?> = combine(gameSettings, driverRules, installer.observeAll()) { current, rules, _ ->
         val packageName = installer.installedPackage(appId)
+        val driver = drivers.resolve(current.gpuDriver, current.gpuDriverFailed, rules, platform?.id, device.countedModel, device.product)
         when {
-            current.gpuDriver.isEmpty() || packageName == null -> null
+            driver == null || packageName == null -> null
             installer.patchStateOf(appId)?.second == false -> DriverDoubt.NEEDS_PATCH
-            reports.choicesOfRun(packageName)?.let { it.gpuAsked == current.gpuDriver && it.gpuChosenUsed == false && !it.gpuReverted } == true -> DriverDoubt.NOT_USED
+            reports.choicesOfRun(packageName)?.let { it.gpuAsked == driver.id && it.gpuChosenUsed == false && !it.gpuReverted } == true -> DriverDoubt.NOT_USED
             else -> null
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
+
+    fun onFrameGenerationChosen(off: Boolean) {
+        settings.set(appId, gameSettings.value.copy(noFrameGeneration = off))
+    }
+
+    fun onFoveationChosen(level: Int) {
+        settings.set(appId, gameSettings.value.copy(foveation = level))
+    }
 
     fun onGpuDriverChosen(id: String) {
         // Picking what is already there, after a way back, takes the message away.

@@ -1,5 +1,7 @@
 package app.gameport.feature.game
 
+import androidx.compose.material.icons.filled.Animation
+import androidx.compose.material.icons.filled.CenterFocusStrong
 import androidx.compose.foundation.layout.Arrangement
 import app.gameport.core.settings.DisplayRates
 import app.gameport.core.designsystem.BackdropDialog
@@ -91,7 +93,7 @@ fun GamePerformanceScreen(onBack: () -> Unit, viewModel: GamePerformanceViewMode
         viewModel::onResolutionChosen, viewModel::onRefreshRateChosen, viewModel::onCpuLevelChosen, viewModel::onGpuLevelChosen, refreshOutcome, lastRun,
                 resolutionNotice = resolutionNotice, resolutionCarried = viewModel.resolutionCarried, onResolutionNoticeSeen = viewModel::onResolutionNoticeSeen,
         defaults = defaults, platformId = viewModel.platformId, sharpeningStopped = sharpeningStopped, sharpeningUnavailable = sharpeningUnavailable, onSharpeningForced = viewModel::onSharpeningForced, onSharpenArea = viewModel::onSharpenArea, onSharpeningChosen = viewModel::onSharpeningChosen,
-        suggestedDriver = viewModel.suggestedDriver, driverDoubt = driverDoubt, onDriverChosen = viewModel::onGpuDriverChosen,
+        suggestedDriver = viewModel.suggestedDriver, automaticDriver = viewModel.automaticDriver.collectAsStateWithLifecycle().value, driverDoubt = driverDoubt, onDriverChosen = viewModel::onGpuDriverChosen, onFoveationChosen = viewModel::onFoveationChosen, onFrameGenerationChosen = viewModel::onFrameGenerationChosen,
     )
 }
 
@@ -124,7 +126,10 @@ internal fun GamePerformanceContent(
     onSharpeningChosen: (app.gameport.core.model.Sharpness?) -> Unit = {},
     suggestedDriver: app.gameport.core.model.GpuDriver? = null,
     driverDoubt: DriverDoubt? = null,
+    automaticDriver: app.gameport.core.model.GpuDriver? = null,
     onDriverChosen: (String) -> Unit = {},
+    onFoveationChosen: (Int) -> Unit = {},
+    onFrameGenerationChosen: (Boolean) -> Unit = {},
 ) {
     val performance = PerformanceTuning
     var pendingRate by remember { mutableStateOf<Int?>(null) }
@@ -190,7 +195,18 @@ internal fun GamePerformanceContent(
                 }
                 // The driver is not something an optimizer sets either.
                 if (app.gameport.core.model.GpuDrivers.offeredOn(platformId)) {
-                    DriverChoice(settings.gpuDriver, settings.gpuDriverFailed, suggestedDriver, driverDoubt, onDriverChosen, onPatchAgain)
+                    DriverChoice(settings.gpuDriver, settings.gpuDriverFailed, automaticDriver, suggestedDriver, driverDoubt, onDriverChosen, onPatchAgain)
+                    FoveationBox(settings.foveation, free = settings.gpuDriver.let { it != app.gameport.core.model.GpuDrivers.DEVICE && (it.isNotEmpty() || automaticDriver != null) }, onChosen = onFoveationChosen)
+                    // Offered for a game seen generating frames, and as long as it is turned off.
+                    if (settings.noFrameGeneration || lastRun?.stats?.usesSpaceWarp == true) ChoiceBox(
+                        title = stringResource(R.string.gameperf_framegen),
+                        legend = stringResource(R.string.gameperf_framegen_legend),
+                        labels = listOf(stringResource(R.string.gameperf_foveation_game), stringResource(R.string.gameperf_foveation_off)),
+                        selected = if (settings.noFrameGeneration) 1 else 0,
+                        onSelect = { onFrameGenerationChosen(it == 1) },
+                        icon = Icons.Filled.Animation,
+                        iconTint = PerformanceViolet,
+                    )
                 }
                 if (optimizerState != OptimizerState.NONE) {
                     // Something else sets the graphics of this game: its choices are the ones that count, and these would only be a second setting.
@@ -241,11 +257,11 @@ internal fun GamePerformanceContent(
     }
 }
 
-/** The Vulkan driver the game is started with: the device's own, or one of the few GamePort carries. The proposal for this device is said, never applied. */
+/** The Vulkan driver the game is started with: Automatic (with the driver it gives), the device's own, or one of the few GamePort carries. */
 @Composable
-private fun DriverChoice(chosen: String, failed: String, suggested: app.gameport.core.model.GpuDriver?, doubt: DriverDoubt?, onChosen: (String) -> Unit, onPatchAgain: () -> Unit) {
+private fun DriverChoice(chosen: String, failed: String, automatic: app.gameport.core.model.GpuDriver?, suggested: app.gameport.core.model.GpuDriver?, doubt: DriverDoubt?, onChosen: (String) -> Unit, onPatchAgain: () -> Unit) {
     val drivers = app.gameport.core.model.GpuDrivers
-    val ids = listOf(drivers.DEVICE) + drivers.ALL.map { it.id }
+    val ids = listOf(drivers.AUTOMATIC, drivers.DEVICE) + drivers.ALL.map { it.id }
     val warning = when {
         failed.isNotEmpty() -> stringResource(R.string.gameperf_driver_failed, drivers.byId(failed)?.name ?: failed)
         doubt == DriverDoubt.NOT_USED -> stringResource(R.string.gameperf_driver_not_used)
@@ -255,7 +271,10 @@ private fun DriverChoice(chosen: String, failed: String, suggested: app.gameport
     ChoiceBox(
         title = stringResource(R.string.gameperf_driver),
         legend = stringResource(R.string.gameperf_driver_legend) + (suggested?.let { "\n" + stringResource(R.string.gameperf_driver_suggested, it.name) } ?: ""),
-        labels = listOf(stringResource(R.string.gameperf_driver_device)) + drivers.ALL.map { it.name },
+        labels = listOf(
+            stringResource(R.string.gameperf_driver_automatic, automatic?.name ?: stringResource(R.string.gameperf_driver_device)),
+            stringResource(R.string.gameperf_driver_device),
+        ) + drivers.ALL.map { it.name },
         selected = ids.indexOf(chosen).coerceAtLeast(0),
         onSelect = { onChosen(ids[it]) },
         warning = warning,
@@ -271,6 +290,26 @@ private fun DriverChoice(chosen: String, failed: String, suggested: app.gameport
             }
         } },
     )
+}
+
+/** The foveation of the game: its own, or one in its place. [free]: the driver in use has its foveation drawn by GamePort, which follows any strength; the device's own has four levels. */
+@Composable
+private fun FoveationBox(level: Int, free: Boolean, onChosen: (Int) -> Unit) {
+    // Free: -5 and below is the game's own, then 0 (off) to 100. Levels: -1 the game's own, 0 to 3.
+    val start = if (free) when { level < 0 -> -5f; level in 1..3 -> level * 33f; else -> level.toFloat() } else when { level <= 3 -> level.toFloat(); level < 40 -> 1f; level < 70 -> 2f; else -> 3f }
+    var moving by androidx.compose.runtime.remember(level, free) { androidx.compose.runtime.mutableStateOf(start) }
+    fun value(at: Float): Int = if (!free) at.toInt() else if (at < -2) -1 else if (at < 10) 0 else at.toInt()
+    val names = listOf(R.string.gameperf_foveation_game, R.string.gameperf_foveation_off, R.string.gameperf_foveation_low, R.string.gameperf_foveation_medium, R.string.gameperf_foveation_high)
+    val shown = value(moving)
+    Column(Modifier.fillMaxWidth().glass(RoundedCornerShape(16.dp)).padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Icon(Icons.Filled.CenterFocusStrong, contentDescription = null, tint = PerformanceViolet, modifier = Modifier.size(22.dp))
+            Text(stringResource(R.string.gameperf_foveation), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            Text(if (free && shown > 0) "$shown %" else stringResource(names[shown.coerceIn(-1, 3) + 1]), style = MaterialTheme.typography.titleMedium)
+        }
+        Text(stringResource(R.string.gameperf_foveation_legend), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+        androidx.compose.material3.Slider(value = moving, onValueChange = { moving = it }, onValueChangeFinished = { onChosen(value(moving)) }, valueRange = if (free) -5f..100f else -1f..3f, steps = if (free) 0 else 3)
+    }
 }
 
 /** The amber of the mark that shows the default on the slider. */

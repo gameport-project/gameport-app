@@ -33,6 +33,9 @@ class GameDefaults @Inject constructor(@ApplicationContext private val context: 
     internal var fetch: suspend () -> String? = { download(if (debuggable) "$RELAY/test/game-defaults" else "$RELAY/game-defaults") }
     internal var now: () -> Long = System::currentTimeMillis
 
+    /** When GamePort was last installed or updated: a copy from before is asked again, as the new version may read what the old one did not. */
+    internal var updatedAt: () -> Long = { runCatching { context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime }.getOrDefault(0L) }
+
     private val _list = MutableStateFlow(runCatching { kept.readText() }.getOrNull()?.let(GameDefaultsList::fromRelay) ?: GameDefaultsList())
 
     /** The list in use, and what it becomes when the relay says otherwise. */
@@ -42,14 +45,14 @@ class GameDefaults @Inject constructor(@ApplicationContext private val context: 
     val list: GameDefaultsList get() = _list.value
 
     /** Reads the list, without waiting for it, if what is kept is old. */
-    fun start() {
-        scope.launch { refreshIfStale() }
+    fun start(maxAgeMs: Long? = null) {
+        scope.launch { if (maxAgeMs == null) refreshIfStale() else refreshIfStale(maxAgeMs) }
     }
 
     /** Asks the relay again when what is kept is older than [maxAgeMs] (or was never read). Safe to call whenever; one reading at a time. */
     suspend fun refreshIfStale(maxAgeMs: Long = if (debuggable) app.gameport.core.model.RelayRefresh.DEBUG_MS else app.gameport.core.model.RelayRefresh.GAME_DEFAULTS_MS) {
         lock.withLock {
-            if (!app.gameport.core.model.RelayRefresh.due(if (kept.exists()) now() - kept.lastModified() else null, maxAgeMs)) return
+            if (!app.gameport.core.model.RelayRefresh.due(if (kept.exists() && kept.lastModified() >= updatedAt()) now() - kept.lastModified() else null, maxAgeMs)) return
             val text = fetch() ?: return
             val read = GameDefaultsList.fromRelay(text) ?: return
             runCatching { kept.writeText(text) }

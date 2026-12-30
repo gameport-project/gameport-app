@@ -117,7 +117,7 @@ class RunNotes @Inject constructor(
         fun read(answer: Bundle, run: RunChoices) = run.copy(
             sizeWidth = answer.getInt("xrResolution"), sizeHeight = answer.getInt("xrResolutionHeight"),
             refreshRate = answer.getInt("xrRefreshRate"), cpuLevel = answer.getInt("xrCpuLevel", -1), gpuLevel = answer.getInt("xrGpuLevel", -1),
-            gpuAsked = answer.getString("xrGpuDriver").orEmpty(),
+            gpuAsked = answer.getString("xrGpuDriver").orEmpty(), gpuChoice = answer.getString("xrGpuDriverChoice").orEmpty(),
             sharpenFlags = answer.getInt("xrImageFilter"), handTilt = answer.getString("xrHandTilt").orEmpty(), workarounds = answer.getString("xrWorkarounds").orEmpty(),
             officialClient = answer.getBoolean("steamDuo"), officialClientOff = answer.getString("steamDuoOff").orEmpty(), seated = answer.getBoolean("seated"), eyeCm = answer.getInt("eyeCm"),
             recenter = answer.getString("xrRecenter").orEmpty(), eyeFoveation = answer.getString("xrEyeFoveation").orEmpty(), haptics = answer.getInt("xrHaptics", 100),

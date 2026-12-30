@@ -29,6 +29,8 @@ public final class GpuDriverFiles {
     /** Whether a process of the game still runs. */
     public interface Processes {
         boolean alive(int pid);
+        /** Whether the ended process [pid] ended badly; a game the player or the system closed says nothing against the driver. */
+        default boolean crashed(int pid) { return true; }
     }
 
     /** What the player chose: the driver, the key of this choice, and its files as "name:sha256", the driver's library first. */
@@ -96,7 +98,7 @@ public final class GpuDriverFiles {
             int pid = parts.length == 2 ? number(parts[1]) : 0;
             // Another process of the game that is starting now is not a failure.
             if (pid == ownPid || !processes.alive(pid)) {
-                write(new File(folder, "failed"), parts[0] + "\n");
+                if (pid == ownPid || processes.crashed(pid)) write(new File(folder, "failed"), parts[0] + "\n");
                 trying.delete();
             }
         }

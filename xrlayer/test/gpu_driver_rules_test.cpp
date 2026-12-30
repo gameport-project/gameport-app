@@ -19,8 +19,8 @@ int main() {
     assert(gp::gpu::VersionText((512u << 22) | (772u << 12)) == "512.772.0");
     assert(gp::gpu::VersionText((26u << 22) | (3u << 12)) == "26.3.0");
     using gp::gpu::DensityAt;
-    assert(DensityAt(27, 27, 54, 54, false) == 255 && DensityAt(27, 45, 54, 54, false) == 127 && DensityAt(0, 0, 54, 54, false) == 63);
-    assert(DensityAt(0, 0, 54, 54, true) == 255);
+    assert(DensityAt(27, 27, 54, 54, 1) == 255 && DensityAt(27, 45, 54, 54, 1) == 127 && DensityAt(0, 0, 54, 54, 1) == 63);
+    assert(DensityAt(0, 0, 54, 54, 0) == 255);
     printf("gpu_driver_rules: ok\n");
     return 0;
 }

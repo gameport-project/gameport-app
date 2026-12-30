@@ -37,6 +37,8 @@ data class RunChoices(
     val handTilt: String = "",
     /** The Vulkan driver asked for ([GpuDrivers], empty for the device's own), then what the game said it renders with: whether that is the chosen one, its name and its version. */
     val gpuAsked: String = "",
+    /** What the player had chosen: empty for Automatic, "device" or a driver's id; null for a run noted by an earlier version, where the driver asked for was the choice. */
+    val gpuChoice: String? = null,
     val gpuChosenUsed: Boolean? = null,
     val gpuName: String = "",
     val gpuVersion: String = "",
@@ -141,7 +143,7 @@ data class RunChoices(
     fun context(runSeconds: Int) = VoteContext(
         android = android, sdk = sdk, systemBuild = systemBuild, patch = patch, patchUpToDate = patchUpToDate, freeMb = freeMb, ramMb = ramMb,
         refreshRate = if (rateNotApplied) 0 else refreshRate, cpuLevel = cpuLevel, gpuLevel = gpuLevel, runSeconds = runSeconds,
-        driver = gpuInUse, driverVersion = if (gpuInUse.isEmpty()) "" else gpuVersion, driverAsked = gpuAsked, driverReverted = gpuReverted,
+        driver = gpuInUse, driverVersion = if (gpuInUse.isEmpty()) "" else gpuVersion, driverAsked = gpuChoice ?: gpuAsked, driverReverted = gpuReverted,
     )
 
     /** Kept with an answer: the mapping is long, and an answer does not say it. */

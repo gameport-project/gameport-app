@@ -688,6 +688,21 @@ public final class GamePortHookProvider extends ContentProvider {
                 @Override public boolean alive(int pid) {
                     return new File("/proc/" + pid).exists();
                 }
+                @Override public boolean crashed(int pid) {
+                    if (android.os.Build.VERSION.SDK_INT < 30) return true;
+                    try {
+                        android.app.ActivityManager manager = getContext().getSystemService(android.app.ActivityManager.class);
+                        java.util.List<android.app.ApplicationExitInfo> exits = manager.getHistoricalProcessExitReasons(null, pid, 1);
+                        if (exits.isEmpty()) return true;
+                        int reason = exits.get(0).getReason();
+                        // An engine that leaves by itself with an error (no Vulkan device) did not start with it either.
+                        if (reason == android.app.ApplicationExitInfo.REASON_EXIT_SELF) return exits.get(0).getStatus() != 0;
+                        return reason == android.app.ApplicationExitInfo.REASON_CRASH || reason == android.app.ApplicationExitInfo.REASON_CRASH_NATIVE
+                                || reason == android.app.ApplicationExitInfo.REASON_ANR || reason == android.app.ApplicationExitInfo.REASON_SIGNALED;
+                    } catch (RuntimeException e) {
+                        return true;
+                    }
+                }
             });
             if (choice == null) return;
             if (failed) {
@@ -1564,6 +1579,13 @@ public final class GamePortHookProvider extends ContentProvider {
             eyeFov = eyeFoveation == null || eyeFoveation.isEmpty() ? "auto" : eyeFoveation;
             haptics = String.valueOf(config.getInt("xrHaptics", 100));
             // The tilt of the hands (only a GamePort that knows it says it; without it the layer applies none).
+            if (config.getBoolean("xrNoSynthesis", false)) {
+                try { android.system.Os.setenv("GAMEPORT_XR_NO_SYNTHESIS", "1", true); } catch (Throwable ignored) { }
+            }
+            int foveation = config.getInt("xrFoveation", -1);
+            if (foveation >= 0 && foveation <= 100) {
+                try { android.system.Os.setenv("GAMEPORT_XR_FOVEATION", String.valueOf(foveation), true); } catch (Throwable ignored) { }
+            }
             String chosenTilt = config.getString("xrHandTilt");
             if (chosenTilt != null && !chosenTilt.isEmpty() && !chosenTilt.equals("0,0,0")) {
                 try { android.system.Os.setenv("GAMEPORT_XR_HAND_TILT", chosenTilt, true); } catch (Throwable ignored) { }

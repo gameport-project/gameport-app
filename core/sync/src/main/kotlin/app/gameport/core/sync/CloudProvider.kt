@@ -210,7 +210,7 @@ class CloudProvider : ContentProvider() {
             val settings = appId?.let { entryPoint.gameSettings().get(it) }
             // The developer can pause the official Steam client: the list is read again aside when it is old, for a game that has it on. This start uses the last one read.
             val duo = duoState(appId?.let { runCatching { entryPoint.officialClient().offBecause(it) } })
-            if (appId != null && (duo.on || duo.off == app.gameport.core.model.OfficialClientOff.PAUSED)) entryPoint.gameDefaults().start()
+            if (appId != null && (duo.on || duo.off == app.gameport.core.model.OfficialClientOff.PAUSED)) entryPoint.gameDefaults().start(app.gameport.core.settings.GameDefaults.FOR_A_PATCH_MS)
             Bundle().apply {
                 // A name of its own: a game patched before, whose hook gave all its calls to Valve's client, reads another one and stays with GamePort's stand-in until it is patched again.
                 val patched = appId != null && entryPoint.installs().runsSteamDuo(appId) == true
@@ -235,13 +235,21 @@ class CloudProvider : ContentProvider() {
                 // How strongly the controllers vibrate in this game, as a percentage of what the game asks for (100 leaves it as it is).
                 putInt("xrHaptics", settings?.hapticsPercent ?: app.gameport.core.model.HapticsStrength.NORMAL)
                 // The tilt of the hands the player chose for a game that follows the palm ("pitch,yaw,roll" in degrees, "0,0,0" for none).
+                putBoolean("xrNoSynthesis", settings?.noFrameGeneration == true)
+                putInt("xrFoveation", settings?.foveation ?: -1)
                 putString("xrHandTilt", (settings?.handTilt ?: app.gameport.core.model.HandTilt.NONE).layerText)
-                // The Vulkan driver chosen for the game, with the files the game takes from GamePort (see [GpuDriverAssets]); nothing for the device's own.
-                val driver = app.gameport.core.model.GpuDrivers.byId(settings?.gpuDriver)?.takeIf { app.gameport.core.model.GpuDrivers.offeredOn(entryPoint.deviceProfile().vrPlatform?.id) }
+                // The Vulkan driver of the game (the player's choice, else Automatic), with the files the game takes from GamePort (see [GpuDriverAssets]); nothing for the device's own.
+                val device = entryPoint.deviceProfile()
+                val driver = if (appId == null || settings == null) null else app.gameport.core.model.GpuDrivers.resolve(
+                    settings.gpuDriver, settings.gpuDriverFailed, entryPoint.gameDefaults().list.gpuDrivers[appId].orEmpty(), device.vrPlatform?.id, device.countedModel, device.product,
+                )
+                // What the player chose, empty for Automatic: reports tell it apart from the driver asked for.
+                putString("xrGpuDriverChoice", settings?.gpuDriver.orEmpty())
                 val driverFiles = driver?.let { entryPoint.gpuDriverAssets().files(it) }
                 if (driver != null && driverFiles != null) {
                     putString("xrGpuDriver", driver.id)
-                    putString("xrGpuDriverKey", settings?.gpuDriverKey.orEmpty())
+                    val updated = runCatching { context!!.packageManager.getPackageInfo(context!!.packageName, 0).lastUpdateTime }.getOrDefault(0L)
+                    putString("xrGpuDriverKey", settings?.gpuDriverKey(driver.id)?.let { "$it@$updated" }.orEmpty())
                     putStringArray("xrGpuDriverFiles", driverFiles)
                     putString("xrGpuDriverDebug", driver.debug)
                     putString("xrGpuDriverQuirks", driver.quirks)
@@ -388,7 +396,7 @@ class CloudProvider : ContentProvider() {
         "gpu_driver_failed" -> okAfter {
             val appId = entryPoint.installedGames().all().entries.firstOrNull { it.value == packageName }?.key ?: return@okAfter
             val id = extras.getString("id").orEmpty()
-            if (entryPoint.gameSettings().gpuDriverFailed(appId, extras.getString("key").orEmpty())) entryPoint.gpuDriverNotifier().reverted(appId, packageName, id)
+            if (entryPoint.gameSettings().gpuDriverFailed(appId, extras.getString("key").orEmpty(), id)) entryPoint.gpuDriverNotifier().reverted(appId, packageName, id)
             val pid = android.os.Binder.getCallingPid()
             aside(packageName) { entryPoint.runNotes().gpuReverted(packageName, pid, id) }
         }

@@ -2,12 +2,13 @@
 //
 // The runtime's map is written by the device's own driver, in a way Turnip does not read right. GamePort gives the game a map of its own in its place: full density in the
 // middle of the image, less around (gpu_driver_rules.h). It is never used with the device's own driver. Measured with one Unreal game on a Pico 4 Ultra: the main pass went
-// from 20.1 to 12.4 ms. The game's foveation level is not followed beyond on or off, and the middle is the image's, not each eye's optical centre.
+// from 20.1 to 12.4 ms. The shape follows the foveation level, and the middle is the image's, not each eye's optical centre.
 //
 // When a map cannot be made or filled, the runtime's stays.
 #pragma once
 
 #include <dlfcn.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include <map>
@@ -29,13 +30,13 @@ struct Map {
     VkImage image = VK_NULL_HANDLE;
     VkDeviceMemory memory = VK_NULL_HANDLE;
     uint32_t width = 0, height = 0, layers = 1;
-    bool flat = false;
+    int level = 1;
 };
 
 struct Chain {
     XrSession session = XR_NULL_HANDLE;
     uint32_t layers = 1;
-    bool flat = false;  // the game turned its foveation off
+    int level = 1;  // 0 draws every pixel, 3 keeps the smallest sharp middle
     Map map;
 };
 
@@ -51,7 +52,7 @@ struct All {
     std::mutex mutex;
     std::map<XrSession, Session> sessions;
     std::map<XrSwapchain, Chain> chains;
-    std::set<XrFoveationProfileFB> off;
+    std::map<XrFoveationProfileFB, int> levels;
 };
 
 inline All& The() {
@@ -83,6 +84,7 @@ struct Calls {
 
 // Writes the map's texels through a staging buffer, on the game's queue, and leaves the image ready to be read as a density map. What was made for it is freed.
 inline bool Fill(const Calls& vk, const Map& map) {
+    __android_log_print(ANDROID_LOG_INFO, "GPXR", "density map %ux%u written at foveation level %d", map.width, map.height, map.level);
     const VkDevice device = vk.session.device;
     const VkDeviceSize layer = static_cast<VkDeviceSize>(map.width) * map.height * 2;
     VkBuffer buffer = VK_NULL_HANDLE;
@@ -105,7 +107,7 @@ inline bool Fill(const Calls& vk, const Map& map) {
         uint8_t* texel = static_cast<uint8_t*>(to);
         for (uint32_t i = 0; i < map.layers; i++)
             for (uint32_t y = 0; y < map.height; y++)
-                for (uint32_t x = 0; x < map.width; x++, texel += 2) texel[0] = texel[1] = DensityAt(x, y, map.width, map.height, map.flat);
+                for (uint32_t x = 0; x < map.width; x++, texel += 2) texel[0] = texel[1] = DensityAt(x, y, map.width, map.height, map.level);
 
         VkCommandPoolCreateInfo pools{VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO};
         pools.queueFamilyIndex = vk.session.family;
@@ -181,6 +183,14 @@ inline void Bound(XrSession session, const XrGraphicsBindingVulkanKHR& binding, 
     The().sessions[session] = {binding.instance, binding.physicalDevice, binding.device, binding.queueFamilyIndex, binding.queueIndex, loader};
 }
 
+// The player's foveation (GAMEPORT_XR_FOVEATION), else [asked]: it holds from the first map, as a game may never give its swapchain a profile again.
+inline int Chosen(int asked) {
+    const char* said = getenv("GAMEPORT_XR_FOVEATION");
+    if (!said || said[0] < '0' || said[0] > '9') return asked;
+    const int value = atoi(said);
+    return value <= 3 || (value >= 10 && value <= 100) ? value : asked;
+}
+
 inline void Swapchain(XrSwapchain swapchain, XrSession session, uint32_t layers) {
     std::lock_guard<std::mutex> lock(The().mutex);
     Chain chain;
@@ -204,30 +214,33 @@ inline VkImage ImageFor(XrSwapchain swapchain, uint32_t width, uint32_t height) 
     map.width = width;
     map.height = height;
     map.layers = chain->second.layers;
-    map.flat = chain->second.flat;
+    map.level = Chosen(chain->second.level);
     if (!Make(vk, map)) Free(vk, map);
     return map.image;
 }
 
-inline void Profile(XrFoveationProfileFB profile, bool off) {
+inline void Profile(XrFoveationProfileFB profile, int level) {
     std::lock_guard<std::mutex> lock(The().mutex);
-    if (off) The().off.insert(profile);
-    else The().off.erase(profile);
+    The().levels[profile] = level;
 }
 
-inline void ForgetProfile(XrFoveationProfileFB profile) { Profile(profile, false); }
+inline void ForgetProfile(XrFoveationProfileFB profile) {
+    std::lock_guard<std::mutex> lock(The().mutex);
+    The().levels.erase(profile);
+}
 
-// The game gave a swapchain a foveation: the map is written again only when it goes from on to off or back.
+// The game gave a swapchain a foveation: the map is written again only when the level changes.
 inline void Update(XrSwapchain swapchain, XrFoveationProfileFB profile) {
     All& all = The();
     std::lock_guard<std::mutex> lock(all.mutex);
     const auto chain = all.chains.find(swapchain);
     if (chain == all.chains.end()) return;
-    chain->second.flat = all.off.count(profile) != 0;
+    const auto found = all.levels.find(profile);
+    chain->second.level = Chosen(found == all.levels.end() ? 1 : found->second);
     Map& map = chain->second.map;
     const auto session = all.sessions.find(chain->second.session);
-    if (!map.image || map.flat == chain->second.flat || session == all.sessions.end()) return;
-    map.flat = chain->second.flat;
+    if (!map.image || map.level == chain->second.level || session == all.sessions.end()) return;
+    map.level = chain->second.level;
     const Calls vk(session->second);
     if (vk.Ready()) Fill(vk, map);
 }
@@ -266,7 +279,7 @@ inline void ForgetSession(XrSession session) {
         chain = all.chains.erase(chain);
     }
     all.sessions.erase(session);
-    all.off.clear();
+    all.levels.clear();
 }
 
 }  // namespace density

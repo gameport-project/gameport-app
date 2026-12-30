@@ -45,6 +45,7 @@ final class StreamDigest {
     /** The size of image the game really gives the runtime for an eye (the first frame the layer checks). */
     private static final Pattern FRAME_IMAGE = Pattern.compile("frame check, view 0: .*? image (\\d+)x(\\d+)");
     /** The size of image GamePort's layer gave the game for an eye, when the player chose one (a test file's scale says the same words). */
+    private static final Pattern FOVEATION = Pattern.compile("foveation level (\\d) asked");
     private static final Pattern GIVEN = Pattern.compile("the size given to the game is (\\d+)x(\\d+)");
     /** A second of the run is slow when the game hands over fewer than half of the frames the screen asks for: this many in a row is a game that cannot keep up, not a loading. */
     private static final int SLOW_NUMERATOR = 1;
@@ -82,6 +83,9 @@ final class StreamDigest {
     private int givenHeight;
     /** Whether the layer said the game uses space warp (the frames it hands over are then half of the rate shown). */
     private boolean spaceWarp;
+    private boolean frameGenerationOff;
+    /** The highest foveation level the game asked for, plus one (1 is "none"), 0 when it asked for none at all. */
+    private int foveation;
     private long firstFrameMillis = -1;
     private long peakResidentKb;
     private long minAvailableKb = -1;
@@ -224,6 +228,14 @@ final class StreamDigest {
     }
 
     /** Whether the layer said the game uses space warp: it hands over half of the frames the screen shows. */
+    synchronized int foveation() {
+        return foveation;
+    }
+
+    synchronized boolean frameGenerationOff() {
+        return frameGenerationOff;
+    }
+
     synchronized boolean spaceWarp() {
         return spaceWarp;
     }
@@ -273,6 +285,11 @@ final class StreamDigest {
                     recommendedWidth = Integer.parseInt(size.group(1));
                     recommendedHeight = Integer.parseInt(size.group(2));
                 }
+            } else if (line.contains("asked for by the game") && line.contains("foveation level ")) {
+                Matcher level = FOVEATION.matcher(line);
+                if (level.find()) foveation = Math.max(foveation, Integer.parseInt(level.group(1)) + 1);
+            } else if (line.contains("frame generation turned off by the player")) {
+                frameGenerationOff = true;
             } else if (line.contains("the game uses space warp")) {
                 spaceWarp = true;
             } else if (givenWidth == 0 && line.contains("the size given to the game is")) {

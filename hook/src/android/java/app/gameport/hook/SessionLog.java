@@ -547,7 +547,7 @@ final class SessionLog {
             digest.fpsMedian(), digest.fpsLowTenth(), digest.fpsSamples(), digest.stabilityTarget(), digest.longestSlowStretch(),
             digest.peakResidentMb(), digest.minAvailableMb(), digest.startupSeconds(),
             (int) ((System.currentTimeMillis() - processStartMs) / 1000),
-            given[0], given[1], digest.spaceWarp() ? 1 : 0,
+            given[0], given[1], digest.spaceWarp() ? 1 : digest.frameGenerationOff() ? 2 : 0, digest.foveation(),
         });
         extras.putString("steamCalls", steamCalls);
         extras.putString("libraries", libraries);

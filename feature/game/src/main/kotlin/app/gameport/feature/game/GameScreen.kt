@@ -899,7 +899,7 @@ private fun GameDetails(
                 }
                 // The image size or the frame rate was changed for this game: the Performance page is one tap away, its icon in the page's colour for it.
                 if ((performanceResolution != 0 || performanceRefresh != 0 || performanceSharpening != null) && performanceDevice && vrDevice && game.androidBuild?.isVr != false && install is InstallState.Installed && !gone) {
-                    PerformanceShortcut(performanceResolution, performanceSizes, performanceRefresh, onOpenPerformance, repatch !is Repatch.Running, buttonFill, sharpening = performanceSharpening?.let { sharpeningWords(it, performanceSharpenArea) })
+                    PerformanceShortcut(performanceResolution, performanceSizes, performanceRefresh, onOpenPerformance, repatch !is Repatch.Running, buttonFill, sharpening = performanceSharpening?.let { sharpeningWords(it, performanceSharpenArea) }, run = report.lastRun?.stats)
                 }
                 // Opens the actions of the game. The steps of the tour that point at the buttons inside it point here.
                 Box(Modifier.tourTarget(TourIds.GAME_MENU)) {

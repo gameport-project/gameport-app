@@ -25,9 +25,17 @@ inline std::string VersionText(uint32_t version) {
 
 // The value of GamePort's density map at a texel: every pixel drawn near the middle of the image, one in two on each side around it, one in four at the edges. Flat: every pixel,
 // for a game that turns its foveation off.
-inline uint8_t DensityAt(uint32_t x, uint32_t y, uint32_t width, uint32_t height, bool flat) {
+inline uint8_t DensityAt(uint32_t x, uint32_t y, uint32_t width, uint32_t height, int level) {
     const float u = (x + 0.5f) / width * 2 - 1, v = (y + 0.5f) / height * 2 - 1, far = u * u + v * v;
-    return flat || far < 0.25f ? 255 : far < 0.64f ? 127 : 63;
+    if (level <= 0) return 255;
+    float sharp = level == 1 ? 0.25f : level == 2 ? 0.16f : 0.09f, middle = level == 1 ? 0.64f : level == 2 ? 0.42f : 0.25f;
+    if (level >= 10) {  // a free strength: the sharp middle shrinks from nearly the whole image to a quarter of its width
+        const float radius = 0.95f - 0.8f * level / 100;
+        sharp = radius * radius;
+        middle = (radius + 0.2f) * (radius + 0.2f);
+    }
+    // Near the top of the free range the far edges are drawn with an eighth of the detail instead of a quarter.
+    return far < sharp ? 255 : far < middle ? 127 : level >= 80 ? 31 : 63;
 }
 
 // The package of a process: "com.example.game:ue" belongs to "com.example.game".

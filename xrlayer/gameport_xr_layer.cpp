@@ -928,15 +928,50 @@ uint32_t LayerFilterFlags() {
 // the headers of the layer do not hold the extension), the surest sign the game really uses it; the hook reads the line and the run says it with its figures.
 constexpr int kSpaceWarpInfoType = 1000171000;
 std::atomic<bool> g_spaceWarpSaid{false};
+// The player turned frame generation off (GAMEPORT_XR_NO_SYNTHESIS): the motion and depth a view carries are taken off for the runtime's call, then put back.
+struct WithoutSynthesis {
+    std::vector<std::pair<const void**, const void*>> taken;
+    explicit WithoutSynthesis(const XrFrameEndInfo* endInfo) {
+        const char* off = std::getenv("GAMEPORT_XR_NO_SYNTHESIS");
+        if (!off || off[0] != '1' || !endInfo || !endInfo->layers) return;
+        for (uint32_t i = 0; i < endInfo->layerCount; i++) {
+            const auto* layer = endInfo->layers[i];
+            if (!layer || layer->type != XR_TYPE_COMPOSITION_LAYER_PROJECTION) continue;
+            const auto* projection = reinterpret_cast<const XrCompositionLayerProjection*>(layer);
+            for (uint32_t v = 0; v < projection->viewCount; v++) {
+                const void** link = const_cast<const void**>(&projection->views[v].next);
+                while (*link) {
+                    const auto* next = static_cast<const XrBaseInStructure*>(*link);
+                    if ((int)next->type == kSpaceWarpInfoType || (int)next->type == 1000211000) {
+                        taken.emplace_back(link, *link);
+                        *link = next->next;
+                    } else {
+                        link = const_cast<const void**>(reinterpret_cast<const void* const*>(&next->next));
+                    }
+                }
+            }
+        }
+    }
+    ~WithoutSynthesis() {
+        for (auto it = taken.rbegin(); it != taken.rend(); ++it) *it->first = it->second;
+    }
+};
+
 void NoteSpaceWarp(const XrFrameEndInfo* endInfo) {
     if (g_spaceWarpSaid.load() || !endInfo) return;
+    // Turned off by the player: the game still attaches its data, which the runtime never gets. The run is counted at the rate really drawn.
+    const char* off = std::getenv("GAMEPORT_XR_NO_SYNTHESIS");
+    if (off && off[0] == '1') {
+        if (!g_spaceWarpSaid.exchange(true)) LOGI("frame generation turned off by the player");
+        return;
+    }
     for (uint32_t i = 0; i < endInfo->layerCount; i++) {
         const XrCompositionLayerBaseHeader* layer = endInfo->layers[i];
         if (!layer || layer->type != XR_TYPE_COMPOSITION_LAYER_PROJECTION) continue;
         const auto* projection = reinterpret_cast<const XrCompositionLayerProjection*>(layer);
         for (uint32_t v = 0; v < projection->viewCount && projection->views; v++) {
             for (const XrBaseInStructure* next = reinterpret_cast<const XrBaseInStructure*>(projection->views[v].next); next; next = next->next) {
-                if ((int)next->type == kSpaceWarpInfoType) {
+                if ((int)next->type == kSpaceWarpInfoType || (int)next->type == 1000211000 /* XR_TYPE_FRAME_SYNTHESIS_INFO_EXT, what a Pico is given */) {
                     if (!g_spaceWarpSaid.exchange(true)) LOGI("the game uses space warp (a projection view carries its motion and depth)");
                     return;
                 }
@@ -970,6 +1005,7 @@ XrResult XRAPI_CALL Layer_xrEndFrame(XrSession session, const XrFrameEndInfo* en
     }
     FrameCheck(endInfo);
     NoteSpaceWarp(endInfo);
+    const WithoutSynthesis withoutSynthesis(endInfo);
     if (!endInfo || endInfo->layerCount == 0) return g_endFrame(session, endInfo);
     gp::gpu::FrameShown();
     const bool shifting = g_offset.load() != 0.0f;
@@ -1791,13 +1827,34 @@ PFN_xrUpdateSwapchainFB g_updateSwapchain = nullptr;
 // The foveation the game asks for, followed by GamePort's own density map: a game that turns it off gets a map that draws every pixel.
 XrResult XRAPI_CALL Layer_xrCreateFoveationProfileFB(XrSession session, const XrFoveationProfileCreateInfoFB* info, XrFoveationProfileFB* profile) {
     if (!g_createFoveationProfile) return XR_ERROR_FUNCTION_UNSUPPORTED;
-    const XrResult result = g_createFoveationProfile(session, info, profile);
-    if (XR_SUCCEEDED(result) && info && profile && gp::gpu::OwnDensity()) {
+    // The player's level (GAMEPORT_XR_FOVEATION, 0 to 3) takes the place of the one the game asks for, on the device's driver as on another.
+    int chosen = -1;
+    if (const char* said = std::getenv("GAMEPORT_XR_FOVEATION")) {
+        const int value = std::atoi(said);
+        if (said[0] >= '0' && said[0] <= '9' && value <= 100 && (value <= 3 || value >= 10)) chosen = value;
+    }
+    XrFoveationProfileCreateInfoFB given{};
+    XrFoveationLevelProfileCreateInfoFB levelled{};
+    const XrFoveationProfileCreateInfoFB* passed = info;
+    if (chosen >= 0 && info && info->next && reinterpret_cast<const XrBaseInStructure*>(info->next)->type == XR_TYPE_FOVEATION_LEVEL_PROFILE_CREATE_INFO_FB) {
+        levelled = *reinterpret_cast<const XrFoveationLevelProfileCreateInfoFB*>(info->next);
+        levelled.level = static_cast<XrFoveationLevelFB>(chosen <= 3 ? chosen : chosen < 40 ? 1 : chosen < 70 ? 2 : 3);
+        levelled.dynamic = XR_FOVEATION_DYNAMIC_DISABLED_FB;
+        given = *info;
+        given.next = &levelled;
+        passed = &given;
+    }
+    const XrResult result = g_createFoveationProfile(session, passed, profile);
+    if (XR_SUCCEEDED(result) && info && profile) {
         for (auto* link = reinterpret_cast<const XrBaseInStructure*>(info->next); link; link = link->next) {
             if (link->type != XR_TYPE_FOVEATION_LEVEL_PROFILE_CREATE_INFO_FB) continue;
             const int level = reinterpret_cast<const XrFoveationLevelProfileCreateInfoFB*>(link)->level;
-            LOGI("foveation level %d asked for by the game", level);
-            gp::gpu::density::Profile(*profile, level == XR_FOVEATION_LEVEL_NONE_FB);
+            // Said at each new level only: a game may make a profile at every frame. GamePort's hook reads this line to tell what the game asks for.
+            static std::atomic<int> said{-1};
+            if (said.exchange(level) != level) LOGI("foveation level %d asked for by the game", level);
+            static std::atomic<int> replaced{-1};
+            if (passed != info && replaced.exchange(chosen) != chosen) LOGI("foveation: the player's level %d is given in place of %d", chosen, level);
+            if (gp::gpu::OwnDensity()) gp::gpu::density::Profile(*profile, passed == info ? level : chosen);
         }
     }
     return result;

@@ -37,4 +37,66 @@ class GpuDriverTest {
         val json = context.toJson().toString()
         assertTrue(json, json.contains("\"drv\":\"turnip-26.3.0-r9\"") && json.contains("\"drvv\":\"26.3.0\"") && json.contains("\"drvs\""))
     }
+
+    private val turnip = GpuDrivers.TURNIP_26_3_R9
+    private fun auto(rules: Map<String, String> = emptyMap(), platform: String? = PicoPlatform.id, model: String = "A9210", failed: String = "") =
+        GpuDrivers.automatic(rules, platform, model, "sparrow".takeIf { model == "A9210" }.orEmpty(), failed)
+
+    @Test
+    fun `without a rule the device keeps its own driver`() {
+        assertNull(auto())
+        assertNull(auto(platform = MetaQuestPlatform.id, model = "Quest 3"))
+    }
+
+    @Test
+    fun `the Pico 4 Ultra rule holds for every model number of that headset`() {
+        val rules = mapOf("A9210" to turnip.id)
+        assertEquals(turnip, GpuDrivers.automatic(rules, PicoPlatform.id, "A92Y0", "PICO 4 Ultra"))
+        assertNull(GpuDrivers.automatic(rules, PicoPlatform.id, "A8110", "PICO 4"))
+    }
+
+    @Test
+    fun `a model rule comes before a family rule`() {
+        assertNull(auto(mapOf("a9210" to "device", "pico" to turnip.id)))
+        assertEquals(turnip, auto(mapOf("A9210" to turnip.id, "pico" to "device")))
+        assertEquals(turnip, auto(mapOf("meta" to turnip.id), platform = MetaQuestPlatform.id, model = "Quest 3"))
+        assertNull(auto(mapOf("pico" to turnip.id), platform = null))
+    }
+
+    @Test
+    fun `an unknown driver is passed over and a failed one is not taken again`() {
+        assertEquals(turnip, auto(mapOf("A9210" to "turnip-99", "pico" to turnip.id)))
+        assertNull(auto(mapOf("pico" to "turnip-99")))
+        assertNull(auto(mapOf("pico" to turnip.id), failed = turnip.id))
+    }
+
+    @Test
+    fun `the player's choice wins over the rules`() {
+        fun resolve(choice: String, rules: Map<String, String> = emptyMap()) = GpuDrivers.resolve(choice, "", rules, PicoPlatform.id, "A9210", "sparrow")
+        assertEquals(turnip, resolve(GpuDrivers.AUTOMATIC, mapOf("pico" to turnip.id)))
+        assertNull(resolve(GpuDrivers.DEVICE))
+        assertEquals(turnip, resolve(turnip.id, mapOf("pico" to "device")))
+    }
+
+    @Test
+    fun `the answer says the driver asked for only as far as the player chose it`() {
+        assertNull(run.copy(gpuChoice = "").context(10).toJson()["drvs"])
+        assertEquals("\"device\"", run.copy(gpuAsked = "", gpuChoice = "device").context(10).toJson()["drvs"].toString())
+    }
+
+    @Test
+    fun `the list carries the rules of a game`() {
+        val list = GameDefaultsList.fromRelay("""{"v":1,"games":{"10":{"gpu_driver":"A9210=turnip-26.3.0-r9;meta=device"},"11":{"gpu_driver":"nonsense"}}}""")!!
+        assertEquals(mapOf(10 to mapOf("A9210" to turnip.id, "meta" to "device")), list.gpuDrivers)
+    }
+
+    @Test
+    fun `a failure sent with the time of the update is about the current choice`() {
+        val settings = GameSettings()
+        val key = settings.gpuDriverKey("turnip")
+        assertTrue(settings.isGpuDriverKey("turnip", "$key@123456"))
+        assertTrue(settings.isGpuDriverKey("turnip", key))
+        assertTrue(!settings.isGpuDriverKey("turnip", "${key}9@123456"))
+        assertTrue(!settings.isGpuDriverKey("", ""))
+    }
 }

@@ -39,8 +39,10 @@ data class RunStats(
      */
     val givenWidth: Int = UNKNOWN,
     val givenHeight: Int = UNKNOWN,
-    /** 1 when the layer saw the game use space warp (it hands over half of the frames the screen shows), 0 when it did not, [UNKNOWN] for a run counted by a hook from before this was handed over. */
+    /** 2 when the player turned the game's frame generation off. 1 when the layer saw the game use space warp (it hands over half of the frames the screen shows), 0 when it did not, [UNKNOWN] for a run counted by a hook from before this was handed over. */
     val spaceWarp: Int = UNKNOWN,
+    /** The highest foveation level the game asked for, plus one (1 is "off", 4 is "high"), 0 when it asked for none, [UNKNOWN] for a run of an older hook. */
+    val foveation: Int = UNKNOWN,
 ) {
     /** Whether the game uses space warp: the frame rate it hands over is then half of the one shown. */
     val usesSpaceWarp: Boolean get() = spaceWarp == 1
@@ -68,12 +70,15 @@ data class RunStats(
 
     private fun values() = listOf(
         recommendedWidth, recommendedHeight, imageWidth, imageHeight, fpsMedian, fpsLowTenth, fpsSamples, fpsTarget, slowestStretch,
-        peakMemoryMb, minFreeMb, startupSeconds, handedOverSeconds, givenWidth, givenHeight, spaceWarp,
+        peakMemoryMb, minFreeMb, startupSeconds, handedOverSeconds, givenWidth, givenHeight, spaceWarp, foveation,
     )
 
     companion object {
         /** Written in front of the numbers, so a later change of what is kept does not read an old record as a new one. */
-        private const val VERSION = 3
+        private const val VERSION = 4
+
+        /** The version of the records written before the foveation was kept: [SPACE_FIELDS] numbers, read with it [UNKNOWN]. */
+        private const val SPACE_VERSION = 3
 
         /** The version of the records written before space warp was kept: [MID_FIELDS] numbers, read with it [UNKNOWN]. */
         private const val MID_VERSION = 2
@@ -82,7 +87,10 @@ data class RunStats(
         private const val OLD_VERSION = 1
 
         /** How many numbers the hook hands over. */
-        const val FIELDS = 16
+        const val FIELDS = 17
+
+        /** How many a hook from before the foveation was kept hands over (and the records of that time hold). */
+        const val SPACE_FIELDS = 16
 
         /** How many a hook from before space warp was kept hands over (and the records of that time hold). */
         const val MID_FIELDS = 15
@@ -97,13 +105,14 @@ data class RunStats(
         const val MIN_FPS_SAMPLES = 5
 
         /** What the hook handed over, or null when it is neither [FIELDS] nor [OLD_FIELDS] numbers. */
-        fun fromHandOver(values: IntArray?): RunStats? = values?.takeIf { it.size == FIELDS || it.size == MID_FIELDS || it.size == OLD_FIELDS }?.let { of(it.toList()) }
+        fun fromHandOver(values: IntArray?): RunStats? = values?.takeIf { it.size == FIELDS || it.size == SPACE_FIELDS || it.size == MID_FIELDS || it.size == OLD_FIELDS }?.let { of(it.toList()) }
 
         /** What [write] made (or an older version wrote), or null when the text is of no known version or does not hold the numbers of its version. */
         fun parse(text: String?): RunStats? {
             val parts = text?.trim()?.split(' ')?.map { it.toIntOrNull() ?: return null } ?: return null
             return when {
                 parts.size == FIELDS + 1 && parts[0] == VERSION -> of(parts.drop(1))
+                parts.size == SPACE_FIELDS + 1 && parts[0] == SPACE_VERSION -> of(parts.drop(1))
                 parts.size == MID_FIELDS + 1 && parts[0] == MID_VERSION -> of(parts.drop(1))
                 parts.size == OLD_FIELDS + 1 && parts[0] == OLD_VERSION -> of(parts.drop(1))
                 else -> null
@@ -113,6 +122,7 @@ data class RunStats(
         private fun of(v: List<Int>) = RunStats(
             v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8], v[9], v[10], v[11], v[12],
             givenWidth = v.getOrElse(13) { UNKNOWN }, givenHeight = v.getOrElse(14) { UNKNOWN }, spaceWarp = v.getOrElse(15) { UNKNOWN },
+            foveation = v.getOrElse(16) { UNKNOWN },
         )
     }
 }

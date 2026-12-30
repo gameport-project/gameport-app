@@ -28,6 +28,9 @@ class GameSettingsStore @Inject constructor(
 ) {
     private val appContext = context
     private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    /** When GamePort was last updated: a driver that failed before is tried again, as the new version may have what it lacked. */
+    private fun updatedAt(): Long = runCatching { appContext.packageManager.getPackageInfo(appContext.packageName, 0).lastUpdateTime }.getOrDefault(0L)
+
     private val changes = MutableStateFlow(0)
     private val _defaults = MutableStateFlow(readDefaults())
 
@@ -56,6 +59,8 @@ class GameSettingsStore @Inject constructor(
         sharpeningForced = prefs.getBoolean("sharpening_forced_$appId", false),
         sharpenArea = if (prefs.contains("sharpen_area_$appId")) prefs.getInt("sharpen_area_$appId", 0) else null,
         handTilt = app.gameport.core.model.HandTilt.parse(prefs.getString("hand_tilt_$appId", null)),
+        foveation = prefs.getInt("foveation_$appId", -1).coerceIn(-1, 100),
+        noFrameGeneration = prefs.getBoolean("no_framegen_$appId", false),
         language = prefs.getString("language_$appId", null)?.takeIf { key -> app.gameport.core.model.SteamLanguage.choices.any { it.first == key } }.orEmpty(),
         hapticsPercent = app.gameport.core.model.HapticsStrength.normalize(prefs.getInt("haptics_$appId", app.gameport.core.model.HapticsStrength.NORMAL)),
         resolutionPercent = app.gameport.core.model.PerformanceTuning.resolution(prefs.getInt("perf_res_screen_$appId", app.gameport.core.model.PerformanceTuning.DEFAULT_RESOLUTION)),
@@ -64,9 +69,9 @@ class GameSettingsStore @Inject constructor(
         gpuLevel = app.gameport.core.model.PerformanceTuning.level(prefs.getInt("perf_gpu_$appId", -1)),
         performanceChangedAt = prefs.getLong("perf_changed_$appId", 0),
         openInVr = prefs.getBoolean("open_in_vr_$appId", true),
-        gpuDriver = app.gameport.core.model.GpuDrivers.byId(prefs.getString("gpu_driver_$appId", null))?.id.orEmpty(),
+        gpuDriver = prefs.getString("gpu_driver_$appId", null)?.takeIf { it == app.gameport.core.model.GpuDrivers.DEVICE || app.gameport.core.model.GpuDrivers.byId(it) != null }.orEmpty(),
         gpuDriverChosenAt = prefs.getLong("gpu_at_$appId", 0),
-        gpuDriverFailed = prefs.getString("gpu_failed_$appId", null).orEmpty(),
+        gpuDriverFailed = prefs.getString("gpu_failed_$appId", null).takeIf { prefs.getLong("gpu_failed_time_$appId", 0) >= updatedAt() }.orEmpty(),
         ovrPluginStandIn = when {
             !prefs.contains("ovrplugin_stand_in_$appId") -> app.gameport.core.model.WorkaroundMode.AUTO
             prefs.getBoolean("ovrplugin_stand_in_$appId", false) -> app.gameport.core.model.WorkaroundMode.ON
@@ -227,18 +232,24 @@ class GameSettingsStore @Inject constructor(
         changes.value += 1
     }
 
-    /** The game did not start with the choice of driver [key]: back to the device's own, and kept to say it. False when the player chose again meanwhile. */
-    fun gpuDriverFailed(appId: Int, key: String): Boolean {
+    /**
+     * The game did not start with the driver [id], given to it under [key]: it is not used again by itself, a choice of it by the player is taken back to Automatic, and it is kept
+     * to say it. False when the player chose again meanwhile, or when it was already noted.
+     */
+    fun gpuDriverFailed(appId: Int, key: String, id: String): Boolean {
         val settings = get(appId)
-        if (key.isEmpty() || settings.gpuDriverKey != key) return false
-        prefs.edit().remove("gpu_driver_$appId").putString("gpu_failed_$appId", settings.gpuDriver).apply()
+        if (id.isEmpty() || !settings.isGpuDriverKey(id, key) || settings.gpuDriverFailed == id) return false
+        val editor = prefs.edit().putString("gpu_failed_$appId", id).putLong("gpu_failed_time_$appId", System.currentTimeMillis())
+        if (settings.gpuDriver == id) editor.remove("gpu_driver_$appId")
+        editor.apply()
         changes.value += 1
         return true
     }
 
-    /** The player saw that the game went back from a driver: not said again. */
+    /** The player picked the current choice again: the message goes, and a driver that had failed gets a new try, under a new key. */
     fun clearGpuDriverFailure(appId: Int) {
-        prefs.edit().remove("gpu_failed_$appId").apply()
+        if (!prefs.contains("gpu_failed_$appId")) return
+        prefs.edit().remove("gpu_failed_$appId").putLong("gpu_at_$appId", System.currentTimeMillis()).apply()
         changes.value += 1
     }
 
@@ -286,7 +297,7 @@ class GameSettingsStore @Inject constructor(
         if (before.gpuDriver != settings.gpuDriver) {
             val now = System.currentTimeMillis()
             editor.putLong("gpu_at_$appId", now).putLong("perf_changed_$appId", now).remove("gpu_failed_$appId")
-            if (settings.gpuDriver.isEmpty()) editor.remove("gpu_driver_$appId") else editor.putString("gpu_driver_$appId", settings.gpuDriver)
+            if (settings.gpuDriver == app.gameport.core.model.GpuDrivers.AUTOMATIC) editor.remove("gpu_driver_$appId") else editor.putString("gpu_driver_$appId", settings.gpuDriver)
         }
         val height = settings.heightCm
         // Automatic is the absence of a choice.
@@ -315,6 +326,8 @@ class GameSettingsStore @Inject constructor(
         // The device's language is the absence of a choice.
         if (settings.language.isEmpty()) editor.remove("language_$appId") else editor.putString("language_$appId", settings.language)
         // No tilt is the absence of a choice.
+        if (!settings.noFrameGeneration) editor.remove("no_framegen_$appId") else editor.putBoolean("no_framegen_$appId", true)
+        if (settings.foveation < 0) editor.remove("foveation_$appId") else editor.putInt("foveation_$appId", settings.foveation)
         if (settings.handTilt.isNone) editor.remove("hand_tilt_$appId") else editor.putString("hand_tilt_$appId", settings.handTilt.layerText)
         // The game's own strength is the absence of a choice.
         if (settings.hapticsPercent == app.gameport.core.model.HapticsStrength.NORMAL) editor.remove("haptics_$appId") else editor.putInt("haptics_$appId", settings.hapticsPercent)
