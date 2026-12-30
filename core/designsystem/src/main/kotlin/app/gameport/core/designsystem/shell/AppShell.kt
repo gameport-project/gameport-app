@@ -70,6 +70,8 @@ fun AppShell(
     val compact = width < Dimens.CompactWidth.value
     val insets = WindowInsets.systemBars.union(WindowInsets.displayCutout)
     CompositionLocalProvider(LocalShellState provides state) {
+        Box(Modifier.fillMaxSize()) {
+        if (visible) state.backdrops.lastOrNull()?.value?.invoke()
         Column(
             Modifier.fillMaxSize().onPreviewKeyEvent { event ->
                 val keys = state.shoulders.lastOrNull()?.value
@@ -99,6 +101,7 @@ fun AppShell(
                     Scrim(state, Modifier.matchParentSize())
                 }
             }
+        }
         }
     }
 }

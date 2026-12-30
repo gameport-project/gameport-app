@@ -38,3 +38,9 @@ val KindBlue = Color(0xFF4FA8E8)
 val GlassBorder = Color.White.copy(alpha = 0.14f)
 
 val GlassBorderStrong = Color.White.copy(alpha = 0.22f)
+
+/** What went well: works, owned, installed. The same green on every screen. */
+val OkGreen = Color(0xFF66BB6A)
+
+/** The green of a saving: a price that is good. */
+val MintGreen = Color(0xFF7BD389)

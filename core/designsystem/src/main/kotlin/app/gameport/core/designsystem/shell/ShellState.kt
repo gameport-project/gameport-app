@@ -18,6 +18,7 @@ class ShellState {
     internal val backs = mutableStateListOf<State<() -> Unit>>()
     internal val shoulders = mutableStateListOf<State<Pair<() -> Unit, () -> Unit>>>()
     internal val scrims = mutableStateListOf<State<() -> Unit>>()
+    internal val backdrops = mutableStateListOf<State<@Composable () -> Unit>>()
 }
 
 /** Null where there is no shell (sign-in, guest, previews): the effects then do nothing. */
@@ -57,3 +58,7 @@ fun ShellShoulderKeys(onPrevious: () -> Unit, onNext: () -> Unit) = Register(onP
 fun ShellScrim(open: Boolean, onDismiss: () -> Unit) {
     if (open) Register(onDismiss) { it.scrims }
 }
+
+/** A picture behind the whole window, the header included: the artwork of the page. */
+@Composable
+fun PageBackdrop(content: @Composable () -> Unit) = Register(content) { it.backdrops }
