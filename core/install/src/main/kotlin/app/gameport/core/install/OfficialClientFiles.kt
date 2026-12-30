@@ -154,13 +154,15 @@ class OfficialClientFiles @Inject constructor(
 
     /** A game that can be given the client: one this GamePort patched for the signed-in account, with a hook that knows it, and the option not turned off. */
     private fun fits(appId: Int, packageName: String): Boolean = OfficialSteamClient.allowed(settings.get(appId), auth.knownAccount, preparedFor(packageName)) &&
-        packages.hasMetaData(packageName, PatchVersionPatch.META_STEAM_DUO) && patcher.signedHere(packageName)
+        hookReportsExits(packageName) && patcher.signedHere(packageName)
 
     /** The app id of [packageName] when the official client is on for it and the game is one this GamePort patched, by the key it is signed with; null for anything else. */
     fun appIdFor(packageName: String): Int? {
         val appId = installed.all().entries.firstOrNull { it.value == packageName }?.key ?: return null
-        return appId.takeIf { offBecause(it) == null && patcher.signedHere(packageName) }
+        return appId.takeIf { offBecause(it) == null && hookReportsExits(packageName) && patcher.signedHere(packageName) }
     }
+
+    private fun hookReportsExits(packageName: String): Boolean = (packages.metaDataInt(packageName, PatchVersionPatch.META_STEAM_DUO) ?: 0) >= PatchVersionPatch.STEAM_DUO
 
     internal companion object {
         private const val TAG = "GPSteamClient"

@@ -37,9 +37,12 @@ object PatchVersionPatch : ApkPatch {
      */
     const val META_STEAM_DUO = "app.gameport.steam_duo"
 
+    /** The value of [META_STEAM_DUO] for a hook that reports how a run with the client ended. A game marked lower is not given the client until it is patched again: nothing could set it aside. */
+    const val STEAM_DUO = 2
+
     override fun apply(session: PatchSession, context: PatchContext, assets: PatchAssets) {
         write(session, context.patchVersion)
-        write(session, 1, META_STEAM_DUO)
+        write(session, STEAM_DUO, META_STEAM_DUO)
     }
 
     fun write(session: PatchSession, value: Int, key: String = META_KEY) {

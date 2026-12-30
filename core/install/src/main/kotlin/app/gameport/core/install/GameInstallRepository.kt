@@ -1394,7 +1394,7 @@ class GameInstallRepository @Inject constructor(
     /** Whether the patch of the installed game can run Valve's Steam client next to the stand-in: one patched before ignores the option. Null when the game is not installed. */
     fun runsSteamDuo(appId: Int): Boolean? {
         val packageName = installed.all()[appId]?.takeIf(packages::isInstalled) ?: return null
-        return packages.metaDataInt(packageName, PatchVersionPatch.META_KEY) != PatchVersionPatch.REMOVED && packages.hasMetaData(packageName, PatchVersionPatch.META_STEAM_DUO)
+        return packages.metaDataInt(packageName, PatchVersionPatch.META_KEY) != PatchVersionPatch.REMOVED && (packages.metaDataInt(packageName, PatchVersionPatch.META_STEAM_DUO) ?: 0) >= PatchVersionPatch.STEAM_DUO
     }
 
     fun observeSteamDuo(appId: Int): Flow<Boolean?> = packages.packageChanges().map { runsSteamDuo(appId) }

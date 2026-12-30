@@ -209,8 +209,9 @@ class CloudProvider : ContentProvider() {
             if (appId != null && (duo.on || duo.off == app.gameport.core.model.OfficialClientOff.PAUSED)) entryPoint.gameDefaults().start()
             Bundle().apply {
                 // A name of its own: a game patched before, whose hook gave all its calls to Valve's client, reads another one and stays with GamePort's stand-in until it is patched again.
-                putBoolean("steamDuo", duo.on)
-                putString("steamDuoOff", duo.words)
+                val patched = appId != null && entryPoint.installs().runsSteamDuo(appId) == true
+                putBoolean("steamDuo", duo.on && patched)
+                putString("steamDuoOff", if (duo.on && !patched) "the game was patched before this version of the option" else duo.words)
                 // The extra contents that are on the device now (the ones the account has and whose files are placed): the game is told only these are installed.
                 putString("dlcInstalled", appId?.let { id -> runCatching { runBlocking { kotlinx.coroutines.withTimeoutOrNull(3_000) { entryPoint.installs().observeInstalledDlc(id).first().first } } }.getOrNull() }.orEmpty().sorted().joinToString(","))
                 putString("ownedApps", runCatching { runBlocking { entryPoint.inGameDlc().ownedApps() } }.getOrDefault(emptySet()).sorted().joinToString(","))
