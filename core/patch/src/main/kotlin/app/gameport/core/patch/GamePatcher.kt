@@ -1,6 +1,7 @@
 package app.gameport.core.patch
 
 import android.content.Context
+import app.gameport.core.patch.patches.UnrealCompositorFadePatch
 import app.gameport.core.patch.patches.AppLabelPatch
 import app.gameport.core.patch.patches.CloudHookPatch
 import app.gameport.core.patch.patches.PatchVersionPatch
@@ -83,7 +84,7 @@ class GamePatcher @Inject constructor(
 
 /** Every patch GamePort knows, in the order they are applied. */
 object PatchCatalog {
-    val all: List<ApkPatch> = listOf(PackageRenamePatch, VrLauncherPatch, PicoMetadataPatch, PicoStoreMarksPatch, PicoDisguisePatch, MetaSupportedDevicesPatch, UnityMultiviewViewportsPatch, UnityVertexInputDynamicStatePatch, UnrealUnityPlayerStubPatch, UnrealTouchSticksPatch, VrGameActivityPatch, OvrPluginStandInPatch, PassthroughFeaturePatch, SteamShimPatch, CloudHookPatch, XrLayerPatch, SteamFrameExtensionsPatch, XrLoaderPatch, MetaLoaderStubPatch, StorageTargetPatch, AllFilesAccessPatch, MinSdkPatch, UsesLibraryPatch, SteamFrameLoginPatch, AppLabelPatch, VersionCodePatch, PatchVersionPatch)
+    val all: List<ApkPatch> = listOf(PackageRenamePatch, VrLauncherPatch, PicoMetadataPatch, PicoStoreMarksPatch, PicoDisguisePatch, MetaSupportedDevicesPatch, UnityMultiviewViewportsPatch, UnityVertexInputDynamicStatePatch, UnrealUnityPlayerStubPatch, UnrealTouchSticksPatch, UnrealCompositorFadePatch, VrGameActivityPatch, OvrPluginStandInPatch, PassthroughFeaturePatch, SteamShimPatch, CloudHookPatch, XrLayerPatch, SteamFrameExtensionsPatch, XrLoaderPatch, MetaLoaderStubPatch, StorageTargetPatch, AllFilesAccessPatch, MinSdkPatch, UsesLibraryPatch, SteamFrameLoginPatch, AppLabelPatch, VersionCodePatch, PatchVersionPatch)
 
     val recommended: List<ApkPatch> get() = all.filter { it.recommended }
 }
