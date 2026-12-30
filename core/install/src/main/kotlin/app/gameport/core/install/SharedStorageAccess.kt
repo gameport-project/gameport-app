@@ -21,6 +21,7 @@ object SharedStorageAccess {
     fun granted(context: Context): Boolean = granted(
         Build.VERSION.SDK_INT,
         { context.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED },
-        { Environment.isExternalStorageManager() },
+        // The version is checked again here for Android Lint, which does not follow [usesPermission].
+        { Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && Environment.isExternalStorageManager() },
     )
 }
