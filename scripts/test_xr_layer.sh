@@ -11,6 +11,10 @@ trap 'rm -rf "$out"' EXIT
 "${CXX:-c++}" -std=c++17 -Wall -Wextra -o "$out/sharpen_guard_test" "$root/xrlayer/test/sharpen_guard_test.cpp"
 "$out/sharpen_guard_test"
 
+# A game's structure chain, ended where a next leads to no structure (xrlayer/next_chain.h).
+"${CXX:-c++}" -std=c++17 -Wall -Wextra -o "$out/next_chain_test" "$root/xrlayer/test/next_chain_test.cpp"
+"$out/next_chain_test"
+
 # Which workarounds a list of ids asks for (xrlayer/workarounds.h).
 "${CXX:-c++}" -std=c++17 -Wall -Wextra -o "$out/workarounds_test" "$root/xrlayer/test/workarounds_test.cpp"
 "$out/workarounds_test"
@@ -88,3 +92,15 @@ fi
 # The counts of the frame calls a game makes, for the report (xrlayer/frame_counters.h).
 "${CXX:-c++}" -std=c++17 -Wall -Wextra -o "$out/frame_counters_test" "$root/xrlayer/test/frame_counters_test.cpp"
 "$out/frame_counters_test"
+
+# Which libraries of a game are sent to a chosen Vulkan driver, and how a driver version reads (xrlayer/gpu_driver_rules.h).
+"${CXX:-c++}" -std=c++17 -Wall -Wextra -o "$out/gpu_driver_rules_test" "$root/xrlayer/test/gpu_driver_rules_test.cpp"
+"$out/gpu_driver_rules_test"
+
+# "Is the GPU done?" answered without waiting for a game on another driver, against a fake driver (xrlayer/gpu_fence.h). Needs the Vulkan headers; skipped without.
+if echo '#include <vulkan/vulkan.h>' | "${CXX:-c++}" -std=c++17 -fsyntax-only -x c++ - 2>/dev/null; then
+  "${CXX:-c++}" -std=c++17 -Wall -Wextra -pthread -o "$out/gpu_fence_test" "$root/xrlayer/test/gpu_fence_test.cpp"
+  "$out/gpu_fence_test"
+else
+  echo "gpu_fence_test skipped: the Vulkan headers are not on the include path"
+fi

@@ -75,6 +75,25 @@ class GamePerformanceViewModel @Inject constructor(
 
     fun onPatchAgain() = installer.repatch(appId)
 
+    /** The driver proposed for this device; only a proposal. */
+    val suggestedDriver = app.gameport.core.model.GpuDrivers.suggested(platform?.id, device.countedModel, device.product)
+
+    /** What can be said of the chosen driver from facts: the game must be patched again to load it, or its last run did without it. */
+    val driverDoubt: StateFlow<DriverDoubt?> = combine(gameSettings, installer.observeAll()) { current, _ ->
+        val packageName = installer.installedPackage(appId)
+        when {
+            current.gpuDriver.isEmpty() || packageName == null -> null
+            installer.patchStateOf(appId)?.second == false -> DriverDoubt.NEEDS_PATCH
+            reports.choicesOfRun(packageName)?.let { it.gpuAsked == current.gpuDriver && it.gpuChosenUsed == false && !it.gpuReverted } == true -> DriverDoubt.NOT_USED
+            else -> null
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
+
+    fun onGpuDriverChosen(id: String) {
+        // Picking what is already there, after a way back, takes the message away.
+        if (id == gameSettings.value.gpuDriver) settings.clearGpuDriverFailure(appId) else settings.set(appId, gameSettings.value.copy(gpuDriver = id))
+    }
+
     init {
         // The page can be the first to see a game after the update: the choice is put right here too, by what the game really drew with the version before.
         val packageName = installer.installedPackage(appId)
@@ -133,6 +152,9 @@ class GamePerformanceViewModel @Inject constructor(
         const val STOP_TIMEOUT_MS = 5_000L
     }
 }
+
+/** Why the chosen graphics driver may not be the one the game runs with. */
+enum class DriverDoubt { NEEDS_PATCH, NOT_USED }
 
 /** A choice put right by what the game really drew: the percentage it was and the size it asked for, the size the game drew, and the percentage and size it is now. */
 data class ResolutionCarried(val fromPercent: Int, val asked: Pair<Int, Int>, val drawn: Pair<Int, Int>, val toPercent: Int, val now: Pair<Int, Int>)

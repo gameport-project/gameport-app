@@ -69,6 +69,11 @@ data class VoteContext(
     val cpuLevel: Int = -1,
     val gpuLevel: Int = -1,
     val runSeconds: Int = 0,
+    /** The Vulkan driver of the run: the id of one of GamePort's ([GpuDrivers]) or "device", empty when not known; its version; the one the player chose, and whether the game was started without it. */
+    val driver: String = "",
+    val driverVersion: String = "",
+    val driverAsked: String = "",
+    val driverReverted: Boolean = false,
 ) {
     internal fun toJson() = buildJsonObject {
         android.trim().takeIf { Regex("[0-9][0-9.]{0,11}").matches(it) }?.let { put("os", it) }
@@ -84,6 +89,10 @@ data class VoteContext(
         if (cpuLevel >= 0) put("cpu", cpuLevel)
         if (gpuLevel >= 0) put("gpu", gpuLevel)
         if (runSeconds > 0) put("run", runSeconds)
+        if (driver.isNotEmpty()) put("drv", driver)
+        if (driverVersion.isNotEmpty()) put("drvv", driverVersion)
+        if (driverAsked.isNotEmpty()) put("drvs", driverAsked)
+        if (driverReverted) put("drvr", true)
     }
 }
 
@@ -415,6 +424,8 @@ internal fun RunFigures.toJson() = buildJsonObject {
     deviceText(osBuild)?.let { put("osBuild", it) }
     if (sizeMode.isNotEmpty()) put("sizeMode", sizeMode)
     if (sharpening.isNotEmpty()) put("sharpening", sharpening)
+    if (driver.isNotEmpty()) put("driver", driver)
+    if (driverVersion.isNotEmpty()) put("driverVersion", driverVersion)
     number("sharpenArea", sharpenArea)
     if (spaceWarp) put("spaceWarp", 1)
     number("ramMb", ramMb); number("sizePercent", sizePercent)

@@ -310,6 +310,12 @@ data class GameSettings(
     val gpuLevel: Int = -1,
     /** When one of the four performance choices last changed, in milliseconds (0 when none ever did): a problem older than that cannot be put down to them. Kept by the store. */
     val performanceChangedAt: Long = 0,
+    /** The Vulkan driver the game is started with in place of the device's own ([GpuDrivers]); empty for the device's. Applies at the next start. */
+    val gpuDriver: String = GpuDrivers.DEVICE,
+    /** When the driver was last chosen, in milliseconds: with its id it names this choice, so that a failure is put down to it and not to a later one. Kept by the store. */
+    val gpuDriverChosenAt: Long = 0,
+    /** The driver the game did not start with, gone back from until another choice is made; empty when none. Kept by the store. */
+    val gpuDriverFailed: String = "",
     /** The arguments the player picked to start the game with; null means none was picked and the ones meant for VR are used (see [LaunchOptions.chosen]). */
     val launchArguments: Set<String>? = null,
     /**
@@ -357,6 +363,9 @@ data class GameSettings(
 ) {
     /** The channel to fetch from: the one picked, or the normal one. */
     val channelName: String get() = channel ?: UpdateChannels.NORMAL
+
+    /** The name of the current choice of driver, empty for the device's own. */
+    val gpuDriverKey: String get() = if (gpuDriver.isEmpty()) "" else "$gpuDriver@$gpuDriverChosenAt"
 
     val followsDefaults: Boolean get() = heightCm == null
 

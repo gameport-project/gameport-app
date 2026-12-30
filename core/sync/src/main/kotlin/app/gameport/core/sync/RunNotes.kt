@@ -59,6 +59,11 @@ class RunNotes @Inject constructor(
         }.onFailure { Log.w(TAG, "$packageName: its start could not be noted", it) }
     }
 
+    /** The game was started with the device's driver in place of the chosen one, which it did not start with. */
+    fun gpuReverted(packageName: String, pid: Int, asked: String) {
+        scope.launch { runCatching { records.changed(packageName, pid) { it.copy(gpuAsked = asked, gpuReverted = true) } }.onFailure { Log.w(TAG, "$packageName: the driver could not be noted", it) } }
+    }
+
     /** The game said whether Valve's Steam client is ready for it. After its start in the same queue, so that there is a run to note it on. */
     fun officialClient(packageName: String, pid: Int, outcome: String) {
         scope.launch { runCatching { records.changed(packageName, pid) { it.copy(officialClientOutcome = outcome) } }.onFailure { Log.w(TAG, "$packageName: the state of the Steam client could not be noted", it) } }
@@ -74,12 +79,12 @@ class RunNotes @Inject constructor(
     }
 
     /** Asked every second by the running game: nothing is written unless something changed. */
-    fun live(appId: Int, packageName: String, pid: Int, flags: Int, tilt: String) {
+    fun live(appId: Int, packageName: String, pid: Int, flags: Int, tilt: String, gpuSaid: String = "") {
         runCatching {
             val stopped = stopped(appId)
             val unavailable = settings.sharpeningUnavailable(appId)
             records.changed(packageName, pid) { run ->
-                (if (flags == run.sharpenFlags && tilt == run.handTilt) run else run.live(flags, word(appId), area(appId), tilt)).copy(sharpenStopped = stopped, sharpenUnavailable = unavailable)
+                (if (flags == run.sharpenFlags && tilt == run.handTilt) run else run.live(flags, word(appId), area(appId), tilt)).copy(sharpenStopped = stopped, sharpenUnavailable = unavailable).withGpu(gpuSaid)
             }
         }.onFailure { Log.w(TAG, "$packageName: a change could not be noted", it) }
     }
@@ -112,6 +117,7 @@ class RunNotes @Inject constructor(
         fun read(answer: Bundle, run: RunChoices) = run.copy(
             sizeWidth = answer.getInt("xrResolution"), sizeHeight = answer.getInt("xrResolutionHeight"),
             refreshRate = answer.getInt("xrRefreshRate"), cpuLevel = answer.getInt("xrCpuLevel", -1), gpuLevel = answer.getInt("xrGpuLevel", -1),
+            gpuAsked = answer.getString("xrGpuDriver").orEmpty(),
             sharpenFlags = answer.getInt("xrImageFilter"), handTilt = answer.getString("xrHandTilt").orEmpty(), workarounds = answer.getString("xrWorkarounds").orEmpty(),
             officialClient = answer.getBoolean("steamDuo"), officialClientOff = answer.getString("steamDuoOff").orEmpty(), seated = answer.getBoolean("seated"), eyeCm = answer.getInt("eyeCm"),
             recenter = answer.getString("xrRecenter").orEmpty(), eyeFoveation = answer.getString("xrEyeFoveation").orEmpty(), haptics = answer.getInt("xrHaptics", 100),

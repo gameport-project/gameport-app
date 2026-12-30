@@ -23,4 +23,7 @@
     <string name="steadier_title">Uneven image</string>
     <string name="steadier_text_rate">%1$d fps out of %2$d. %3$d Hz or a lower resolution would help.</string>
     <string name="steadier_text_resolution">%1$d fps out of %2$d. A lower resolution would help.</string>
+    <string name="gpu_driver_channel">Graphics driver</string>
+    <string name="gpu_driver_reverted_title">Device driver restored</string>
+    <string name="gpu_driver_reverted_text">%1$s did not start with %2$s. It now uses the driver of this device.</string>
 </resources>

@@ -749,4 +749,11 @@
     <string name="request_title">Message à propos de ce jeu</string>
     <string name="request_understood">Compris</string>
     <string name="request_cannot">Impossible à tester</string>
+    <string name="gameperf_driver">Pilote graphique</string>
+    <string name="gameperf_driver_legend">Expérimental. Le pilote avec lequel dessine un jeu utilisant Vulkan. Un autre pilote peut faire tourner un jeu mieux, moins bien, ou pas du tout. Un jeu qui ne démarre pas avec lui revient au pilote de cet appareil. Cela s\'applique au prochain démarrage du jeu.</string>
+    <string name="gameperf_driver_device">Cet appareil</string>
+    <string name="gameperf_driver_suggested">Conseillé pour cet appareil, %1$s.</string>
+    <string name="gameperf_driver_failed">Le jeu n\'a pas démarré avec %1$s, le pilote de cet appareil est de nouveau utilisé.</string>
+    <string name="gameperf_driver_not_used">Le dernier lancement a utilisé le pilote de cet appareil, ce jeu n\'en prend pas un autre.</string>
+    <string name="gameperf_driver_patch">Le jeu doit être patché de nouveau pour utiliser ce pilote.</string>
 </resources>

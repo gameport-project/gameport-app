@@ -1,0 +1,226 @@
+// The Vulkan driver the player chose for a game, in place of the device's own.
+//
+// The game's lookups of Vulkan functions are sent to a second copy of the system's Vulkan loader, opened in the game's process only with the chosen driver behind it
+// (libadrenotools, BSD-2). Nothing is changed when no driver is chosen. The files and the choice come from GamePort through the hook, in the environment:
+//   GAMEPORT_XR_GPU_DRIVER  the driver library, in the game's private files (empty: the device's own driver)
+//   GAMEPORT_XR_GPU_HOOKS   the folder of libadrenotools' two helper libraries
+//   GAMEPORT_XR_GPU_STATE   the folder where what happens is written, for the hook at the next start and for reports
+//   GAMEPORT_XR_GPU_DEBUG   the driver's own settings (TU_DEBUG for Turnip), from GamePort's list of drivers
+//   GAMEPORT_XR_GPU_QUIRKS  what the driver needs: "fences" (gpu_fence.h), "density" (gpu_density.h)
+//   GAMEPORT_XR_GPU_KEY     which choice this is, so that a failure is put down to it and not to a later one
+//
+// The way back: "trying" is written before the driver is opened and removed once the game has shown its images. A game that dies before that leaves it there, and the
+// hook then starts it with the device's driver (GpuDriverFiles, in the hook).
+//
+// Only games that find Vulkan by dlsym are reached (Unreal, Unity). One linked to libvulkan directly keeps the device's driver, and the report says so.
+#pragma once
+
+#ifndef __ANDROID__
+
+// Host tests of the layer: no driver is ever loaded there.
+namespace gp {
+namespace gpu {
+inline bool Active() { return false; }
+inline bool OwnDensity() { return false; }
+inline void Install() {}
+inline void* Loader() { return nullptr; }
+template <class Instance, class Device> inline void NoteDevice(Instance, Device) {}
+inline void FrameShown() {}
+}  // namespace gpu
+}  // namespace gp
+
+#else
+
+#include <dlfcn.h>
+#include <elf.h>
+#include <link.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <sys/mman.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+#include <atomic>
+#include <mutex>
+#include <string>
+
+#include <android/log.h>
+
+#include "adrenotools/driver.h"
+#include "gpu_driver_rules.h"
+#include "gpu_fence.h"
+
+namespace gp {
+namespace gpu {
+
+#define GP_GPU_LOG(...) __android_log_print(ANDROID_LOG_INFO, "GPVK", __VA_ARGS__)
+
+// Frames with a layer after which a start counts as made.
+constexpr int kFramesOfAStart = 300;
+
+struct State {
+    std::string driver, hooks, folder, key, debug, package;
+    bool fences = false, density = false;
+    std::atomic<void*> library{nullptr};
+    std::atomic<int> frames{0};
+    std::once_flag opened;
+};
+
+inline State& TheState() {
+    static State state;
+    static const bool read = [] {
+        const auto env = [](const char* name) {
+            const char* value = getenv(name);
+            return std::string(value ? value : "");
+        };
+        state.driver = env("GAMEPORT_XR_GPU_DRIVER");
+        state.hooks = env("GAMEPORT_XR_GPU_HOOKS");
+        state.folder = env("GAMEPORT_XR_GPU_STATE");
+        state.key = env("GAMEPORT_XR_GPU_KEY");
+        state.debug = env("GAMEPORT_XR_GPU_DEBUG");
+        const std::string quirks = env("GAMEPORT_XR_GPU_QUIRKS");
+        state.fences = quirks.find("fences") != std::string::npos;
+        state.density = quirks.find("density") != std::string::npos;
+        fence::answering = state.fences;
+        char process[256] = {0};
+        if (FILE* in = fopen("/proc/self/cmdline", "r")) {
+            if (!fgets(process, sizeof(process), in)) process[0] = 0;
+            fclose(in);
+        }
+        state.package = PackageOfProcess(process);
+        return true;
+    }();
+    (void)read;
+    return state;
+}
+
+// Whether the game runs on the chosen driver.
+inline bool Active() { return TheState().library.load() != nullptr; }
+
+// Whether the foveation map is GamePort's: only with a chosen driver that needs it, never with the device's own.
+inline bool OwnDensity() { return Active() && TheState().density; }
+
+inline void Write(const char* name, const std::string& text) {
+    const State& state = TheState();
+    if (state.folder.empty()) return;
+    const std::string path = state.folder + "/" + name, part = path + ".part";
+    if (FILE* out = fopen(part.c_str(), "w")) {
+        fputs(text.c_str(), out);
+        fclose(out);
+        rename(part.c_str(), path.c_str());
+    }
+}
+
+inline void Remove(const char* name) {
+    const State& state = TheState();
+    if (!state.folder.empty()) unlink((state.folder + "/" + name).c_str());
+}
+
+// The loader with the chosen driver, opened at the game's first lookup; null keeps the device's.
+inline void* Open() {
+    State& state = TheState();
+    std::call_once(state.opened, [&state] {
+        const size_t slash = state.driver.rfind('/');
+        if (slash == std::string::npos || state.hooks.empty() || state.folder.empty()) return;
+        Write("trying", state.key + " " + std::to_string((int)getpid()) + "\n");
+        const std::string folder = state.driver.substr(0, slash + 1), name = state.driver.substr(slash + 1), hooks = state.hooks + "/";
+        if (!state.debug.empty()) setenv("TU_DEBUG", state.debug.c_str(), 1);
+        void* library = adrenotools_open_libvulkan(RTLD_NOW, ADRENOTOOLS_DRIVER_CUSTOM, nullptr, hooks.c_str(), folder.c_str(), name.c_str(), nullptr, nullptr);
+        GP_GPU_LOG("driver %s: %s", name.c_str(), library ? "opened" : "not opened, the device's is kept");
+        if (!library) {
+            Write("failed", state.key + "\n");
+            Remove("trying");
+        }
+        state.library.store(library);
+    });
+    return state.library.load();
+}
+
+// Stands in for dlsym in the game's libraries. The last call stays a tail call, so that dlsym still sees who really asked.
+inline void* HookedDlsym(void* handle, const char* name) {
+    if (name && name[0] == 'v' && name[1] == 'k') {
+        if (void* library = Open()) {
+            if (void* found = dlsym(library, name)) {
+                if (!TheState().fences && !TheState().density) return found;
+                return reinterpret_cast<void*>(fence::Wrap(name, reinterpret_cast<PFN_vkVoidFunction>(found)));
+            }
+        }
+    }
+    return dlsym(handle, name);
+}
+
+inline int Redirect(struct dl_phdr_info* info, size_t, void*) {
+    if (!GameLibrary(info->dlpi_name, TheState().package)) return 0;
+    const ElfW(Dyn)* dyn = nullptr;
+    for (int i = 0; i < info->dlpi_phnum; i++)
+        if (info->dlpi_phdr[i].p_type == PT_DYNAMIC) dyn = reinterpret_cast<const ElfW(Dyn)*>(info->dlpi_addr + info->dlpi_phdr[i].p_vaddr);
+    if (!dyn) return 0;
+    const ElfW(Sym)* symbols = nullptr;
+    const char* strings = nullptr;
+    const ElfW(Rela)* tables[2] = {nullptr, nullptr};
+    size_t sizes[2] = {0, 0};
+    for (; dyn->d_tag != DT_NULL; dyn++) {
+        const uintptr_t at = info->dlpi_addr + dyn->d_un.d_ptr;
+        if (dyn->d_tag == DT_SYMTAB) symbols = reinterpret_cast<const ElfW(Sym)*>(at);
+        if (dyn->d_tag == DT_STRTAB) strings = reinterpret_cast<const char*>(at);
+        if (dyn->d_tag == DT_JMPREL) tables[0] = reinterpret_cast<const ElfW(Rela)*>(at);
+        if (dyn->d_tag == DT_PLTRELSZ) sizes[0] = dyn->d_un.d_val;
+        if (dyn->d_tag == DT_RELA) tables[1] = reinterpret_cast<const ElfW(Rela)*>(at);
+        if (dyn->d_tag == DT_RELASZ) sizes[1] = dyn->d_un.d_val;
+    }
+    if (!symbols || !strings) return 0;
+    const long page = sysconf(_SC_PAGESIZE);
+    int changed = 0;
+    for (int t = 0; t < 2; t++) {
+        for (size_t i = 0; tables[t] && i < sizes[t] / sizeof(ElfW(Rela)); i++) {
+            const uint32_t symbol = ELF64_R_SYM(tables[t][i].r_info);
+            if (!symbol || strcmp(strings + symbols[symbol].st_name, "dlsym") != 0) continue;
+            void** slot = reinterpret_cast<void**>(info->dlpi_addr + tables[t][i].r_offset);
+            void* start = reinterpret_cast<void*>(reinterpret_cast<uintptr_t>(slot) & ~(uintptr_t)(page - 1));
+            if (mprotect(start, page, PROT_READ | PROT_WRITE) != 0) continue;
+            *slot = reinterpret_cast<void*>(HookedDlsym);
+            changed++;
+        }
+    }
+    if (changed) GP_GPU_LOG("%s: its Vulkan lookups go to the chosen driver", strrchr(info->dlpi_name, '/') ? strrchr(info->dlpi_name, '/') + 1 : info->dlpi_name);
+    return 0;
+}
+
+// Called when the game makes its OpenXR instance and again with its session, for the libraries loaded in between. Does nothing without a chosen driver.
+inline void Install() {
+    if (TheState().driver.empty()) return;
+    dl_iterate_phdr(Redirect, nullptr);
+}
+
+// The loader the game's device was made with: GamePort's own Vulkan work goes through the same one.
+inline void* Loader() {
+    if (void* library = TheState().library.load()) return library;
+    void* library = dlopen("libvulkan.so", RTLD_NOW | RTLD_NOLOAD);
+    return library ? library : dlopen("libvulkan.so", RTLD_NOW);
+}
+
+// The driver the game renders with, written down for the report: the chosen one or the device's, with the name and version the driver gives itself.
+inline void NoteDevice(VkInstance instance, VkPhysicalDevice device) {
+    void* loader = Loader();
+    if (!loader || !instance || !device) return;
+    auto get = reinterpret_cast<PFN_vkGetInstanceProcAddr>(dlsym(loader, "vkGetInstanceProcAddr"));
+    if (!get) return;
+    auto read = reinterpret_cast<PFN_vkGetPhysicalDeviceProperties>(get(instance, "vkGetPhysicalDeviceProperties"));
+    if (!read) return;
+    VkPhysicalDeviceProperties properties{};
+    read(device, &properties);
+    Write("used", std::string("chosen=") + (Active() ? "1" : "0") + "\nname=" + properties.deviceName + "\nversion=" + VersionText(properties.driverVersion) + "\n");
+}
+
+// One frame with something to show. Once there are enough of them the start is made, and the mark of the try is taken away.
+inline void FrameShown() {
+    if (!Active()) return;
+    if (TheState().frames.fetch_add(1) + 1 == kFramesOfAStart) Remove("trying");
+}
+
+#undef GP_GPU_LOG
+
+}  // namespace gpu
+}  // namespace gp
+
+#endif  // __ANDROID__

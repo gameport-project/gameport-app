@@ -664,6 +664,59 @@ public final class GamePortHookProvider extends ContentProvider {
         }
     }
 
+    private static File gpuFolder(Context context) {
+        File folder = new File(context.getFilesDir(), "gameport_gpu");
+        // The real path: the linker does not take the other name of the folder for the same one.
+        try {
+            return folder.getCanonicalFile();
+        } catch (java.io.IOException e) {
+            return folder;
+        }
+    }
+
+    /**
+     * Gives the layer the Vulkan driver chosen for the game, with its files in place. A choice that did not let the game start is not used again, and GamePort is told so: it goes
+     * back to the device's driver and says it to the player. Anything that goes wrong leaves the device's driver.
+     */
+    private void applyGpuDriver(final Context context, GpuDriverFiles gpu, GpuDriverFiles.Choice choice) {
+        try {
+            File folder = gpuFolder(context);
+            folder.mkdirs();
+            // Always: the layer writes there the driver the game renders with, for the report.
+            android.system.Os.setenv("GAMEPORT_XR_GPU_STATE", folder.getPath(), true);
+            boolean failed = gpu.failed(choice == null ? new GpuDriverFiles.Choice("", "", "", "", new String[0]) : choice, android.os.Process.myPid(), new GpuDriverFiles.Processes() {
+                @Override public boolean alive(int pid) {
+                    return new File("/proc/" + pid).exists();
+                }
+            });
+            if (choice == null) return;
+            if (failed) {
+                Log.w(TAG, "graphics driver " + choice.id + ": the game did not start with it, the device's driver is used");
+                Bundle told = new Bundle();
+                told.putString("id", choice.id);
+                told.putString("key", choice.key);
+                Calls.call(context, Owner.cloud(context), "gpu_driver_failed", context.getPackageName(), told);
+                return;
+            }
+            File driver = gpu.place(choice, new GpuDriverFiles.Source() {
+                @Override public java.io.InputStream open(String id, String name) throws java.io.IOException {
+                    android.net.Uri uri = Owner.cloud(context).buildUpon().appendPath("gpu_driver")
+                            .appendQueryParameter("pkg", context.getPackageName()).appendQueryParameter("id", id).appendQueryParameter("name", name).build();
+                    android.os.ParcelFileDescriptor file = Calls.openFile(context, uri, "r");
+                    return file == null ? null : new android.os.ParcelFileDescriptor.AutoCloseInputStream(file);
+                }
+            });
+            android.system.Os.setenv("GAMEPORT_XR_GPU_HOOKS", gpu.hooks().getPath(), true);
+            android.system.Os.setenv("GAMEPORT_XR_GPU_KEY", choice.key, true);
+            android.system.Os.setenv("GAMEPORT_XR_GPU_DEBUG", choice.debug, true);
+            android.system.Os.setenv("GAMEPORT_XR_GPU_QUIRKS", choice.quirks, true);
+            android.system.Os.setenv("GAMEPORT_XR_GPU_DRIVER", driver.getPath(), true);
+            Log.i(TAG, "graphics driver asked for: " + choice.id);
+        } catch (Throwable t) {
+            Log.w(TAG, "the chosen graphics driver could not be prepared, the device's driver is used", t);
+        }
+    }
+
     /** The next time the sharpening is asked for when GamePort did not answer, or slowly: it is not woken again every second after the device closed it. */
     private static final long FILTER_BACK_OFF_MS = 25_000;
 
@@ -688,6 +741,8 @@ public final class GamePortHookProvider extends ContentProvider {
                         String kept = verdict.isFile() ? readLines(verdict, 1)[0] : null;
                         if (!verdict.isFile() || kept != null) told.putBoolean("sharpenStopped", kept != null && kept.trim().endsWith(" 2"));
                         told.putBoolean("sharpenUnavailable", new File(dir, "sharpen_unavailable.txt").isFile());
+                        String gpuUsed = new GpuDriverFiles(gpuFolder(context)).used();
+                        if (!gpuUsed.isEmpty()) told.putString("gpuUsed", gpuUsed);
                         long asked = SystemClock.elapsedRealtime();
                         Bundle answer = Calls.call(context, Owner.cloud(context), "image_filter", context.getPackageName(), told);
                         if (answer == null || SystemClock.elapsedRealtime() - asked > 500) pause = FILTER_BACK_OFF_MS;
@@ -1437,6 +1492,9 @@ public final class GamePortHookProvider extends ContentProvider {
      */
     private void applyXrSettings(Context context) {
         File cache = new File(context.getFilesDir(), "gameport-xr.cfg");
+        // The Vulkan driver chosen for the game: what GamePort says now, else what it said last.
+        final GpuDriverFiles driverStore = new GpuDriverFiles(gpuFolder(context));
+        GpuDriverFiles.Choice gpuChoice = driverStore.kept();
         String seated = "0";
         String eyeCm = "0";
         String controls = "";
@@ -1476,6 +1534,11 @@ public final class GamePortHookProvider extends ContentProvider {
                 }
                 try { Calls.call(context, Owner.cloud(context), "graphics_cache_cleared", context.getPackageName(), null); } catch (Throwable t) { Log.w(TAG, "GamePort could not be told that the shader caches were cleared", t); }
             }
+            // A GamePort from before the choice says nothing: the device's driver.
+            String driver = config.getString("xrGpuDriver");
+            String[] driverFiles = config.getStringArray("xrGpuDriverFiles");
+            gpuChoice = driver == null || driver.isEmpty() || driverFiles == null ? null : new GpuDriverFiles.Choice(driver, config.getString("xrGpuDriverKey"), config.getString("xrGpuDriverDebug", ""), config.getString("xrGpuDriverQuirks", ""), driverFiles);
+            try { driverStore.keep(gpuChoice); } catch (java.io.IOException e) { Log.w(TAG, "could not keep the chosen graphics driver", e); }
             // Not kept for a start without GamePort: the client needs the session GamePort gives.
             officialClient = config.getBoolean("steamDuo");
             officialClientOff = !officialClient;
@@ -1581,6 +1644,7 @@ public final class GamePortHookProvider extends ContentProvider {
                 // No earlier answer either: seated mode stays off.
             }
         }
+        applyGpuDriver(context, driverStore, gpuChoice);
         try {
             android.system.Os.setenv("GAMEPORT_XR_SEATED", seated, true);
             android.system.Os.setenv("GAMEPORT_XR_EYE_CM", eyeCm, true);

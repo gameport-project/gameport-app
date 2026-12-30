@@ -35,6 +35,13 @@ data class RunChoices(
     val sharpenStopped: Boolean = false,
     val sharpenUnavailable: Boolean = false,
     val handTilt: String = "",
+    /** The Vulkan driver asked for ([GpuDrivers], empty for the device's own), then what the game said it renders with: whether that is the chosen one, its name and its version. */
+    val gpuAsked: String = "",
+    val gpuChosenUsed: Boolean? = null,
+    val gpuName: String = "",
+    val gpuVersion: String = "",
+    /** The game did not start with the chosen driver before, and was started with the device's. */
+    val gpuReverted: Boolean = false,
     val workarounds: String = "",
     /** The option of Valve's Steam client was on for this run, and what came of it: [CLIENT_READY], [CLIENT_NEEDS_PATCH], the reason the game gave, or empty as long as it said nothing. */
     val officialClient: Boolean = false,
@@ -81,6 +88,21 @@ data class RunChoices(
         )
     }
 
+    /** The driver of this run as reports say it: the id of the chosen one, "device", or empty when the game did not say. */
+    val gpuInUse: String
+        get() = when {
+            gpuReverted || gpuChosenUsed == false -> "device"
+            gpuChosenUsed == true -> gpuAsked
+            else -> ""
+        }
+
+    /** What the layer wrote of the driver the game renders with ("chosen=1", "name=...", "version=..."). Text that says nothing changes nothing. */
+    fun withGpu(said: String): RunChoices {
+        val values = said.lines().mapNotNull { line -> line.indexOf('=').takeIf { it > 0 }?.let { line.substring(0, it) to line.substring(it + 1) } }.toMap()
+        val chosen = values["chosen"] ?: return this
+        return copy(gpuChosenUsed = chosen == "1", gpuName = values["name"].orEmpty().take(60), gpuVersion = values["version"].orEmpty().take(20))
+    }
+
     /** Who had the lobbies and the network of Steam in this run, for a report. */
     val officialClientSaid: String
         get() = when {
@@ -119,6 +141,7 @@ data class RunChoices(
     fun context(runSeconds: Int) = VoteContext(
         android = android, sdk = sdk, systemBuild = systemBuild, patch = patch, patchUpToDate = patchUpToDate, freeMb = freeMb, ramMb = ramMb,
         refreshRate = if (rateNotApplied) 0 else refreshRate, cpuLevel = cpuLevel, gpuLevel = gpuLevel, runSeconds = runSeconds,
+        driver = gpuInUse, driverVersion = if (gpuInUse.isEmpty()) "" else gpuVersion, driverAsked = gpuAsked, driverReverted = gpuReverted,
     )
 
     /** Kept with an answer: the mapping is long, and an answer does not say it. */

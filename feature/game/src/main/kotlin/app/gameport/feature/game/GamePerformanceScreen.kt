@@ -47,6 +47,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Deblur
+import androidx.compose.material.icons.filled.DeveloperBoard
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -84,11 +85,13 @@ fun GamePerformanceScreen(onBack: () -> Unit, viewModel: GamePerformanceViewMode
     val defaults by viewModel.defaults.collectAsStateWithLifecycle()
     val sharpeningStopped by viewModel.sharpeningStopped.collectAsStateWithLifecycle()
     val sharpeningUnavailable by viewModel.sharpeningUnavailable.collectAsStateWithLifecycle()
+    val driverDoubt by viewModel.driverDoubt.collectAsStateWithLifecycle()
     GamePerformanceContent(
         settings, gameName, viewModel.eyeSides, viewModel.optimizerState, viewModel.refreshRates, viewModel.displayRates, refreshNeedsPatch, viewModel::onPatchAgain, onBack,
         viewModel::onResolutionChosen, viewModel::onRefreshRateChosen, viewModel::onCpuLevelChosen, viewModel::onGpuLevelChosen, refreshOutcome, lastRun,
                 resolutionNotice = resolutionNotice, resolutionCarried = viewModel.resolutionCarried, onResolutionNoticeSeen = viewModel::onResolutionNoticeSeen,
         defaults = defaults, platformId = viewModel.platformId, sharpeningStopped = sharpeningStopped, sharpeningUnavailable = sharpeningUnavailable, onSharpeningForced = viewModel::onSharpeningForced, onSharpenArea = viewModel::onSharpenArea, onSharpeningChosen = viewModel::onSharpeningChosen,
+        suggestedDriver = viewModel.suggestedDriver, driverDoubt = driverDoubt, onDriverChosen = viewModel::onGpuDriverChosen,
     )
 }
 
@@ -119,6 +122,9 @@ internal fun GamePerformanceContent(
     onSharpeningForced: (Boolean) -> Unit = {},
     onSharpenArea: (Int?) -> Unit = {},
     onSharpeningChosen: (app.gameport.core.model.Sharpness?) -> Unit = {},
+    suggestedDriver: app.gameport.core.model.GpuDriver? = null,
+    driverDoubt: DriverDoubt? = null,
+    onDriverChosen: (String) -> Unit = {},
 ) {
     val performance = PerformanceTuning
     var pendingRate by remember { mutableStateOf<Int?>(null) }
@@ -182,6 +188,10 @@ internal fun GamePerformanceContent(
                         }
                     } })
                 }
+                // The driver is not something an optimizer sets either.
+                if (app.gameport.core.model.GpuDrivers.offeredOn(platformId)) {
+                    DriverChoice(settings.gpuDriver, settings.gpuDriverFailed, suggestedDriver, driverDoubt, onDriverChosen, onPatchAgain)
+                }
                 if (optimizerState != OptimizerState.NONE) {
                     // Something else sets the graphics of this game: its choices are the ones that count, and these would only be a second setting.
                     OptimizerNotice(optimizerState)
@@ -229,6 +239,38 @@ internal fun GamePerformanceContent(
             }
         }
     }
+}
+
+/** The Vulkan driver the game is started with: the device's own, or one of the few GamePort carries. The proposal for this device is said, never applied. */
+@Composable
+private fun DriverChoice(chosen: String, failed: String, suggested: app.gameport.core.model.GpuDriver?, doubt: DriverDoubt?, onChosen: (String) -> Unit, onPatchAgain: () -> Unit) {
+    val drivers = app.gameport.core.model.GpuDrivers
+    val ids = listOf(drivers.DEVICE) + drivers.ALL.map { it.id }
+    val warning = when {
+        failed.isNotEmpty() -> stringResource(R.string.gameperf_driver_failed, drivers.byId(failed)?.name ?: failed)
+        doubt == DriverDoubt.NOT_USED -> stringResource(R.string.gameperf_driver_not_used)
+        doubt == DriverDoubt.NEEDS_PATCH -> stringResource(R.string.gameperf_driver_patch)
+        else -> null
+    }
+    ChoiceBox(
+        title = stringResource(R.string.gameperf_driver),
+        legend = stringResource(R.string.gameperf_driver_legend) + (suggested?.let { "\n" + stringResource(R.string.gameperf_driver_suggested, it.name) } ?: ""),
+        labels = listOf(stringResource(R.string.gameperf_driver_device)) + drivers.ALL.map { it.name },
+        selected = ids.indexOf(chosen).coerceAtLeast(0),
+        onSelect = { onChosen(ids[it]) },
+        warning = warning,
+        accent = CompatOrange,
+        fitLabels = true,
+        icon = Icons.Filled.DeveloperBoard,
+        iconTint = PerformanceViolet,
+        extra = if (doubt != DriverDoubt.NEEDS_PATCH) null else { {
+            GlassButton(onClick = onPatchAgain) {
+                Icon(Icons.Filled.Build, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.gameperf_refresh_patch_action))
+            }
+        } },
+    )
 }
 
 /** The amber of the mark that shows the default on the slider. */

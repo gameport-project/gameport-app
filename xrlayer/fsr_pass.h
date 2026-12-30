@@ -41,14 +41,16 @@ public:
     };
 
     // Called once the session exists, with the Vulkan binding the game gave. Returns whether the pass can run.
-    bool Attach(const XrGraphicsBindingVulkanKHR& binding) {
+    bool Attach(const XrGraphicsBindingVulkanKHR& binding, void* loader = nullptr) {
         std::lock_guard<std::mutex> lock(mutex_);
         ReleaseAll();
         failed_ = false;
         device_ = binding.device;
         physical_ = binding.physicalDevice;
         queueFamily_ = binding.queueFamilyIndex;
-        void* vulkan = dlopen("libvulkan.so", RTLD_NOW | RTLD_NOLOAD);
+        // The loader the game's device was made with, when it is not the system's (gpu_driver.h).
+        void* vulkan = loader;
+        if (!vulkan) vulkan = dlopen("libvulkan.so", RTLD_NOW | RTLD_NOLOAD);
         if (!vulkan) vulkan = dlopen("libvulkan.so", RTLD_NOW);
         if (!vulkan) { Fail("no libvulkan"); return false; }
         auto getInstanceProc = reinterpret_cast<PFN_vkGetInstanceProcAddr>(dlsym(vulkan, "vkGetInstanceProcAddr"));

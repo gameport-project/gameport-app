@@ -76,7 +76,10 @@
 #include "palm_tilt.h"
 #include "cross_hand.h"
 #include "frame_extras.h"
+#include "next_chain.h"
 #include "fsr_pass.h"
+#include "gpu_driver.h"
+#include "gpu_density.h"
 #include "sharpen_guard.h"
 
 #define TAG "GPXR"
@@ -968,6 +971,7 @@ XrResult XRAPI_CALL Layer_xrEndFrame(XrSession session, const XrFrameEndInfo* en
     FrameCheck(endInfo);
     NoteSpaceWarp(endInfo);
     if (!endInfo || endInfo->layerCount == 0) return g_endFrame(session, endInfo);
+    gp::gpu::FrameShown();
     const bool shifting = g_offset.load() != 0.0f;
 
     // Copies of the layers that need changing: the shift undone for anything the game placed in a
@@ -1004,6 +1008,15 @@ XrResult XRAPI_CALL Layer_xrEndFrame(XrSession session, const XrFrameEndInfo* en
             std::vector<XrCompositionLayerProjectionView> views(source->views, source->views + source->viewCount);
             bool changed = false;
             const bool shift = shifting && FloorBased(header->space);
+            // With another driver, frame synthesis without its motion or its depth image makes the runtime refuse the frame, or show nothing: taken off.
+            for (auto& view : views) {
+                const auto* link = reinterpret_cast<const XrBaseInStructure*>(view.next);
+                const auto* synthesis = gp::gpu::Active() && link && link->type == XR_TYPE_FRAME_SYNTHESIS_INFO_EXT ? reinterpret_cast<const XrFrameSynthesisInfoEXT*>(link) : nullptr;
+                if (synthesis && (synthesis->motionVectorSubImage.swapchain == XR_NULL_HANDLE || synthesis->depthSubImage.swapchain == XR_NULL_HANDLE)) {
+                    view.next = link->next;
+                    changed = true;
+                }
+            }
             for (auto& view : views) {
                 if (FixRect(view.subImage.swapchain, view.subImage)) changed = true;
                 if (shift) { AddOffset(view.pose, -1.0f); changed = true; }
@@ -1618,6 +1631,35 @@ void CountLaunchFrame() {
     if (!path.empty()) WriteFileAtomically(path, g_launch->Text());
 }
 
+// The swapchain as the runtime is asked for it. With another driver than the device's, its image must not take more memory than the device's driver gives it, or a Pico's runtime
+// refuses it (measured with Turnip): sides in steps of 64, no list of view formats, a color image mutable and a depth image not (with the driver's own settings, GpuDriver.debug).
+// What the game asked for stays what the layer keeps of the swapchain.
+XrResult RuntimeSwapchain(XrSession session, const XrSwapchainCreateInfo* info, XrSwapchain* swapchain) {
+    if (!info || !gp::gpu::Active()) return g_createSwapchain(session, info, swapchain);
+    XrSwapchainCreateInfo shaped = *info;
+    shaped.width = (info->width + 63) & ~63u;
+    shaped.height = (info->height + 63) & ~63u;
+    const bool depth = info->format >= VK_FORMAT_D16_UNORM && info->format <= VK_FORMAT_D32_SFLOAT_S8_UINT;
+    if (depth) shaped.usageFlags &= ~(XrSwapchainUsageFlags)XR_SWAPCHAIN_USAGE_MUTABLE_FORMAT_BIT;
+    else shaped.usageFlags |= XR_SWAPCHAIN_USAGE_MUTABLE_FORMAT_BIT;
+    // The list of view formats, taken out of the chain for this call only: the game's memory is put back.
+    while (shaped.next && reinterpret_cast<const XrBaseInStructure*>(shaped.next)->type == XR_TYPE_VULKAN_SWAPCHAIN_FORMAT_LIST_CREATE_INFO_KHR) {
+        shaped.next = reinterpret_cast<const XrBaseInStructure*>(shaped.next)->next;
+    }
+    std::vector<std::pair<XrBaseInStructure*, const XrBaseInStructure*>> unlinked;
+    for (auto* link = const_cast<XrBaseInStructure*>(reinterpret_cast<const XrBaseInStructure*>(shaped.next)); link && link->next;) {
+        if (link->next->type == XR_TYPE_VULKAN_SWAPCHAIN_FORMAT_LIST_CREATE_INFO_KHR) {
+            unlinked.push_back({link, link->next});
+            link->next = link->next->next;
+        } else {
+            link = const_cast<XrBaseInStructure*>(link->next);
+        }
+    }
+    const XrResult result = g_createSwapchain(session, &shaped, swapchain);
+    for (auto it = unlinked.rbegin(); it != unlinked.rend(); ++it) it->first->next = it->second;
+    return result;
+}
+
 XrResult XRAPI_CALL Layer_xrCreateSwapchain(XrSession session, const XrSwapchainCreateInfo* info, XrSwapchain* swapchain) {
     // On a device whose driver crashes on them, the images are not made for a density map that moves when the runtime was not given the foveation that moves it (density_offset.h).
     const bool offsetFault = info && HasDensityOffsetFault(OnPico());
@@ -1678,11 +1720,11 @@ XrResult XRAPI_CALL Layer_xrCreateSwapchain(XrSession session, const XrSwapchain
         withCopy.usageFlags |= XR_SWAPCHAIN_USAGE_TRANSFER_SRC_BIT;
         copyAdded = true;
     }
-    XrResult result = copyAdded ? g_createSwapchain(session, &withCopy, swapchain) : g_createSwapchain(session, info, swapchain);
+    XrResult result = copyAdded ? RuntimeSwapchain(session, &withCopy, swapchain) : RuntimeSwapchain(session, info, swapchain);
     if (copyAdded && XR_FAILED(result)) {
         LOGI("sharpening: the runtime refused the transfer source usage on a swapchain (%d): made without it, so it is not sharpened", (int)result);
         copyAdded = false;
-        result = g_createSwapchain(session, info, swapchain);
+        result = RuntimeSwapchain(session, info, swapchain);
     }
     if (copyAdded && XR_SUCCEEDED(result)) info = &withCopy;
     // A choice above the largest image the runtime announced may be refused by it: the swapchain is then asked for again at that largest size, so the game has an image.
@@ -1692,7 +1734,7 @@ XrResult XRAPI_CALL Layer_xrCreateSwapchain(XrSession session, const XrSwapchain
         clamped = *info;
         clamped.width = info->width > runtimeMaxW ? runtimeMaxW : info->width;
         clamped.height = info->height > runtimeMaxH ? runtimeMaxH : info->height;
-        const XrResult again = g_createSwapchain(session, &clamped, swapchain);
+        const XrResult again = RuntimeSwapchain(session, &clamped, swapchain);
         LOGI("xrCreateSwapchain refused size %ux%u (%d): asked again at the runtime's largest, %ux%u -> %d", info->width, info->height, (int)result, clamped.width, clamped.height, (int)again);
         if (XR_SUCCEEDED(again)) {
             result = again;
@@ -1713,7 +1755,7 @@ XrResult XRAPI_CALL Layer_xrCreateSwapchain(XrSession session, const XrSwapchain
             last = usage;
             reduced = *info;
             reduced.usageFlags = usage;
-            const XrResult again = g_createSwapchain(session, &reduced, swapchain);
+            const XrResult again = RuntimeSwapchain(session, &reduced, swapchain);
             LOGI("xrCreateSwapchain refused usage 0x%llx (%d): asked again with 0x%llx -> %d", (unsigned long long)info->usageFlags, (int)result,
                  (unsigned long long)usage, (int)again);
             if (XR_SUCCEEDED(again)) {
@@ -1728,6 +1770,7 @@ XrResult XRAPI_CALL Layer_xrCreateSwapchain(XrSession session, const XrSwapchain
         g_swapchainSize[*swapchain] = {info->width, info->height};
     }
     if (XR_SUCCEEDED(result) && info && swapchain) g_fsr.NoteSwapchain(*swapchain, *info);
+    if (XR_SUCCEEDED(result) && info && swapchain && gp::gpu::OwnDensity()) gp::gpu::density::Swapchain(*swapchain, session, info->arraySize);
     if (XR_SUCCEEDED(result) && info && swapchain) g_frameCounters.Swapchain(NowMs(), info->width, info->height, (int64_t)info->format, info->arraySize, info->sampleCount);
     if (XR_SUCCEEDED(result) && info && info->arraySize == 2 && info->width > 64 && info->height > 64) {
         g_lastEyeWidth = info->width;
@@ -1741,6 +1784,40 @@ XrResult XRAPI_CALL Layer_xrCreateSwapchain(XrSession session, const XrSwapchain
     return result;
 }
 
+PFN_xrCreateFoveationProfileFB g_createFoveationProfile = nullptr;
+PFN_xrDestroyFoveationProfileFB g_destroyFoveationProfile = nullptr;
+PFN_xrUpdateSwapchainFB g_updateSwapchain = nullptr;
+
+// The foveation the game asks for, followed by GamePort's own density map: a game that turns it off gets a map that draws every pixel.
+XrResult XRAPI_CALL Layer_xrCreateFoveationProfileFB(XrSession session, const XrFoveationProfileCreateInfoFB* info, XrFoveationProfileFB* profile) {
+    if (!g_createFoveationProfile) return XR_ERROR_FUNCTION_UNSUPPORTED;
+    const XrResult result = g_createFoveationProfile(session, info, profile);
+    if (XR_SUCCEEDED(result) && info && profile && gp::gpu::OwnDensity()) {
+        for (auto* link = reinterpret_cast<const XrBaseInStructure*>(info->next); link; link = link->next) {
+            if (link->type != XR_TYPE_FOVEATION_LEVEL_PROFILE_CREATE_INFO_FB) continue;
+            const int level = reinterpret_cast<const XrFoveationLevelProfileCreateInfoFB*>(link)->level;
+            LOGI("foveation level %d asked for by the game", level);
+            gp::gpu::density::Profile(*profile, level == XR_FOVEATION_LEVEL_NONE_FB);
+        }
+    }
+    return result;
+}
+
+XrResult XRAPI_CALL Layer_xrDestroyFoveationProfileFB(XrFoveationProfileFB profile) {
+    if (!g_destroyFoveationProfile) return XR_ERROR_FUNCTION_UNSUPPORTED;
+    gp::gpu::density::ForgetProfile(profile);
+    return g_destroyFoveationProfile(profile);
+}
+
+XrResult XRAPI_CALL Layer_xrUpdateSwapchainFB(XrSwapchain swapchain, const XrSwapchainStateBaseHeaderFB* state) {
+    if (!g_updateSwapchain) return XR_ERROR_FUNCTION_UNSUPPORTED;
+    const XrResult result = g_updateSwapchain(swapchain, state);
+    if (XR_SUCCEEDED(result) && state && state->type == XR_TYPE_SWAPCHAIN_STATE_FOVEATION_FB && gp::gpu::OwnDensity()) {
+        gp::gpu::density::Update(swapchain, reinterpret_cast<const XrSwapchainStateFoveationFB*>(state)->profile);
+    }
+    return result;
+}
+
 XrResult XRAPI_CALL Layer_xrDestroySwapchain(XrSwapchain swapchain) {
     {
         std::lock_guard<std::mutex> lock(g_mutex);
@@ -1749,6 +1826,7 @@ XrResult XRAPI_CALL Layer_xrDestroySwapchain(XrSwapchain swapchain) {
         g_pendingReleases.erase(std::remove(g_pendingReleases.begin(), g_pendingReleases.end(), swapchain), g_pendingReleases.end());
     }
     g_fsr.Forget(swapchain);
+    gp::gpu::density::Forget(swapchain);
     return g_destroySwapchain(swapchain);
 }
 
@@ -1760,12 +1838,20 @@ PFN_xrWaitSwapchainImage g_waitSwapchainImage = nullptr;
 bool SharpensItself();
 
 XrResult XRAPI_CALL Layer_xrCreateSession(XrInstance instance, const XrSessionCreateInfo* createInfo, XrSession* session) {
+    gp::gpu::Install();
     const XrResult result = g_createSession(instance, createInfo, session);
+    for (const auto* link = createInfo ? reinterpret_cast<const XrBaseInStructure*>(createInfo->next) : nullptr; XR_SUCCEEDED(result) && link; link = link->next) {
+        if (link->type != XR_TYPE_GRAPHICS_BINDING_VULKAN_KHR) continue;
+        const auto* binding = reinterpret_cast<const XrGraphicsBindingVulkanKHR*>(link);
+        gp::gpu::NoteDevice(binding->instance, binding->physicalDevice);
+        if (gp::gpu::OwnDensity()) gp::gpu::density::Bound(*session, *binding, gp::gpu::Loader());
+        break;
+    }
     if (XR_SUCCEEDED(result) && createInfo && SharpensItself()) {
         bool vulkan = false;
         for (const auto* link = reinterpret_cast<const XrBaseInStructure*>(createInfo->next); link; link = link->next) {
             if (link->type == XR_TYPE_GRAPHICS_BINDING_VULKAN_KHR) {
-                const bool ok = g_fsr.Attach(*reinterpret_cast<const XrGraphicsBindingVulkanKHR*>(link));
+                const bool ok = g_fsr.Attach(*reinterpret_cast<const XrGraphicsBindingVulkanKHR*>(link), gp::gpu::Loader());
                 LOGI("sharpening: the game renders with Vulkan; GamePort's pass is %s", ok ? "ready" : "not available");
                 if (ok) RestoreVerdict();
                 vulkan = ok;
@@ -1780,6 +1866,14 @@ XrResult XRAPI_CALL Layer_xrCreateSession(XrInstance instance, const XrSessionCr
 XrResult XRAPI_CALL Layer_xrEnumerateSwapchainImages(XrSwapchain swapchain, uint32_t capacity, uint32_t* countOut, XrSwapchainImageBaseHeader* images) {
     const XrResult result = g_enumerateSwapchainImages(swapchain, capacity, countOut, images);
     if (XR_SUCCEEDED(result) && images && countOut && images->type == XR_TYPE_SWAPCHAIN_IMAGE_VULKAN_KHR) {
+        // With a driver that needs it, the runtime's density map (foveation) is replaced by one made on that driver (gpu_density.h).
+        for (uint32_t i = 0; gp::gpu::OwnDensity() && i < *countOut && i < capacity; i++) {
+            for (auto* link = reinterpret_cast<XrBaseOutStructure*>(reinterpret_cast<XrSwapchainImageVulkanKHR*>(images)[i].next); link; link = link->next) {
+                if (link->type != XR_TYPE_SWAPCHAIN_IMAGE_FOVEATION_VULKAN_FB) continue;
+                auto* map = reinterpret_cast<XrSwapchainImageFoveationVulkanFB*>(link);
+                if (VkImage own = gp::gpu::density::ImageFor(swapchain, map->width, map->height)) map->image = own;
+            }
+        }
         g_fsr.NoteImages(swapchain, reinterpret_cast<const XrSwapchainImageVulkanKHR*>(images), *countOut < capacity ? *countOut : capacity);
     }
     return result;
@@ -1827,6 +1921,11 @@ XrResult XRAPI_CALL Layer_xrReleaseSwapchainImage(XrSwapchain swapchain, const X
 // Report what the runtime recommends, and never let a view size be zero.
 XrResult XRAPI_CALL Layer_xrEnumerateViewConfigurationViews(XrInstance instance, XrSystemId systemId, XrViewConfigurationType type,
                                                             uint32_t capacity, uint32_t* countOut, XrViewConfigurationView* views) {
+    // What the game chained behind each view is checked before the runtime follows it (next_chain.h): Pico's walks it to its end.
+    for (uint32_t i = 0; views && i < capacity; i++) {
+        static std::atomic<bool> told{false};
+        if (gp::CutBrokenChain(&views[i]) && !told.exchange(true)) LOGI("view %u: a next of the game's chain led to no structure, the chain ends before it", i);
+    }
     XrResult result = g_enumerateViews(instance, systemId, type, capacity, countOut, views);
     if (XR_SUCCEEDED(result) && views && countOut) {
         for (uint32_t i = 0; i < *countOut && i < capacity; i++) {
@@ -1937,7 +2036,8 @@ const char* const kMetaProfiles[] = {"/interaction_profiles/meta/touch_controlle
 const char* const kPicoProfiles[] = {"/interaction_profiles/bytedance/pico4_controller", "/interaction_profiles/bytedance/pico_neo3_controller"};
 
 Family g_family = Family::Unknown;
-bool SharpensItself() { return g_family == Family::Pico; }
+// Not with another graphics driver: that was never run, and the pass changes the images in a way the runtime may then refuse.
+bool SharpensItself() { return g_family == Family::Pico && !gp::gpu::Active(); }
 bool OnPico() { return g_family == Family::Pico; }
 std::unordered_map<std::string, std::vector<XrActionSuggestedBinding>> g_stash;  // every suggestion of the game, by profile (g_mutex)
 std::atomic<bool> g_emulating{false};
@@ -3567,6 +3667,7 @@ XrResult XRAPI_CALL Layer_xrDestroySession(XrSession session) {
     WriteFrameCountersFinal();
     ForgetPresence();
     g_fsr.Detach();
+    gp::gpu::density::ForgetSession(session);
     {
         std::lock_guard<std::mutex> lock(g_mutex);
         g_shownAreas.clear();
@@ -4355,6 +4456,9 @@ XrResult XRAPI_CALL Layer_xrGetInstanceProcAddr(XrInstance instance, const char*
         {"xrEndSession", reinterpret_cast<PFN_xrVoidFunction>(Layer_xrEndSession)},
         {"xrRequestExitSession", reinterpret_cast<PFN_xrVoidFunction>(Layer_xrRequestExitSession)},
         {"xrDestroySession", reinterpret_cast<PFN_xrVoidFunction>(Layer_xrDestroySession)},
+        {"xrCreateFoveationProfileFB", reinterpret_cast<PFN_xrVoidFunction>(Layer_xrCreateFoveationProfileFB)},
+        {"xrDestroyFoveationProfileFB", reinterpret_cast<PFN_xrVoidFunction>(Layer_xrDestroyFoveationProfileFB)},
+        {"xrUpdateSwapchainFB", reinterpret_cast<PFN_xrVoidFunction>(Layer_xrUpdateSwapchainFB)},
         {"xrDestroyInstance", reinterpret_cast<PFN_xrVoidFunction>(Layer_xrDestroyInstance)},
         {"xrPollEvent", reinterpret_cast<PFN_xrVoidFunction>(Layer_xrPollEvent)},
         {"xrStringToPath", reinterpret_cast<PFN_xrVoidFunction>(Layer_xrStringToPath)},
@@ -4653,6 +4757,7 @@ XrResult XRAPI_CALL Layer_xrCreateApiLayerInstance(const XrInstanceCreateInfo* i
             toPass = &filtered;
         }
     }
+    gp::gpu::Install();
     XrResult result = next->nextCreateApiLayerInstance(toPass, &below, instance);
     if (XR_FAILED(result)) return result;
 
@@ -4671,6 +4776,9 @@ XrResult XRAPI_CALL Layer_xrCreateApiLayerInstance(const XrInstanceCreateInfo* i
     Load("xrSuggestInteractionProfileBindings", g_suggestBindings);
     Load("xrApplyHapticFeedback", g_applyHaptic);
     Load("xrDestroySwapchain", g_destroySwapchain);
+    Load("xrCreateFoveationProfileFB", g_createFoveationProfile);
+    Load("xrDestroyFoveationProfileFB", g_destroyFoveationProfile);
+    Load("xrUpdateSwapchainFB", g_updateSwapchain);
     Load("xrCreateSession", g_createSession);
     Load("xrEnumerateSwapchainImages", g_enumerateSwapchainImages);
     Load("xrAcquireSwapchainImage", g_acquireSwapchainImage);

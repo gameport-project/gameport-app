@@ -64,6 +64,9 @@ class GameSettingsStore @Inject constructor(
         gpuLevel = app.gameport.core.model.PerformanceTuning.level(prefs.getInt("perf_gpu_$appId", -1)),
         performanceChangedAt = prefs.getLong("perf_changed_$appId", 0),
         openInVr = prefs.getBoolean("open_in_vr_$appId", true),
+        gpuDriver = app.gameport.core.model.GpuDrivers.byId(prefs.getString("gpu_driver_$appId", null))?.id.orEmpty(),
+        gpuDriverChosenAt = prefs.getLong("gpu_at_$appId", 0),
+        gpuDriverFailed = prefs.getString("gpu_failed_$appId", null).orEmpty(),
         ovrPluginStandIn = when {
             !prefs.contains("ovrplugin_stand_in_$appId") -> app.gameport.core.model.WorkaroundMode.AUTO
             prefs.getBoolean("ovrplugin_stand_in_$appId", false) -> app.gameport.core.model.WorkaroundMode.ON
@@ -224,6 +227,21 @@ class GameSettingsStore @Inject constructor(
         changes.value += 1
     }
 
+    /** The game did not start with the choice of driver [key]: back to the device's own, and kept to say it. False when the player chose again meanwhile. */
+    fun gpuDriverFailed(appId: Int, key: String): Boolean {
+        val settings = get(appId)
+        if (key.isEmpty() || settings.gpuDriverKey != key) return false
+        prefs.edit().remove("gpu_driver_$appId").putString("gpu_failed_$appId", settings.gpuDriver).apply()
+        changes.value += 1
+        return true
+    }
+
+    /** The player saw that the game went back from a driver: not said again. */
+    fun clearGpuDriverFailure(appId: Int) {
+        prefs.edit().remove("gpu_failed_$appId").apply()
+        changes.value += 1
+    }
+
     fun graphicsCacheClearRequested(appId: Int): Boolean = prefs.getBoolean("clear_graphics_cache_$appId", false)
 
     fun graphicsCacheCleared(appId: Int) {
@@ -264,6 +282,11 @@ class GameSettingsStore @Inject constructor(
         val editor = prefs.edit().putBoolean("seated_$appId", settings.seated)
         if (before.resolutionPercent != settings.resolutionPercent || before.refreshRate != settings.refreshRate || before.cpuLevel != settings.cpuLevel || before.gpuLevel != settings.gpuLevel) {
             editor.putLong("perf_changed_$appId", System.currentTimeMillis())
+        }
+        if (before.gpuDriver != settings.gpuDriver) {
+            val now = System.currentTimeMillis()
+            editor.putLong("gpu_at_$appId", now).putLong("perf_changed_$appId", now).remove("gpu_failed_$appId")
+            if (settings.gpuDriver.isEmpty()) editor.remove("gpu_driver_$appId") else editor.putString("gpu_driver_$appId", settings.gpuDriver)
         }
         val height = settings.heightCm
         // Automatic is the absence of a choice.

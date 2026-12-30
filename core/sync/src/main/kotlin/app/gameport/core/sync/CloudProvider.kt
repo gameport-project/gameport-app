@@ -49,6 +49,10 @@ internal interface CloudEntryPoint {
 
     fun sharpeningNotifier(): SharpeningNotifier
 
+    fun gpuDriverAssets(): GpuDriverAssets
+
+    fun gpuDriverNotifier(): GpuDriverNotifier
+
     fun memoryNotice(): app.gameport.core.install.MemoryNotice
 
     fun playDecisions(): PlayDecisions
@@ -232,6 +236,16 @@ class CloudProvider : ContentProvider() {
                 putInt("xrHaptics", settings?.hapticsPercent ?: app.gameport.core.model.HapticsStrength.NORMAL)
                 // The tilt of the hands the player chose for a game that follows the palm ("pitch,yaw,roll" in degrees, "0,0,0" for none).
                 putString("xrHandTilt", (settings?.handTilt ?: app.gameport.core.model.HandTilt.NONE).layerText)
+                // The Vulkan driver chosen for the game, with the files the game takes from GamePort (see [GpuDriverAssets]); nothing for the device's own.
+                val driver = app.gameport.core.model.GpuDrivers.byId(settings?.gpuDriver)?.takeIf { app.gameport.core.model.GpuDrivers.offeredOn(entryPoint.deviceProfile().vrPlatform?.id) }
+                val driverFiles = driver?.let { entryPoint.gpuDriverAssets().files(it) }
+                if (driver != null && driverFiles != null) {
+                    putString("xrGpuDriver", driver.id)
+                    putString("xrGpuDriverKey", settings?.gpuDriverKey.orEmpty())
+                    putStringArray("xrGpuDriverFiles", driverFiles)
+                    putString("xrGpuDriverDebug", driver.debug)
+                    putString("xrGpuDriverQuirks", driver.quirks)
+                }
                 // What the player asked of the device's graphics for this game (image size, frame rate, processor and graphics levels): what leaves them alone is 0, 0, -1, -1.
                 // The size of the image to ask for, in pixels: the choice is a share of the device's screen for one eye (100 % is the screen's own), and it is the size the game draws
                 // (the layer holds the game's own scale to it). 0 leaves the size to the game. An app that sets the graphics by itself takes over: nothing is asked then.
@@ -366,8 +380,17 @@ class CloudProvider : ContentProvider() {
             // The tilt of the hands too, read by the game at the same moment: a change made in GamePort reaches a running game.
             val tilt = appId?.let { entryPoint.gameSettings().get(it).handTilt } ?: app.gameport.core.model.HandTilt.NONE
             val pid = android.os.Binder.getCallingPid()
-            if (appId != null) aside(packageName) { entryPoint.runNotes().live(appId, packageName, pid, flags, tilt.layerText) }
+            val gpuSaid = extras.getString("gpuUsed").orEmpty()
+            if (appId != null) aside(packageName) { entryPoint.runNotes().live(appId, packageName, pid, flags, tilt.layerText, gpuSaid) }
             Bundle().apply { putString(STATUS, OK); putInt("flags", flags); putString("handTilt", tilt.layerText) }
+        }
+        // The game did not start with the driver chosen for it: it now runs with the device's, the choice is taken back and the player told.
+        "gpu_driver_failed" -> okAfter {
+            val appId = entryPoint.installedGames().all().entries.firstOrNull { it.value == packageName }?.key ?: return@okAfter
+            val id = extras.getString("id").orEmpty()
+            if (entryPoint.gameSettings().gpuDriverFailed(appId, extras.getString("key").orEmpty())) entryPoint.gpuDriverNotifier().reverted(appId, packageName, id)
+            val pid = android.os.Binder.getCallingPid()
+            aside(packageName) { entryPoint.runNotes().gpuReverted(packageName, pid, id) }
         }
         // Sent regularly by the running game so GamePort stays connected to Steam (see `ticket`).
         "warm" -> {
@@ -600,6 +623,12 @@ class CloudProvider : ContentProvider() {
             // Valve's own Steam client, for a game that has it on.
             "steam_client" -> {
                 val file = entryPoint.officialClient().forGame(packageName, uri.getQueryParameter("sha256").orEmpty()) ?: throw FileNotFoundException("the client is not there")
+                ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
+            }
+            // One file of the graphics driver chosen for this game.
+            "gpu_driver" -> {
+                val file = entryPoint.gpuDriverAssets().file(uri.getQueryParameter("id").orEmpty(), uri.getQueryParameter("name").orEmpty())
+                    ?: throw FileNotFoundException("driver file unavailable")
                 ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
             }
             // The expansion files of this game, served to the game only while GamePort asked it to place them.

@@ -69,6 +69,9 @@ data class RunFigures(
     @SerialName("runSharpenArea") val sharpenArea: Int = 0,
     /** Whether the game uses space warp: it hands over half of the frames the screen shows, so its frame rate is read against half of the rate asked for. */
     val spaceWarp: Boolean = false,
+    /** The Vulkan driver of the run and its version ([RunChoices.gpuInUse]), empty when not known. */
+    @SerialName("runDriver") val driver: String = "",
+    @SerialName("runDriverVersion") val driverVersion: String = "",
 ) {
     companion object {
         /**
@@ -87,6 +90,7 @@ data class RunFigures(
                 slowestStretch = stats.slowestStretch, peakMb = stats.peakMemoryMb, minFreeMb = stats.minFreeMb,
                 startupSeconds = stats.startupSeconds, runSeconds = runSeconds,
                 sharpening = choices?.sharpeningOfRun.orEmpty(), sharpenArea = choices?.sharpenAreaOfRun ?: 0, spaceWarp = stats.usesSpaceWarp,
+                driver = choices?.gpuInUse.orEmpty(), driverVersion = choices?.takeIf { it.gpuInUse.isNotEmpty() }?.gpuVersion.orEmpty(),
             )
         }
     }
