@@ -33,6 +33,7 @@ NOTES = "docs/releases"
 # The binaries injected into games: a change in one of them means the games patched before have to be patched again.
 BINARIES = [
     "shim/arm64-v8a/libsteamclient.so",
+    "shim/arm64-v8a/libgameport_keys.so",
     "hook/classes.dex",
     "xrlayer/arm64-v8a/libXrApiLayer_gameport.so",
     "xrloader/arm64-v8a/libopenxr_loader.so",

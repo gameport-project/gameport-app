@@ -14,7 +14,7 @@ object NoVrCode {
      * What GamePort puts in a game itself: not the game's own code, so a game that carries nothing else still has none. A library a patch adds one day has to be listed here, or
      * the first look at the patched game would find code in it.
      */
-    private val GAMEPORT_OWN = setOf("libsteamclient.so", "libXrApiLayer_gameport.so")
+    private val GAMEPORT_OWN = setOf("libsteamclient.so", "libgameport_keys.so", "libXrApiLayer_gameport.so")
 
     /** What a page says when it asks for a VR or AR session (the WebXR API) or names OpenXR. */
     private val XR_WORDS = listOf("navigator.xr", "immersive-vr", "immersive-ar", "webxr", "openxr", "requestsession", "xrsession")

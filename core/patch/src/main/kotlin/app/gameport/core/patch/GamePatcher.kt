@@ -63,6 +63,7 @@ class GamePatcher @Inject constructor(
             context = patchContext.copy(patchVersion = PatchVersioning.current(context)),
             assets = PatchAssets(
                 shim = BinarySource { context.assets.open(SHIM_ASSET) },
+                threadKeys = BinarySource { context.assets.open(THREAD_KEYS_ASSET) },
                 hookDex = BinarySource { context.assets.open(HOOK_ASSET) },
                 xrLayer = BinarySource { context.assets.open(XR_LAYER_ASSET) },
                 xrLoader = BinarySource { context.assets.open(XR_LOADER_ASSET) },
@@ -74,6 +75,7 @@ class GamePatcher @Inject constructor(
 
     private companion object {
         const val SHIM_ASSET = "shim/arm64-v8a/libsteamclient.so"
+        const val THREAD_KEYS_ASSET = "shim/arm64-v8a/libgameport_keys.so"
         const val HOOK_ASSET = "hook/classes.dex"
         const val XR_LAYER_ASSET = "xrlayer/arm64-v8a/libXrApiLayer_gameport.so"
         const val XR_LOADER_ASSET = "xrloader/arm64-v8a/libopenxr_loader.so"
