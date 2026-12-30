@@ -57,6 +57,12 @@ interface VrPlatform {
     /** The frame rates a player may ask for on this system, besides the game's own. */
     val refreshRates: List<Int> get() = listOf(72, 90)
 
+    /**
+     * The rates the screen and a run of a game tell are only those the system's display setting allows at that moment: the platform's own list is offered instead, so that a higher
+     * rate never vanishes from the page.
+     */
+    val ratesFollowDisplaySetting: Boolean get() = false
+
     /** The apps that set the graphics of the games by themselves on this system: when one is installed, it takes over from GamePort's own choices. */
     val optimizerPackages: List<String> get() = emptyList()
 
@@ -139,6 +145,8 @@ object PicoPlatform : VrPlatform {
 
     override fun matches(device: DeviceInfo) =
         device.manufacturer.equals("Pico", ignoreCase = true) || device.brand.equals("Pico", ignoreCase = true)
+
+    override val ratesFollowDisplaySetting = true
 
     override val immersiveLauncherCategories = listOf("com.yvr.intent.category.VR")
 

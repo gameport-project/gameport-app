@@ -1,5 +1,6 @@
 package app.gameport.feature.game
 
+import androidx.compose.material.icons.filled.Check
 import app.gameport.core.designsystem.TourIds
 import app.gameport.core.designsystem.tourTarget
 import androidx.compose.foundation.background
@@ -272,14 +273,14 @@ private fun LanguageBox(chosen: String, onChosen: (String) -> Unit) {
 
 /** A choice among a few, always showing which is taken, with its legend. The first is the automatic one, where GamePort decides. */
 @Composable
-internal fun ChoiceBox(modifier: Modifier = Modifier, title: String, legend: String, labels: List<String>, selected: Int, onSelect: (Int) -> Unit, note: String? = null, warning: String? = null, accent: Color = CompatOrange, titleEnd: String? = null, fitLabels: Boolean = false, icon: androidx.compose.ui.graphics.vector.ImageVector? = null, extra: (@Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit)? = null, onTitleLine: Boolean = labels.size <= 3, iconTint: Color = app.gameport.core.designsystem.KindBlue) {
+internal fun ChoiceBox(modifier: Modifier = Modifier, title: String, legend: String, labels: List<String>, selected: Int, onSelect: (Int) -> Unit, note: String? = null, warning: String? = null, accent: Color = CompatOrange, titleEnd: String? = null, fitLabels: Boolean = false, icon: androidx.compose.ui.graphics.vector.ImageVector? = null, extra: (@Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit)? = null, onTitleLine: Boolean = labels.size <= 3, iconTint: Color = app.gameport.core.designsystem.KindBlue, dropdown: Boolean = false) {
     val card = RoundedCornerShape(16.dp)
     Column(
         modifier.fillMaxWidth().glass(card).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         // With few choices the tabs stand on the title's line, to the right; with more, under the legend, across the card.
-        val inline = onTitleLine
+        val inline = onTitleLine && !dropdown
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             if (icon != null) Icon(icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(22.dp))
             Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
@@ -287,7 +288,8 @@ internal fun ChoiceBox(modifier: Modifier = Modifier, title: String, legend: Str
             if (inline) PillTabs(labels, selected, onSelect, Modifier.width((labels.sumOf { it.length + 6 } * 9).dp), fitLabels = true)
         }
         Text(legend, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-        if (!inline) PillTabs(labels, selected, onSelect, Modifier.fillMaxWidth(), fitLabels = fitLabels)
+        if (dropdown) ChoiceDropdown(labels, selected, onSelect)
+        else if (!inline) PillTabs(labels, selected, onSelect, Modifier.fillMaxWidth(), fitLabels = fitLabels)
         if (note != null) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
                 Icon(Icons.Filled.Info, contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
@@ -302,6 +304,27 @@ internal fun ChoiceBox(modifier: Modifier = Modifier, title: String, legend: Str
         }
         // What goes with the choice, inside the same card.
         extra?.invoke(this)
+    }
+}
+
+/** A choice among a list that may grow: a button showing the one chosen, which opens the list. */
+@Composable
+private fun ChoiceDropdown(labels: List<String>, selected: Int, onSelect: (Int) -> Unit) {
+    var open by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    androidx.compose.foundation.layout.Box {
+        app.gameport.core.designsystem.GlassButton(onClick = { open = true }) {
+            Text(labels.getOrElse(selected) { "" })
+            Icon(Icons.Filled.ArrowDropDown, contentDescription = null, modifier = Modifier.size(20.dp))
+        }
+        app.gameport.core.designsystem.BackdropMenu(expanded = open, onDismissRequest = { open = false }) {
+            labels.forEachIndexed { index, label ->
+                app.gameport.core.designsystem.GlassButton(onClick = { open = false; onSelect(index) }, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Filled.Check, contentDescription = null, tint = if (index == selected) MaterialTheme.colorScheme.onSurface else Color.Transparent, modifier = Modifier.size(18.dp))
+                    androidx.compose.foundation.layout.Spacer(Modifier.width(8.dp))
+                    Text(label)
+                }
+            }
+        }
     }
 }
 

@@ -260,7 +260,7 @@ private fun DriverChoice(chosen: String, failed: String, suggested: app.gameport
         onSelect = { onChosen(ids[it]) },
         warning = warning,
         accent = CompatOrange,
-        fitLabels = true,
+        dropdown = true,
         icon = Icons.Filled.DeveloperBoard,
         iconTint = PerformanceViolet,
         extra = if (doubt != DriverDoubt.NEEDS_PATCH) null else { {

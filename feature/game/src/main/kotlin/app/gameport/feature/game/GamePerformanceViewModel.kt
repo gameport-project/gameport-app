@@ -50,7 +50,7 @@ class GamePerformanceViewModel @Inject constructor(
         // Once a game's run told which rates the runtime accepts, only those among the screen's are offered; the one already chosen stays so the box can show it.
         // What the runtime accepts, as a run of a game told (on a Quest only a game that says which Quests it is made for tells it: see ReportStore.saveGameData).
         val accepted = reports.acceptedRates()
-        val exposed = if (accepted.isEmpty()) displayRates.rates else displayRates.rates.filter { it in accepted }.ifEmpty { accepted }
+        val exposed = if (platform?.ratesFollowDisplaySetting == true) platform.refreshRates else if (accepted.isEmpty()) displayRates.rates else displayRates.rates.filter { it in accepted }.ifEmpty { accepted }
         val chosen = settings.get(appId).refreshRate
         (listOf(0) + app.gameport.core.model.PerformanceTuning.offeredRates(exposed, platform?.refreshRates.orEmpty())).let { if (chosen != 0 && chosen !in it) (it + chosen).sorted() else it }
     }
