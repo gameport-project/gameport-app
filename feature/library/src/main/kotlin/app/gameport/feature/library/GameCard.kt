@@ -1,7 +1,7 @@
 package app.gameport.feature.library
 
 import androidx.compose.foundation.border
-import app.gameport.core.designsystem.KindBlue
+import app.gameport.core.designsystem.theme.KindBlue
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
@@ -63,14 +63,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import app.gameport.core.designsystem.AttentionBadge
-import app.gameport.core.designsystem.PatchBadge
-import app.gameport.core.designsystem.QuestionBadge
-import app.gameport.core.designsystem.UpdateBadge
-import app.gameport.core.designsystem.CompatGlyph
-import app.gameport.core.designsystem.GameImage
-import app.gameport.core.designsystem.Glyph
-import app.gameport.core.designsystem.glass
+import app.gameport.core.designsystem.component.AttentionBadge
+import app.gameport.core.designsystem.component.PatchBadge
+import app.gameport.core.designsystem.component.QuestionBadge
+import app.gameport.core.designsystem.component.UpdateBadge
+import app.gameport.core.designsystem.icon.CompatGlyph
+import app.gameport.core.designsystem.component.GameImage
+import app.gameport.core.designsystem.icon.Glyph
+import app.gameport.core.designsystem.theme.glass
 import app.gameport.core.model.AppKind
 import app.gameport.core.model.Game
 import app.gameport.core.model.HoverAnimation

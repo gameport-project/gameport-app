@@ -1,7 +1,7 @@
 package app.gameport.feature.store
 
-import app.gameport.core.designsystem.TourIds
-import app.gameport.core.designsystem.tourTarget
+import app.gameport.core.designsystem.shell.TourIds
+import app.gameport.core.designsystem.shell.tourTarget
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -55,8 +55,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import app.gameport.core.designsystem.BackdropDialog
-import app.gameport.core.designsystem.CautionNote
+import app.gameport.core.designsystem.component.BackdropDialog
+import app.gameport.core.designsystem.component.CautionNote
 import app.gameport.core.steam.FreeLicenseOutcome
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -74,14 +74,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.gameport.core.designsystem.GameImage
-import app.gameport.core.designsystem.MediaGallery
-import app.gameport.core.designsystem.GlassButton
-import app.gameport.core.designsystem.GlassIconButton
-import app.gameport.core.designsystem.GlassChip
-import app.gameport.core.designsystem.KindBlue
-import app.gameport.core.designsystem.PageHeader
-import app.gameport.core.designsystem.glass
+import app.gameport.core.designsystem.component.GameImage
+import app.gameport.core.designsystem.component.MediaGallery
+import app.gameport.core.designsystem.component.GlassButton
+import app.gameport.core.designsystem.component.GlassIconButton
+import app.gameport.core.designsystem.component.GlassChip
+import app.gameport.core.designsystem.theme.KindBlue
+import app.gameport.core.designsystem.component.PageHeader
+import app.gameport.core.designsystem.theme.glass
 import app.gameport.core.model.AndroidApp
 import app.gameport.core.model.ArtSlot
 import app.gameport.feature.compat.VerdictChip

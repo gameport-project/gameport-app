@@ -45,20 +45,20 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.gameport.R
-import app.gameport.core.designsystem.BackdropDialog
-import app.gameport.core.designsystem.CompatGlyph
-import app.gameport.core.designsystem.GameImage
-import app.gameport.core.designsystem.Glyph
-import app.gameport.core.designsystem.GlassButton
-import app.gameport.core.designsystem.KindBlue
-import app.gameport.core.designsystem.dialogMaxHeight
+import app.gameport.core.designsystem.component.BackdropDialog
+import app.gameport.core.designsystem.icon.CompatGlyph
+import app.gameport.core.designsystem.component.GameImage
+import app.gameport.core.designsystem.icon.Glyph
+import app.gameport.core.designsystem.component.GlassButton
+import app.gameport.core.designsystem.theme.KindBlue
+import app.gameport.core.designsystem.layout.dialogMaxHeight
 import app.gameport.core.model.AuthState
 import app.gameport.core.model.Reached
 import app.gameport.core.model.Verdict
 import app.gameport.core.settings.GameVerdicts
 import app.gameport.core.model.Symptom
-import app.gameport.core.designsystem.ReachedPicker
-import app.gameport.core.designsystem.SymptomPicker
+import app.gameport.core.designsystem.component.ReachedPicker
+import app.gameport.core.designsystem.component.SymptomPicker
 import app.gameport.core.sync.ProblemReporter
 import app.gameport.core.sync.ReportDescription
 import app.gameport.core.sync.ReportSender
@@ -549,7 +549,7 @@ private fun AutomaticReportDialog(state: ReportFollowUp, onClose: (String, Set<S
             }
         },
         text = {
-            if (state.status == ReportStatus.SENT) app.gameport.core.designsystem.ReportSentMark()
+            if (state.status == ReportStatus.SENT) app.gameport.core.designsystem.component.ReportSentMark()
             else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (state.status == null) androidx.compose.material3.CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
                 Text(
@@ -625,7 +625,7 @@ private fun ReportFollowUpDialog(state: ReportFollowUp, discordName: String, onD
             }
         },
         text = {
-            if (sentNow) app.gameport.core.designsystem.ReportSentMark() else Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (sentNow) app.gameport.core.designsystem.component.ReportSentMark() else Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(stringResource(if (state.offlineOnly) R.string.report_intro_offline else R.string.report_intro))
                 if (state.shortRun) Text(stringResource(R.string.report_short_run), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                 val (message, color) = when (state.status) {
@@ -647,12 +647,12 @@ private fun ReportFollowUpDialog(state: ReportFollowUp, discordName: String, onD
                     minLines = 2,
                     maxLines = 5,
                     shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
-                    colors = app.gameport.core.designsystem.glassTextFieldColors(),
+                    colors = app.gameport.core.designsystem.theme.glassTextFieldColors(),
                     modifier = Modifier.fillMaxWidth(),
                 )
-                app.gameport.core.designsystem.LibrariesTick(plan, state.withLibraries, onLibraries)
-                if (libraries) app.gameport.core.designsystem.DiscordNameField(discord, { discord = it; onDiscordName(it) }, label = app.gameport.core.designsystem.R.string.discord_name_label_required)
-                else app.gameport.core.designsystem.DiscordNameField(discord, { discord = it; onDiscordName(it) })
+                app.gameport.core.designsystem.component.LibrariesTick(plan, state.withLibraries, onLibraries)
+                if (libraries) app.gameport.core.designsystem.component.DiscordNameField(discord, { discord = it; onDiscordName(it) }, label = app.gameport.core.designsystem.R.string.discord_name_label_required)
+                else app.gameport.core.designsystem.component.DiscordNameField(discord, { discord = it; onDiscordName(it) })
                 state.savedName?.let { Text(stringResource(R.string.report_saved, it), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) }
                 if (state.saveFailed) Text(stringResource(R.string.report_save_failed), color = FailsRed, style = MaterialTheme.typography.bodySmall)
             }

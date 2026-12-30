@@ -55,13 +55,13 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.gameport.R
-import app.gameport.core.designsystem.BackdropDialog
-import app.gameport.core.designsystem.DangerRed
-import app.gameport.core.designsystem.DangerButton
-import app.gameport.core.designsystem.GlassButton
-import app.gameport.core.designsystem.GoldTrophy
-import app.gameport.core.designsystem.HideRed
-import app.gameport.core.designsystem.dialogMaxHeight
+import app.gameport.core.designsystem.component.BackdropDialog
+import app.gameport.core.designsystem.theme.DangerRed
+import app.gameport.core.designsystem.component.DangerButton
+import app.gameport.core.designsystem.component.GlassButton
+import app.gameport.core.designsystem.icon.GoldTrophy
+import app.gameport.core.designsystem.theme.HideRed
+import app.gameport.core.designsystem.layout.dialogMaxHeight
 import app.gameport.core.model.WindowItem
 import app.gameport.core.model.pick
 
@@ -238,9 +238,9 @@ private fun WindowIcon(name: String) {
         "build" -> Icon(Icons.Filled.Build, contentDescription = null, tint = tint, modifier = size)
         "trash" -> Icon(Icons.Filled.Delete, contentDescription = null, tint = HideRed, modifier = size)
         "celebration" -> Icon(Icons.Filled.Celebration, contentDescription = null, tint = Color(0xFFFFB300), modifier = size)
-        "speed" -> Icon(Icons.Filled.Speed, contentDescription = null, tint = app.gameport.core.designsystem.PerformanceTeal, modifier = size)
-        "tune" -> Icon(Icons.Filled.Tune, contentDescription = null, tint = app.gameport.core.designsystem.PerformanceTeal, modifier = size)
-        "sharpness" -> Icon(Icons.Filled.Deblur, contentDescription = null, tint = app.gameport.core.designsystem.SharpnessPink, modifier = size)
+        "speed" -> Icon(Icons.Filled.Speed, contentDescription = null, tint = app.gameport.core.designsystem.theme.PerformanceTeal, modifier = size)
+        "tune" -> Icon(Icons.Filled.Tune, contentDescription = null, tint = app.gameport.core.designsystem.theme.PerformanceTeal, modifier = size)
+        "sharpness" -> Icon(Icons.Filled.Deblur, contentDescription = null, tint = app.gameport.core.designsystem.theme.SharpnessPink, modifier = size)
         "bell" -> Icon(Icons.Filled.Notifications, contentDescription = null, tint = Color(0xFFFF8A3D), modifier = size)
         "description" -> Icon(Icons.Filled.Description, contentDescription = null, tint = tint, modifier = size)
         else -> Icon(Icons.Filled.Info, contentDescription = null, tint = tint, modifier = size)

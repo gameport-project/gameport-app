@@ -31,11 +31,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import app.gameport.core.designsystem.BackdropMenu
-import app.gameport.core.designsystem.GlassBorder
-import app.gameport.core.designsystem.GlassButton
-import app.gameport.core.designsystem.KindBlue
-import app.gameport.core.designsystem.glass
+import app.gameport.core.designsystem.component.BackdropMenu
+import app.gameport.core.designsystem.theme.GlassBorder
+import app.gameport.core.designsystem.component.GlassButton
+import app.gameport.core.designsystem.theme.KindBlue
+import app.gameport.core.designsystem.theme.glass
 import app.gameport.core.model.UpdateChannel
 import app.gameport.core.model.UpdateChannels
 import java.util.Date

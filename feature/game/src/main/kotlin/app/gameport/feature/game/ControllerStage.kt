@@ -42,8 +42,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import app.gameport.core.designsystem.GlassButton
-import app.gameport.core.designsystem.glass
+import app.gameport.core.designsystem.component.GlassButton
+import app.gameport.core.designsystem.theme.glass
 import app.gameport.core.model.ControlRef
 import app.gameport.core.model.ControllerLayout
 import app.gameport.core.model.ControllerMapping

@@ -33,9 +33,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import app.gameport.core.designsystem.BackdropDialog
-import app.gameport.core.designsystem.GlassButton
-import app.gameport.core.designsystem.symptomLabel
+import app.gameport.core.designsystem.component.BackdropDialog
+import app.gameport.core.designsystem.component.GlassButton
+import app.gameport.core.designsystem.component.symptomLabel
 import app.gameport.core.model.CompatCounts
 import app.gameport.core.model.CompatLevel
 import app.gameport.core.model.CompatReport

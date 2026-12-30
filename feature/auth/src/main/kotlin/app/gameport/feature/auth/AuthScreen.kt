@@ -1,6 +1,6 @@
 package app.gameport.feature.auth
 
-import app.gameport.core.designsystem.GlassButton
+import app.gameport.core.designsystem.component.GlassButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -53,7 +53,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.gameport.core.designsystem.GamePortLogo
+import app.gameport.core.designsystem.icon.GamePortLogo
 import app.gameport.core.model.AuthState
 import app.gameport.core.model.GuardCodeKind
 import app.gameport.core.model.GuardProblem

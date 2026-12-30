@@ -9,7 +9,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.gameport.core.designsystem.BackdropDialog
+import app.gameport.core.designsystem.component.BackdropDialog
 import app.gameport.core.model.AgePolicy
 import app.gameport.core.settings.AgeStore
 import dagger.hilt.android.lifecycle.HiltViewModel

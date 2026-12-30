@@ -8,7 +8,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import app.gameport.core.designsystem.GamePortTheme
+import app.gameport.core.designsystem.theme.GamePortTheme
 import app.gameport.core.settings.AppLocale
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue

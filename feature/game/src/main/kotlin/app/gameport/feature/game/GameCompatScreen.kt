@@ -1,8 +1,8 @@
 package app.gameport.feature.game
 
 import androidx.compose.material.icons.filled.Check
-import app.gameport.core.designsystem.TourIds
-import app.gameport.core.designsystem.tourTarget
+import app.gameport.core.designsystem.shell.TourIds
+import app.gameport.core.designsystem.shell.tourTarget
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -38,7 +38,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.Spacer
-import app.gameport.core.designsystem.GlassButton
+import app.gameport.core.designsystem.component.GlassButton
 import kotlin.math.roundToInt
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,11 +47,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.gameport.core.designsystem.PillTabs
-import app.gameport.core.designsystem.PageHeader
+import app.gameport.core.designsystem.component.PillTabs
+import app.gameport.core.designsystem.component.PageHeader
 import app.gameport.core.model.PassthroughMode
 import app.gameport.core.model.RecenterMode
-import app.gameport.core.designsystem.glass
+import app.gameport.core.designsystem.theme.glass
 
 /**
  * What the player can turn on when a game does not work as it should, all in one place. Each switch is off until chosen; what GamePort did by itself is
@@ -126,7 +126,7 @@ internal fun GameCompatContent(
     Scaffold { padding ->
         Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 32.dp)) {
             PageHeader(onBack, stringResource(R.string.gamecompat_title), gameName, tour = app.gameport.core.model.TourKind.GAME_COMPAT) {
-                Icon(Icons.Filled.Build, contentDescription = null, tint = app.gameport.core.designsystem.KindBlue, modifier = Modifier.size(52.dp))
+                Icon(Icons.Filled.Build, contentDescription = null, tint = app.gameport.core.designsystem.theme.KindBlue, modifier = Modifier.size(52.dp))
             }
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 // A change of name that was stopped: said where the choice was made.
@@ -256,11 +256,11 @@ private fun LanguageBox(chosen: String, onChosen: (String) -> Unit) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(stringResource(R.string.gamecompat_language), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
             androidx.compose.foundation.layout.Box {
-                app.gameport.core.designsystem.GlassButton(onClick = { open = true }) {
+                app.gameport.core.designsystem.component.GlassButton(onClick = { open = true }) {
                     Text(app.gameport.core.model.SteamLanguage.choices.firstOrNull { it.first == chosen }?.second ?: automatic)
                     androidx.compose.material3.Icon(Icons.Filled.ArrowDropDown, null)
                 }
-                app.gameport.core.designsystem.BackdropMenu(expanded = open, onDismissRequest = { open = false }) {
+                app.gameport.core.designsystem.component.BackdropMenu(expanded = open, onDismissRequest = { open = false }) {
                     (listOf("" to automatic) + app.gameport.core.model.SteamLanguage.choices).forEach { (key, label) ->
                         androidx.compose.material3.DropdownMenuItem(text = { Text(label) }, onClick = { open = false; onChosen(key) })
                     }
@@ -273,7 +273,7 @@ private fun LanguageBox(chosen: String, onChosen: (String) -> Unit) {
 
 /** A choice among a few, always showing which is taken, with its legend. The first is the automatic one, where GamePort decides. */
 @Composable
-internal fun ChoiceBox(modifier: Modifier = Modifier, title: String, legend: String, labels: List<String>, selected: Int, onSelect: (Int) -> Unit, note: String? = null, warning: String? = null, accent: Color = CompatOrange, titleEnd: String? = null, fitLabels: Boolean = false, icon: androidx.compose.ui.graphics.vector.ImageVector? = null, extra: (@Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit)? = null, onTitleLine: Boolean = labels.size <= 3, iconTint: Color = app.gameport.core.designsystem.KindBlue, dropdown: Boolean = false) {
+internal fun ChoiceBox(modifier: Modifier = Modifier, title: String, legend: String, labels: List<String>, selected: Int, onSelect: (Int) -> Unit, note: String? = null, warning: String? = null, accent: Color = CompatOrange, titleEnd: String? = null, fitLabels: Boolean = false, icon: androidx.compose.ui.graphics.vector.ImageVector? = null, extra: (@Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit)? = null, onTitleLine: Boolean = labels.size <= 3, iconTint: Color = app.gameport.core.designsystem.theme.KindBlue, dropdown: Boolean = false) {
     val card = RoundedCornerShape(16.dp)
     Column(
         modifier.fillMaxWidth().glass(card).padding(horizontal = 16.dp, vertical = 12.dp),
@@ -312,13 +312,13 @@ internal fun ChoiceBox(modifier: Modifier = Modifier, title: String, legend: Str
 private fun ChoiceDropdown(labels: List<String>, selected: Int, onSelect: (Int) -> Unit) {
     var open by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     androidx.compose.foundation.layout.Box {
-        app.gameport.core.designsystem.GlassButton(onClick = { open = true }) {
+        app.gameport.core.designsystem.component.GlassButton(onClick = { open = true }) {
             Text(labels.getOrElse(selected) { "" })
             Icon(Icons.Filled.ArrowDropDown, contentDescription = null, modifier = Modifier.size(20.dp))
         }
-        app.gameport.core.designsystem.BackdropMenu(expanded = open, onDismissRequest = { open = false }) {
+        app.gameport.core.designsystem.component.BackdropMenu(expanded = open, onDismissRequest = { open = false }) {
             labels.forEachIndexed { index, label ->
-                app.gameport.core.designsystem.GlassButton(onClick = { open = false; onSelect(index) }, modifier = Modifier.fillMaxWidth()) {
+                app.gameport.core.designsystem.component.GlassButton(onClick = { open = false; onSelect(index) }, modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.Filled.Check, contentDescription = null, tint = if (index == selected) MaterialTheme.colorScheme.onSurface else Color.Transparent, modifier = Modifier.size(18.dp))
                     androidx.compose.foundation.layout.Spacer(Modifier.width(8.dp))
                     Text(label)
@@ -366,7 +366,7 @@ private fun HandTiltBox(tilt: app.gameport.core.model.HandTilt, onChosen: (app.g
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Icon(Icons.Filled.Build, contentDescription = null, tint = app.gameport.core.designsystem.KindBlue, modifier = Modifier.size(22.dp))
+            Icon(Icons.Filled.Build, contentDescription = null, tint = app.gameport.core.designsystem.theme.KindBlue, modifier = Modifier.size(22.dp))
             Text(stringResource(R.string.gamecompat_hand_tilt), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
         }
         Text(stringResource(R.string.gamecompat_hand_tilt_legend), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
@@ -393,8 +393,8 @@ private fun TiltRow(label: String, value: Int, onChosen: (Int) -> Unit) {
             valueRange = -app.gameport.core.model.HandTilt.LIMIT.toFloat()..app.gameport.core.model.HandTilt.LIMIT.toFloat(),
             modifier = Modifier.weight(1f),
             colors = SliderDefaults.colors(
-                thumbColor = app.gameport.core.designsystem.KindBlue,
-                activeTrackColor = app.gameport.core.designsystem.KindBlue,
+                thumbColor = app.gameport.core.designsystem.theme.KindBlue,
+                activeTrackColor = app.gameport.core.designsystem.theme.KindBlue,
                 inactiveTrackColor = Color.White.copy(alpha = 0.25f),
             ),
         )

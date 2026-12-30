@@ -22,8 +22,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import app.gameport.core.designsystem.DangerButton
-import app.gameport.core.designsystem.GlassButton
+import app.gameport.core.designsystem.component.DangerButton
+import app.gameport.core.designsystem.component.GlassButton
 import app.gameport.core.model.ExtraContent
 import app.gameport.core.model.ExtraContentItem
 

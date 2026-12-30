@@ -30,10 +30,10 @@ import app.gameport.core.catalog.inLanguage
 import app.gameport.core.model.SteamImages
 import java.util.Locale
 import app.gameport.core.catalog.sourcePlatforms
-import app.gameport.core.designsystem.GameImage
-import app.gameport.core.designsystem.ReadyBadge
-import app.gameport.core.designsystem.GlassChip
-import app.gameport.core.designsystem.glass
+import app.gameport.core.designsystem.component.GameImage
+import app.gameport.core.designsystem.component.ReadyBadge
+import app.gameport.core.designsystem.component.GlassChip
+import app.gameport.core.designsystem.theme.glass
 
 /** The catalog carries its pictures, which are read from the app's own files. */
 /**

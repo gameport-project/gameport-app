@@ -2,19 +2,19 @@
 
 package app.gameport.feature.game
 
-import app.gameport.core.designsystem.TourIds
-import app.gameport.core.designsystem.PerformanceTeal
-import app.gameport.core.designsystem.tourTarget
-import app.gameport.core.designsystem.KindBlue
+import app.gameport.core.designsystem.shell.TourIds
+import app.gameport.core.designsystem.theme.PerformanceTeal
+import app.gameport.core.designsystem.shell.tourTarget
+import app.gameport.core.designsystem.theme.KindBlue
 import app.gameport.core.model.reportable
 import android.content.Intent
 import androidx.compose.material.icons.filled.BugReport
-import app.gameport.core.designsystem.ConnectionNotice
+import app.gameport.core.designsystem.component.ConnectionNotice
 import app.gameport.core.model.SteamConnection
-import app.gameport.core.designsystem.installErrorText
+import app.gameport.core.designsystem.component.installErrorText
 import app.gameport.core.model.VersionOption
-import app.gameport.core.designsystem.BellCard
-import app.gameport.core.designsystem.GlassIconButton
+import app.gameport.core.designsystem.component.BellCard
+import app.gameport.core.designsystem.component.GlassIconButton
 import android.text.format.Formatter
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -49,9 +49,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AssistChip
-import app.gameport.core.designsystem.BackdropDialog
-import app.gameport.core.designsystem.CompatGlyph
-import app.gameport.core.designsystem.Glyph
+import app.gameport.core.designsystem.component.BackdropDialog
+import app.gameport.core.designsystem.icon.CompatGlyph
+import app.gameport.core.designsystem.icon.Glyph
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material.icons.filled.Build
@@ -60,7 +60,7 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.KeyboardArrowDown
-import app.gameport.core.designsystem.BackdropMenu
+import app.gameport.core.designsystem.component.BackdropMenu
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.Delete
@@ -74,7 +74,7 @@ import androidx.compose.material.icons.filled.Healing
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material3.Button
-import app.gameport.core.designsystem.HideRed
+import app.gameport.core.designsystem.theme.HideRed
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.animation.core.tween
@@ -112,9 +112,9 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.foundation.layout.IntrinsicSize
-import app.gameport.core.designsystem.GlassBorder
-import app.gameport.core.designsystem.GlassFill
-import app.gameport.core.designsystem.LocalBackdropColors
+import app.gameport.core.designsystem.theme.GlassBorder
+import app.gameport.core.designsystem.theme.GlassFill
+import app.gameport.core.designsystem.theme.LocalBackdropColors
 import app.gameport.core.model.ExtraPlanItem
 import app.gameport.core.model.InstallStage
 import androidx.compose.runtime.Composable
@@ -160,25 +160,25 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.gameport.core.designsystem.BackButton
-import app.gameport.core.designsystem.DangerButton
-import app.gameport.core.designsystem.DangerTextButton
-import app.gameport.core.designsystem.DangerTrashButton
-import app.gameport.core.designsystem.AttentionBadge
-import app.gameport.core.designsystem.liftedShadow
-import app.gameport.core.designsystem.pullUp
-import app.gameport.core.designsystem.QuestionBadge
-import app.gameport.core.designsystem.InstallRow
-import app.gameport.core.designsystem.InstallStepper
-import app.gameport.core.designsystem.Stand
-import app.gameport.core.designsystem.installStatusText
+import app.gameport.core.designsystem.component.BackButton
+import app.gameport.core.designsystem.component.DangerButton
+import app.gameport.core.designsystem.component.DangerTextButton
+import app.gameport.core.designsystem.component.DangerTrashButton
+import app.gameport.core.designsystem.component.AttentionBadge
+import app.gameport.core.designsystem.layout.liftedShadow
+import app.gameport.core.designsystem.layout.pullUp
+import app.gameport.core.designsystem.component.QuestionBadge
+import app.gameport.core.designsystem.component.InstallRow
+import app.gameport.core.designsystem.component.InstallStepper
+import app.gameport.core.designsystem.component.Stand
+import app.gameport.core.designsystem.component.installStatusText
 import app.gameport.core.model.stage
-import app.gameport.core.designsystem.UpdateBadge
-import app.gameport.core.designsystem.GameImage
-import app.gameport.core.designsystem.GlassButton
-import app.gameport.core.designsystem.glass
-import app.gameport.core.designsystem.GlassChip
-import app.gameport.core.designsystem.speedText
+import app.gameport.core.designsystem.component.UpdateBadge
+import app.gameport.core.designsystem.component.GameImage
+import app.gameport.core.designsystem.component.GlassButton
+import app.gameport.core.designsystem.theme.glass
+import app.gameport.core.designsystem.component.GlassChip
+import app.gameport.core.designsystem.component.speedText
 import app.gameport.core.model.DlcContent
 import app.gameport.core.model.Game
 import app.gameport.core.model.UpdateChannels
@@ -889,7 +889,7 @@ private fun GameDetails(
             ) {
                 // The bell: the notifications of the game, what wants a look. It carries their number, and the card below points at it.
                 if (hasNotes) {
-                    app.gameport.core.designsystem.NotificationBell(
+                    app.gameport.core.designsystem.component.NotificationBell(
                         count = notes.size,
                         onClick = { notesShown = !notesShown },
                         contentDescription = stringResource(R.string.game_notifications_title),
@@ -912,7 +912,7 @@ private fun GameDetails(
                 GlassIconButton(onClick = onOpenSettings, enabled = repatch !is Repatch.Running, modifier = Modifier.size(40.dp).background(buttonFill, CircleShape).tourTarget(TourIds.GAME_SETTINGS)) {
                     Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.game_settings_title))
                 }
-                app.gameport.core.designsystem.TourHelpButton(app.gameport.core.model.TourKind.GAME, Modifier.size(40.dp).background(buttonFill, CircleShape))
+                app.gameport.core.designsystem.shell.TourHelpButton(app.gameport.core.model.TourKind.GAME, Modifier.size(40.dp).background(buttonFill, CircleShape))
             }
             if (hasNotes && notesShown) {
                 val card: @Composable () -> Unit = {
@@ -1548,7 +1548,7 @@ private fun MediaCard(appId: Int, media: app.gameport.core.model.AppMedia) {
             Icon(Icons.Filled.PhotoLibrary, contentDescription = null, modifier = Modifier.size(26.dp))
             Text(stringResource(R.string.game_media_title), style = MaterialTheme.typography.titleMedium)
         }
-        app.gameport.core.designsystem.MediaGallery(appId, media)
+        app.gameport.core.designsystem.component.MediaGallery(appId, media)
     }
 }
 
@@ -1629,7 +1629,7 @@ private fun Progress(state: InstallState, speedUnit: SpeedUnit, extras: List<Ext
                 name = stringResource(R.string.install_game),
                 stand = if (gameInPlace) Stand.DONE else Stand.ACTIVE,
                 progress = (state as? InstallState.Downloading)?.progress ?: (state as? InstallState.Installing)?.takeIf { it.step == app.gameport.core.model.InstallStep.COPYING }?.progress,
-                status = if (gameInPlace) null else app.gameport.core.designsystem.installStatusText(state, speedUnit),
+                status = if (gameInPlace) null else app.gameport.core.designsystem.component.installStatusText(state, speedUnit),
                 dimmed = gameInPlace,
             )
             shown.forEach { (item, stand) ->
@@ -1923,7 +1923,7 @@ private fun IssueRow(
                 if (troubleshootAction != null) Button(
                     onClick = onTroubleshootAction,
                     enabled = enabled,
-                    colors = ButtonDefaults.buttonColors(containerColor = app.gameport.core.designsystem.CompatOrange, contentColor = Color.Black),
+                    colors = ButtonDefaults.buttonColors(containerColor = app.gameport.core.designsystem.theme.CompatOrange, contentColor = Color.Black),
                 ) {
                     Icon(Icons.Filled.Healing, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))

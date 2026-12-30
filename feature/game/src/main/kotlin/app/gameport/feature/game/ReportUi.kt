@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import app.gameport.core.designsystem.BackdropDialog
+import app.gameport.core.designsystem.component.BackdropDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -27,8 +27,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import app.gameport.core.designsystem.GlassChip
-import app.gameport.core.designsystem.SymptomPicker
+import app.gameport.core.designsystem.component.GlassChip
+import app.gameport.core.designsystem.component.SymptomPicker
 import app.gameport.core.model.Symptom
 import app.gameport.core.sync.ReportStatus
 import app.gameport.core.sync.Suspicion
@@ -111,22 +111,22 @@ internal fun ReportDialog(gameName: String, report: ReportActions, onClose: () -
         title = { Text(stringResource(R.string.report_title)) },
         text = {
             if (sent) Column(verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-                app.gameport.core.designsystem.ReportSentMark()
+                app.gameport.core.designsystem.component.ReportSentMark()
                 Text(stringResource(R.string.report_sent_discord))
                 GameFilesOutcome(report.filesState, report.onSendFiles)
-                app.gameport.core.designsystem.DiscordButton()
+                app.gameport.core.designsystem.component.DiscordButton()
             } else Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(stringResource(R.string.report_message, gameName))
                 // The long list of what the report holds is there on request, so the window is not a wall of text.
                 var showContents by rememberSaveable { mutableStateOf(false) }
-                app.gameport.core.designsystem.GlassChip(
+                app.gameport.core.designsystem.component.GlassChip(
                     label = stringResource(if (showContents) R.string.report_contents_hide else R.string.report_contents_show),
                     onClick = { showContents = !showContents },
                     leading = { Icon(Icons.Filled.Info, contentDescription = null, modifier = Modifier.size(16.dp)) },
                     verticalPadding = 8.dp,
                 )
                 if (showContents) Text(stringResource(R.string.report_contents), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                app.gameport.core.designsystem.GlassChip(
+                app.gameport.core.designsystem.component.GlassChip(
                     label = stringResource(if (works) R.string.report_works_on else R.string.report_works_off),
                     onClick = { works = !works },
                     leading = { Icon(if (works) Icons.Filled.CheckCircle else Icons.Filled.Info, contentDescription = null, modifier = Modifier.size(16.dp)) },
@@ -142,17 +142,17 @@ internal fun ReportDialog(gameName: String, report: ReportActions, onClose: () -
                     minLines = 2,
                     maxLines = 5,
                     shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
-                    colors = app.gameport.core.designsystem.glassTextFieldColors(),
+                    colors = app.gameport.core.designsystem.theme.glassTextFieldColors(),
                     modifier = Modifier.fillMaxWidth(),
                 )
                 // Optional, and kept for the next time: the way for the project to talk to the player about their answers.
-                if (!filesOpen) app.gameport.core.designsystem.LibrariesTick(plan, withLibraries, onCheckedChange = { withLibraries = it })
+                if (!filesOpen) app.gameport.core.designsystem.component.LibrariesTick(plan, withLibraries, onCheckedChange = { withLibraries = it })
                 offer?.takeIf { !filesBusy }?.let { GameFilesStep(it, filesOpen, chosen, onOpen = { open -> filesOpened = open }, onChosen = { paths -> filesChosen = paths.toList() }) }
-                if (nameNeeded) app.gameport.core.designsystem.DiscordNameField(discord, { discord = it }, label = app.gameport.core.designsystem.R.string.discord_name_label_required)
-                else app.gameport.core.designsystem.DiscordNameField(discord, { discord = it })
+                if (nameNeeded) app.gameport.core.designsystem.component.DiscordNameField(discord, { discord = it }, label = app.gameport.core.designsystem.R.string.discord_name_label_required)
+                else app.gameport.core.designsystem.component.DiscordNameField(discord, { discord = it })
             }
         },
-        maxHeight = app.gameport.core.designsystem.dialogMaxHeight(),
+        maxHeight = app.gameport.core.designsystem.layout.dialogMaxHeight(),
         // The outcome and the two buttons stay in view whatever the height of the window: the form scrolls above them, so the button to send is never out of sight.
         pinned = if (sent) null else {
             {
@@ -167,7 +167,7 @@ internal fun ReportDialog(gameName: String, report: ReportActions, onClose: () -
                         is ReportProgress.Done -> {
                             ReportOutcome(progress.status)
                             // A report that did not go is the case where the Discord is the way left to be heard.
-                            app.gameport.core.designsystem.DiscordButton()
+                            app.gameport.core.designsystem.component.DiscordButton()
                         }
                     }
                     // Said next to the button, whatever part of the form is in view: files never leave without being told, and a button that waits says for what.

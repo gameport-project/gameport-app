@@ -49,15 +49,15 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import app.gameport.core.designsystem.AttentionBadge
-import app.gameport.core.designsystem.PatchBadge
-import app.gameport.core.designsystem.QuestionBadge
-import app.gameport.core.designsystem.CompatGlyph
-import app.gameport.core.designsystem.CompatOrange
-import app.gameport.core.designsystem.GlassChip
-import app.gameport.core.designsystem.Glyph
-import app.gameport.core.designsystem.KindBlue
-import app.gameport.core.designsystem.UpdateBadge
+import app.gameport.core.designsystem.component.AttentionBadge
+import app.gameport.core.designsystem.component.PatchBadge
+import app.gameport.core.designsystem.component.QuestionBadge
+import app.gameport.core.designsystem.icon.CompatGlyph
+import app.gameport.core.designsystem.theme.CompatOrange
+import app.gameport.core.designsystem.component.GlassChip
+import app.gameport.core.designsystem.icon.Glyph
+import app.gameport.core.designsystem.theme.KindBlue
+import app.gameport.core.designsystem.component.UpdateBadge
 import app.gameport.core.model.CompatLevel
 import app.gameport.core.model.HelpIssueCase
 import app.gameport.core.model.IssueTone
@@ -194,7 +194,7 @@ internal fun HelpSection(onStartComplete: () -> Unit, onStartTour: (TourKind) ->
 
     HelpBlock(R.string.help_ask_title) {
         Text(stringResource(R.string.help_ask_text), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.readable())
-        app.gameport.core.designsystem.DiscordButton()
+        app.gameport.core.designsystem.component.DiscordButton()
         Text(stringResource(R.string.help_discord_where), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
     }
 }

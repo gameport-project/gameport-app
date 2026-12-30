@@ -26,8 +26,8 @@ import app.gameport.core.catalog.DataSpec
 import app.gameport.core.catalog.PortManifest
 import app.gameport.core.catalog.SourceSelections
 import app.gameport.core.catalog.inLanguage
-import app.gameport.core.designsystem.BackdropDialog
-import app.gameport.core.designsystem.DangerTextButton
+import app.gameport.core.designsystem.component.BackdropDialog
+import app.gameport.core.designsystem.component.DangerTextButton
 import java.util.Locale
 
 /**

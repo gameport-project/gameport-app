@@ -11,7 +11,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import app.gameport.core.designsystem.GamePortTheme
+import app.gameport.core.designsystem.theme.GamePortTheme
 import app.gameport.core.settings.AppLocale
 import dagger.hilt.android.AndroidEntryPoint
 

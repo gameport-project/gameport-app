@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material3.Icon
-import app.gameport.core.designsystem.PageHeader
+import app.gameport.core.designsystem.component.PageHeader
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,9 +27,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.ui.unit.dp
-import app.gameport.core.designsystem.CompatGlyph
-import app.gameport.core.designsystem.GlassChip
-import app.gameport.core.designsystem.Glyph
+import app.gameport.core.designsystem.icon.CompatGlyph
+import app.gameport.core.designsystem.component.GlassChip
+import app.gameport.core.designsystem.icon.Glyph
 import app.gameport.core.model.CompatCounts
 import app.gameport.core.model.CompatLevel
 import app.gameport.core.model.CompatPerf
@@ -38,9 +38,9 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
-import app.gameport.core.designsystem.FewAnswersNote
+import app.gameport.core.designsystem.component.FewAnswersNote
 import app.gameport.core.model.CompatRules
-import app.gameport.core.designsystem.symptomLabel
+import app.gameport.core.designsystem.component.symptomLabel
 import app.gameport.core.model.DeviceCounts
 
 /** The colour of the mark in the header: the orange of the compatibility labels. */
@@ -50,7 +50,7 @@ private val HeaderOrange = Color(0xFFFFB74D)
 @Composable
 internal fun CompatHeader(onBack: () -> Unit, subtitle: String) {
     PageHeader(onBack, stringResource(R.string.compat_title), subtitle, tour = app.gameport.core.model.TourKind.COMPAT_TABLE) {
-        app.gameport.core.designsystem.CompatToolsIcon(size = 52.dp)
+        app.gameport.core.designsystem.icon.CompatToolsIcon(size = 52.dp)
     }
 }
 

@@ -2,7 +2,7 @@ package app.gameport.feature.ports
 
 import androidx.compose.foundation.layout.Arrangement
 import app.gameport.core.model.InstallStep
-import app.gameport.core.designsystem.GlassButton
+import app.gameport.core.designsystem.component.GlassButton
 import androidx.compose.material3.Icon
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
@@ -21,8 +21,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.gameport.core.catalog.inLanguage
-import app.gameport.core.designsystem.DangerButton
-import app.gameport.core.designsystem.speedText
+import app.gameport.core.designsystem.component.DangerButton
+import app.gameport.core.designsystem.component.speedText
 import app.gameport.core.model.SpeedUnit
 import app.gameport.core.ports.PortError
 import app.gameport.core.ports.PortInstallState

@@ -37,12 +37,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
-import app.gameport.core.designsystem.BellCard
-import app.gameport.core.designsystem.GlassIconButton
-import app.gameport.core.designsystem.KindBlue
-import app.gameport.core.designsystem.PerformanceGreen
-import app.gameport.core.designsystem.PerformanceTeal
-import app.gameport.core.designsystem.SharpnessPink
+import app.gameport.core.designsystem.component.BellCard
+import app.gameport.core.designsystem.component.GlassIconButton
+import app.gameport.core.designsystem.theme.KindBlue
+import app.gameport.core.designsystem.theme.PerformanceGreen
+import app.gameport.core.designsystem.theme.PerformanceTeal
+import app.gameport.core.designsystem.theme.SharpnessPink
 
 /**
  * The button of the game page that says the image size or the frame rate was changed for this game, or that it is sharpened ([sharpening], in words), and leads to the Performance page. Pointing at it (a mouse, or a controller's ray)

@@ -1,13 +1,13 @@
 package app.gameport.feature.settings
 
-import app.gameport.core.designsystem.TourIds
-import app.gameport.core.designsystem.tourTarget
+import app.gameport.core.designsystem.shell.TourIds
+import app.gameport.core.designsystem.shell.tourTarget
 import app.gameport.core.model.BackdropPresets
-import app.gameport.core.designsystem.DangerTextButton
-import app.gameport.core.designsystem.GameImage
+import app.gameport.core.designsystem.component.DangerTextButton
+import app.gameport.core.designsystem.component.GameImage
 import androidx.compose.material.icons.filled.Deblur
 import androidx.compose.material.icons.filled.Refresh
-import app.gameport.core.designsystem.GlassButton
+import app.gameport.core.designsystem.component.GlassButton
 import app.gameport.core.model.Game
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.material.icons.filled.Visibility
@@ -24,7 +24,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import app.gameport.core.designsystem.PillTabs
+import app.gameport.core.designsystem.component.PillTabs
 import app.gameport.core.model.AccentPresets
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.SolidColor
@@ -59,7 +59,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import app.gameport.core.designsystem.BackdropDialog
+import app.gameport.core.designsystem.component.BackdropDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -83,9 +83,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.gameport.core.designsystem.BackButton
-import app.gameport.core.designsystem.DangerRed
-import app.gameport.core.designsystem.OnDangerRed
+import app.gameport.core.designsystem.component.BackButton
+import app.gameport.core.designsystem.theme.DangerRed
+import app.gameport.core.designsystem.theme.OnDangerRed
 import app.gameport.core.model.AppLanguage
 import app.gameport.core.model.AppUpdateState
 import app.gameport.core.model.PlayerDefaults
@@ -135,7 +135,7 @@ fun SettingsScreen(onBack: () -> Unit, onOpenGame: (Int) -> Unit = {}, startOnUp
     androidx.compose.runtime.LaunchedEffect(category) { if (category == Category.MANAGE) viewModel.refreshManage() }
     // The tour of the settings acts out two of the pages: it opens Appearance and tries a few colours, then puts back the ones the player had.
     val shownDisplay = display
-    app.gameport.core.designsystem.TourDemo(TourIds.DEMO_SETTINGS_LOOK) {
+    app.gameport.core.designsystem.shell.TourDemo(TourIds.DEMO_SETTINGS_LOOK) {
         try {
             tap(TourIds.SETTINGS_APPEARANCE_ITEM)
             category = Category.APPEARANCE
@@ -154,7 +154,7 @@ fun SettingsScreen(onBack: () -> Unit, onOpenGame: (Int) -> Unit = {}, startOnUp
             }
         }
     }
-    app.gameport.core.designsystem.TourDemo(TourIds.DEMO_SETTINGS_HELP) {
+    app.gameport.core.designsystem.shell.TourDemo(TourIds.DEMO_SETTINGS_HELP) {
         tap(TourIds.SETTINGS_HELP_ITEM)
         category = Category.HELP
         kotlinx.coroutines.delay(2_000)
@@ -169,7 +169,7 @@ fun SettingsScreen(onBack: () -> Unit, onOpenGame: (Int) -> Unit = {}, startOnUp
             ) {
                 BackButton(onClick = onBack)
                 Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
-                app.gameport.core.designsystem.TourHelpButton(app.gameport.core.model.TourKind.SETTINGS)
+                app.gameport.core.designsystem.shell.TourHelpButton(app.gameport.core.model.TourKind.SETTINGS)
             }
             // A wide screen has the categories on the left; a narrow one has them in a row above the page.
             BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -236,7 +236,7 @@ fun SettingsScreen(onBack: () -> Unit, onOpenGame: (Int) -> Unit = {}, startOnUp
                         // The window of a run that patches games, whichever page started it: Updates (all) or Manage games (the chosen ones).
                         if (patchWindow) {
                             patchAll.progress?.let { progress ->
-                                app.gameport.core.designsystem.PatchAllDialog(
+                                app.gameport.core.designsystem.component.PatchAllDialog(
                                     state = progress,
                                     names = viewModel.gameNames.collectAsStateWithLifecycle().value,
                                     onClose = {
@@ -482,13 +482,13 @@ private fun PerformanceSection(
     }
     if (app.gameport.core.model.Sharpening.offeredOn(platformId)) SharpnessDefault(defaults.sharpening, platformId, onSharpeningChosen)
     if (app.gameport.core.model.Sharpening.byGamePort(platformId) && defaults.sharpening != app.gameport.core.model.Sharpness.OFF) {
-        app.gameport.core.designsystem.PercentSlider(
+        app.gameport.core.designsystem.component.PercentSlider(
             title = stringResource(R.string.settings_sharpening_area),
             percent = defaults.sharpenArea,
             range = app.gameport.core.model.Sharpening.AREA_RANGE,
             onChosen = { onSharpenAreaChosen(app.gameport.core.model.Sharpening.area(it)) },
             modifier = Modifier.fillMaxWidth().widthIn(max = 720.dp),
-            color = app.gameport.core.designsystem.SharpnessPink,
+            color = app.gameport.core.designsystem.theme.SharpnessPink,
         )
     }
 }
@@ -500,10 +500,10 @@ private fun SharpnessDefault(chosen: app.gameport.core.model.Sharpness, platform
     val own = sharpening.byGamePort(platformId)
     val levels = sharpening.offered(platformId)
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Icon(androidx.compose.material.icons.Icons.Filled.Deblur, contentDescription = null, tint = app.gameport.core.designsystem.SharpnessPink)
+        Icon(androidx.compose.material.icons.Icons.Filled.Deblur, contentDescription = null, tint = app.gameport.core.designsystem.theme.SharpnessPink)
         Text(stringResource(R.string.settings_sharpening), style = MaterialTheme.typography.titleMedium)
     }
-    app.gameport.core.designsystem.PillTabs(
+    app.gameport.core.designsystem.component.PillTabs(
         labels = levels.map { stringResource(when (it) {
             app.gameport.core.model.Sharpness.OFF -> R.string.settings_filter_off
             app.gameport.core.model.Sharpness.LOW -> R.string.settings_sharpness_low

@@ -1,6 +1,6 @@
 package app.gameport.feature.game
 
-import app.gameport.core.designsystem.GlassButton
+import app.gameport.core.designsystem.component.GlassButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -18,7 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import app.gameport.core.designsystem.BackdropDialog
+import app.gameport.core.designsystem.component.BackdropDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.TextButton
@@ -40,10 +40,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.gameport.core.designsystem.BackButton
-import app.gameport.core.designsystem.DangerButton
-import app.gameport.core.designsystem.DangerRed
-import app.gameport.core.designsystem.DangerTextButton
+import app.gameport.core.designsystem.component.BackButton
+import app.gameport.core.designsystem.component.DangerButton
+import app.gameport.core.designsystem.theme.DangerRed
+import app.gameport.core.designsystem.component.DangerTextButton
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
@@ -56,9 +56,9 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.ui.graphics.Color
-import app.gameport.core.designsystem.BackdropMenu
-import app.gameport.core.designsystem.KindBlue
-import app.gameport.core.designsystem.CompatOrange
+import app.gameport.core.designsystem.component.BackdropMenu
+import app.gameport.core.designsystem.theme.KindBlue
+import app.gameport.core.designsystem.theme.CompatOrange
 import app.gameport.core.model.LaunchOption
 import app.gameport.core.model.LaunchOptions
 import app.gameport.core.model.InstallState

@@ -11,7 +11,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.gameport.core.catalog.SourcePlatform
-import app.gameport.core.designsystem.GlassChip
+import app.gameport.core.designsystem.component.GlassChip
 
 /**
  * The colors of the store, each meaning one thing, so a color is never read two ways:

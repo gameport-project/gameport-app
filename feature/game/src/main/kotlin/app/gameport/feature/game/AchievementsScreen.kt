@@ -1,6 +1,6 @@
 package app.gameport.feature.game
 
-import app.gameport.core.designsystem.GoldTrophy
+import app.gameport.core.designsystem.icon.GoldTrophy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -25,8 +25,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.gameport.core.designsystem.BackButton
-import app.gameport.core.designsystem.glass
+import app.gameport.core.designsystem.component.BackButton
+import app.gameport.core.designsystem.theme.glass
 
 /** All the achievements of a game for the account: the unlocked ones first, then the ones left, in the language of the player. */
 @Composable

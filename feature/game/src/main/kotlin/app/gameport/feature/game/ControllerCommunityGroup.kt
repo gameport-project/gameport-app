@@ -30,11 +30,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import app.gameport.core.designsystem.BackdropDialog
-import app.gameport.core.designsystem.DangerTextButton
-import app.gameport.core.designsystem.GlassButton
-import app.gameport.core.designsystem.GlassIconButton
-import app.gameport.core.designsystem.glass
+import app.gameport.core.designsystem.component.BackdropDialog
+import app.gameport.core.designsystem.component.DangerTextButton
+import app.gameport.core.designsystem.component.GlassButton
+import app.gameport.core.designsystem.component.GlassIconButton
+import app.gameport.core.designsystem.theme.glass
 import app.gameport.core.model.ControlRef
 import app.gameport.core.model.ControllerAnswer
 import app.gameport.core.model.ControllerMapping
@@ -91,7 +91,7 @@ internal fun CommunityGroup(mapping: ControllerMapping, page: ControllerFeedback
     if (voting) VoteDialog(page, enabled = currentText.isNotEmpty()) { voting = false }
     Column(Modifier.fillMaxWidth().glass(RoundedCornerShape(16.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Icon(Icons.Filled.Groups, contentDescription = null, tint = app.gameport.core.designsystem.KindBlue, modifier = Modifier.size(22.dp))
+            Icon(Icons.Filled.Groups, contentDescription = null, tint = app.gameport.core.designsystem.theme.KindBlue, modifier = Modifier.size(22.dp))
             Text(stringResource(R.string.controllers_community_title), style = MaterialTheme.typography.titleMedium)
         }
         Text(stringResource(R.string.controllers_community_intro), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

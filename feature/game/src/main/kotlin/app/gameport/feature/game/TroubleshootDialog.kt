@@ -25,8 +25,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import app.gameport.core.designsystem.BackdropDialog
-import app.gameport.core.designsystem.GlassButton
+import app.gameport.core.designsystem.component.BackdropDialog
+import app.gameport.core.designsystem.component.GlassButton
 import app.gameport.core.model.ObbTroubleshoot
 import app.gameport.core.model.TroubleshootAdvice
 import app.gameport.core.model.TroubleshootOutcome

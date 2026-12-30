@@ -46,15 +46,15 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import app.gameport.core.designsystem.BackdropDialog
-import app.gameport.core.designsystem.GlassButton
-import app.gameport.core.designsystem.KindBlue
-import app.gameport.core.designsystem.infoGlass
-import app.gameport.core.designsystem.glass
+import app.gameport.core.designsystem.component.BackdropDialog
+import app.gameport.core.designsystem.component.GlassButton
+import app.gameport.core.designsystem.theme.KindBlue
+import app.gameport.core.designsystem.theme.infoGlass
+import app.gameport.core.designsystem.theme.glass
 import app.gameport.core.model.ControlRef
 import app.gameport.core.model.Hand
 import app.gameport.core.settings.EyeSides
-import app.gameport.core.designsystem.dialogMaxHeight
+import app.gameport.core.designsystem.layout.dialogMaxHeight
 import app.gameport.core.settings.FeaturePage
 
 

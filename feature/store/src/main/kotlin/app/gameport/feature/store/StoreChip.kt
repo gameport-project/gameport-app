@@ -12,7 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import app.gameport.core.designsystem.GlassChip
+import app.gameport.core.designsystem.component.GlassChip
 
 /** Every label of the store has this size and an opaque fill, over a picture or not. */
 @Composable
@@ -27,7 +27,7 @@ internal fun OwnedMark(modifier: Modifier = Modifier) {
         modifier.size(20.dp).background(Color.Black.copy(alpha = 0.6f), androidx.compose.foundation.shape.CircleShape),
         contentAlignment = androidx.compose.ui.Alignment.Center,
     ) {
-        Icon(Icons.Filled.VideogameAsset, contentDescription = androidx.compose.ui.res.stringResource(R.string.store_owned), tint = app.gameport.core.designsystem.KindBlue, modifier = Modifier.size(13.dp))
+        Icon(Icons.Filled.VideogameAsset, contentDescription = androidx.compose.ui.res.stringResource(R.string.store_owned), tint = app.gameport.core.designsystem.theme.KindBlue, modifier = Modifier.size(13.dp))
     }
 }
 
@@ -37,7 +37,7 @@ internal fun OwnedMark(modifier: Modifier = Modifier) {
  */
 @androidx.compose.runtime.Composable
 internal fun Modifier.frosted(shape: androidx.compose.ui.graphics.Shape): Modifier {
-    val colours = app.gameport.core.designsystem.LocalBackdropColors.current
+    val colours = app.gameport.core.designsystem.theme.LocalBackdropColors.current
     return this
         .clip(shape)
         .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(colours.first, colours.second)), alpha = 0.92f)

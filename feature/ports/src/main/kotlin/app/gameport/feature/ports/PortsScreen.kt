@@ -43,12 +43,12 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.gameport.core.catalog.Compatibility
-import app.gameport.core.designsystem.BackButton
-import app.gameport.core.designsystem.GamePortLogo
-import app.gameport.core.designsystem.GlassButton
-import app.gameport.core.designsystem.GlassChip
-import app.gameport.core.designsystem.GlassIconButton
-import app.gameport.core.designsystem.GlassSearchField
+import app.gameport.core.designsystem.component.BackButton
+import app.gameport.core.designsystem.icon.GamePortLogo
+import app.gameport.core.designsystem.component.GlassButton
+import app.gameport.core.designsystem.component.GlassChip
+import app.gameport.core.designsystem.component.GlassIconButton
+import app.gameport.core.designsystem.component.GlassSearchField
 
 /** The store of ports for this device: a search, filters, and the covers of the ports. */
 @Composable

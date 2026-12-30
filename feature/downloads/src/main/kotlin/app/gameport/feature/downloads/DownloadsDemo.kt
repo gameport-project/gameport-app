@@ -13,7 +13,7 @@ import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
-import app.gameport.core.designsystem.GlassChip
+import app.gameport.core.designsystem.component.GlassChip
 import app.gameport.core.model.AndroidBuild
 import app.gameport.core.model.DemoGames
 import app.gameport.core.model.Game

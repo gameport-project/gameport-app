@@ -39,15 +39,15 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import app.gameport.core.designsystem.BackdropDialog
-import app.gameport.core.designsystem.CompatOrange
-import app.gameport.core.designsystem.DangerButton
-import app.gameport.core.designsystem.DangerTrashButton
-import app.gameport.core.designsystem.GameImage
-import app.gameport.core.designsystem.GlassButton
-import app.gameport.core.designsystem.GlassChip
-import app.gameport.core.designsystem.GlassIconButton
-import app.gameport.core.designsystem.glass
+import app.gameport.core.designsystem.component.BackdropDialog
+import app.gameport.core.designsystem.theme.CompatOrange
+import app.gameport.core.designsystem.component.DangerButton
+import app.gameport.core.designsystem.component.DangerTrashButton
+import app.gameport.core.designsystem.component.GameImage
+import app.gameport.core.designsystem.component.GlassButton
+import app.gameport.core.designsystem.component.GlassChip
+import app.gameport.core.designsystem.component.GlassIconButton
+import app.gameport.core.designsystem.theme.glass
 import app.gameport.core.model.SteamImages
 
 private enum class ManageSort(val label: Int) {

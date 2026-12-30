@@ -1,7 +1,7 @@
 package app.gameport.feature.game
 
-import app.gameport.core.designsystem.TourIds
-import app.gameport.core.designsystem.tourTarget
+import app.gameport.core.designsystem.shell.TourIds
+import app.gameport.core.designsystem.shell.tourTarget
 import android.text.format.DateUtils
 import android.text.format.Formatter
 import androidx.compose.animation.animateContentSize
@@ -24,7 +24,7 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Warning
-import app.gameport.core.designsystem.BackdropDialog
+import app.gameport.core.designsystem.component.BackdropDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -44,14 +44,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.gameport.core.designsystem.AttentionBadge
-import app.gameport.core.designsystem.BackButton
-import app.gameport.core.designsystem.DangerButton
-import app.gameport.core.designsystem.DangerTextButton
-import app.gameport.core.designsystem.GlassButton
-import app.gameport.core.designsystem.GlassChip
-import app.gameport.core.designsystem.GlassIconButton
-import app.gameport.core.designsystem.glass
+import app.gameport.core.designsystem.component.AttentionBadge
+import app.gameport.core.designsystem.component.BackButton
+import app.gameport.core.designsystem.component.DangerButton
+import app.gameport.core.designsystem.component.DangerTextButton
+import app.gameport.core.designsystem.component.GlassButton
+import app.gameport.core.designsystem.component.GlassChip
+import app.gameport.core.designsystem.component.GlassIconButton
+import app.gameport.core.designsystem.theme.glass
 import app.gameport.core.model.PcSaves
 import app.gameport.core.model.SaveDirection
 import app.gameport.core.model.SaveFileInfo
@@ -155,7 +155,7 @@ internal fun SavesContent(
                 GlassIconButton(onClick = onRefresh, enabled = !refreshing, modifier = Modifier.tourTarget(TourIds.SAVES_REFRESH)) {
                     Icon(Icons.Filled.Refresh, contentDescription = stringResource(R.string.saves_refresh))
                 }
-                app.gameport.core.designsystem.TourHelpButton(app.gameport.core.model.TourKind.GAME_SAVES)
+                app.gameport.core.designsystem.shell.TourHelpButton(app.gameport.core.model.TourKind.GAME_SAVES)
             }
 
             // Everything above the buttons scrolls together: the files stay reachable whatever the height of the cards.

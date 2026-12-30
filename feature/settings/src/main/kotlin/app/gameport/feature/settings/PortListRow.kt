@@ -21,7 +21,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.gameport.core.catalog.PortListRefresh
-import app.gameport.core.designsystem.GlassButton
+import app.gameport.core.designsystem.component.GlassButton
 
 /** The look for a newer list of community ports: going on, or what came of the last one asked for on this page. */
 data class PortListUi(val running: Boolean = false, val result: PortListRefresh? = null)

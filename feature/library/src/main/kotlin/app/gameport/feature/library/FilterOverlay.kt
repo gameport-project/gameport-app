@@ -45,10 +45,10 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import app.gameport.core.designsystem.GlassBorder
-import app.gameport.core.designsystem.GlassButton
-import app.gameport.core.designsystem.GlassIconButton
-import app.gameport.core.designsystem.LocalBackdropColors
+import app.gameport.core.designsystem.theme.GlassBorder
+import app.gameport.core.designsystem.component.GlassButton
+import app.gameport.core.designsystem.component.GlassIconButton
+import app.gameport.core.designsystem.theme.LocalBackdropColors
 import app.gameport.core.model.AppKind
 
 /**
@@ -59,7 +59,7 @@ import app.gameport.core.model.AppKind
 @Composable
 internal fun FilterOverlay(open: Boolean, filters: LibraryFilters, onChange: (LibraryFilters) -> Unit, onClose: () -> Unit) {
     BackHandler(enabled = open, onBack = onClose)
-    app.gameport.core.designsystem.ShellScrim(open, onClose)
+    app.gameport.core.designsystem.shell.ShellScrim(open, onClose)
     Box(Modifier.fillMaxSize()) {
         AnimatedVisibility(visible = open, enter = fadeIn(), exit = fadeOut()) {
             Box(

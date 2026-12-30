@@ -1,15 +1,15 @@
 package app.gameport.feature.library
 
 import androidx.compose.material.icons.rounded.Download
-import app.gameport.core.designsystem.NoticeTone
-import app.gameport.core.designsystem.StatusNoticeWidth
-import app.gameport.core.designsystem.StatusNotice
-import app.gameport.core.designsystem.ConnectionNotice
+import app.gameport.core.designsystem.component.NoticeTone
+import app.gameport.core.designsystem.component.StatusNoticeWidth
+import app.gameport.core.designsystem.component.StatusNotice
+import app.gameport.core.designsystem.component.ConnectionNotice
 import app.gameport.core.model.SteamConnection
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.border
 import androidx.compose.material.icons.rounded.ErrorOutline
-import app.gameport.core.designsystem.GlassIconButton
+import app.gameport.core.designsystem.component.GlassIconButton
 import android.content.Intent
 import androidx.compose.animation.Crossfade
 import kotlin.math.roundToInt
@@ -49,7 +49,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyRow
-import app.gameport.core.designsystem.UpdateBadge
+import app.gameport.core.designsystem.component.UpdateBadge
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -88,16 +88,16 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.gameport.core.designsystem.GameImage
-import app.gameport.core.designsystem.TourIds
-import app.gameport.core.designsystem.tourTarget
+import app.gameport.core.designsystem.component.GameImage
+import app.gameport.core.designsystem.shell.TourIds
+import app.gameport.core.designsystem.shell.tourTarget
 import androidx.compose.foundation.layout.size
-import app.gameport.core.designsystem.GlassChip
-import app.gameport.core.designsystem.glass
+import app.gameport.core.designsystem.component.GlassChip
+import app.gameport.core.designsystem.theme.glass
 import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.filled.ArrowDropDown
-import app.gameport.core.designsystem.GlassSearchField
-import app.gameport.core.designsystem.PillTabs
+import app.gameport.core.designsystem.component.GlassSearchField
+import app.gameport.core.designsystem.component.PillTabs
 
 @Composable
 fun LibraryScreen(
@@ -222,11 +222,11 @@ private fun Shelf(
 
     // The bell and the number of installs are in the header of the app. The bell's ViewModel is taken here, so it is the one of this page, shared with the card below.
     val alerts: AlertsViewModel = hiltViewModel()
-    app.gameport.core.designsystem.HeaderActions {
+    app.gameport.core.designsystem.shell.HeaderActions {
         AlertBell(onOpenGame = onOpenStoreGame, onOpenStorage = onOpenSettings, viewModel = alerts)
     }
-    app.gameport.core.designsystem.HeaderDownloads(state.installing)
-    if (state.showTabs) app.gameport.core.designsystem.ShellShoulderKeys(onPrevious = { onTabSelected(LibraryTab.VR) }, onNext = { onTabSelected(LibraryTab.FLAT) })
+    app.gameport.core.designsystem.shell.HeaderDownloads(state.installing)
+    if (state.showTabs) app.gameport.core.designsystem.shell.ShellShoulderKeys(onPrevious = { onTabSelected(LibraryTab.VR) }, onNext = { onTabSelected(LibraryTab.FLAT) })
 
     Box(
         Modifier
@@ -328,7 +328,7 @@ private fun Shelf(
 
         if (patchWindow) {
             state.patchAll.progress?.let { progress ->
-                app.gameport.core.designsystem.PatchAllDialog(
+                app.gameport.core.designsystem.component.PatchAllDialog(
                     state = progress,
                     names = state.anyKind.associate { it.appId to it.name },
                     onClose = {
@@ -574,7 +574,7 @@ private fun Header(
                 GlassIconButton(onClick = onOpenFilters, modifier = Modifier.size(44.dp)) {
                     Icon(Icons.Filled.FilterList, contentDescription = stringResource(R.string.library_filters))
                 }
-                app.gameport.core.designsystem.CountBadge(state.filters.activeCount, Modifier.align(Alignment.TopEnd))
+                app.gameport.core.designsystem.component.CountBadge(state.filters.activeCount, Modifier.align(Alignment.TopEnd))
             }
         }
         val patchAllVisible = state.patchAll.behind > 0 || state.patchAll.running
@@ -658,7 +658,7 @@ private fun PortsRail(ports: List<InstalledPort>, display: DisplaySettings, onOp
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(stringResource(R.string.library_row_ports), style = MaterialTheme.typography.titleMedium)
-            app.gameport.core.designsystem.GlassChip(stringResource(R.string.library_ports_hide), onClick = onHide, verticalPadding = 2.dp)
+            app.gameport.core.designsystem.component.GlassChip(stringResource(R.string.library_ports_hide), onClick = onHide, verticalPadding = 2.dp)
         }
         LazyRow(
             contentPadding = PaddingValues(start = 32.dp, end = 32.dp, bottom = 16.dp),

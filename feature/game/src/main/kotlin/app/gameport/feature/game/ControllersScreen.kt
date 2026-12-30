@@ -5,9 +5,9 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Menu
-import app.gameport.core.designsystem.LocalBackdropColors
-import app.gameport.core.designsystem.GlassBorder
-import app.gameport.core.designsystem.GlassFill
+import app.gameport.core.designsystem.theme.LocalBackdropColors
+import app.gameport.core.designsystem.theme.GlassBorder
+import app.gameport.core.designsystem.theme.GlassFill
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.Brush
@@ -20,8 +20,8 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material.icons.filled.ExpandMore
-import app.gameport.core.designsystem.TourIds
-import app.gameport.core.designsystem.tourTarget
+import app.gameport.core.designsystem.shell.TourIds
+import app.gameport.core.designsystem.shell.tourTarget
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -50,7 +50,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.TextButton
 import androidx.compose.ui.draw.clip
-import app.gameport.core.designsystem.GlassChip
+import app.gameport.core.designsystem.component.GlassChip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -65,8 +65,8 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import app.gameport.core.designsystem.BackdropDialog
-import app.gameport.core.designsystem.BackdropMenu
+import app.gameport.core.designsystem.component.BackdropDialog
+import app.gameport.core.designsystem.component.BackdropMenu
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -82,12 +82,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.gameport.core.designsystem.BackButton
-import app.gameport.core.designsystem.DangerButton
-import app.gameport.core.designsystem.DangerTextButton
-import app.gameport.core.designsystem.GlassButton
-import app.gameport.core.designsystem.glass
-import app.gameport.core.designsystem.infoGlass
+import app.gameport.core.designsystem.component.BackButton
+import app.gameport.core.designsystem.component.DangerButton
+import app.gameport.core.designsystem.component.DangerTextButton
+import app.gameport.core.designsystem.component.GlassButton
+import app.gameport.core.designsystem.theme.glass
+import app.gameport.core.designsystem.theme.infoGlass
 import app.gameport.core.model.ControlRef
 import app.gameport.core.model.ControllerLayout
 import app.gameport.core.model.ControllerPreset
@@ -291,8 +291,8 @@ internal fun ControllersContent(
             Modifier.fillMaxSize().padding(padding).padding(horizontal = 32.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            app.gameport.core.designsystem.PageHeader(onBack, stringResource(R.string.controllers_title), gameName, tour = app.gameport.core.model.TourKind.GAME_CONTROLLERS) {
-                Icon(Icons.Filled.SportsEsports, contentDescription = null, tint = app.gameport.core.designsystem.KindBlue, modifier = Modifier.size(52.dp))
+            app.gameport.core.designsystem.component.PageHeader(onBack, stringResource(R.string.controllers_title), gameName, tour = app.gameport.core.model.TourKind.GAME_CONTROLLERS) {
+                Icon(Icons.Filled.SportsEsports, contentDescription = null, tint = app.gameport.core.designsystem.theme.KindBlue, modifier = Modifier.size(52.dp))
             }
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 // At the very top, and only when GamePort matches the Steam Frame's controls to this device: the games were made for it, some name its controllers alone and others go beyond.
@@ -301,7 +301,7 @@ internal fun ControllersContent(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.Top,
                 ) {
-                    Icon(Icons.Filled.SportsEsports, contentDescription = null, tint = app.gameport.core.designsystem.KindBlue, modifier = Modifier.size(24.dp))
+                    Icon(Icons.Filled.SportsEsports, contentDescription = null, tint = app.gameport.core.designsystem.theme.KindBlue, modifier = Modifier.size(24.dp))
                     Text(stringResource(R.string.controllers_origin_note), style = MaterialTheme.typography.bodyMedium)
                 }
                 // When the game has more than one table of controls (its Steam Frame's, its Quest's), which one is read can be chosen here, next to the presets. It is shown whatever the
@@ -489,7 +489,7 @@ internal fun ControllersContent(
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Icon(Icons.AutoMirrored.Filled.List, contentDescription = null, tint = app.gameport.core.designsystem.KindBlue, modifier = Modifier.size(24.dp))
+                                Icon(Icons.AutoMirrored.Filled.List, contentDescription = null, tint = app.gameport.core.designsystem.theme.KindBlue, modifier = Modifier.size(24.dp))
                                 Text(stringResource(R.string.controllers_list_show), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                                 Icon(Icons.Filled.ExpandMore, contentDescription = null, modifier = Modifier.rotate(listTurn))
                             }
@@ -544,7 +544,7 @@ internal fun GameTableCompact(mapping: ControllerMapping) {
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(Icons.Filled.SportsEsports, contentDescription = null, tint = app.gameport.core.designsystem.KindBlue, modifier = Modifier.size(24.dp))
+            Icon(Icons.Filled.SportsEsports, contentDescription = null, tint = app.gameport.core.designsystem.theme.KindBlue, modifier = Modifier.size(24.dp))
             Text(stringResource(R.string.controllers_game_table_b_title), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
             Icon(Icons.Filled.ExpandMore, contentDescription = null, modifier = Modifier.rotate(turn))
         }

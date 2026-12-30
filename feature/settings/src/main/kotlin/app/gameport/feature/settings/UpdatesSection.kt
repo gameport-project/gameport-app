@@ -51,7 +51,7 @@ import app.gameport.core.model.AppUpdateFailure
 import app.gameport.core.model.AppUpdateState
 import app.gameport.core.model.NoteBlock
 import app.gameport.core.model.ReleaseNotes
-import app.gameport.core.designsystem.NoteImage
+import app.gameport.core.designsystem.component.NoteImage
 
 /** The installed version, the state of the search for a newer one, and the switch for the automatic search. */
 @Composable

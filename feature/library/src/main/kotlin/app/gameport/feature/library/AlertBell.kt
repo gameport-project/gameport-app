@@ -1,9 +1,9 @@
 package app.gameport.feature.library
 
-import app.gameport.core.designsystem.BellCard
-import app.gameport.core.designsystem.BellLine
-import app.gameport.core.designsystem.NotificationBell
-import app.gameport.core.designsystem.NotificationOrange
+import app.gameport.core.designsystem.component.BellCard
+import app.gameport.core.designsystem.component.BellLine
+import app.gameport.core.designsystem.component.NotificationBell
+import app.gameport.core.designsystem.theme.NotificationOrange
 import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.Popup
@@ -57,10 +57,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.gameport.core.designsystem.BackdropDialog
-import app.gameport.core.designsystem.GlassIconButton
-import app.gameport.core.designsystem.dialogMaxHeight
-import app.gameport.core.designsystem.glass
+import app.gameport.core.designsystem.component.BackdropDialog
+import app.gameport.core.designsystem.component.GlassIconButton
+import app.gameport.core.designsystem.layout.dialogMaxHeight
+import app.gameport.core.designsystem.theme.glass
 import app.gameport.core.model.AlertDisplay
 import kotlinx.coroutines.delay
 

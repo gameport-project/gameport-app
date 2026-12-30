@@ -2,11 +2,11 @@
 
 package app.gameport.feature.downloads
 
-import app.gameport.core.designsystem.TourIds
-import app.gameport.core.designsystem.tourTarget
+import app.gameport.core.designsystem.shell.TourIds
+import app.gameport.core.designsystem.shell.tourTarget
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.lazy.rememberLazyListState
-import app.gameport.core.designsystem.installErrorText
+import app.gameport.core.designsystem.component.installErrorText
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -50,16 +50,16 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.gameport.core.designsystem.BackButton
-import app.gameport.core.designsystem.DangerButton
-import app.gameport.core.designsystem.DangerTrashButton
-import app.gameport.core.designsystem.GameImage
-import app.gameport.core.designsystem.GlassButton
-import app.gameport.core.designsystem.GlassChip
-import app.gameport.core.designsystem.glass
-import app.gameport.core.designsystem.InstallStepper
-import app.gameport.core.designsystem.installStatusText
-import app.gameport.core.designsystem.speedText
+import app.gameport.core.designsystem.component.BackButton
+import app.gameport.core.designsystem.component.DangerButton
+import app.gameport.core.designsystem.component.DangerTrashButton
+import app.gameport.core.designsystem.component.GameImage
+import app.gameport.core.designsystem.component.GlassButton
+import app.gameport.core.designsystem.component.GlassChip
+import app.gameport.core.designsystem.theme.glass
+import app.gameport.core.designsystem.component.InstallStepper
+import app.gameport.core.designsystem.component.installStatusText
+import app.gameport.core.designsystem.component.speedText
 import app.gameport.core.model.stage
 import app.gameport.core.model.InstallState
 import app.gameport.core.model.SpeedUnit
@@ -138,7 +138,7 @@ internal fun DownloadsContent(
             ) {
                 BackButton(onClick = onBack)
                 Text(stringResource(R.string.downloads_title), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
-                app.gameport.core.designsystem.TourHelpButton(app.gameport.core.model.TourKind.DOWNLOADS)
+                app.gameport.core.designsystem.shell.TourHelpButton(app.gameport.core.model.TourKind.DOWNLOADS)
             }
             if (entries.isEmpty() && ports.isEmpty()) {
                 Text(stringResource(R.string.downloads_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -286,7 +286,7 @@ private fun EntryRow(
                 InstallState.Queued, is InstallState.Downloading, InstallState.Patching, is InstallState.Installing, InstallState.Finishing, is InstallState.ExtraContent -> {
                     // The same steps and words as on the game's page.
                     state.stage?.let { InstallStepper(it) }
-                    app.gameport.core.designsystem.InstallStatusLine(state, speedUnit)
+                    app.gameport.core.designsystem.component.InstallStatusLine(state, speedUnit)
                     if (state is InstallState.Downloading) LinearProgressIndicator(progress = { state.progress }, modifier = Modifier.fillMaxWidth())
                     else if (state is InstallState.ExtraContent) LinearProgressIndicator(progress = { state.progress }, modifier = Modifier.fillMaxWidth())
                     else LinearProgressIndicator(Modifier.fillMaxWidth())

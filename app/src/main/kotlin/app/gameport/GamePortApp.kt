@@ -7,10 +7,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.navigation.compose.currentBackStackEntryAsState
-import app.gameport.core.designsystem.LocalTourTargets
-import app.gameport.core.designsystem.TourOverlay
-import app.gameport.core.designsystem.TourTransition
-import app.gameport.core.designsystem.TourTargets
+import app.gameport.core.designsystem.shell.LocalTourTargets
+import app.gameport.core.designsystem.shell.TourOverlay
+import app.gameport.core.designsystem.shell.TourTransition
+import app.gameport.core.designsystem.shell.TourTargets
 import app.gameport.core.model.TourKind
 import app.gameport.feature.game.gameDemoScreens
 import app.gameport.feature.game.navigateToGame
@@ -83,7 +83,7 @@ import app.gameport.whatsnew.windowInUse
 @Composable
 fun GamePortApp(viewModel: AppViewModel = hiltViewModel(), openWorkshop: Int? = null, onWorkshopOpened: () -> Unit = {}, openMockup: Boolean = false, onMockupOpened: () -> Unit = {}) {
     // The height of the app's window is known to the dialogs, which keep to about 70 % of it.
-    app.gameport.core.designsystem.ProvideAppWindowHeight { GamePortContent(viewModel, openWorkshop, onWorkshopOpened, openMockup, onMockupOpened) }
+    app.gameport.core.designsystem.layout.ProvideAppWindowHeight { GamePortContent(viewModel, openWorkshop, onWorkshopOpened, openMockup, onMockupOpened) }
 }
 
 @Composable
@@ -152,10 +152,10 @@ private fun GamePortContent(viewModel: AppViewModel, openWorkshop: Int?, onWorks
 
     if (signedIn) app.gameport.feature.settings.AgeAsk()
     val targets = remember { TourTargets() }
-    CompositionLocalProvider(LocalTourTargets provides targets, app.gameport.core.designsystem.LocalTourStarter provides { kind -> viewModel.tour.start(kind) }) {
-    val shell = remember { app.gameport.core.designsystem.ShellState() }
+    CompositionLocalProvider(LocalTourTargets provides targets, app.gameport.core.designsystem.shell.LocalTourStarter provides { kind -> viewModel.tour.start(kind) }) {
+    val shell = remember { app.gameport.core.designsystem.shell.ShellState() }
     val shown = navController.currentBackStackEntryAsState().value?.destination
-    app.gameport.core.designsystem.AppShell(
+    app.gameport.core.designsystem.shell.AppShell(
         visible = showsShell(signedIn, shown),
         state = shell,
         nav = shellNav(navController, shown, hasPorts.value != false),

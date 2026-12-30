@@ -1,7 +1,7 @@
 package app.gameport.feature.compat
 
-import app.gameport.core.designsystem.TourIds
-import app.gameport.core.designsystem.tourTarget
+import app.gameport.core.designsystem.shell.TourIds
+import app.gameport.core.designsystem.shell.tourTarget
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -48,12 +48,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.gameport.core.designsystem.CompatGlyph
-import app.gameport.core.designsystem.GameImage
-import app.gameport.core.designsystem.Glyph
-import app.gameport.core.designsystem.GlassChip
-import app.gameport.core.designsystem.GlassSearchField
-import app.gameport.core.designsystem.glass
+import app.gameport.core.designsystem.icon.CompatGlyph
+import app.gameport.core.designsystem.component.GameImage
+import app.gameport.core.designsystem.icon.Glyph
+import app.gameport.core.designsystem.component.GlassChip
+import app.gameport.core.designsystem.component.GlassSearchField
+import app.gameport.core.designsystem.theme.glass
 import app.gameport.core.model.CompatRules
 import app.gameport.core.model.SteamImages
 

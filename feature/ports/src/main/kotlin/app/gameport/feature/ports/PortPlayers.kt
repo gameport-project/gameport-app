@@ -28,9 +28,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
-import app.gameport.core.designsystem.GlassButton
-import app.gameport.core.designsystem.GlassChip
-import app.gameport.core.designsystem.glass
+import app.gameport.core.designsystem.component.GlassButton
+import app.gameport.core.designsystem.component.GlassChip
+import app.gameport.core.designsystem.theme.glass
 import app.gameport.core.model.PortReportLine
 import app.gameport.core.model.PortReports
 import app.gameport.core.model.PortVote

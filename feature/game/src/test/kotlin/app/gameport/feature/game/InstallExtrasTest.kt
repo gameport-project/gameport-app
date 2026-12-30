@@ -1,6 +1,6 @@
 package app.gameport.feature.game
 
-import app.gameport.core.designsystem.Stand
+import app.gameport.core.designsystem.component.Stand
 import app.gameport.core.model.ExtraPlanItem
 import app.gameport.core.model.InstallStage
 import app.gameport.core.model.InstallState

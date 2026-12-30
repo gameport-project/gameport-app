@@ -1,0 +1,92 @@
+package app.gameport.core.designsystem.component
+
+import app.gameport.core.designsystem.theme.Shapes
+import app.gameport.core.designsystem.theme.windowGlass
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.BasicAlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ProvideTextStyle
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+
+/**
+ * A dialog on the background the player chose for the app (the gradient behind the pages), instead of the stock
+ * Material surface. Every dialog in GamePort uses this one.
+ */
+@Composable
+fun BackdropDialog(
+    onDismissRequest: () -> Unit,
+    modifier: Modifier = Modifier,
+    title: (@Composable () -> Unit)? = null,
+    text: (@Composable () -> Unit)? = null,
+    confirmButton: (@Composable () -> Unit)? = null,
+    dismissButton: (@Composable () -> Unit)? = null,
+    minWidth: Dp = 280.dp,
+    maxWidth: Dp = 560.dp,
+    padding: Dp = 24.dp,
+    maxTextHeight: Dp = 480.dp,
+    maxHeight: Dp = Dp.Unspecified,
+    /** Shown between the text and the buttons, always in view: it does not scroll with the text. */
+    pinned: (@Composable () -> Unit)? = null,
+    /** Lets [maxWidth] go past the 560 dp the system's dialogs stop at, for a window its pictures carry; a margin is kept on a small screen. */
+    wide: Boolean = false,
+) {
+    DialogFrame(onDismissRequest, modifier, wide) {
+        val shape = Shapes.Window
+        Surface(shape = shape, color = Color.Transparent, contentColor = MaterialTheme.colorScheme.onSurface) {
+            Column(
+                Modifier
+                    .widthIn(min = minWidth, max = maxWidth)
+                    .windowGlass(shape)
+                    .then(if (maxHeight != Dp.Unspecified) Modifier.heightIn(max = maxHeight) else Modifier)
+                    .padding(padding),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                title?.let { ProvideTextStyle(MaterialTheme.typography.headlineSmall) { it() } }
+                text?.let {
+                    // With a maximum height for the whole dialog, the text takes what the title and the buttons leave and scrolls; without one, it has its own maximum.
+                    val room = if (maxHeight != Dp.Unspecified) Modifier.weight(1f, fill = false) else Modifier.heightIn(max = maxTextHeight)
+                    Column(room.verticalScroll(rememberScrollState())) {
+                        ProvideTextStyle(MaterialTheme.typography.bodyMedium) { it() }
+                    }
+                }
+                pinned?.invoke()
+                if (confirmButton != null || dismissButton != null) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
+                        dismissButton?.invoke()
+                        confirmButton?.invoke()
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DialogFrame(onDismissRequest: () -> Unit, modifier: Modifier, wide: Boolean, content: @Composable () -> Unit) {
+    if (wide) {
+        Dialog(onDismissRequest = onDismissRequest, properties = DialogProperties(usePlatformDefaultWidth = false)) { Box(modifier.padding(horizontal = 20.dp, vertical = 12.dp)) { content() } }
+    } else {
+        BasicAlertDialog(onDismissRequest = onDismissRequest, modifier = modifier) { content() }
+    }
+}

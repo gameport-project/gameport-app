@@ -1,8 +1,8 @@
 package app.gameport.feature.game
 
 import androidx.compose.foundation.layout.Arrangement
-import app.gameport.core.designsystem.GlassBorder
-import app.gameport.core.designsystem.GoldTrophy
+import app.gameport.core.designsystem.theme.GlassBorder
+import app.gameport.core.designsystem.icon.GoldTrophy
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
@@ -59,9 +59,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import app.gameport.core.designsystem.GameImage
-import app.gameport.core.designsystem.GlassButton
-import app.gameport.core.designsystem.glass
+import app.gameport.core.designsystem.component.GameImage
+import app.gameport.core.designsystem.component.GlassButton
+import app.gameport.core.designsystem.theme.glass
 import app.gameport.core.model.Achievement
 import app.gameport.core.model.AchievementArtwork
 import app.gameport.core.model.AchievementList

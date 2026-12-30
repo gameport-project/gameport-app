@@ -25,7 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import app.gameport.core.designsystem.GlassChip
+import app.gameport.core.designsystem.component.GlassChip
 import app.gameport.core.model.GameFile
 import app.gameport.core.sync.GameFilesOffer
 import app.gameport.core.sync.GameFilesResult

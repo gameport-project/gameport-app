@@ -20,9 +20,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.gameport.core.catalog.PortFilters
-import app.gameport.core.designsystem.BackdropDialog
-import app.gameport.core.designsystem.DangerTextButton
-import app.gameport.core.designsystem.GlassChip
+import app.gameport.core.designsystem.component.BackdropDialog
+import app.gameport.core.designsystem.component.DangerTextButton
+import app.gameport.core.designsystem.component.GlassChip
 
 /** The filters of the store: where the files come from, the kind of port, and two switches. The list behind follows each choice. */
 @OptIn(ExperimentalLayoutApi::class)

@@ -38,11 +38,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import app.gameport.core.designsystem.BackdropDialog
-import app.gameport.core.designsystem.CompatGlyph
-import app.gameport.core.designsystem.DangerTextButton
-import app.gameport.core.designsystem.GlassButton
-import app.gameport.core.designsystem.glass
+import app.gameport.core.designsystem.component.BackdropDialog
+import app.gameport.core.designsystem.icon.CompatGlyph
+import app.gameport.core.designsystem.component.DangerTextButton
+import app.gameport.core.designsystem.component.GlassButton
+import app.gameport.core.designsystem.theme.glass
 import app.gameport.core.model.CommunityMapping
 import app.gameport.core.model.ControlRef
 import app.gameport.core.model.ControllerAnswer
@@ -107,8 +107,8 @@ internal fun AnswerButton(answer: ControllerAnswer, selected: Boolean, enabled: 
     OutlinedButton(
         onClick = onClick,
         enabled = enabled,
-        colors = if (selected) ButtonDefaults.outlinedButtonColors(containerColor = tint.copy(alpha = 0.18f), contentColor = Color.White) else ButtonDefaults.outlinedButtonColors(containerColor = app.gameport.core.designsystem.GlassFill, contentColor = Color.White),
-        border = if (selected) BorderStroke(2.dp, tint) else BorderStroke(1.dp, app.gameport.core.designsystem.GlassBorder),
+        colors = if (selected) ButtonDefaults.outlinedButtonColors(containerColor = tint.copy(alpha = 0.18f), contentColor = Color.White) else ButtonDefaults.outlinedButtonColors(containerColor = app.gameport.core.designsystem.theme.GlassFill, contentColor = Color.White),
+        border = if (selected) BorderStroke(2.dp, tint) else BorderStroke(1.dp, app.gameport.core.designsystem.theme.GlassBorder),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
     ) {
         CompatGlyph(answer.glyph(), tint, height = 14.dp)

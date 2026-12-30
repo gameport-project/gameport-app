@@ -40,11 +40,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import app.gameport.core.designsystem.GameImage
-import app.gameport.core.designsystem.GlassChip
-import app.gameport.core.designsystem.PricePill
+import app.gameport.core.designsystem.component.GameImage
+import app.gameport.core.designsystem.component.GlassChip
+import app.gameport.core.designsystem.component.PricePill
 import app.gameport.core.model.StorePrice
-import app.gameport.core.designsystem.glass
+import app.gameport.core.designsystem.theme.glass
 import app.gameport.core.model.AndroidApp
 import app.gameport.core.model.ArtSlot
 

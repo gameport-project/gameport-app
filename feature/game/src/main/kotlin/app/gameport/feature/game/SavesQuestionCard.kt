@@ -26,9 +26,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import app.gameport.core.designsystem.CompatOrange
-import app.gameport.core.designsystem.GlassButton
-import app.gameport.core.designsystem.glass
+import app.gameport.core.designsystem.theme.CompatOrange
+import app.gameport.core.designsystem.component.GlassButton
+import app.gameport.core.designsystem.theme.glass
 import app.gameport.core.model.SavesProof
 import app.gameport.core.model.SavesQuestion
 

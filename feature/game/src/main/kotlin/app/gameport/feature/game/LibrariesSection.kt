@@ -23,9 +23,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import app.gameport.core.designsystem.BackdropDialog
-import app.gameport.core.designsystem.DiscordNameField
-import app.gameport.core.designsystem.GlassButton
+import app.gameport.core.designsystem.component.BackdropDialog
+import app.gameport.core.designsystem.component.DiscordNameField
+import app.gameport.core.designsystem.component.GlassButton
 import app.gameport.core.model.DiscordName
 import app.gameport.core.model.LibraryChoice
 import app.gameport.core.sync.LibraryProgress

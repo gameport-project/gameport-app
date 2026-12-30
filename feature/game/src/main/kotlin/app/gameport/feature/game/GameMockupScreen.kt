@@ -49,12 +49,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import app.gameport.core.designsystem.BackButton
-import app.gameport.core.designsystem.DangerTrashButton
-import app.gameport.core.designsystem.GlassButton
-import app.gameport.core.designsystem.GlassChip
-import app.gameport.core.designsystem.GlassIconButton
-import app.gameport.core.designsystem.glass
+import app.gameport.core.designsystem.component.BackButton
+import app.gameport.core.designsystem.component.DangerTrashButton
+import app.gameport.core.designsystem.component.GlassButton
+import app.gameport.core.designsystem.component.GlassChip
+import app.gameport.core.designsystem.component.GlassIconButton
+import app.gameport.core.designsystem.theme.glass
 import kotlinx.coroutines.delay
 
 /*

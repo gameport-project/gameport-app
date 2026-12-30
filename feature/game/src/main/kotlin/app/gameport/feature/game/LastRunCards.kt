@@ -46,7 +46,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.gameport.core.install.GameInstallRepository
-import app.gameport.core.designsystem.glass
+import app.gameport.core.designsystem.theme.glass
 import app.gameport.core.model.RunRules
 import app.gameport.core.model.RunStats
 import app.gameport.core.settings.GameSettingsStore
@@ -185,7 +185,7 @@ private fun PerformanceLines(run: LastRun, rendering: Boolean = false, line: @Co
         line { m ->
             RunLine(
                 Icons.Filled.AspectRatio, stringResource(R.string.game_run_tip_image), stringResource(R.string.game_run_image_plain, image.first, image.second),
-                app.gameport.core.designsystem.KindBlue, detail = run.resolutionPercent?.let { "$it %" }, modifier = m,
+                app.gameport.core.designsystem.theme.KindBlue, detail = run.resolutionPercent?.let { "$it %" }, modifier = m,
             )
         }
     }
@@ -198,7 +198,7 @@ private fun PerformanceLines(run: LastRun, rendering: Boolean = false, line: @Co
     }
     if (rendering && stats.spaceWarp != app.gameport.core.model.RunStats.UNKNOWN) {
         val value = stringResource(if (stats.usesSpaceWarp) R.string.game_run_generation_used else if (stats.spaceWarp == 2) R.string.game_run_generation_off else R.string.game_run_generation_none)
-        line { m -> RunLine(Icons.Filled.Animation, stringResource(R.string.game_run_tip_generation), value, app.gameport.core.designsystem.PerformanceViolet, modifier = m) }
+        line { m -> RunLine(Icons.Filled.Animation, stringResource(R.string.game_run_tip_generation), value, app.gameport.core.designsystem.theme.PerformanceViolet, modifier = m) }
     }
     if (rendering && stats.foveation != app.gameport.core.model.RunStats.UNKNOWN) {
         val value = stringResource(
@@ -210,7 +210,7 @@ private fun PerformanceLines(run: LastRun, rendering: Boolean = false, line: @Co
                 else -> R.string.game_run_foveation_high
             },
         )
-        line { m -> RunLine(Icons.Filled.CenterFocusStrong, stringResource(R.string.game_run_tip_foveation), value, app.gameport.core.designsystem.PerformanceViolet, modifier = m) }
+        line { m -> RunLine(Icons.Filled.CenterFocusStrong, stringResource(R.string.game_run_tip_foveation), value, app.gameport.core.designsystem.theme.PerformanceViolet, modifier = m) }
     }
     if (stats.peakMemoryMb > 0) {
         // What the game held at most, then what the device still had free at the lowest. The bar is the game's share of the two together: the fuller, the nearer to being killed.

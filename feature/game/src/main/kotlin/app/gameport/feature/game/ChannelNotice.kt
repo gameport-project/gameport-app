@@ -27,10 +27,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import app.gameport.core.designsystem.BackdropDialog
-import app.gameport.core.designsystem.BackdropMenu
-import app.gameport.core.designsystem.GlassButton
-import app.gameport.core.designsystem.KindBlue
+import app.gameport.core.designsystem.component.BackdropDialog
+import app.gameport.core.designsystem.component.BackdropMenu
+import app.gameport.core.designsystem.component.GlassButton
+import app.gameport.core.designsystem.theme.KindBlue
 import app.gameport.core.model.Game
 import app.gameport.core.model.UpdateChannel
 import app.gameport.core.model.UpdateChannels

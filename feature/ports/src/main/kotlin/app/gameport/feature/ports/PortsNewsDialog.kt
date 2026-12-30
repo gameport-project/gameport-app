@@ -61,11 +61,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.times
-import app.gameport.core.designsystem.BackdropDialog
-import app.gameport.core.designsystem.GlassButton
-import app.gameport.core.designsystem.GlassChip
-import app.gameport.core.designsystem.LocalAppWindowHeightPx
-import app.gameport.core.designsystem.dialogMaxHeight
+import app.gameport.core.designsystem.component.BackdropDialog
+import app.gameport.core.designsystem.component.GlassButton
+import app.gameport.core.designsystem.component.GlassChip
+import app.gameport.core.designsystem.layout.LocalAppWindowHeightPx
+import app.gameport.core.designsystem.layout.dialogMaxHeight
 
 /**
  * The window that tells, once, that there are ports: a wall of their covers that fades into the background of the player, a title, one sentence and a few labels. The wall is above

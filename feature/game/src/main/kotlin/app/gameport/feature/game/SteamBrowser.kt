@@ -32,9 +32,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import app.gameport.core.designsystem.BackButton
-import app.gameport.core.designsystem.GlassButton
-import app.gameport.core.designsystem.GlassIconButton
+import app.gameport.core.designsystem.component.BackButton
+import app.gameport.core.designsystem.component.GlassButton
+import app.gameport.core.designsystem.component.GlassIconButton
 import app.gameport.core.steam.session.WebCookies
 
 /** A page opens on the web pages of Steam only: a link that leaves them is not followed. */

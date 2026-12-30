@@ -1,7 +1,7 @@
 package app.gameport
 
-import app.gameport.core.designsystem.TourIds
-import app.gameport.core.designsystem.TourStep
+import app.gameport.core.designsystem.shell.TourIds
+import app.gameport.core.designsystem.shell.TourStep
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
@@ -114,7 +114,7 @@ internal fun TourPageIcon(kind: TourKind) {
     when (kind) {
         TourKind.HOME -> Icon(Icons.Filled.Home, null, size, Color.White)
         TourKind.STORE, TourKind.STORE_GAME -> Icon(Icons.Filled.Storefront, null, size, Color(0xFF4FC3F7))
-        TourKind.COMPAT_TABLE -> app.gameport.core.designsystem.CompatToolsIcon(size = 72.dp)
+        TourKind.COMPAT_TABLE -> app.gameport.core.designsystem.icon.CompatToolsIcon(size = 72.dp)
         TourKind.DOWNLOADS -> Icon(Icons.Filled.Download, null, size, Color.White)
         TourKind.GAME -> Icon(Icons.Filled.VideogameAsset, null, size, Color.White)
         TourKind.GAME_COMPAT -> Icon(Icons.Filled.Build, null, size, Color(0xFFFFB74D))

@@ -30,9 +30,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.gameport.R
-import app.gameport.core.designsystem.BackdropDialog
-import app.gameport.core.designsystem.GlassButton
-import app.gameport.core.designsystem.dialogMaxHeight
+import app.gameport.core.designsystem.component.BackdropDialog
+import app.gameport.core.designsystem.component.GlassButton
+import app.gameport.core.designsystem.layout.dialogMaxHeight
 import app.gameport.core.model.AuthState
 import app.gameport.core.model.IncompatibleReason
 import app.gameport.core.model.pick

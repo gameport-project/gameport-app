@@ -4,12 +4,12 @@ import androidx.compose.material.icons.filled.Animation
 import androidx.compose.material.icons.filled.CenterFocusStrong
 import androidx.compose.foundation.layout.Arrangement
 import app.gameport.core.settings.DisplayRates
-import app.gameport.core.designsystem.BackdropDialog
+import app.gameport.core.designsystem.component.BackdropDialog
 import androidx.compose.material3.Button
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
-import app.gameport.core.designsystem.GlassButton
+import app.gameport.core.designsystem.component.GlassButton
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.material.icons.filled.Build
@@ -27,10 +27,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.BorderStroke
-import app.gameport.core.designsystem.CompatOrange
-import app.gameport.core.designsystem.glass
-import app.gameport.core.designsystem.PerformanceOrange
-import app.gameport.core.designsystem.PerformanceViolet
+import app.gameport.core.designsystem.theme.CompatOrange
+import app.gameport.core.designsystem.theme.glass
+import app.gameport.core.designsystem.theme.PerformanceOrange
+import app.gameport.core.designsystem.theme.PerformanceViolet
 import androidx.compose.material.icons.filled.AspectRatio
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Memory
@@ -65,8 +65,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.gameport.core.designsystem.PageHeader
-import app.gameport.core.designsystem.PerformanceTeal
+import app.gameport.core.designsystem.component.PageHeader
+import app.gameport.core.designsystem.theme.PerformanceTeal
 import app.gameport.core.model.GameSettings
 import app.gameport.core.model.PerformanceTuning
 import app.gameport.core.settings.EyeSides
@@ -159,7 +159,7 @@ internal fun GamePerformanceContent(
     Scaffold { padding ->
         Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 32.dp)) {
             PageHeader(onBack, stringResource(R.string.gameperf_title), gameName) {
-                Icon(Icons.Filled.Speed, contentDescription = null, tint = app.gameport.core.designsystem.KindBlue, modifier = Modifier.size(52.dp))
+                Icon(Icons.Filled.Speed, contentDescription = null, tint = app.gameport.core.designsystem.theme.KindBlue, modifier = Modifier.size(52.dp))
             }
             // The page keeps a margin at its bottom like the one at its top.
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -175,12 +175,12 @@ internal fun GamePerformanceContent(
                         if (sharpeningUnavailable) {
                             Text(stringResource(R.string.gameperf_sharpening_unavailable), color = CompatOrange, style = MaterialTheme.typography.bodySmall)
                         } else {
-                            app.gameport.core.designsystem.PercentSlider(
+                            app.gameport.core.designsystem.component.PercentSlider(
                                 title = stringResource(R.string.gameperf_sharpening_area),
                                 percent = settings.sharpenArea ?: defaults.sharpenArea,
                                 range = app.gameport.core.model.Sharpening.AREA_RANGE,
                                 onChosen = { onSharpenArea(app.gameport.core.model.Sharpening.area(it).takeIf { area -> area != defaults.sharpenArea }) },
-                                color = app.gameport.core.designsystem.SharpnessPink,
+                                color = app.gameport.core.designsystem.theme.SharpnessPink,
                             )
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 Column(Modifier.weight(1f)) {
@@ -230,7 +230,7 @@ internal fun GamePerformanceContent(
                     accent = PerformanceTeal,
                     fitLabels = true,
                     icon = Icons.Filled.Speed,
-                    iconTint = app.gameport.core.designsystem.PerformanceGreen,
+                    iconTint = app.gameport.core.designsystem.theme.PerformanceGreen,
                 )
                 refreshOutcome?.let { RefreshOutcomeNotice(it) }
                 if (refreshNeedsPatch) PatchAgainRow(onPatchAgain)
@@ -333,7 +333,7 @@ internal fun ResolutionBox(percent: Int, eyeSides: EyeSides, onChosen: (Int) -> 
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Icon(Icons.Filled.AspectRatio, contentDescription = null, tint = app.gameport.core.designsystem.KindBlue, modifier = Modifier.size(22.dp))
+            Icon(Icons.Filled.AspectRatio, contentDescription = null, tint = app.gameport.core.designsystem.theme.KindBlue, modifier = Modifier.size(22.dp))
             Text(stringResource(R.string.gameperf_resolution), style = MaterialTheme.typography.titleMedium)
         }
         Text(
@@ -359,8 +359,8 @@ internal fun ResolutionBox(percent: Int, eyeSides: EyeSides, onChosen: (Int) -> 
                     valueRange = min..max,
                     modifier = Modifier.weight(1f),
                     colors = SliderDefaults.colors(
-                        thumbColor = app.gameport.core.designsystem.KindBlue,
-                        activeTrackColor = app.gameport.core.designsystem.KindBlue,
+                        thumbColor = app.gameport.core.designsystem.theme.KindBlue,
+                        activeTrackColor = app.gameport.core.designsystem.theme.KindBlue,
                         inactiveTrackColor = Color.White.copy(alpha = 0.25f),
                     ),
                 )
@@ -517,7 +517,7 @@ internal fun SharpnessChoice(
         accent = PerformanceTeal,
         fitLabels = true,
         icon = Icons.Filled.Deblur,
-        iconTint = app.gameport.core.designsystem.SharpnessPink,
+        iconTint = app.gameport.core.designsystem.theme.SharpnessPink,
     )
 }
 

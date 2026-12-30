@@ -1,12 +1,12 @@
 package app.gameport.feature.store
 
-import app.gameport.core.designsystem.TourIds
-import app.gameport.core.designsystem.tourTarget
+import app.gameport.core.designsystem.shell.TourIds
+import app.gameport.core.designsystem.shell.tourTarget
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.animation.animateContentSize
-import app.gameport.core.designsystem.PillTabs
+import app.gameport.core.designsystem.component.PillTabs
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import kotlinx.coroutines.launch
@@ -16,7 +16,7 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import app.gameport.core.model.StorePrice
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.material.icons.automirrored.filled.Sort
-import app.gameport.core.designsystem.LocalBackdropColors
+import app.gameport.core.designsystem.theme.LocalBackdropColors
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.draw.blur
@@ -57,7 +57,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
-import app.gameport.core.designsystem.AlertNote
+import app.gameport.core.designsystem.component.AlertNote
 import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.Devices
 import androidx.compose.material.icons.filled.FilterList
@@ -95,18 +95,18 @@ import app.gameport.feature.compat.VerdictChip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.gameport.core.designsystem.BackdropMenu
-import app.gameport.core.designsystem.GameImage
-import app.gameport.core.designsystem.GlassButton
-import app.gameport.core.designsystem.GlassChip
-import app.gameport.core.designsystem.GlassIconButton
-import app.gameport.core.designsystem.GlassSearchField
-import app.gameport.core.designsystem.KindBlue
-import app.gameport.core.designsystem.PageHeader
-import app.gameport.core.designsystem.PanelGroup
-import app.gameport.core.designsystem.PricePill
-import app.gameport.core.designsystem.SidePanel
-import app.gameport.core.designsystem.glass
+import app.gameport.core.designsystem.component.BackdropMenu
+import app.gameport.core.designsystem.component.GameImage
+import app.gameport.core.designsystem.component.GlassButton
+import app.gameport.core.designsystem.component.GlassChip
+import app.gameport.core.designsystem.component.GlassIconButton
+import app.gameport.core.designsystem.component.GlassSearchField
+import app.gameport.core.designsystem.theme.KindBlue
+import app.gameport.core.designsystem.component.PageHeader
+import app.gameport.core.designsystem.component.PanelGroup
+import app.gameport.core.designsystem.component.PricePill
+import app.gameport.core.designsystem.component.SidePanel
+import app.gameport.core.designsystem.theme.glass
 import app.gameport.core.model.AndroidApp
 import app.gameport.core.model.ArtSlot
 import java.time.LocalDate
@@ -206,20 +206,20 @@ fun StoreScreen(onBack: () -> Unit, onGameClick: (Int) -> Unit, onStoreGame: (In
                                 }
                                 kept[0] = null
                             }
-                            app.gameport.core.designsystem.TourDemo(TourIds.DEMO_STORE_LIST, putBack) {
+                            app.gameport.core.designsystem.shell.TourDemo(TourIds.DEMO_STORE_LIST, putBack) {
                                 if (kept[0] == null) kept[0] = shown
                                 tap(TourIds.STORE_VIEW_LIST)
                                 viewModel.onViewModeChosen(StoreViewMode.LIST)
                             }
-                            app.gameport.core.designsystem.TourDemo(TourIds.DEMO_STORE_COLUMNS, putBack) {
+                            app.gameport.core.designsystem.shell.TourDemo(TourIds.DEMO_STORE_COLUMNS, putBack) {
                                 tap(TourIds.STORE_VIEW_LIST)
                                 viewModel.onListColumnsToggled()
                             }
-                            app.gameport.core.designsystem.TourDemo(TourIds.DEMO_STORE_COLUMNS_AGAIN, putBack) {
+                            app.gameport.core.designsystem.shell.TourDemo(TourIds.DEMO_STORE_COLUMNS_AGAIN, putBack) {
                                 tap(TourIds.STORE_VIEW_LIST)
                                 viewModel.onListColumnsToggled()
                             }
-                            app.gameport.core.designsystem.TourDemo(TourIds.DEMO_STORE_COVERS, putBack) {
+                            app.gameport.core.designsystem.shell.TourDemo(TourIds.DEMO_STORE_COVERS, putBack) {
                                 tap(TourIds.STORE_VIEW_COVERS)
                                 viewModel.onViewModeChosen(StoreViewMode.COVERS)
                             }
