@@ -18,6 +18,7 @@ class GamePortApplication : Application() {
     @Inject lateinit var saveCatchUp: Lazy<app.gameport.core.sync.SaveCatchUp>
     @Inject lateinit var connectionKeeper: Lazy<app.gameport.core.sync.ConnectionKeeper>
     @Inject lateinit var verdictSender: Lazy<app.gameport.core.sync.VerdictSender>
+    @Inject lateinit var portVotes: Lazy<app.gameport.core.sync.PortVotes>
     @Inject lateinit var controllerFeedbackSender: Lazy<app.gameport.core.sync.ControllerFeedbackSender>
     @Inject lateinit var reportSender: Lazy<app.gameport.core.sync.ReportSender>
     @Inject lateinit var compat: Lazy<app.gameport.core.sync.CompatRepository>
@@ -65,6 +66,8 @@ class GamePortApplication : Application() {
         connectionKeeper.get().start()
         // The answers the player gave about games are sent to the relay of the project (if they chose to share them).
         verdictSender.get().start()
+        // And what the player says about the community ports.
+        portVotes.get().start()
         // What the player says about the controls of a game goes the same way.
         controllerFeedbackSender.get().start()
         // And the runs where Valve's own Steam client did not connect.

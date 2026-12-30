@@ -178,6 +178,7 @@ private fun PortPage(ui: PortUi, entry: PortEntry, viewModel: PortViewModel) {
                     onPlay = { viewModel.launchIntent()?.let { runCatching { context.startActivity(it) }.onFailure { if (it !is ActivityNotFoundException) throw it } } },
                 )
                 if (entry.withdrawn) Text(stringResource(R.string.port_withdrawn), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                PortPlayersCard(installed = ui.installed, version = ui.version)
                 ToProvide(ui, entry)
                 HintsCard(entry)
                 GamesCard(ui, entry, viewModel::onGetGame, viewModel::onImportFolder) { appId ->

@@ -185,4 +185,22 @@
     <string name="ports_news_open">Voir les ports</string>
     <string name="ports_news_close">Fermer</string>
     <string name="brand_nintendo">Nintendo</string>
+    <string name="port_votes_title">Ce que disent les joueurs</string>
+    <string name="port_votes_loading">Lecture des votes…</string>
+    <string name="port_votes_none">Aucun vote pour l\'instant.</string>
+    <string name="port_votes_unreadable">Les votes ne peuvent pas être lus pour le moment.</string>
+    <string name="port_votes_works_count">Ça marche : %1$d</string>
+    <string name="port_votes_fails_count">Ça ne marche pas : %1$d</string>
+    <string name="port_votes_version">version %1$s</string>
+    <string name="port_votes_ask">Le port a-t-il fonctionné sur cet appareil ?</string>
+    <string name="port_votes_works">Ça marche</string>
+    <string name="port_votes_fails">Ça ne marche pas</string>
+    <string name="port_votes_mine">Réponse donnée sur cet appareil : %1$s</string>
+    <string name="port_votes_need_install">Le vote est possible une fois le port installé.</string>
+    <string name="port_votes_waiting">La réponse attend d\'être envoyée.</string>
+    <string name="port_votes_off">Le partage est désactivé dans les Paramètres, rubrique Compte : la réponse reste sur cet appareil.</string>
+    <string name="port_votes_carries">Un vote contient le port et sa version, la réponse, la version de GamePort et le modèle de l\'appareil, avec un nombre aléatoire qui n\'identifie personne.</string>
+    <string name="port_votes_phone">Téléphone</string>
+    <string name="port_votes_tablet">Tablette</string>
+    <string name="port_votes_other">Autre appareil</string>
 </resources>

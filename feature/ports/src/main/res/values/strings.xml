@@ -185,4 +185,22 @@
     <string name="ports_news_open">See the ports</string>
     <string name="ports_news_close">Close</string>
     <string name="brand_nintendo">Nintendo</string>
+    <string name="port_votes_title">What players say</string>
+    <string name="port_votes_loading">Reading the votes…</string>
+    <string name="port_votes_none">No vote yet.</string>
+    <string name="port_votes_unreadable">The votes cannot be read right now.</string>
+    <string name="port_votes_works_count">It works: %1$d</string>
+    <string name="port_votes_fails_count">It does not work: %1$d</string>
+    <string name="port_votes_version">version %1$s</string>
+    <string name="port_votes_ask">Did the port work on this device?</string>
+    <string name="port_votes_works">It works</string>
+    <string name="port_votes_fails">It does not work</string>
+    <string name="port_votes_mine">Answer given on this device: %1$s</string>
+    <string name="port_votes_need_install">A vote is possible once the port is installed.</string>
+    <string name="port_votes_waiting">The answer is waiting to be sent.</string>
+    <string name="port_votes_off">Sharing is off in Settings, under Account: the answer stays on this device.</string>
+    <string name="port_votes_carries">A vote carries the port and its version, the answer, the version of GamePort and the model of the device, with a random number that identifies nobody.</string>
+    <string name="port_votes_phone">Phone</string>
+    <string name="port_votes_tablet">Tablet</string>
+    <string name="port_votes_other">Other device</string>
 </resources>
