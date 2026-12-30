@@ -234,7 +234,7 @@ private fun PortRow(port: PortDownload, onOpen: () -> Unit, onPlay: () -> Unit, 
             // Installed, as a game is: said so, with the version, and the newer one when there is one.
             if (port.hasUpdate) GlassChip(stringResource(R.string.downloads_update_available), accent = Color(0xFF66BB6A))
             else Text(stringResource(R.string.downloads_installed))
-            app.gameport.feature.ports.PortVersionText(port.version, port.availableVersion)
+            app.gameport.core.designsystem.component.PortVersionText(port.version, port.availableVersion)
         }
         // On the right, as the games.
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

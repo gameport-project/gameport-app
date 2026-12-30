@@ -89,9 +89,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.gameport.core.model.CompatLevel
-import app.gameport.feature.compat.CompatBadge
-import app.gameport.feature.compat.CompatMark
-import app.gameport.feature.compat.VerdictChip
+import app.gameport.core.designsystem.component.CompatBadge
+import app.gameport.core.designsystem.component.CompatMark
+import app.gameport.core.designsystem.component.VerdictChip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle

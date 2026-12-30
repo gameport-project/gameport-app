@@ -1,5 +1,9 @@
 package app.gameport.feature.compat
 
+import app.gameport.core.designsystem.component.CAPITAL_HEIGHT
+import app.gameport.core.designsystem.component.DeviceLine
+import app.gameport.core.designsystem.component.VerdictChip
+import app.gameport.core.designsystem.component.mark
 import app.gameport.core.designsystem.shell.TourIds
 import app.gameport.core.designsystem.shell.tourTarget
 import androidx.compose.foundation.border

@@ -1,5 +1,6 @@
 package app.gameport.feature.ports
 
+import app.gameport.core.designsystem.component.portErrorText
 import app.gameport.core.install.ExpansionStorageAccess
 import app.gameport.core.install.SharedStorageAccess
 import android.content.ActivityNotFoundException
@@ -143,8 +144,8 @@ private fun PortPage(ui: PortUi, entry: PortEntry, viewModel: PortViewModel) {
                     // On the page of a game, the port it is played with.
                     if (focusGame != null) GlassChip(stringResource(R.string.game_via, manifest.name))
                     CompatibilityChip(entry.compatibility)
-                    ui.version?.let { GlassChip(stringResource(R.string.port_version, it)) }
-                    app.gameport.core.ports.availableVersion(ui.update.appTag, ui.version)?.let { GlassChip(stringResource(R.string.port_version_available, it)) }
+                    ui.version?.let { GlassChip(stringResource(app.gameport.core.designsystem.R.string.port_version, it)) }
+                    app.gameport.core.ports.availableVersion(ui.update.appTag, ui.version)?.let { GlassChip(stringResource(app.gameport.core.designsystem.R.string.port_version_available, it)) }
                     if (ui.preRelease) GlassChip(stringResource(R.string.port_pre_release), contentColor = PortColors.Warning, accent = PortColors.Warning)
                     GlassChip(stringResource(categoryName(manifest.category)))
                     manifest.sourcePlatforms.forEach { SourceChip(it) }
@@ -407,7 +408,7 @@ private fun GameRow(
             if (!present && lacking != null) {
                 val other = lacking.alsoIn?.label?.inLanguage(language)
                 Text(
-                    stringResource(R.string.port_game_lacks, lacking.file) + if (other != null) " " + stringResource(R.string.port_error_incomplete_also, other) else "",
+                    stringResource(R.string.port_game_lacks, lacking.file) + if (other != null) " " + stringResource(app.gameport.core.designsystem.R.string.port_error_incomplete_also, other) else "",
                     style = MaterialTheme.typography.bodySmall, color = PortColors.Warning,
                 )
             }

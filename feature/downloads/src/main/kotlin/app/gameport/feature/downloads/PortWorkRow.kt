@@ -56,7 +56,7 @@ import app.gameport.core.ports.PortInstallState
 import app.gameport.core.ports.PortPart
 import app.gameport.core.ports.PortStand
 import app.gameport.core.ports.portParts
-import app.gameport.feature.ports.portErrorText
+import app.gameport.core.designsystem.component.portErrorText
 
 /** What can be done with a port being installed, or whose install stopped. */
 internal enum class PortAction { REOPEN_CONFIRMATION, CANCEL, ALLOW_FILES, RETRY, DISCARD }

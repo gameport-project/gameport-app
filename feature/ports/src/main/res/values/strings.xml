@@ -45,16 +45,6 @@
     <string name="port_status_resolving">Downloading the port: looking for the latest version…</string>
     <string name="port_status_checking">Checking that it is the right app, signed by its author…</string>
     <string name="port_status_installing">Installing… a confirmation may be asked on screen</string>
-    <string name="port_error_offline">The latest version could not be looked up. Check the connection.</string>
-    <string name="port_error_no_release">No version of this port could be found on its project page.</string>
-    <string name="port_error_download">The download failed.</string>
-    <string name="port_error_unreadable">The downloaded file is not a readable app. Nothing was installed.</string>
-    <string name="port_error_corrupt">The downloaded file is not the one the project announced. Nothing was installed.</string>
-    <string name="port_error_wrong_package">The downloaded app is not the one expected. Nothing was installed.</string>
-    <string name="port_error_wrong_signer">The downloaded app is not signed by the expected author. Nothing was installed.</string>
-    <string name="port_error_refused">Android did not install it.</string>
-    <string name="port_error_not_confirmed">The installation was not confirmed, so nothing was installed. It can be tried again.</string>
-    <string name="port_error_not_installable">This entry cannot be installed yet.</string>
     <string name="choose_games_title">Which games to download from Steam?</string>
     <string name="choose_games_text">%1$s reads the files of these games. Only the ones owned on Steam can be downloaded.</string>
     <string name="choose_games_others">Also needed, to provide: %1$s</string>
@@ -98,13 +88,6 @@
     <string name="port_status_placing">Putting the game files in the folder the port reads…</string>
     <string name="port_step_games">Game</string>
     <string name="port_step_place">Finish</string>
-    <string name="port_error_not_signed_in">The files come from Steam, so an account has to be signed in.</string>
-    <string name="port_error_storage">The files go in a fixed folder, which needs the access to all files. It is allowed once, in the settings.</string>
-    <string name="port_error_storage_legacy">The files go in a fixed folder, which needs access to the storage. It is allowed once.</string>
-    <string name="port_error_not_owned">The Steam account does not own this game. Its files can come from a personal copy: the folder button of the game.</string>
-    <string name="port_error_no_files">This game has none of the files the port reads.</string>
-    <string name="port_error_space">There is not enough free space for these files.</string>
-    <string name="port_error_data">The download of the game files failed.</string>
     <string name="port_allow_files">Allow the access to all files</string>
     <string name="port_allow_storage">Allow storage access</string>
     <string name="port_sign_in">Sign in to Steam</string>
@@ -132,12 +115,8 @@
     <string name="port_language_title">Language of the games</string>
     <string name="port_language_hint">The voices and texts of the games downloaded from Steam. A language other than English is a download of its own, and comes with each game.</string>
     <string name="port_language_auto">Automatic (language of this device)</string>
-    <string name="port_version">Installed version %1$s</string>
-    <string name="port_version_available">Version %1$s available</string>
     <string name="port_update_voices">Add the voices</string>
     <string name="game_state_voices">Voices to add</string>
-    <string name="port_error_manual_not_found">This folder does not hold the files of the game.</string>
-    <string name="port_error_manual_incomplete">The folder holds the game, but not all of it: some files are missing.</string>
     <string name="port_manual_title">Personal copy of the game</string>
     <string name="port_manual_text">A copy of the game that does not come from Steam (another launcher, a disc) can be copied anywhere on this device, then chosen with the folder button of the game: GamePort finds the game in it, checks that it is all there and copies it where the port reads it. The original stays as it is, so the game takes its size a second time. When Steam cannot give a game, the folder %1$s is looked into too.</string>
     <string name="port_pick_folder">Choose the folder of the game</string>
@@ -145,9 +124,6 @@
     <string name="game_origin_manual">Personal copy</string>
     <string name="ports_filter_owned">Games owned</string>
     <string name="port_status_copying">Copying the game files to the folder the port reads. The personal copy stays as it is.</string>
-    <string name="port_error_manual_overlap">This folder and the one the port reads are one inside the other, so nothing was copied. A copy kept in a separate folder can be chosen.</string>
-    <string name="port_error_app_updating">GamePort is updating itself. The port can be installed once that is over.</string>
-    <string name="port_error_unexpected">An unexpected problem stopped the work on this port. It can be tried again.</string>
     <string name="platform_gba">Game Boy Advance</string>
     <string name="platform_ps1">PlayStation</string>
     <string name="platform_ps2">PS2</string>
@@ -155,11 +131,6 @@
     <string name="platform_xbox360">Xbox 360</string>
     <string name="platform_dreamcast">Dreamcast</string>
     <string name="platform_arcade">Arcade</string>
-    <string name="port_error_not_owned_named">The Steam account does not own %1$s, which is needed. Its files can come from a personal copy: the folder button of the game.</string>
-    <string name="port_error_incomplete">A file the port needs is missing from this game.</string>
-    <string name="port_error_incomplete_named">%1$s was put in place without the file %2$s, which the port needs: Steam did not give it with this game.</string>
-    <string name="port_error_incomplete_also">It also comes with %1$s, which can be installed from its own page.</string>
-    <string name="port_error_too_many">GitHub gives no more answers for now: it limits their number per hour. A new try is possible in an hour.</string>
     <string name="port_pre_release">Pre-release</string>
     <string name="port_pre_release_text">The project has only published a pre-release with this app, which its author does not call finished.</string>
     <string name="port_open">Open the port</string>
@@ -173,7 +144,6 @@
     <string name="port_hints_title">To start</string>
     <string name="port_withdrawn">This port is no longer in the list of GamePort. It stays on this device with its files, and can still be opened or removed.</string>
     <string name="port_game_lacks">A file the port needs is missing on this device: %1$s.</string>
-    <string name="port_error_no_files_named">%1$s, as Steam gives it, has none of the files the port reads: nothing is put in place. Its files can come from a personal copy: the folder button of the game.</string>
     <!-- The window that tells once of the ports. -->
     <string name="ports_news_title">Community ports are here</string>
     <string name="ports_news_text">Games ported by their fans, to install from GamePort. Most of them need a personal copy of the original game.</string>

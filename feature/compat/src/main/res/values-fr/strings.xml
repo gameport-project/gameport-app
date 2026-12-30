@@ -11,58 +11,8 @@
         <item quantity="one">%1$d réponse</item>
         <item quantity="other">%1$d réponses</item>
     </plurals>
-    <string name="compat_this_device">%1$s (cet appareil)</string>
-    <string name="compat_few">Aucune réponse pour l\'instant</string>
-    <string name="compat_unreliable">Peu de réponses pour l\'instant : le résultat peut ne pas être fiable</string>
-    <string name="compat_count_works">%1$d fonctionne</string>
-    <string name="compat_count_offline_only">%1$d hors ligne seulement</string>
-    <string name="compat_count_fails">%1$d n\'a pas fonctionné</string>
-    <plurals name="compat_offline_tried">
-        <item quantity="one">%1$d l\'a essayé avec le mode hors ligne</item>
-        <item quantity="other">%1$d l\'ont essayé avec le mode hors ligne</item>
-    </plurals>
-    <string name="compat_level_works">Fonctionne</string>
-    <string name="compat_level_offline_only">Hors ligne seulement</string>
-    <string name="compat_level_mixed">Avis partagés</string>
-    <string name="compat_level_fails">Problèmes</string>
-    <string name="compat_device_quest">Meta Quest</string>
-    <string name="compat_device_pico">Pico</string>
-    <string name="compat_device_samsung">Samsung XR</string>
-    <string name="compat_device_phone">Téléphone</string>
-    <string name="compat_device_tablet">Tablette</string>
-    <string name="compat_device_other">Autre</string>
-    <string name="compat_chip_works">Fonctionne sur %1$s</string>
-    <string name="compat_chip_offline_only">Hors ligne seulement sur %1$s</string>
-    <string name="compat_chip_mixed">Avis partagés sur %1$s</string>
-    <string name="compat_chip_fails">Problèmes sur %1$s</string>
     <string name="compat_show_others">Tous les appareils</string>
     <string name="compat_hide_others">Masquer les autres</string>
     <string name="compat_filter_works">Fonctionne</string>
     <string name="compat_filter_fails">Ne fonctionne pas</string>
-    <string name="compat_reported">Les joueurs signalent : %1$s</string>
-    <string name="compat_detail_device_line">Cet appareil : %1$s · GamePort %2$s</string>
-    <string name="compat_detail_players">Ce que signalent les joueurs</string>
-    <string name="compat_detail_nobody">Aucun joueur n\'a encore signalé ce jeu.</string>
-    <string name="compat_detail_see_all">Voir tous les rapports</string>
-    <string name="compat_detail_see_mine">Voir seulement mon appareil</string>
-    <string name="compat_detail_close">Fermer</string>
-    <string name="compat_row_works">Compatible</string>
-    <string name="compat_row_offline_only">Hors ligne seulement</string>
-    <string name="compat_row_fails">Non compatible</string>
-    <string name="compat_row_version">GamePort %1$s</string>
-    <string name="compat_row_maybe_fixed">Peut-être réglé depuis %1$s</string>
-    <string name="compat_turn_fixed">Réglé en %1$s</string>
-    <string name="compat_turn_fixed_still">Réglé en %1$s · fonctionne encore en %2$s</string>
-    <string name="compat_turn_broke">Régression en %1$s</string>
-    <plurals name="compat_row_players">
-        <item quantity="one">%1$d joueur</item>
-        <item quantity="other">%1$d joueurs</item>
-    </plurals>
-    <string name="compat_perf_good">Fluide à %1$d fps</string>
-    <string name="compat_perf_mid">Plutôt fluide à %1$d fps</string>
-    <string name="compat_perf_low">Chutes fréquentes sous %1$d fps</string>
-    <plurals name="compat_perf_detail">
-        <item quantity="one">tenu %1$d %% du temps de jeu, %2$d joueur</item>
-        <item quantity="other">tenu %1$d %% du temps de jeu, %2$d joueurs</item>
-    </plurals>
 </resources>

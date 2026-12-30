@@ -84,7 +84,7 @@ import app.gameport.core.designsystem.component.PageHeader
 import app.gameport.core.designsystem.theme.glass
 import app.gameport.core.model.AndroidApp
 import app.gameport.core.model.ArtSlot
-import app.gameport.feature.compat.VerdictChip
+import app.gameport.core.designsystem.component.VerdictChip
 import app.gameport.core.model.PriceStory
 import app.gameport.core.model.PriceVerdict
 import app.gameport.core.model.StorePrice

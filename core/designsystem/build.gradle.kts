@@ -9,6 +9,7 @@ android {
 
 dependencies {
     api(project(":core:model"))
+    implementation(project(":core:ports"))
     api(libs.coil.compose)
     api(libs.androidx.compose.material.icons.extended)
     implementation(libs.coil.network.okhttp)

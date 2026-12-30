@@ -680,7 +680,7 @@ private fun GameDetails(
         val language = LocalConfiguration.current.locales[0].language
         // The lines of the relay are asked for when the details open (the totals of the models show meanwhile).
         LaunchedEffect(Unit) { compatDetail.onOpened() }
-        app.gameport.feature.compat.CompatDetailDialog(
+        app.gameport.core.designsystem.component.CompatDetailDialog(
             gameName = game.name,
             level = compat?.level,
             verdictLabel = compat?.let { compatChipLabel(it) },
