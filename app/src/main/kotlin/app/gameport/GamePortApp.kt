@@ -153,6 +153,14 @@ private fun GamePortContent(viewModel: AppViewModel, openWorkshop: Int?, onWorks
     if (signedIn) app.gameport.feature.settings.AgeAsk()
     val targets = remember { TourTargets() }
     CompositionLocalProvider(LocalTourTargets provides targets, app.gameport.core.designsystem.LocalTourStarter provides { kind -> viewModel.tour.start(kind) }) {
+    val shell = remember { app.gameport.core.designsystem.ShellState() }
+    val shown = navController.currentBackStackEntryAsState().value?.destination
+    app.gameport.core.designsystem.AppShell(
+        visible = showsShell(signedIn, shown),
+        state = shell,
+        nav = shellNav(navController, shown, hasPorts.value != false),
+        tools = { ShellTools(navController, shown) },
+    ) {
     NavHost(navController = navController, startDestination = AuthRoute) {
         authScreen(offerPorts)
         guestHomeScreen(onOpenPort = { id, game -> navController.navigate(PortRoute(id, game)) }, onOpenSettings = { navController.navigate(SettingsRoute()) })
@@ -161,16 +169,12 @@ private fun GamePortContent(viewModel: AppViewModel, openWorkshop: Int?, onWorks
         libraryScreen(
             onGameClick = navController::navigateToGame,
             onOpenDownloads = { navController.navigate(DownloadsRoute) },
-            onOpenPorts = { navController.navigate(PortsRoute) },
             onOpenSettings = { navController.navigate(SettingsRoute()) },
             onOpenSteamSettings = { navController.navigate(SettingsRoute(account = true)) },
             onOpenUpdates = { navController.navigate(SettingsRoute(updates = true)) },
             onOpenGameSettings = navController::navigateToGameSettings,
-            onOpenCompat = { navController.navigate(CompatRoute) },
-            onOpenStore = { navController.navigate(StoreRoute) },
             onOpenStoreGame = { navController.navigate(StoreGameRoute(it)) },
             onOpenPort = { id, game -> navController.navigate(PortRoute(id, game)) },
-            offerPorts = offerPorts,
         )
         compatScreen(onBack = navController::goBack, onGameClick = navController::navigateToGame, onUnownedClick = { navController.navigate(StoreGameRoute(it)) })
         storeScreen(onBack = navController::goBack, onGameClick = navController::navigateToGame, onStoreGame = { navController.navigate(StoreGameRoute(it)) })
@@ -192,6 +196,7 @@ private fun GamePortContent(viewModel: AppViewModel, openWorkshop: Int?, onWorks
         gameDemoScreens(onBack = navController::goBack)
         downloadsDemoScreen(onBack = navController::goBack)
         storeGameDemoScreen(onBack = navController::goBack)
+    }
     }
     // What a new version changes, and the games to patch again when it needs it.
     // The windows of the chain can send the player to a page: the game being patched, or the page of the updates of GamePort.

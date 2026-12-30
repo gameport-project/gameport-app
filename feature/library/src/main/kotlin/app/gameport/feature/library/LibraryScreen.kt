@@ -10,7 +10,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.border
 import androidx.compose.material.icons.rounded.ErrorOutline
 import app.gameport.core.designsystem.GlassIconButton
-import android.view.KeyEvent as AndroidKeyEvent
 import android.content.Intent
 import androidx.compose.animation.Crossfade
 import kotlin.math.roundToInt
@@ -57,15 +56,10 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.automirrored.filled.ListAlt
-import androidx.compose.material.icons.filled.Storefront
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.material.icons.filled.FilterList
-import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -89,11 +83,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusTarget
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.nativeKeyCode
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -102,7 +91,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.gameport.core.designsystem.GameImage
 import app.gameport.core.designsystem.TourIds
 import app.gameport.core.designsystem.tourTarget
-import app.gameport.core.designsystem.GamePortLogo
 import androidx.compose.foundation.layout.size
 import app.gameport.core.designsystem.GlassChip
 import app.gameport.core.designsystem.glass
@@ -115,13 +103,10 @@ import app.gameport.core.designsystem.PillTabs
 fun LibraryScreen(
     onGameClick: (Int) -> Unit,
     onOpenDownloads: () -> Unit,
-    onOpenPorts: (() -> Unit)?,
     onOpenSettings: () -> Unit,
     onOpenSteamSettings: () -> Unit,
     onOpenUpdates: () -> Unit,
     onOpenGameSettings: (Int) -> Unit,
-    onOpenCompat: () -> Unit,
-    onOpenStore: () -> Unit,
     onOpenStoreGame: (Int) -> Unit,
     onOpenPort: (String, String?) -> Unit = { _, _ -> },
     viewModel: LibraryViewModel = hiltViewModel(),
@@ -138,12 +123,9 @@ fun LibraryScreen(
         onPlay = { game -> viewModel.playIntent(game)?.let(context::startActivity) ?: onGameClick(game.appId) },
         onGameClick = onGameClick,
         onOpenDownloads = onOpenDownloads,
-        onOpenPorts = onOpenPorts,
         onOpenSettings = onOpenSettings,
         onOpenSteamSettings = onOpenSteamSettings,
         onOpenUpdates = onOpenUpdates,
-        onOpenCompat = onOpenCompat,
-        onOpenStore = onOpenStore,
         onOpenStoreGame = onOpenStoreGame,
         onOpenPort = onOpenPort,
         onHidePorts = viewModel::onHidePorts,
@@ -172,12 +154,9 @@ internal fun LibraryContent(
     onPlay: (Game) -> Unit,
     onGameClick: (Int) -> Unit,
     onOpenDownloads: () -> Unit,
-    onOpenPorts: (() -> Unit)?,
     onOpenSettings: () -> Unit,
     onOpenSteamSettings: () -> Unit,
     onOpenUpdates: () -> Unit,
-    onOpenCompat: () -> Unit = {},
-    onOpenStore: () -> Unit = {},
     onOpenStoreGame: (Int) -> Unit = {},
     menu: GameMenuActions = GameMenuActions(),
     onPatchAll: () -> Unit = {},
@@ -189,7 +168,7 @@ internal fun LibraryContent(
     Surface(Modifier.fillMaxSize(), color = Color.Transparent) {
         when (uiState) {
             LibraryUiState.Loading -> Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
-            is LibraryUiState.Content -> Shelf(uiState, onQueryChanged, onTabSelected, onSortSelected, onFiltersChanged, onPlay, onGameClick, onOpenDownloads, onOpenPorts, onOpenSettings, onOpenSteamSettings, onOpenUpdates, onOpenCompat, onOpenStore, onOpenStoreGame, menu, onPatchAll, onStopPatchAll, onClosePatchAll, onOpenPort, onHidePorts)
+            is LibraryUiState.Content -> Shelf(uiState, onQueryChanged, onTabSelected, onSortSelected, onFiltersChanged, onPlay, onGameClick, onOpenDownloads, onOpenSettings, onOpenSteamSettings, onOpenUpdates, onOpenStoreGame, menu, onPatchAll, onStopPatchAll, onClosePatchAll, onOpenPort, onHidePorts)
         }
     }
 }
@@ -211,12 +190,9 @@ private fun Shelf(
     onPlay: (Game) -> Unit,
     onGameClick: (Int) -> Unit,
     onOpenDownloads: () -> Unit,
-    onOpenPorts: (() -> Unit)?,
     onOpenSettings: () -> Unit,
     onOpenSteamSettings: () -> Unit,
     onOpenUpdates: () -> Unit,
-    onOpenCompat: () -> Unit,
-    onOpenStore: () -> Unit,
     onOpenStoreGame: (Int) -> Unit,
     menu: GameMenuActions,
     onPatchAll: () -> Unit,
@@ -244,24 +220,24 @@ private fun Shelf(
     LaunchedEffect(Unit) { runCatching { rootFocus.requestFocus() } }
     val display = state.appearance
 
+    // The bell and the number of installs are in the header of the app. The bell's ViewModel is taken here, so it is the one of this page, shared with the card below.
+    val alerts: AlertsViewModel = hiltViewModel()
+    app.gameport.core.designsystem.HeaderActions {
+        AlertBell(onOpenGame = onOpenStoreGame, onOpenStorage = onOpenSettings, viewModel = alerts)
+    }
+    app.gameport.core.designsystem.HeaderDownloads(state.installing)
+    if (state.showTabs) app.gameport.core.designsystem.ShellShoulderKeys(onPrevious = { onTabSelected(LibraryTab.VR) }, onNext = { onTabSelected(LibraryTab.FLAT) })
+
     Box(
         Modifier
             .fillMaxSize()
             .focusRequester(rootFocus)
-            .focusTarget()
-            .onPreviewKeyEvent { event ->
-                if (!state.showTabs || event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                when (event.key.nativeKeyCode) {
-                    AndroidKeyEvent.KEYCODE_BUTTON_L1 -> onTabSelected(LibraryTab.VR).let { true }
-                    AndroidKeyEvent.KEYCODE_BUTTON_R1 -> onTabSelected(LibraryTab.FLAT).let { true }
-                    else -> false
-                }
-            },
+            .focusTarget(),
     ) {
         if (display.backdrop) Backdrop(highlightedNew?.art(app.gameport.core.model.ArtSlot.BANNER, app.gameport.core.model.ArtSlot.HEADER, app.gameport.core.model.ArtSlot.COVER) ?: highlighted?.heroArt, display.backdropStrength)
 
         Column(Modifier.fillMaxSize()) {
-            Header(state, onQueryChanged, onTabSelected, { filtersOpen = true }, onOpenDownloads, onOpenPorts, onOpenSettings, onOpenSteamSettings, onOpenUpdates, onOpenCompat, onOpenStore, onOpenStoreGame) {
+            Header(state, onQueryChanged, onTabSelected, { filtersOpen = true }, onOpenDownloads, onOpenSteamSettings, onOpenUpdates) {
                 if (!state.patchAll.running) onPatchAll()
                 patchWindow = true
             }
@@ -272,7 +248,7 @@ private fun Shelf(
                 contentPadding = PaddingValues(bottom = 24.dp),
             ) {
                 // The card that tells it in words, when the player chose it and has not folded it.
-                item(key = "alert-card") { AlertCard(onOpenGame = onOpenStoreGame) }
+                item(key = "alert-card") { AlertCard(onOpenGame = onOpenStoreGame, viewModel = alerts) }
                 if (state.newAndroid.isNotEmpty()) {
                     item(key = "android-new") {
                         Box(Modifier.tourTarget(TourIds.HOME_NEW)) { NewAndroidRail(
@@ -577,27 +553,16 @@ private fun Header(
     onTabSelected: (LibraryTab) -> Unit,
     onOpenFilters: () -> Unit,
     onOpenDownloads: () -> Unit,
-    onOpenPorts: (() -> Unit)?,
-    onOpenSettings: () -> Unit,
     onOpenSteamSettings: () -> Unit,
     onOpenUpdates: () -> Unit,
-    onOpenCompat: () -> Unit,
-    onOpenStore: () -> Unit,
-    onOpenAlertGame: (Int) -> Unit,
     onPatchAll: () -> Unit,
 ) {
     Column(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 16.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        // The spacing and the size of the buttons are the ones of the shop's header: 12 dp apart, 48 dp each.
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            GamePortLogo(Modifier.size(40.dp))
-            // The invitation to the project's Discord, small and round, next to the logo.
-            app.gameport.core.designsystem.DiscordRoundButton()
-            // The bell of the games that got an Android version, right after it.
-            AlertBell(onOpenGame = onOpenAlertGame, onOpenStorage = onOpenSettings)
             GlassSearchField(
                 value = state.query,
                 onValueChange = onQueryChanged,
@@ -606,55 +571,10 @@ private fun Header(
             )
             // The number of filters narrowing the list sits on the button, so a filter left on is never a mystery.
             Box(Modifier.tourTarget(TourIds.HOME_FILTERS)) {
-                GlassIconButton(onClick = onOpenFilters, modifier = Modifier.size(48.dp)) {
+                GlassIconButton(onClick = onOpenFilters, modifier = Modifier.size(44.dp)) {
                     Icon(Icons.Filled.FilterList, contentDescription = stringResource(R.string.library_filters))
                 }
-                val active = state.filters.activeCount
-                if (active > 0) {
-                    Text(
-                        text = active.toString(),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .size(18.dp)
-                            .background(MaterialTheme.colorScheme.primary, androidx.compose.foundation.shape.CircleShape)
-                            .wrapContentSize(Alignment.Center),
-                    )
-                }
-            }
-            // Only where there is a port to show: a device without VR has none as long as they all need it.
-            if (onOpenPorts != null) GlassIconButton(onClick = onOpenPorts, modifier = Modifier.size(48.dp)) {
-                Icon(Icons.Filled.Extension, contentDescription = stringResource(R.string.library_ports))
-            }
-            // How many games are being installed sits on the button, as the filters do.
-            Box(Modifier.tourTarget(TourIds.HOME_DOWNLOADS)) {
-                GlassIconButton(onClick = onOpenDownloads, modifier = Modifier.size(48.dp)) {
-                    Icon(Icons.Filled.Download, contentDescription = stringResource(R.string.library_downloads))
-                }
-                if (state.installing > 0) {
-                    Text(
-                        text = state.installing.toString(),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .size(18.dp)
-                            .background(MaterialTheme.colorScheme.primary, androidx.compose.foundation.shape.CircleShape)
-                            .wrapContentSize(Alignment.Center),
-                    )
-                }
-            }
-            // The shop and the table of compatibility each have their own button.
-            GlassIconButton(onClick = onOpenStore, modifier = Modifier.size(48.dp).tourTarget(TourIds.HOME_STORE)) {
-                Icon(Icons.Filled.Storefront, contentDescription = stringResource(R.string.library_store), tint = Color(0xFF4FC3F7))
-            }
-            // The table of compatibility: a big wrench with a list, the same mark as the header of the table.
-            GlassIconButton(onClick = onOpenCompat, modifier = Modifier.size(48.dp).tourTarget(TourIds.HOME_COMPAT)) {
-                app.gameport.core.designsystem.CompatToolsIcon(size = 32.dp, contentDescription = stringResource(R.string.library_compat))
-            }
-            GlassIconButton(onClick = onOpenSettings, modifier = Modifier.size(48.dp).tourTarget(TourIds.HOME_SETTINGS)) {
-                Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.library_settings))
+                app.gameport.core.designsystem.CountBadge(state.filters.activeCount, Modifier.align(Alignment.TopEnd))
             }
         }
         val patchAllVisible = state.patchAll.behind > 0 || state.patchAll.running

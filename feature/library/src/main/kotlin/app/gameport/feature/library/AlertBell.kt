@@ -87,14 +87,14 @@ fun AlertBell(onOpenGame: (Int) -> Unit, onOpenStorage: () -> Unit, modifier: Mo
 /** The card under the bell, the same one as the game page's: a line for each game, tapping it opens the game; a button marks them all as read. */
 @Composable
 private fun AlertsCard(ui: AlertsUi, onClose: () -> Unit, onOpenStorage: () -> Unit, onOpenGame: (Int) -> Unit, onRead: (Int) -> Unit, onReadAll: () -> Unit) {
-    // The arrow stands on the straight part of the card's top edge, never on its rounded corner: so it is 32 dp from the left edge, and the card starts that much, less the bell's own half, before the bell.
-    val arrow = with(LocalDensity.current) { ARROW_FROM_LEFT.toPx() }
-    val shift = with(LocalDensity.current) { (ARROW_FROM_LEFT - BELL_SIZE / 2).roundToPx() }
+    // The bell stands at the right of the header: the card hangs towards the left, its arrow that far from its right edge, never on the rounded corner.
+    val arrow = with(LocalDensity.current) { ARROW_FROM_EDGE.toPx() }
+    val shift = with(LocalDensity.current) { (ARROW_FROM_EDGE - BELL_SIZE / 2).roundToPx() }
     val gap = with(LocalDensity.current) { 6.dp.roundToPx() }
     val position = remember(gap, shift) {
         object : PopupPositionProvider {
             override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize) =
-                IntOffset(anchorBounds.left - shift, anchorBounds.bottom + gap)
+                IntOffset(anchorBounds.right + shift - popupContentSize.width, anchorBounds.bottom + gap)
         }
     }
     Popup(popupPositionProvider = position, onDismissRequest = onClose, properties = PopupProperties(focusable = true)) {
@@ -102,7 +102,6 @@ private fun AlertsCard(ui: AlertsUi, onClose: () -> Unit, onOpenStorage: () -> U
             title = stringResource(R.string.alerts_title),
             closeLabel = stringResource(R.string.alerts_close),
             arrowOffsetPx = arrow,
-            arrowOnLeft = true,
             onClose = onClose,
             minWidth = 300.dp,
             maxHeight = dialogMaxHeight(),
@@ -181,4 +180,4 @@ fun AlertCard(onOpenGame: (Int) -> Unit, modifier: Modifier = Modifier, viewMode
 }
 
 private val BELL_SIZE = 40.dp
-private val ARROW_FROM_LEFT = 32.dp
+private val ARROW_FROM_EDGE = 32.dp

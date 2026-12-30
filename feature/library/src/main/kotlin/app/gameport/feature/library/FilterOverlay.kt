@@ -59,6 +59,7 @@ import app.gameport.core.model.AppKind
 @Composable
 internal fun FilterOverlay(open: Boolean, filters: LibraryFilters, onChange: (LibraryFilters) -> Unit, onClose: () -> Unit) {
     BackHandler(enabled = open, onBack = onClose)
+    app.gameport.core.designsystem.ShellScrim(open, onClose)
     Box(Modifier.fillMaxSize()) {
         AnimatedVisibility(visible = open, enter = fadeIn(), exit = fadeOut()) {
             Box(

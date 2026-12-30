@@ -109,4 +109,8 @@
     <string name="reached_in_game">Il était dans une partie ou un niveau</string>
     <string name="reached_offline_only">Il fonctionnait, mais pas en ligne</string>
     <string name="reached_other">Il fonctionnait, mais quelque chose semblait anormal</string>
+    <!-- Navigation of the header -->
+    <string name="nav_home">Accueil</string>
+    <string name="nav_store">Boutique</string>
+    <string name="nav_ports">Ports</string>
 </resources>
