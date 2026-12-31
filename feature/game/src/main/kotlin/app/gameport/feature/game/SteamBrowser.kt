@@ -1,25 +1,29 @@
 package app.gameport.feature.game
 
+import app.gameport.core.designsystem.component.CircleButton
+import app.gameport.core.designsystem.component.EmptyState
+import app.gameport.core.designsystem.component.PillButton
+import app.gameport.core.designsystem.layout.PageMark
+import app.gameport.core.designsystem.layout.SubPage
+import app.gameport.core.designsystem.theme.Dimens
+import app.gameport.core.designsystem.theme.KindBlue
+import app.gameport.core.designsystem.theme.Shapes
+import androidx.compose.material.icons.filled.Public
+import androidx.compose.material.icons.filled.Refresh
 import android.content.pm.ApplicationInfo
 import android.webkit.CookieManager
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -30,11 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import app.gameport.core.designsystem.component.BackButton
-import app.gameport.core.designsystem.component.GlassButton
-import app.gameport.core.designsystem.component.GlassIconButton
 import app.gameport.core.steam.session.WebCookies
 
 /** A page opens on the web pages of Steam only: a link that leaves them is not followed. */
@@ -65,34 +65,27 @@ internal fun SteamBrowser(
     // The pages of the site have their own previous and next buttons: the back button of the screen always leaves it.
     var canGoBack by remember { mutableStateOf(false) }
     var canGoForward by remember { mutableStateOf(false) }
-    Scaffold { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                BackButton(onClick = onBack)
-                Column(Modifier.weight(1f)) {
-                    Text(title, style = MaterialTheme.typography.headlineMedium, maxLines = 1)
-                    Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+    SubPage(
+        title,
+        subtitle,
+        onBack,
+        mark = { PageMark(Icons.Filled.Public, KindBlue) },
+        action = {
+            // Previous and next page, greyed when there is none: chevrons, so they are not mistaken for the arrow that leaves the screen.
+            CircleButton(Icons.AutoMirrored.Filled.KeyboardArrowLeft, stringResource(R.string.workshop_previous_page), { web?.goBack() }, enabled = canGoBack)
+            CircleButton(Icons.AutoMirrored.Filled.KeyboardArrowRight, stringResource(R.string.workshop_next_page), { web?.goForward() }, enabled = canGoForward)
+            action?.invoke()
+        },
+    ) {
+        if (hint != null) Text(hint, Modifier.padding(bottom = Dimens.BlockGap), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        // The bottom margin matches the top one.
+        Box(Modifier.fillMaxWidth().weight(1f).padding(bottom = Dimens.PageBottom).clip(Shapes.Card), contentAlignment = Alignment.Center) {
+            when (val shown = state) {
+                WorkshopState.Loading -> CircularProgressIndicator()
+                WorkshopState.Unavailable -> EmptyState(stringResource(R.string.workshop_unavailable)) {
+                    PillButton(stringResource(R.string.workshop_retry), Icons.Filled.Refresh, onRetry)
                 }
-                // Previous and next page, greyed when there is none: chevrons, so they are not mistaken for the arrow that leaves the screen.
-                GlassIconButton(onClick = { web?.goBack() }, enabled = canGoBack) {
-                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = stringResource(R.string.workshop_previous_page))
-                }
-                GlassIconButton(onClick = { web?.goForward() }, enabled = canGoForward) {
-                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = stringResource(R.string.workshop_next_page))
-                }
-                action?.invoke()
-            }
-            if (hint != null) Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            // The bottom margin matches the top one.
-            Box(Modifier.fillMaxWidth().weight(1f).padding(bottom = 24.dp).clip(RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) {
-                when (val shown = state) {
-                    WorkshopState.Loading -> CircularProgressIndicator()
-                    WorkshopState.Unavailable -> Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(stringResource(R.string.workshop_unavailable), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        GlassButton(onClick = onRetry) { Text(stringResource(R.string.workshop_retry)) }
-                    }
-                    is WorkshopState.Ready -> SteamWebPage(shown.cookies, startUrl, onCreated = { web = it }, onHistory = { back, forward -> canGoBack = back; canGoForward = forward })
-                }
+                is WorkshopState.Ready -> SteamWebPage(shown.cookies, startUrl, onCreated = { web = it }, onHistory = { back, forward -> canGoBack = back; canGoForward = forward })
             }
         }
     }
