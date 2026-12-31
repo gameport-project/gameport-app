@@ -1,19 +1,11 @@
 package app.gameport.feature.ports
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ThumbDown
 import androidx.compose.material.icons.filled.ThumbUp
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,16 +13,17 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
-import app.gameport.core.designsystem.component.GlassButton
 import app.gameport.core.designsystem.component.GlassChip
-import app.gameport.core.designsystem.theme.glass
+import app.gameport.core.designsystem.component.PillButton
+import app.gameport.core.designsystem.component.focusRing
+import app.gameport.core.designsystem.theme.Shapes
+import androidx.compose.ui.unit.dp
 import app.gameport.core.model.PortReportLine
 import app.gameport.core.model.PortReports
 import app.gameport.core.model.PortVote
@@ -87,11 +80,7 @@ class PortPlayersViewModel @Inject constructor(
 internal fun PortPlayersCard(installed: Boolean, version: String?, viewModel: PortPlayersViewModel = hiltViewModel()) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     LaunchedEffect(viewModel) { viewModel.refresh() }
-    Column(
-        Modifier.fillMaxWidth().widthIn(max = 720.dp).glass(RoundedCornerShape(16.dp)).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Text(stringResource(R.string.port_votes_title), style = MaterialTheme.typography.titleSmall)
+    PortCard(stringResource(R.string.port_votes_title)) {
         val reports = ui.reports
         when {
             reports == null -> Quiet(stringResource(if (ui.loading) R.string.port_votes_loading else R.string.port_votes_unreadable))
@@ -106,7 +95,7 @@ internal fun PortPlayersCard(installed: Boolean, version: String?, viewModel: Po
         }
         if (!installed) {
             Quiet(stringResource(R.string.port_votes_need_install))
-            return@Column
+            return@PortCard
         }
         Text(stringResource(R.string.port_votes_ask), style = MaterialTheme.typography.bodyMedium)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -123,10 +112,13 @@ internal fun PortPlayersCard(installed: Boolean, version: String?, viewModel: Po
 
 @Composable
 private fun VoteButton(works: Boolean, onClick: () -> Unit) {
-    GlassButton(onClick = onClick, modifier = Modifier.height(48.dp)) {
-        Icon(if (works) Icons.Filled.ThumbUp else Icons.Filled.ThumbDown, contentDescription = null, modifier = Modifier.size(20.dp))
-        Text(stringResource(if (works) R.string.port_votes_works else R.string.port_votes_fails), modifier = Modifier.padding(start = 8.dp))
-    }
+    PillButton(
+        stringResource(if (works) R.string.port_votes_works else R.string.port_votes_fails),
+        if (works) Icons.Filled.ThumbUp else Icons.Filled.ThumbDown,
+        onClick,
+        Modifier.focusRing(Shapes.Pill),
+        height = TOUCH,
+    )
 }
 
 /** The device, the version of the port and the answer of one group of players, with how many they are. */
@@ -149,9 +141,6 @@ private fun ReportLine(line: PortReportLine) {
         color = if (works) PortColors.Verified else PortColors.Warning,
     )
 }
-
-@Composable
-private fun Quiet(text: String) = Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
 /** How many lines the card shows: the most recent ones, as the relay orders them. */
 private const val SHOWN_LINES = 12

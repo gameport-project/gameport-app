@@ -1,33 +1,33 @@
 package app.gameport.feature.ports
 
+import app.gameport.core.designsystem.theme.Shapes
+import app.gameport.core.designsystem.component.focusRing
+import app.gameport.core.designsystem.component.GlassChip
+import app.gameport.core.designsystem.component.GlassCard
+import app.gameport.core.designsystem.component.PillButton
+import app.gameport.core.designsystem.component.ButtonKind
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.material3.Text
 import androidx.compose.foundation.layout.Arrangement
 import app.gameport.core.model.InstallStep
-import app.gameport.core.designsystem.component.GlassButton
-import androidx.compose.material3.Icon
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.Icons
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import app.gameport.core.catalog.inLanguage
-import app.gameport.core.designsystem.component.DangerButton
 import app.gameport.core.designsystem.component.speedText
 import app.gameport.core.model.SpeedUnit
-import app.gameport.core.ports.PortError
 import app.gameport.core.ports.PortInstallState
 
 /** The steps of the install and what it is doing, as on the page of a game. A port with games from Steam has two more steps. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PortInstallProgress(state: PortInstallState, hasSteamData: Boolean, onCancel: () -> Unit, onReopenConfirmation: () -> Unit, showCancel: Boolean = true) {
     // With games from Steam they come first: the port is installed once they are there.
@@ -48,17 +48,18 @@ fun PortInstallProgress(state: PortInstallState, hasSteamData: Boolean, onCancel
     } else {
         listOf(R.string.port_step_download, R.string.port_step_check, R.string.port_step_install)
     }
-    Column(Modifier.widthIn(max = 560.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+    GlassCard(Modifier.fillMaxWidth()) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             steps.forEachIndexed { index, label ->
-                Text(
-                    text = (if (index < stage) "✓ " else "${index + 1}. ") + stringResource(label),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = when {
-                        index == stage -> MaterialTheme.colorScheme.primary
-                        index < stage -> MaterialTheme.colorScheme.onSurface
-                        else -> MaterialTheme.colorScheme.onSurfaceVariant
-                    },
+                val color = when {
+                    index == stage -> MaterialTheme.colorScheme.primary
+                    index < stage -> PortColors.Verified
+                    else -> null
+                }
+                GlassChip(
+                    label = (if (index < stage) "✓ " else "${index + 1}. ") + stringResource(label),
+                    accent = color,
+                    contentColor = if (color == null) MaterialTheme.colorScheme.onSurfaceVariant else Color.White,
                 )
             }
         }
@@ -91,18 +92,17 @@ fun PortInstallProgress(state: PortInstallState, hasSteamData: Boolean, onCancel
             style = MaterialTheme.typography.bodyMedium,
         )
         // While Android waits for the confirmation: its window can be opened again, and the install can still be given up, as on the downloads page.
-        if (state is PortInstallState.Installing && state.step == InstallStep.AWAITING_CONFIRMATION) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            GlassButton(onClick = onReopenConfirmation) {
-                Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
-                Text(stringResource(R.string.port_reopen_confirmation), modifier = Modifier.padding(start = 8.dp))
-            }
-            if (showCancel) DangerButton(onClick = onCancel) {
-                Icon(Icons.Filled.Close, contentDescription = null, modifier = Modifier.size(18.dp))
-                Text(stringResource(R.string.port_cancel), modifier = Modifier.padding(start = 8.dp))
-            }
+        if (state is PortInstallState.Installing && state.step == InstallStep.AWAITING_CONFIRMATION) FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            PillButton(stringResource(R.string.port_reopen_confirmation), Icons.AutoMirrored.Filled.OpenInNew, onReopenConfirmation, Modifier.focusRing(Shapes.Pill), height = TOUCH)
+            if (showCancel) CancelButton(onCancel)
         }
-        if (showCancel && state !is PortInstallState.Installing && state !is PortInstallState.PlacingData) DangerButton(onClick = onCancel) { Text(stringResource(R.string.port_cancel)) }
+        if (showCancel && state !is PortInstallState.Installing && state !is PortInstallState.PlacingData) CancelButton(onCancel)
     }
+}
+
+@Composable
+private fun CancelButton(onCancel: () -> Unit) {
+    PillButton(stringResource(R.string.port_cancel), Icons.Filled.Close, onCancel, Modifier.focusRing(Shapes.Pill), kind = ButtonKind.DESTRUCTIVE, height = TOUCH)
 }
 
 /** How far a download has got, with its [speed] when it is known, then [note] on a line of its own. */
