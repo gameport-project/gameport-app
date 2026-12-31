@@ -132,7 +132,8 @@ private fun ContinueRow(state: LibraryUiState.Content, nav: LibraryNav, onPlay: 
     val first = state.continueGames.first()
     val resume = hiltViewModel<ResumeViewModel>()
     val info by remember(first.appId) { resume.observe(first.appId) }.collectAsStateWithLifecycle(ResumeInfo())
-    val maxWidth = LocalConfiguration.current.screenWidthDp.dp - pageSide() * 2
+    // Room is left for the next cover to show beside the card, which says the row goes on.
+    val maxWidth = LocalConfiguration.current.screenWidthDp.dp - pageSide() * 2 - if (isCompactWindow()) NEXT_COVER_PEEK else 0.dp
     CoverRow(
         title, Icons.Outlined.PlayArrow, state.continueGames.drop(1), state, nav.onGameClick, onPlay, onMenu, onHighlight,
         trailing = { SectionLink(stringResource(R.string.library_title), nav.onOpenLibrary) },
@@ -155,3 +156,6 @@ private fun LibraryButton(onClick: () -> Unit) {
 
 /** Under this height of the window the covers are the smallest. */
 private const val SHORT_HEIGHT = 480
+
+/** How much of the cover after the card to resume stays in sight on a narrow window. */
+private val NEXT_COVER_PEEK = 56.dp

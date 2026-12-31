@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -67,8 +66,8 @@ import app.gameport.core.model.Game
 import app.gameport.core.model.SteamImages
 
 /**
- * The game to resume, on a wide card as tall as the covers beside it: the header picture at its own proportions, so it is never cut, the marks of the game
- * and a button that starts it. [playedAt] is when it was last started here, null for a game installed but never played.
+ * The game to resume, on a wide card as tall as the covers beside it: the header picture, at its own proportions where the window is wide enough, the marks of
+ * the game and a button that starts it. [playedAt] is when it was last started here, null for a game installed but never played.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -84,7 +83,9 @@ internal fun LastPlayedCard(
     onHighlight: () -> Unit,
 ) {
     val display = state.appearance
-    val width = min(display.coverSize.dp.dp * COVER_HEIGHT_PER_WIDTH * HEADER_RATIO, maxWidth)
+    // As tall as a cover even where the window is too narrow for the whole header picture, which then loses its sides.
+    val height = display.coverSize.dp.dp * COVER_HEIGHT_PER_WIDTH
+    val width = min(height * HEADER_RATIO, maxWidth)
     val shape = RoundedCornerShape(COVER_CORNER)
     val source = remember { MutableInteractionSource() }
     val hovered by source.collectIsHoveredAsState()
@@ -92,7 +93,7 @@ internal fun LastPlayedCard(
     Column(Modifier.width(width).onFocusChanged { if (it.hasFocus) onHighlight() }) {
         // The covers beside keep this room for their pill: the card lines up with them.
         if (display.heroBanner) Spacer(Modifier.height(display.pillSize.slotDp.dp))
-        Box(Modifier.fillMaxWidth().aspectRatio(HEADER_RATIO)) {
+        Box(Modifier.fillMaxWidth().height(height)) {
             Box(
                 Modifier
                     .matchParentSize()
