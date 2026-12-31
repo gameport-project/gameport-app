@@ -14,7 +14,6 @@ import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -31,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.gameport.core.designsystem.component.EmptyState
+import app.gameport.core.designsystem.layout.ResetOnChange
 import app.gameport.core.designsystem.shell.TourIds
 import app.gameport.core.designsystem.shell.tourTarget
 import app.gameport.core.designsystem.theme.Dimens
@@ -52,7 +52,7 @@ private fun LibraryScreen(state: LibraryUiState.Content, nav: LibraryNav, viewMo
     val highlighted = state.allGames.firstOrNull { it.appId == highlightedId } ?: state.lastPlayed ?: state.allGames.firstOrNull()
     val gridState = rememberLazyGridState()
     // The list changes with the tab and the search: it starts again from its top.
-    LaunchedEffect(state.tab, state.query) { gridState.scrollToItem(0) }
+    ResetOnChange("${state.tab}|${state.query}") { gridState.scrollToItem(0) }
     val play = rememberPlay(viewModel, nav.onGameClick)
     val display = state.appearance
     val pill = rememberCoverPill()

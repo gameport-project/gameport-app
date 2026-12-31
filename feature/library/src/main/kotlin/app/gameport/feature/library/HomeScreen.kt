@@ -13,7 +13,6 @@ import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -29,6 +28,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.gameport.core.designsystem.component.EmptyState
 import app.gameport.core.designsystem.component.PatchAllDialog
 import app.gameport.core.designsystem.component.PillButton
+import app.gameport.core.designsystem.layout.ResetOnChange
 import app.gameport.core.designsystem.shell.TourIds
 import app.gameport.core.designsystem.shell.tourTarget
 import app.gameport.core.designsystem.theme.Dimens
@@ -61,7 +61,7 @@ private fun HomeScreen(state: LibraryUiState.Content, nav: LibraryNav, viewModel
     val alertUi by alerts.ui.collectAsStateWithLifecycle()
     val tabsAbove = state.showTabs && LocalConfiguration.current.screenWidthDp < TABS_IN_HEADER_WIDTH
     // The list changes with the tab: it starts again from its top.
-    LaunchedEffect(state.tab) { listState.scrollToItem(0) }
+    ResetOnChange(state.tab.toString()) { listState.scrollToItem(0) }
     val play = rememberPlay(viewModel, nav.onGameClick)
     // Wide enough, the tabs stand in the header; otherwise above the rows.
     val tabsInHeader = LocalConfiguration.current.screenWidthDp >= TABS_IN_HEADER_WIDTH
