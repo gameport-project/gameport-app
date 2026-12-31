@@ -1,5 +1,6 @@
 package app.gameport.feature.game
 
+import app.gameport.core.designsystem.theme.Shapes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -13,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Warning
@@ -151,7 +151,7 @@ internal fun ControllerStage(
         // Which side is being asked: the game's controls when a button of the device is selected, the device's buttons when a control of the game is.
         val pickGame = chosenDevice != null
         val pickDevice = focused != null
-        val boxShape = RoundedCornerShape(18.dp)
+        val boxShape = Shapes.Card
         val game: @Composable (Modifier) -> Unit = { m ->
             Column(m.glass(boxShape).then(if (pickGame) Modifier.border(2.dp, Selected.copy(alpha = 0.85f), boxShape) else Modifier).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (pickGame) Text(stringResource(R.string.controllers_pick_game), style = MaterialTheme.typography.titleSmall, color = Selected, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)

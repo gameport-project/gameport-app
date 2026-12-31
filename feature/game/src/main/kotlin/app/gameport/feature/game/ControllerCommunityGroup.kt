@@ -1,5 +1,9 @@
 package app.gameport.feature.game
 
+import app.gameport.core.designsystem.component.ButtonKind
+import app.gameport.core.designsystem.component.PillButton
+import app.gameport.core.designsystem.theme.Shapes
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -8,12 +12,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Groups
-import androidx.compose.material.icons.filled.HelpOutline
 import androidx.compose.material.icons.filled.ThumbUp
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -26,14 +27,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.gameport.core.designsystem.component.BackdropDialog
-import app.gameport.core.designsystem.component.DangerTextButton
-import app.gameport.core.designsystem.component.GlassButton
-import app.gameport.core.designsystem.component.GlassIconButton
 import app.gameport.core.designsystem.theme.glass
 import app.gameport.core.model.ControlRef
 import app.gameport.core.model.ControllerAnswer
@@ -55,7 +51,7 @@ private fun VoteDialog(page: ControllerFeedbackPage, enabled: Boolean, onDismiss
             }
         },
         confirmButton = {},
-        dismissButton = { DangerTextButton(onClick = onDismiss) { Text(stringResource(R.string.game_settings_cancel)) } },
+        dismissButton = { PillButton(stringResource(R.string.game_settings_cancel), Icons.Filled.Close, onDismiss) },
     )
 }
 
@@ -63,14 +59,13 @@ private fun VoteDialog(page: ControllerFeedbackPage, enabled: Boolean, onDismiss
 @Composable
 private fun VoteButton(page: ControllerFeedbackPage, enabled: Boolean, onClick: () -> Unit) {
     // The one action of the card is the one filled button of the page.
-    androidx.compose.material3.Button(
-        onClick = onClick,
+    PillButton(
+        stringResource(if (page.answer == null) R.string.controllers_vote else R.string.controllers_vote_change),
+        Icons.Filled.ThumbUp,
+        onClick,
+        kind = ButtonKind.PRIMARY,
         enabled = enabled,
-        colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color.White.copy(alpha = 0.92f), contentColor = Color(0xFF14192A)),
-    ) {
-        Icon(Icons.Filled.ThumbUp, contentDescription = null, modifier = Modifier.padding(end = 8.dp).size(18.dp))
-        Text(stringResource(if (page.answer == null) R.string.controllers_vote else R.string.controllers_vote_change), maxLines = 1)
-    }
+    )
 }
 
 /** The state of the vote, in a line: the answer given, or that there is none for the current mapping. */
@@ -89,13 +84,13 @@ private fun VoteState(page: ControllerFeedbackPage) {
 internal fun CommunityGroup(mapping: ControllerMapping, page: ControllerFeedbackPage, currentText: String, onApply: (Map<ControlRef, List<ControlRef>>) -> Unit) {
     var voting by rememberSaveable { mutableStateOf(false) }
     if (voting) VoteDialog(page, enabled = currentText.isNotEmpty()) { voting = false }
-    Column(Modifier.fillMaxWidth().glass(RoundedCornerShape(16.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxWidth().glass(Shapes.Card).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(Icons.Filled.Groups, contentDescription = null, tint = app.gameport.core.designsystem.theme.KindBlue, modifier = Modifier.size(22.dp))
             Text(stringResource(R.string.controllers_community_title), style = MaterialTheme.typography.titleMedium)
         }
         Text(stringResource(R.string.controllers_community_intro), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
             VoteButton(page, currentText.isNotEmpty()) { voting = true }
             VoteState(page)
         }

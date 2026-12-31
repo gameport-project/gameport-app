@@ -1,22 +1,21 @@
 package app.gameport.feature.game
 
+import app.gameport.core.designsystem.component.PillButton
+import app.gameport.core.designsystem.theme.Shapes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
@@ -38,10 +37,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import app.gameport.core.designsystem.component.BackdropDialog
 import app.gameport.core.designsystem.icon.CompatGlyph
-import app.gameport.core.designsystem.component.DangerTextButton
-import app.gameport.core.designsystem.component.GlassButton
 import app.gameport.core.designsystem.theme.glass
 import app.gameport.core.model.CommunityMapping
 import app.gameport.core.model.ControlRef
@@ -75,23 +71,14 @@ internal fun ControllerFeedbackSections(mapping: ControllerMapping, page: Contro
     var pending by remember { mutableStateOf<Map<ControlRef, List<ControlRef>>?>(null) }
     pending?.let { changes ->
         val now = mapping.allocation()
-        BackdropDialog(
-            onDismissRequest = { pending = null },
-            title = { Text(stringResource(R.string.controllers_conflict_title)) },
-            text = { Text(stringResource(R.string.controllers_community_conflict)) },
-            confirmButton = {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    GlassButton(onClick = {
-                        pending = null
-                        onChoose(changes.mapValues { (source, targets) -> (now[source].orEmpty() + targets).distinct() })
-                    }) { Icon(Icons.Filled.Add, null, modifier = Modifier.padding(end = 8.dp)); Text(stringResource(R.string.controllers_conflict_add)) }
-                    GlassButton(onClick = { pending = null; onChoose(changes) }) {
-                        Icon(Icons.Filled.Check, null, modifier = Modifier.padding(end = 8.dp)); Text(stringResource(R.string.controllers_conflict_replace))
-                    }
-                }
+        MappingConflictDialog(
+            onAdd = {
+                pending = null
+                onChoose(changes.mapValues { (source, targets) -> (now[source].orEmpty() + targets).distinct() })
             },
-            dismissButton = { DangerTextButton(onClick = { pending = null }) { Text(stringResource(R.string.game_settings_cancel)) } },
-        )
+            onReplace = { pending = null; onChoose(changes) },
+            onDismiss = { pending = null },
+        ) { Text(stringResource(R.string.controllers_community_conflict)) }
     }
     val currentText = ControllerFingerprint.of(mapping).mapping
 
@@ -122,7 +109,7 @@ internal fun CommunityRow(mapping: ControllerMapping, received: CommunityMapping
     var open by rememberSaveable(received.mapping) { mutableStateOf(false) }
     val shown = received.changesFor(mapping.detected)
     val changes = changesToApply(mapping, received)
-    Column(Modifier.fillMaxWidth().glass(RoundedCornerShape(16.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxWidth().glass(Shapes.Card).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         // A touch on the title shows what the mapping does, control by control (only for the controls the game uses).
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { open = !open }.padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Column(Modifier.weight(1f)) {
@@ -152,10 +139,7 @@ internal fun CommunityRow(mapping: ControllerMapping, received: CommunityMapping
                 Text(stringResource(R.string.controllers_community_current), style = MaterialTheme.typography.bodyMedium)
             }
         } else {
-            GlassButton(onClick = { onApply(changes) }, enabled = changes.isNotEmpty()) {
-                Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.padding(end = 8.dp).size(18.dp))
-                Text(stringResource(R.string.controllers_community_apply))
-            }
+            PillButton(stringResource(R.string.controllers_community_apply), Icons.Filled.Check, { onApply(changes) }, enabled = changes.isNotEmpty())
         }
     }
 }
