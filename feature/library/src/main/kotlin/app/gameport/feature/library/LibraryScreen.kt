@@ -59,7 +59,8 @@ private fun LibraryScreen(state: LibraryUiState.Content, nav: LibraryNav, viewMo
     val display = state.appearance
     val pill = rememberCoverPill()
     val side = pageSide()
-    val gap = maxOf(display.coverSpacing.dp.dp, overshootOf(display.coverSize.dp))
+    // With the pill, each cell already keeps empty room above its cover: a highlighted cover and its ring grow into it.
+    val gap = if (display.heroBanner) PILL_ROW_GAP else maxOf(display.coverSpacing.dp.dp, overshootOf(display.coverSize.dp))
 
     GamesPageFrame(state, viewModel, nav, highlighted?.heroArt) { onMenu ->
         Box(Modifier.fillMaxSize().clipToBounds().tourTarget(TourIds.HOME_ALL).onGloballyPositioned { pill.origin = it.positionInRoot() }) {
@@ -90,3 +91,5 @@ private fun LibraryScreen(state: LibraryUiState.Content, nav: LibraryNav, viewMo
         FilterPanel(open = filtersOpen, count = state.allGames.size, filters = state.filters, onChange = viewModel::onFiltersChanged, onClose = { filtersOpen = false })
     }
 }
+
+private val PILL_ROW_GAP = 2.dp
