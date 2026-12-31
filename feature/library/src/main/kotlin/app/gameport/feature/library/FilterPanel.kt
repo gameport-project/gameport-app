@@ -33,8 +33,8 @@ internal fun FilterPanel(open: Boolean, count: Int, filters: LibraryFilters, onC
         closeLabel = stringResource(R.string.filter_close),
         onClose = onClose,
         buttons = {
-            PillButton(stringResource(R.string.filter_reset), Icons.Filled.Refresh, onClick = { onChange(LibraryFilters()) }, enabled = !filters.isDefault)
-            PillButton(pluralStringResource(R.plurals.filter_apply_count, count, count), Icons.Filled.Check, onClick = onClose, modifier = Modifier.weight(1f), kind = ButtonKind.PRIMARY)
+            PillButton(stringResource(R.string.filter_reset), Icons.Filled.Refresh, onClick = { onChange(LibraryFilters()) }, modifier = Modifier.weight(1f), enabled = !filters.isDefault, height = BUTTON_HEIGHT)
+            PillButton(pluralStringResource(R.plurals.filter_apply_count, count, count), Icons.Filled.Check, onClick = onClose, modifier = Modifier.weight(1f), kind = ButtonKind.PRIMARY, height = BUTTON_HEIGHT)
         },
     ) {
         PanelChoices(stringResource(R.string.filter_type)) {
@@ -54,6 +54,8 @@ internal fun FilterPanel(open: Boolean, count: Int, filters: LibraryFilters, onC
         }
     }
 }
+
+private val BUTTON_HEIGHT = 36.dp
 
 /** The label of an app kind, shown in the filters and on the covers. */
 internal fun kindLabel(kind: AppKind): Int = when (kind) {

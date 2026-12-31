@@ -24,6 +24,9 @@ object Dimens {
 
     /** The height of a pill button, and of any button beside it. */
     val Control = 44.dp
+
+    /** A choice among others in a window of filters, lower than a control so that the window holds all of its groups. */
+    val ChoiceHeight = 32.dp
     /** The one main action of a page: full width on a phone. */
     val MainActionHeight = 64.dp
     val MainActionWidth = 259.dp

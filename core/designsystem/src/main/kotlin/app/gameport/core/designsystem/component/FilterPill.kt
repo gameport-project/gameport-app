@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -28,9 +27,8 @@ fun FilterPill(label: String, selected: Boolean, onClick: () -> Unit, modifier: 
     val colour = if (accent == Color.Unspecified) MaterialTheme.colorScheme.primary else accent
     Row(
         modifier
-            .minimumInteractiveComponentSize()
             .focusRing(Shapes.Pill)
-            .heightIn(min = Dimens.Control)
+            .heightIn(min = Dimens.ChoiceHeight)
             .clip(Shapes.Pill)
             .background(if (selected) colour.copy(alpha = 0.22f) else glassControlFill(LocalGlassTransparency.current))
             .border(1.dp, if (selected) colour.copy(alpha = 0.75f) else GlassBorderStrong, Shapes.Pill)
@@ -40,6 +38,6 @@ fun FilterPill(label: String, selected: Boolean, onClick: () -> Unit, modifier: 
         verticalAlignment = Alignment.CenterVertically,
     ) {
         leading?.invoke()
-        Text(label, style = MaterialTheme.typography.labelLarge, color = textColor)
+        Text(label, style = MaterialTheme.typography.labelMedium, color = textColor)
     }
 }
