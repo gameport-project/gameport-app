@@ -1,25 +1,24 @@
 package app.gameport.feature.game
 
+import app.gameport.core.designsystem.component.ButtonKind
+import app.gameport.core.designsystem.component.ChoiceCard
+import app.gameport.core.designsystem.component.PillButton
+import app.gameport.core.designsystem.theme.Shapes
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.Undo
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AspectRatio
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CleaningServices
@@ -44,10 +43,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.gameport.core.designsystem.component.BackdropDialog
-import app.gameport.core.designsystem.component.GlassButton
 import app.gameport.core.designsystem.theme.KindBlue
 import app.gameport.core.designsystem.theme.infoGlass
 import app.gameport.core.designsystem.theme.glass
@@ -100,16 +97,14 @@ fun NewFeaturesDialog(start: FeaturePage = FeaturePage.PERFORMANCE, onClose: () 
         },
         confirmButton = {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (index > 0) GlassButton(onClick = { index -= 1 }, modifier = Modifier.weight(1f)) {
-                    Icon(Icons.Filled.ArrowBack, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.features_previous), maxLines = 1)
-                }
-                GlassButton(onClick = { if (last) onClose() else index += 1 }, modifier = Modifier.weight(1f)) {
-                    Icon(if (last) Icons.Filled.Check else Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(if (last) R.string.features_done else R.string.features_next), maxLines = 1)
-                }
+                if (index > 0) PillButton(stringResource(R.string.features_previous), Icons.AutoMirrored.Filled.ArrowBack, { index -= 1 }, Modifier.weight(1f))
+                PillButton(
+                    stringResource(if (last) R.string.features_done else R.string.features_next),
+                    if (last) Icons.Filled.Check else Icons.AutoMirrored.Filled.ArrowForward,
+                    { if (last) onClose() else index += 1 },
+                    Modifier.weight(1f),
+                    kind = ButtonKind.PRIMARY,
+                )
             }
         },
     )
@@ -158,14 +153,13 @@ private fun FeatureLine(icon: ImageVector, colour: Color, title: Int, text: Int)
 private fun PerformanceDrawing() {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         ResolutionBox(percent = 150, eyeSides = EyeSides(1832, 1920, 1832, 1920), onChosen = {})
-        ChoiceBox(
+        ChoiceCard(
             title = stringResource(R.string.gameperf_refresh),
-            legend = stringResource(R.string.gameperf_refresh_legend),
+            text = stringResource(R.string.gameperf_refresh_legend),
             labels = listOf(stringResource(R.string.gameperf_refresh_game), "72 Hz", "90 Hz"),
             selected = 2,
             onSelect = {},
             accent = KindBlue,
-            fitLabels = true,
             icon = Icons.Filled.Speed,
         )
     }
@@ -175,7 +169,7 @@ private fun PerformanceDrawing() {
 @Composable
 private fun ControllersDrawing() {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        val shape = RoundedCornerShape(16.dp)
+        val shape = Shapes.Card
         Column(Modifier.fillMaxWidth().infoGlass(shape).padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Icon(Icons.Filled.SportsEsports, contentDescription = null, tint = KindBlue, modifier = Modifier.size(24.dp))
@@ -200,10 +194,7 @@ private fun ControllersDrawing() {
         ) {
             Icon(Icons.Filled.Groups, contentDescription = null, tint = KindBlue, modifier = Modifier.size(22.dp))
             Text(stringResource(R.string.controllers_community_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-            GlassButton(onClick = {}) {
-                Icon(Icons.Filled.ThumbUp, contentDescription = null, modifier = Modifier.padding(end = 8.dp).size(18.dp))
-                Text(stringResource(R.string.controllers_vote), maxLines = 1)
-            }
+            PillButton(stringResource(R.string.controllers_vote), Icons.Filled.ThumbUp, {})
         }
     }
 }
