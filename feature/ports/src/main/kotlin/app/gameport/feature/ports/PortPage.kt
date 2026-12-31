@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,6 +30,7 @@ import app.gameport.core.catalog.PortEntry
 import app.gameport.core.catalog.inLanguage
 import app.gameport.core.designsystem.component.GameImage
 import app.gameport.core.designsystem.component.MediaThumbWidth
+import app.gameport.core.designsystem.component.NoteLine
 import app.gameport.core.designsystem.component.PictureThumbs
 import app.gameport.core.designsystem.layout.DetailPage
 import app.gameport.core.designsystem.layout.detailCoverWidth
@@ -44,6 +47,15 @@ private const val ARTWORK_PERCENT = 50
 
 private val THUMBS_GAP = 8.dp
 private val DESCRIPTION_WIDTH = 900.dp
+
+/** How the files reach the port, in one sentence. */
+private fun strategyText(strategy: String): Int = when (strategy) {
+    "free-folder" -> R.string.where_free_folder
+    "obb-folder" -> R.string.where_obb_folder
+    "root-folder" -> R.string.where_root_folder
+    "app-picker" -> R.string.where_app_picker
+    else -> R.string.where_adb_only
+}
 
 @Composable
 internal fun PortPage(ui: PortUi, entry: PortEntry, gameLanguage: String, actions: PortPageActions, signedIn: Boolean, players: PortPlayersViewModel = hiltViewModel()) {
@@ -101,6 +113,7 @@ internal fun PortPage(ui: PortUi, entry: PortEntry, gameLanguage: String, action
         notices = { PortMessages(ui, entry, actions, answers, onPlayers = { playersOpen = true }) },
     ) {
         PortFiles(ui, entry, gameLanguage, actions)
+        manifest.data?.destination?.let { NoteLine(stringResource(strategyText(it.strategy)), Icons.Outlined.FolderOpen, MaterialTheme.colorScheme.onSurfaceVariant) }
         DevicesSection(entry, ui)
         manifest.media.credit.takeIf { it.isNotEmpty() }?.let {
             Column { Text(it.inLanguage(language), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }

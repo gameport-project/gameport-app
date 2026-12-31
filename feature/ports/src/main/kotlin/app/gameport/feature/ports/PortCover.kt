@@ -12,7 +12,9 @@ import androidx.compose.ui.semantics.semantics
 import app.gameport.core.catalog.PortManifest
 import app.gameport.core.catalog.StoreItem
 import app.gameport.core.catalog.inLanguage
+import app.gameport.core.catalog.sourcePlatforms
 import app.gameport.core.designsystem.component.CoverCard
+import app.gameport.core.designsystem.component.CoverChip
 import app.gameport.core.designsystem.component.StateChip
 import app.gameport.core.designsystem.theme.InkMuted
 import app.gameport.core.designsystem.theme.OkGreen
@@ -41,6 +43,12 @@ internal fun PortCover(item: StoreItem, ready: Boolean, installed: Boolean, onOp
         onClick = onOpen,
         // The card says nothing of its picture: the name is given to who cannot see it.
         modifier = if (written) Modifier.semantics { contentDescription = name } else Modifier,
+        // Where the files come from, in the color of the brand. The footer of a game that is ready no longer says the port, so the picture does.
+        topStart = {
+            val platforms = if (game != null) listOf(game.platform) else manifest.sourcePlatforms
+            platforms.forEach { CoverChip(platformName(it), accent = sourceColor(it), contentColor = sourceColor(it)) }
+            if (game != null && ready) CoverChip(stringResource(R.string.game_via, manifest.name))
+        },
         // A game of a port is playable with it or not; the port itself is installed or not.
         footer = { CardState(manifest, game = game != null, done = if (game != null) ready else installed) },
     )

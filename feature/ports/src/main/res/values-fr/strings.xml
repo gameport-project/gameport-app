@@ -211,4 +211,9 @@
     </plurals>
     <string name="port_error_title_file">Fichier inattendu</string>
     <string name="port_error_title_download">Téléchargement</string>
+    <string name="where_free_folder">Dans le dossier Download, que le port lit depuis le dossier qui lui est indiqué. Rien à autoriser.</string>
+    <string name="where_obb_folder">Dans le dossier d\'extension du port. Rien à autoriser.</string>
+    <string name="where_root_folder">Dans un dossier fixe à la racine du stockage, ce qui demande l\'accès à tous les fichiers.</string>
+    <string name="where_app_picker">Le port copie lui-même le fichier, depuis celui qui y est choisi.</string>
+    <string name="where_adb_only">Impossible sans ordinateur.</string>
 </resources>

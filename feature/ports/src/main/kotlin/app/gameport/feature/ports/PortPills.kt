@@ -16,6 +16,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.gameport.core.catalog.Compatibility
 import app.gameport.core.catalog.PortEntry
+import app.gameport.core.catalog.sourcePlatforms
 import app.gameport.core.designsystem.component.GlassChip
 import app.gameport.core.designsystem.theme.CompatOrange
 import app.gameport.core.designsystem.theme.OkGreen
@@ -31,6 +32,8 @@ internal fun PortPills(ui: PortUi, entry: PortEntry, gamePage: Boolean, onPlayer
         if (gamePage) Pill(stringResource(R.string.game_via, manifest.name))
         Pill(stringResource(categoryName(manifest.category)))
         Pill(stringResource(statusName(manifest.status)), if (manifest.status == RELEASED) OkGreen else WarnAmber)
+        // Where the files come from, in the color of the brand.
+        manifest.sourcePlatforms.forEach { Pill(platformName(it), sourceColor(it)) }
         if (ui.preRelease) Pill(stringResource(R.string.port_pre_release), WarnAmber)
         val (words, colour) = when (entry.compatibility) {
             Compatibility.VERIFIED -> stringResource(R.string.compat_verified) to OkGreen

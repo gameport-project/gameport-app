@@ -211,4 +211,9 @@
     </plurals>
     <string name="port_error_title_file">Unexpected file</string>
     <string name="port_error_title_download">Download</string>
+    <string name="where_free_folder">In the Download folder, which the port reads from the folder it is pointed to. Nothing to allow.</string>
+    <string name="where_obb_folder">In the expansion folder of the port. Nothing to allow.</string>
+    <string name="where_root_folder">In a fixed folder at the root of the storage, which needs the access to all files.</string>
+    <string name="where_app_picker">The port copies the file itself, from the one chosen in it.</string>
+    <string name="where_adb_only">Not possible without a computer.</string>
 </resources>
