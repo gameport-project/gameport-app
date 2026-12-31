@@ -17,12 +17,10 @@
     <string name="library_patch_all_running">Patch %1$d sur %2$d</string>
     <string name="library_row_continue">Continuer</string>
     <string name="library_row_favorites">Favoris</string>
-    <string name="library_row_all">Tous les jeux</string>
     <string name="library_row_ports">Ports installés</string>
     <string name="library_ports_hide">Masquer</string>
     <string name="library_play">Jouer</string>
     <string name="library_open">Ouvrir</string>
-    <string name="library_sort">Trier : %1$s</string>
     <string name="library_sort_added">Récemment ajoutés</string>
     <string name="library_sort_name">A–Z</string>
     <string name="library_sort_played">Récemment joués</string>
@@ -82,5 +80,12 @@
     <plurals name="alerts_card_many">
         <item quantity="one">Une version Android est maintenant disponible pour %d jeu suivi.</item>
         <item quantity="other">Des versions Android sont maintenant disponibles pour %d jeux suivis.</item>
+    </plurals>
+    <string name="library_title">Bibliothèque</string>
+    <string name="library_last_played">Joué %1$s</string>
+    <string name="library_home_nothing">Rien à reprendre pour le moment. Tous les jeux sont dans la bibliothèque.</string>
+    <plurals name="library_count">
+        <item quantity="one">%d jeu</item>
+        <item quantity="other">%d jeux</item>
     </plurals>
 </resources>

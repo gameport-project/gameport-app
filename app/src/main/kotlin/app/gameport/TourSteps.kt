@@ -25,16 +25,14 @@ import app.gameport.core.model.TourKind
  * not have (the VR tabs on a phone, the notices of a game with none) is left out by the tour itself, so a list holds every stop that can exist.
  */
 internal fun tourSteps(kind: TourKind): List<TourStep> = when (kind) {
+    // The first part of the home tour; the rest is on the library page (see [libraryTourSteps]).
     TourKind.HOME -> listOf(
-        TourStep(TourIds.HOME_SEARCH, R.string.tour_home_search_title, R.string.tour_home_search_text),
-        TourStep(TourIds.HOME_FILTERS, R.string.tour_home_filters_title, R.string.tour_home_filters_text),
         TourStep(TourIds.HOME_DOWNLOADS, R.string.tour_home_downloads_title, R.string.tour_home_downloads_text),
         TourStep(TourIds.HOME_STORE, R.string.tour_home_store_title, R.string.tour_home_store_text),
         TourStep(TourIds.HOME_COMPAT, R.string.tour_home_compat_title, R.string.tour_home_compat_text),
         TourStep(TourIds.HOME_SETTINGS, R.string.tour_home_settings_title, R.string.tour_home_settings_text),
         TourStep(TourIds.HOME_TABS, R.string.tour_home_tabs_title, R.string.tour_home_tabs_text),
         TourStep(TourIds.HOME_NEW, R.string.tour_home_new_title, R.string.tour_home_new_text),
-        TourStep(TourIds.HOME_ALL, R.string.tour_home_all_title, R.string.tour_home_all_text),
     )
     TourKind.STORE -> listOf(
         TourStep(TourIds.STORE_TABS, R.string.tour_store_tabs_title, R.string.tour_store_tabs_text),
@@ -92,6 +90,13 @@ internal fun tourSteps(kind: TourKind): List<TourStep> = when (kind) {
         TourStep(TourIds.SAVES_ACTIONS, R.string.tour_saves_actions_title, R.string.tour_saves_actions_text),
     )
 }
+
+/** The second part of the home tour, on the library page. */
+internal val libraryTourSteps: List<TourStep> = listOf(
+    TourStep(TourIds.HOME_SEARCH, R.string.tour_home_search_title, R.string.tour_home_search_text),
+    TourStep(TourIds.HOME_FILTERS, R.string.tour_home_filters_title, R.string.tour_home_filters_text),
+    TourStep(TourIds.HOME_ALL, R.string.tour_home_all_title, R.string.tour_home_all_text),
+)
 
 /** The name of the page a tour belongs to, shown when the complete tour enters it. */
 internal fun tourPageName(kind: TourKind): Int = when (kind) {

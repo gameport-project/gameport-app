@@ -9,7 +9,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -23,15 +22,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -56,13 +50,11 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.gameport.core.designsystem.component.AttentionBadge
 import app.gameport.core.designsystem.component.PatchBadge
 import app.gameport.core.designsystem.component.QuestionBadge
@@ -76,7 +68,6 @@ import app.gameport.core.model.Game
 import app.gameport.core.model.HoverAnimation
 import app.gameport.core.model.Ownership
 import app.gameport.core.model.PillSize
-import androidx.compose.ui.zIndex
 
 /** The red of a starred game's heart. */
 internal val FavoriteRed = Color(0xFFE53935)
@@ -85,12 +76,12 @@ internal val FavoriteRed = Color(0xFFE53935)
  * Portrait capsule with the title on a gradient, so games without artwork stay readable. When
  * [showPill] is on, room is kept above the cover for the pill that names the game while it is highlighted.
  */
-@OptIn(ExperimentalFoundationApi::class)
 /** The green of the update mark, which the spinner of an update that is going on shares. */
 private val UpdateGreen = androidx.compose.ui.graphics.Color(0xFF66BB6A)
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun GameCard(
+internal fun LibraryCoverCard(
     game: Game,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -145,7 +136,7 @@ internal fun GameCard(
             .onFocusChanged { focused = it.hasFocus }
             .onGloballyPositioned { onPositioned(it.positionInRoot()) },
     ) {
-        // The room above the cover is kept for the pill, which the row draws there (see Rail), free of this card's bounds.
+        // The room above the cover is kept for the pill, which the list draws there (see CoverPillOverlay), free of this card's bounds.
         if (showPill) Spacer(Modifier.fillMaxWidth().height(pillSize.slotDp.dp))
         Box(
             modifier = Modifier
@@ -187,56 +178,32 @@ internal fun GameCard(
             }
             if (favorite || compat != null) {
                 // The mark of what players say, as small as the other marks of the cover, and the heart of a favourite beside it.
-                Row(Modifier.align(Alignment.BottomEnd).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    compat?.let { CompatMark(it, size = 18.dp) }
-                    if (favorite) Icon(Icons.Filled.Favorite, contentDescription = null, tint = FavoriteRed, modifier = Modifier.size(18.dp))
-                }
+                LikingMarks(favorite, compat, Modifier.align(Alignment.BottomEnd).padding(8.dp))
             }
             Badges(game, Modifier.align(Alignment.TopEnd).padding(8.dp))
-            // Small, so they do not hide the artwork: a wrench for a patch to apply, orange "!" for the rest that needs attention, blue "?" for a question, green for an update.
-            if (needsAttention || hasQuestion || hasUpdate || isUpdating) {
-                Row(Modifier.align(Alignment.TopStart).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    if (needsPatch) PatchBadge(size = 18.dp) else if (needsAttention) AttentionBadge(size = 18.dp)
-                    if (hasQuestion) QuestionBadge(size = 18.dp)
-                    if (hasUpdate) UpdateBadge(size = 18.dp)
-                    if (isUpdating) androidx.compose.material3.CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = UpdateGreen)
-                }
-            }
+            StatusMarks(needsAttention, needsPatch, hasQuestion, hasUpdate, isUpdating, Modifier.align(Alignment.TopStart).padding(8.dp))
         }
     }
 }
 
-/**
- * The game's name above its cover, with a play icon when the game can be started from here. It is drawn by
- * the row, over the covers, so a name longer than the cover simply carries on to the right. [onHeld] says
- * whether it is being pointed at or has the focus, which keeps it (and its cover) shown.
- */
+/** The heart of a favourite and what the players say of the game. */
 @Composable
-internal fun PlayPill(name: String, size: PillSize, canPlay: Boolean, onPlay: () -> Unit, onHeld: (Boolean) -> Unit, modifier: Modifier = Modifier) {
-    val shape = RoundedCornerShape(50)
-    val source = remember { MutableInteractionSource() }
-    val pointed by source.collectIsHoveredAsState()
-    var focused by remember { mutableStateOf(false) }
-    LaunchedEffect(pointed, focused) { onHeld(pointed || focused) }
-    Row(
-        modifier
-            .hoverable(source)
-            .onFocusChanged { focused = it.isFocused }
-            .then(if (pointed) Modifier.clip(shape).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.85f)) else Modifier.glass(shape))
-            .clickable(onClick = onPlay)
-            .padding(start = 10.dp, end = 12.dp, top = 3.dp, bottom = 3.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        val contentColor = if (pointed) MaterialTheme.colorScheme.onPrimary else Color.White
-        if (canPlay) Icon(Icons.Filled.PlayArrow, contentDescription = stringResource(R.string.library_play), tint = contentColor, modifier = Modifier.size(size.iconDp.dp))
-        Text(
-            text = name,
-            style = MaterialTheme.typography.labelMedium.copy(fontSize = size.textSp.sp),
-            color = contentColor,
-            maxLines = 1,
-            softWrap = false,
-            modifier = Modifier.padding(start = if (canPlay) 4.dp else 2.dp),
-        )
+internal fun LikingMarks(favorite: Boolean, compat: app.gameport.core.model.CompatLevel?, modifier: Modifier = Modifier) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        compat?.let { CompatMark(it, size = 18.dp) }
+        if (favorite) Icon(Icons.Filled.Favorite, contentDescription = null, tint = FavoriteRed, modifier = Modifier.size(18.dp))
+    }
+}
+
+/** Small, so they do not hide the artwork: a wrench for a patch to apply, orange "!" for the rest that needs attention, blue "?" for a question, green for an update. */
+@Composable
+internal fun StatusMarks(needsAttention: Boolean, needsPatch: Boolean, hasQuestion: Boolean, hasUpdate: Boolean, isUpdating: Boolean, modifier: Modifier = Modifier) {
+    if (!needsAttention && !hasQuestion && !hasUpdate && !isUpdating) return
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (needsPatch) PatchBadge(size = 18.dp) else if (needsAttention) AttentionBadge(size = 18.dp)
+        if (hasQuestion) QuestionBadge(size = 18.dp)
+        if (hasUpdate) UpdateBadge(size = 18.dp)
+        if (isUpdating) androidx.compose.material3.CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = UpdateGreen)
     }
 }
 
@@ -285,7 +252,7 @@ private fun Modifier.matchParentSizeBottomFade(): Modifier = this
 
 private const val CAPSULE_RATIO = 2f / 3f
 private const val FOCUS_SCALE = 1.03f
-private val COVER_CORNER = 14.dp
+internal val COVER_CORNER = 14.dp
 private val RING_STROKE = 1.5.dp
 private val RING_GAP = 2.5.dp
 private val RING_GAP_START = 0.dp

@@ -1,0 +1,151 @@
+package app.gameport.feature.library
+
+import android.icu.text.RelativeDateTimeFormatter
+import android.icu.text.RelativeDateTimeFormatter.Direction
+import android.icu.text.RelativeDateTimeFormatter.RelativeUnit
+import android.icu.util.ULocale
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.min
+import app.gameport.core.designsystem.component.ButtonKind
+import app.gameport.core.designsystem.component.CircleButton
+import app.gameport.core.designsystem.component.GameImage
+import app.gameport.core.designsystem.theme.OkGreen
+import app.gameport.core.designsystem.theme.Shapes
+import app.gameport.core.model.Art
+import app.gameport.core.model.Game
+import app.gameport.core.model.SteamImages
+
+/**
+ * The game to resume, on a wide card as tall as the covers beside it: the header picture at its own proportions, so it is never cut, the marks of the game
+ * and a button that starts it. [playedAt] is when it was last started here, null for a game installed but never played.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun LastPlayedCard(
+    game: Game,
+    state: LibraryUiState.Content,
+    playedAt: Long?,
+    maxWidth: Dp,
+    onOpen: () -> Unit,
+    onPlay: () -> Unit,
+    onMenu: () -> Unit,
+    onHighlight: () -> Unit,
+) {
+    val display = state.appearance
+    val width = min(display.coverSize.dp.dp * COVER_HEIGHT_PER_WIDTH * HEADER_RATIO, maxWidth)
+    val shape = RoundedCornerShape(COVER_CORNER)
+    val source = remember { MutableInteractionSource() }
+    val hovered by source.collectIsHoveredAsState()
+    LaunchedEffect(hovered) { if (hovered) onHighlight() }
+    Column(Modifier.width(width).onFocusChanged { if (it.hasFocus) onHighlight() }) {
+        // The covers beside keep this room for their pill: the card lines up with them.
+        if (display.heroBanner) Spacer(Modifier.height(display.pillSize.slotDp.dp))
+        Box(Modifier.fillMaxWidth().aspectRatio(HEADER_RATIO)) {
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .focusRing(shape)
+                    .clip(shape)
+                    .hoverable(source)
+                    .combinedClickable(onClick = onOpen, onLongClick = onMenu),
+            ) {
+                // The old file name of the header comes first among the fallbacks: the hero, wider, would be cut.
+                GameImage(art = Art(game.headerUrl, listOf(SteamImages.asset(game.appId, "header.jpg")) + game.heroFallbacks), contentDescription = null, modifier = Modifier.fillMaxSize())
+                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.4f to Color.Transparent, 1f to Color(0xD9000000))))
+                if (playedAt != null) LastPlayedLabel(playedAt, Modifier.align(Alignment.TopStart).padding(10.dp))
+                Column(Modifier.align(Alignment.TopEnd).padding(8.dp), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Badges(game)
+                    StatusMarks(
+                        needsAttention = game.appId in state.attention,
+                        needsPatch = game.appId in state.patchToApply,
+                        hasQuestion = game.appId in state.questions,
+                        hasUpdate = game.appId in state.updatable,
+                        isUpdating = game.appId in state.updating,
+                    )
+                }
+                Column(Modifier.align(Alignment.BottomStart).padding(start = 12.dp, end = PLAY_SIZE + 20.dp, bottom = 10.dp)) {
+                    Text(game.name, style = MaterialTheme.typography.titleLarge, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    LikingMarks(game.appId in state.favoriteIds, state.compat[game.appId], Modifier.padding(top = 4.dp))
+                }
+            }
+            // Beside the card and not inside it, so a gamepad reaches it.
+            CircleButton(
+                Icons.Filled.PlayArrow,
+                stringResource(R.string.library_play),
+                onClick = onPlay,
+                modifier = Modifier.align(Alignment.BottomEnd).padding(10.dp),
+                kind = ButtonKind.PRIMARY,
+                size = PLAY_SIZE,
+            )
+        }
+    }
+}
+
+@Composable
+private fun LastPlayedLabel(playedAt: Long, modifier: Modifier) {
+    val locale = LocalConfiguration.current.locales[0]
+    val ago = remember(playedAt, locale) { timeAgo(playedAt, System.currentTimeMillis(), ULocale.forLocale(locale)) }
+    Row(
+        modifier.clip(Shapes.Pill).background(Color.Black.copy(alpha = 0.72f)).padding(horizontal = 10.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(8.dp).clip(CircleShape).background(OkGreen))
+        Text(stringResource(R.string.library_last_played, ago), style = MaterialTheme.typography.labelSmall, color = Color.White, maxLines = 1)
+    }
+}
+
+/** "2 hours ago", in the language of the app. */
+private fun timeAgo(then: Long, now: Long, locale: ULocale): String {
+    val minutes = ((now - then) / 60_000L).coerceAtLeast(0)
+    val (amount, unit) = when {
+        minutes < 60 -> minutes to RelativeUnit.MINUTES
+        minutes < 24 * 60 -> minutes / 60 to RelativeUnit.HOURS
+        else -> minutes / (24 * 60) to RelativeUnit.DAYS
+    }
+    return RelativeDateTimeFormatter.getInstance(locale).format(amount.toDouble(), Direction.LAST, unit)
+}
+
+private const val COVER_HEIGHT_PER_WIDTH = 1.5f
+
+/** The proportions of the header picture Steam publishes (460 by 215). */
+private const val HEADER_RATIO = 460f / 215f
+private val PLAY_SIZE = 48.dp

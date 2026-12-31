@@ -71,10 +71,12 @@ import app.gameport.feature.ports.PortsRoute
 import app.gameport.feature.ports.guestHomeScreen
 import app.gameport.feature.ports.portScreen
 import app.gameport.feature.ports.portsScreen
+import app.gameport.feature.library.HomeRoute
+import app.gameport.feature.library.LibraryNav
 import app.gameport.feature.library.LibraryRoute
 import app.gameport.feature.settings.SettingsRoute
 import app.gameport.feature.settings.settingsScreen
-import app.gameport.feature.library.libraryScreen
+import app.gameport.feature.library.libraryScreens
 import app.gameport.whatsnew.HomeMoment
 import app.gameport.whatsnew.PortsNewsHost
 import app.gameport.whatsnew.newsOver
@@ -118,13 +120,13 @@ private fun GamePortContent(viewModel: AppViewModel, openWorkshop: Int?, onWorks
     val guest = withoutSteam && offerPorts()
     LaunchedEffect(signedIn, guest) {
         val target: Any = when {
-            signedIn -> LibraryRoute
+            signedIn -> HomeRoute
             guest -> GuestHomeRoute
             else -> AuthRoute
         }
         val here = navController.currentDestination
         val alreadyThere = when (target) {
-            LibraryRoute -> here?.hasRoute<LibraryRoute>()
+            HomeRoute -> here?.hasRoute<HomeRoute>()
             GuestHomeRoute -> here?.hasRoute<GuestHomeRoute>()
             else -> here?.hasRoute<AuthRoute>()
         }
@@ -134,7 +136,7 @@ private fun GamePortContent(viewModel: AppViewModel, openWorkshop: Int?, onWorks
         }
     }
 
-    // The Workshop of a game asked for from outside opens once the account is signed in, on top of the library.
+    // The Workshop of a game asked for from outside opens once the account is signed in, on top of the home.
     LaunchedEffect(signedIn, openWorkshop) {
         if (!signedIn || openWorkshop == null) return@LaunchedEffect
         navController.navigateToGameWorkshop(openWorkshop)
@@ -144,7 +146,7 @@ private fun GamePortContent(viewModel: AppViewModel, openWorkshop: Int?, onWorks
     // The page of a game with made-up data (the one of the tour), asked for by a debug build only (see MainActivity): it needs no account, so a phone or an emulator can show it.
     LaunchedEffect(openMockup) {
         if (!openMockup) return@LaunchedEffect
-        // After the start-up navigation (sign-in or library), which would otherwise take the page back.
+        // After the start-up navigation (sign-in or home), which would otherwise take the page back.
         kotlinx.coroutines.delay(800)
         navController.navigate(app.gameport.feature.game.GameDemoRoute)
         onMockupOpened()
@@ -166,15 +168,19 @@ private fun GamePortContent(viewModel: AppViewModel, openWorkshop: Int?, onWorks
         guestHomeScreen(onOpenPort = { id, game -> navController.navigate(PortRoute(id, game)) }, onOpenSettings = { navController.navigate(SettingsRoute()) })
         portsScreen(onBack = navController::goBack, onOpenPort = { id, game -> navController.navigate(PortRoute(id, game)) })
         portScreen(onBack = navController::goBack)
-        libraryScreen(
-            onGameClick = navController::navigateToGame,
-            onOpenDownloads = { navController.navigate(DownloadsRoute) },
-            onOpenSettings = { navController.navigate(SettingsRoute()) },
-            onOpenSteamSettings = { navController.navigate(SettingsRoute(account = true)) },
-            onOpenUpdates = { navController.navigate(SettingsRoute(updates = true)) },
-            onOpenGameSettings = navController::navigateToGameSettings,
-            onOpenStoreGame = { navController.navigate(StoreGameRoute(it)) },
-            onOpenPort = { id, game -> navController.navigate(PortRoute(id, game)) },
+        libraryScreens(
+            LibraryNav(
+                onGameClick = navController::navigateToGame,
+                onOpenDownloads = { navController.navigate(DownloadsRoute) },
+                onOpenSettings = { navController.navigate(SettingsRoute()) },
+                onOpenSteamSettings = { navController.navigate(SettingsRoute(account = true)) },
+                onOpenUpdates = { navController.navigate(SettingsRoute(updates = true)) },
+                onOpenGameSettings = navController::navigateToGameSettings,
+                onOpenStoreGame = { navController.navigate(StoreGameRoute(it)) },
+                onOpenPort = { id, game -> navController.navigate(PortRoute(id, game)) },
+                onOpenLibrary = { navController.openLibrary() },
+            ),
+            homeEntry = { navController.getBackStackEntry<HomeRoute>() },
         )
         compatScreen(onBack = navController::goBack, onGameClick = navController::navigateToGame, onUnownedClick = { navController.navigate(StoreGameRoute(it)) })
         storeScreen(onBack = navController::goBack, onGameClick = navController::navigateToGame, onStoreGame = { navController.navigate(StoreGameRoute(it)) })
@@ -216,7 +222,7 @@ private fun GamePortContent(viewModel: AppViewModel, openWorkshop: Int?, onWorks
     val libraryReady by viewModel.libraryReady.collectAsStateWithLifecycle()
     PortsNewsHost(
         moment = HomeMoment(
-            homeReady = signedIn && libraryReady && entry?.destination?.hasRoute<LibraryRoute>() == true,
+            homeReady = signedIn && libraryReady && entry?.destination?.let { it.hasRoute<HomeRoute>() || it.hasRoute<LibraryRoute>() } == true,
             tour = touring != null || viewModel.tour.firstLaunchDue(),
             newsOver = signedIn && newsOver(),
             installing = keepScreenOn,
@@ -232,7 +238,7 @@ private fun GamePortContent(viewModel: AppViewModel, openWorkshop: Int?, onWorks
 
 /**
  * Goes back one page, but never past the first one: a second tap on a back arrow, arriving while the page is
- * already closing, would otherwise pop the library too and leave an empty screen.
+ * already closing, would otherwise pop the home too and leave an empty screen.
  */
 private fun NavController.goBack() {
     if (previousBackStackEntry != null) popBackStack()
@@ -249,7 +255,7 @@ private fun TourHost(navController: NavController, viewModel: AppViewModel) {
     val active by tour.active.collectAsStateWithLifecycle()
     val entry by navController.currentBackStackEntryAsState()
     val destination = entry?.destination
-    val onHome = destination?.hasRoute<LibraryRoute>() == true
+    val onHome = destination?.hasRoute<HomeRoute>() == true
 
     // The first time, the home shows itself a moment, then the complete tour starts.
     LaunchedEffect(onHome) {
@@ -259,13 +265,17 @@ private fun TourHost(navController: NavController, viewModel: AppViewModel) {
         }
     }
     val kind = active
-    val onPage = kind != null && destination?.let { isPageOf(kind, it) } == true
+    // The tour of the home goes on to the library: its second part runs there.
+    var inLibrary by remember { androidx.compose.runtime.mutableStateOf(false) }
+    LaunchedEffect(kind) { if (kind != TourKind.HOME) inLibrary = false }
+    val secondPart = kind == TourKind.HOME && inLibrary
+    val onPage = kind != null && destination?.let { if (secondPart) it.hasRoute<LibraryRoute>() else isPageOf(kind, it) } == true
     // A tour brings its page first. In the complete tour each page replaces the last, so the pages do not pile up.
-    LaunchedEffect(kind, onPage) {
+    LaunchedEffect(kind, onPage, secondPart) {
         if (kind == null || onPage) return@LaunchedEffect
-        if (tour.chaining && kind != TourKind.HOME) navController.popBackStack<LibraryRoute>(inclusive = false)
+        if (tour.chaining && kind != TourKind.HOME) navController.popBackStack<HomeRoute>(inclusive = false)
         when (kind) {
-            TourKind.HOME -> navController.popBackStack<LibraryRoute>(inclusive = false)
+            TourKind.HOME -> if (secondPart) navController.openLibrary() else navController.popBackStack<HomeRoute>(inclusive = false)
             TourKind.STORE -> navController.navigate(StoreRoute)
             TourKind.STORE_GAME -> navController.navigateToStoreGameDemo()
             TourKind.COMPAT_TABLE -> navController.navigate(CompatRoute)
@@ -285,18 +295,32 @@ private fun TourHost(navController: NavController, viewModel: AppViewModel) {
         ) { introduced = kind }
     } else if (kind != null && onPage) {
         val next = tour.upcoming
-        TourOverlay(tourSteps(kind), lastStepLabel = next?.let { stringResource(R.string.tour_next_page, stringResource(tourPageName(it))) }) { completed ->
-            val wasComplete = tour.chaining
-            tour.finish(completed)
-            // The tour is over: a page of made-up values is left, back to where the tour was started from, and the complete tour ends on the home.
-            if (tour.active.value == null && (kind.onDemoPage || wasComplete)) navController.goBack()
+        val firstPart = kind == TourKind.HOME && !inLibrary
+        val following = when {
+            firstPart -> R.string.tour_home_all_title
+            else -> next?.let { tourPageName(it) }
+        }
+        androidx.compose.runtime.key(kind, secondPart) {
+            TourOverlay(if (secondPart) libraryTourSteps else tourSteps(kind), lastStepLabel = following?.let { stringResource(R.string.tour_next_page, stringResource(it)) }) { completed ->
+                if (completed && firstPart) {
+                    inLibrary = true
+                } else {
+                    val wasComplete = tour.chaining
+                    tour.finish(completed)
+                    // The tour is over: a page of made-up values is left, back to where the tour was started from, and the complete tour ends on the home.
+                    if (tour.active.value == null) {
+                        if (kind == TourKind.HOME) navController.popBackStack<HomeRoute>(inclusive = false)
+                        else if (kind.onDemoPage || wasComplete) navController.goBack()
+                    }
+                }
+            }
         }
     }
 }
 
 /** Whether [destination] is the page a tour of [kind] runs on: the real page, or the page of made-up values for a game's pages. */
 private fun isPageOf(kind: TourKind, destination: androidx.navigation.NavDestination): Boolean = when (kind) {
-    TourKind.HOME -> destination.hasRoute<LibraryRoute>()
+    TourKind.HOME -> destination.hasRoute<HomeRoute>()
     TourKind.STORE -> destination.hasRoute<StoreRoute>()
     TourKind.COMPAT_TABLE -> destination.hasRoute<CompatRoute>()
     TourKind.SETTINGS -> destination.hasRoute<SettingsRoute>()

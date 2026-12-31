@@ -95,12 +95,14 @@ class LibraryViewModelTest {
     }
 
     @Test
-    fun `a search shows no row of new Android versions`() = runTest {
+    fun `a search of the library leaves the home as it is`() = runTest {
         val viewModel = viewModel(Catalog(arrival(10, vr = true, daysAgo = 1)))
         val collector = backgroundScope.launch(dispatcher) { viewModel.uiState.collect {} }
 
         viewModel.onQueryChanged("beat")
-        assertEquals(emptyList<Int>(), (viewModel.uiState.value as LibraryUiState.Content).newAndroid.map { it.appid })
+        val state = viewModel.uiState.value as LibraryUiState.Content
+        assertEquals(listOf(10), state.newAndroid.map { it.appid })
+        assertEquals(listOf(vrGame), state.homeGames)
         collector.cancel()
     }
 

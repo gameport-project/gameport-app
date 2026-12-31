@@ -77,6 +77,8 @@ internal fun GameMenu(
         minWidth = 220.dp,
         maxWidth = 280.dp,
         padding = 14.dp,
+        // On a short window the actions scroll instead of being cut.
+        maxHeight = app.gameport.core.designsystem.layout.dialogMaxHeight(0.9f),
         title = { Text(game.name, maxLines = 2, style = MaterialTheme.typography.titleMedium) },
         text = {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {

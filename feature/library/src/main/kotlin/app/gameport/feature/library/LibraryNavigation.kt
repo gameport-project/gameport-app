@@ -1,12 +1,38 @@
 package app.gameport.feature.library
 
+import androidx.compose.runtime.remember
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import kotlinx.serialization.Serializable
 
+/** The start page: what to resume, what is new, the favourites. */
+@Serializable
+data object HomeRoute
+
+/** The full collection, with its search, filters and order. Reached from the home, which stays under it. */
 @Serializable
 data object LibraryRoute
 
-fun NavGraphBuilder.libraryScreen(onGameClick: (Int) -> Unit, onOpenDownloads: () -> Unit, onOpenSettings: () -> Unit, onOpenSteamSettings: () -> Unit, onOpenUpdates: () -> Unit, onOpenGameSettings: (Int) -> Unit, onOpenStoreGame: (Int) -> Unit, onOpenPort: (String, String?) -> Unit = { _, _ -> }) {
-    composable<LibraryRoute> { LibraryScreen(onGameClick = onGameClick, onOpenDownloads = onOpenDownloads, onOpenSettings = onOpenSettings, onOpenSteamSettings = onOpenSteamSettings, onOpenUpdates = onOpenUpdates, onOpenGameSettings = onOpenGameSettings, onOpenStoreGame = onOpenStoreGame, onOpenPort = onOpenPort) }
+/** Where the home and the library can send the player. */
+class LibraryNav(
+    val onGameClick: (Int) -> Unit,
+    val onOpenDownloads: () -> Unit,
+    val onOpenSettings: () -> Unit,
+    val onOpenSteamSettings: () -> Unit,
+    val onOpenUpdates: () -> Unit,
+    val onOpenGameSettings: (Int) -> Unit,
+    val onOpenStoreGame: (Int) -> Unit,
+    val onOpenPort: (String, String?) -> Unit,
+    val onOpenLibrary: () -> Unit,
+)
+
+/** Both pages share one state: the ViewModels live on the entry of the home ([homeEntry]), so the tab, the search and the filters stay. */
+fun NavGraphBuilder.libraryScreens(nav: LibraryNav, homeEntry: () -> NavBackStackEntry) {
+    composable<HomeRoute> { entry -> HomePage(nav, hiltViewModel(entry), hiltViewModel(entry)) }
+    composable<LibraryRoute> { entry ->
+        val home = remember(entry) { homeEntry() }
+        LibraryPage(nav, hiltViewModel(home), hiltViewModel(home))
+    }
 }

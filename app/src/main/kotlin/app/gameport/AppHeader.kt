@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Extension
+import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Storefront
@@ -35,6 +36,7 @@ import app.gameport.feature.auth.AuthRoute
 import app.gameport.feature.compat.CompatRoute
 import app.gameport.feature.downloads.DownloadsRoute
 import app.gameport.feature.game.SteamPageRoute
+import app.gameport.feature.library.HomeRoute
 import app.gameport.feature.library.LibraryRoute
 import app.gameport.feature.ports.GuestHomeRoute
 import app.gameport.feature.ports.PortRoute
@@ -49,14 +51,17 @@ import app.gameport.feature.library.R as LibraryR
 internal fun showsShell(signedIn: Boolean, destination: NavDestination?): Boolean =
     signedIn && destination != null && !destination.hasRoute<AuthRoute>() && !destination.hasRoute<GuestHomeRoute>() && !destination.hasRoute<SteamPageRoute>()
 
-/** The sections of the app. The pages of a game light the home, which is where they are opened from. */
+/** The sections of the app. */
 @Composable
 internal fun shellNav(navController: NavController, destination: NavDestination?, offerPorts: Boolean): List<ShellNavItem> {
     val store = destination?.hasRoute<StoreRoute>() == true || destination?.hasRoute<StoreGameRoute>() == true
     val ports = destination?.hasRoute<PortsRoute>() == true || destination?.hasRoute<PortRoute>() == true
     val tool = destination?.hasRoute<DownloadsRoute>() == true || destination?.hasRoute<CompatRoute>() == true || destination?.hasRoute<SettingsRoute>() == true
+    // The page of a game lights the section it was opened from.
+    val library = !store && !ports && !tool && runCatching { navController.getBackStackEntry<LibraryRoute>() }.isSuccess
     return listOfNotNull(
-        ShellNavItem(stringResource(DesignR.string.nav_home), Icons.Filled.Home, selected = !store && !ports && !tool, onClick = { navController.popBackStack<LibraryRoute>(inclusive = false) }),
+        ShellNavItem(stringResource(DesignR.string.nav_home), Icons.Filled.Home, selected = !store && !ports && !tool && !library, onClick = { navController.popBackStack<HomeRoute>(inclusive = false) }),
+        ShellNavItem(stringResource(LibraryR.string.library_title), Icons.Filled.GridView, selected = library, onClick = { navController.openLibrary() }),
         ShellNavItem(
             stringResource(DesignR.string.nav_store), Icons.Filled.Storefront, selected = store,
             onClick = { navController.openSection(StoreRoute) }, modifier = Modifier.tourTarget(TourIds.HOME_STORE),
@@ -66,8 +71,13 @@ internal fun shellNav(navController: NavController, destination: NavDestination?
     )
 }
 
+/** The library: back to it when it is below, so it is found as it was left, else it opens over the home. */
+internal fun NavController.openLibrary() {
+    if (!popBackStack<LibraryRoute>(inclusive = false)) openSection(LibraryRoute)
+}
+
 private fun NavController.openSection(route: Any) = navigate(route) {
-    popUpTo<LibraryRoute>()
+    popUpTo<HomeRoute>()
     launchSingleTop = true
 }
 

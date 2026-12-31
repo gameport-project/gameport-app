@@ -78,6 +78,12 @@ sealed interface LibraryUiState {
         val newAndroid: List<app.gameport.core.model.AndroidApp> = emptyList(),
         /** What those games cost now in the country of the device, for the label on their banner. */
         val newPrices: Map<Int, app.gameport.core.model.StorePrice> = emptyMap(),
+        /** The games of the tab as the home counts them: neither the search nor the filters of the library narrow the home. */
+        val homeGames: List<Game> = emptyList(),
+        /** The game the home shows behind until another is highlighted. */
+        val homeLastPlayed: Game? = null,
+        /** When each game was last started here. */
+        val playedAt: Map<Int, Long> = emptyMap(),
     ) : LibraryUiState
 }
 
@@ -101,7 +107,18 @@ class LibraryViewModel @Inject constructor(
 
     private val shelf: Flow<LibraryUiState.Content> = combine(
         combine(repository.observeLibrary(), query, tab, combine(attention.observe(), attention.observePatches(), attention.observeQuestions()) { all, patches, questions -> Triple(all, patches, questions) }, combine(appearance.observe(), history.observe(), filters) { shown, played, narrowed -> Triple(shown, played, narrowed) }) { library, query, tab, (outdated, patches, questions), (shown, played, narrowed) ->
-            library.toUiState(query, tab, showTabs).copy(attention = outdated, patchToApply = patches, questions = questions, compat = played.compat).arranged(shown, played, narrowed)
+            fun content(needle: String, filters: LibraryFilters) = library.toUiState(needle, tab, showTabs)
+                .copy(attention = outdated, patchToApply = patches, questions = questions, compat = played.compat)
+                .arranged(shown, played, filters)
+            // The home's rows come from the whole library: the search and the filters belong to the library page.
+            val home = content("", LibraryFilters())
+            content(query, narrowed).copy(
+                continueGames = home.continueGames,
+                favoriteGames = home.favoriteGames,
+                homeGames = home.allGames,
+                homeLastPlayed = home.lastPlayed,
+                playedAt = played.lastPlayed,
+            )
         },
         combine(
             combine(updates.observe(), updates.observeApp(), updates.observeConnection(), updates.observeIds(), updates.observePatchAll()) { games, app, connection, ids, patchAll -> HeaderInfo(games, app, connection, ids, patchAll) },
@@ -109,17 +126,17 @@ class LibraryViewModel @Inject constructor(
         ) { info, (installing, updating) -> HeaderInfo(info.games, info.app, info.connection, info.ids, info.patchAll, installing, updating) },
         updates.observePorts(),
     ) { state, info, installedPorts ->
-        // A search looks through the games only; a headset splits the ports in the tabs as the games, a device without VR shows the flat ones.
-        val shown = if (!state.appearance.showPorts || state.query.isNotBlank()) emptyList()
+        // A headset splits the ports in the tabs as the games, a device without VR shows the flat ones.
+        val shown = if (!state.appearance.showPorts) emptyList()
         else installedPorts.filter { if (!showTabs) it.flat else if (state.tab == LibraryTab.VR) it.vr else it.flat }
         state.copy(ports = shown, updates = info.games, appUpdate = info.app, connection = info.connection, updatable = info.ids, updating = info.updating, patchAll = info.patchAll, installing = info.installing) }
 
     val uiState: StateFlow<LibraryUiState> = combine(shelf, catalog.observe(), tab, catalog.observePrices()) { state, android, shownTab, prices ->
-        // A search looks through the library and shows no row; a device without VR is shown flat games only.
+        // A device without VR is shown flat games only.
         val vr = if (state.showTabs) shownTab == LibraryTab.VR else false
         // The new versions of the games the account does not have, the latest arrival first (the catalog sorts them); the games it has are in its library.
         val owned = state.anyKind.map { it.appId }.toSet()
-        val arrivals = if (state.query.isBlank()) android?.arrivals(java.time.LocalDate.now(), vr = vr).orEmpty().filter { it.appid !in owned } else emptyList()
+        val arrivals = android?.arrivals(java.time.LocalDate.now(), vr = vr).orEmpty().filter { it.appid !in owned }
         state.copy(
             newAndroid = arrivals,
             newPrices = arrivals.mapNotNull { app -> prices[app.appid]?.let { app.appid to it } }.toMap(),
