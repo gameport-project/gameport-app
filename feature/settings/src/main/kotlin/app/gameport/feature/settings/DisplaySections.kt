@@ -245,7 +245,7 @@ private fun GroupTitle(title: Int) {
 /** A setting with its control under the title and a reset button at the end; the button is only there when the value differs from the default. */
 @Composable
 private fun Setting(title: Int, description: Int?, isDefault: Boolean, onReset: () -> Unit, control: @Composable (Modifier) -> Unit) {
-    SettingCard(stringResource(title), text = description?.let { stringResource(it) }, trailing = { ResetButton(isDefault, onReset) }) {
+    SettingCard(stringResource(title), text = description?.let { stringResource(it) }, control = { ResetButton(isDefault, onReset) }) {
         control(Modifier.fillMaxWidth())
     }
 }

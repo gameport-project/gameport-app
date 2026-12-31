@@ -35,18 +35,7 @@ fun SettingRow(
     onClick: (() -> Unit)? = null,
     control: @Composable () -> Unit = {},
 ) {
-    Row(
-        modifier.fillMaxWidth().glass(Shapes.Card).then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).padding(horizontal = 16.dp, vertical = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (icon != null) Icon(icon, contentDescription = null, tint = if (tint == Color.Unspecified) MaterialTheme.colorScheme.primary else tint, modifier = Modifier.size(20.dp))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, style = MaterialTheme.typography.titleSmall)
-            if (text != null) Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        control()
-    }
+    SettingCard(title, modifier, text, icon, tint, onClick, control = control)
 }
 
 /** A setting that is on or off: the whole card is pressed. */
