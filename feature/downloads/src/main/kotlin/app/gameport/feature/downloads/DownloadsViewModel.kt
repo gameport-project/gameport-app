@@ -19,6 +19,7 @@ import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -66,6 +67,7 @@ class DownloadsViewModel @Inject constructor(
     private val portLibrary: app.gameport.core.ports.PortLibrary,
     private val device: app.gameport.core.device.DeviceProfile,
     private val adult: app.gameport.core.settings.AdultApps,
+    private val footprints: app.gameport.core.install.GameFootprints,
 ) : ViewModel() {
     val speedUnit: StateFlow<SpeedUnit> = settings.speedUnit
 
@@ -80,6 +82,13 @@ class DownloadsViewModel @Inject constructor(
         // An adult game the player may not see is not listed, not even by its number while its name is looked for.
         states.filterKeys { it !in leftOut }.map { (appId, state) -> DownloadEntry(appId, games[appId], state, installer.installedAt(appId)) }.sortedWith(downloadsOrder(withUpdate))
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
+
+    /** Measured again when a game comes or goes: reading the folders takes a moment. */
+    val storage: StateFlow<Storage?> = installer.observeAll()
+        .map { states -> states.filterValues { it is InstallState.Installed }.keys }
+        .distinctUntilChanged()
+        .map { Storage(footprints.ofInstalled().mapValues { it.value.knownBytes }, footprints.freeBytes()) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
 
     private val portManifests = catalog.observe().map { load -> load.all.associateBy { it.id } }
 

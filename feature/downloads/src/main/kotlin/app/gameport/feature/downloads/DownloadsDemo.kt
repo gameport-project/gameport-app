@@ -53,6 +53,7 @@ private fun DownloadsDemoScreen(onBack: () -> Unit) {
         // Two games with a new version, so the line that updates them all shows.
         updatable = setOf(DemoGames.all[3].appId, DemoGames.all[4].appId),
         onBack = onBack,
+        storage = Storage(entries.filter { it.state is InstallState.Installed }.associate { it.appId to 2_900_000_000L }, freeBytes = 18_400_000_000L),
         onGameClick = {},
         onUpdate = {}, onCancel = {}, onPause = {}, onDiscard = {}, onUninstall = {}, onResume = {}, onPlay = {},
         // Under the header, in the flow of the page, so it covers no button.

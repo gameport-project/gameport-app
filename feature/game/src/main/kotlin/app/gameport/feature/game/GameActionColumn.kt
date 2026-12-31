@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import app.gameport.core.designsystem.component.GameInstallCard
 import app.gameport.core.designsystem.component.ButtonKind
 import app.gameport.core.designsystem.component.MainActionButton
 import app.gameport.core.designsystem.component.NoticeBlock
@@ -92,7 +93,7 @@ internal fun gameBanner(content: GameUiState.Content, flags: GameFlags, side: Ga
     if (!installing && failed == null && running == null) return null
     return {
         Column(verticalArrangement = Arrangement.spacedBy(Dimens.BlockGap)) {
-            if (installing) InstallCard(
+            if (installing) GameInstallCard(
                 state = install,
                 speedUnit = side.speedUnit,
                 extras = side.extras,
@@ -102,7 +103,7 @@ internal fun gameBanner(content: GameUiState.Content, flags: GameFlags, side: Ga
                 onReopen = actions.onReopenConfirmation.takeIf { (install as? InstallState.Installing)?.step == InstallStep.AWAITING_CONFIRMATION },
             )
             failed?.let { FailedCard(it.error, onRetry = { dialogs.install(content, side, actions) }, onDiscard = actions.onDiscard, onReport = { dialogs.report = true }) }
-            if (running != null) InstallCard(
+            if (running != null) GameInstallCard(
                 state = running.asInstallState(), speedUnit = side.speedUnit, extras = emptyList(),
                 // A patch waits for Android's confirmation like an install does, and the window is easily missed: it is offered again here. A window the player closed
                 // left nothing behind, so the install can be given up as well instead of staying on the page for good.

@@ -7,6 +7,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,7 +24,7 @@ import app.gameport.core.catalog.inLanguage
 import app.gameport.core.designsystem.component.ButtonKind
 import app.gameport.core.designsystem.component.CircleButton
 import app.gameport.core.designsystem.component.CoverThumb
-import app.gameport.core.designsystem.component.GlassChip
+import app.gameport.core.designsystem.component.StateChip
 import app.gameport.core.designsystem.component.focusRing
 import app.gameport.core.designsystem.theme.OkGreen
 import app.gameport.core.designsystem.theme.Shapes
@@ -29,7 +32,7 @@ import app.gameport.core.model.Art
 import app.gameport.core.model.SteamImages
 
 /** The width of the cover of a line of this page. */
-internal val COVER_WIDTH = 54.dp
+internal val COVER_WIDTH = 44.dp
 
 /** The highlight that shows when the name is pointed at reaches this far past the text, on each side. */
 private val NAME_BLEED = 8.dp
@@ -39,7 +42,7 @@ private val NAME_BLEED = 8.dp
 internal fun WorkTitle(name: String, onClick: () -> Unit) {
     Text(
         name,
-        style = MaterialTheme.typography.titleMedium,
+        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
         maxLines = 2,
         overflow = TextOverflow.Ellipsis,
         modifier = Modifier.bleed(NAME_BLEED).focusRing(Shapes.Row).clip(Shapes.Row).clickable(onClick = onClick).padding(horizontal = NAME_BLEED, vertical = 2.dp),
@@ -67,7 +70,11 @@ internal fun portName(port: PortDownload): String =
     port.game?.name?.inLanguage(java.util.Locale.getDefault().language)?.ifEmpty { null } ?: port.manifest.name
 
 @Composable
-internal fun UpdatePill() = GlassChip(stringResource(R.string.downloads_update_available), accent = OkGreen)
+internal fun UpdatePill() = StateChip(stringResource(R.string.downloads_update_available), OkGreen, icon = Icons.Filled.Download)
+
+/** What a line says under its name, quieter than the name. */
+@Composable
+internal fun Quiet(text: String, colour: Color = MaterialTheme.colorScheme.onSurfaceVariant) = Text(text, style = MaterialTheme.typography.bodySmall, color = colour)
 
 @Composable
 internal fun UninstallButton(onClick: () -> Unit) =

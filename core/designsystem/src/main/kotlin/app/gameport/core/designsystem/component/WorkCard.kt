@@ -31,6 +31,7 @@ fun WorkCard(
     info: @Composable ColumnScope.() -> Unit,
     modifier: Modifier = Modifier,
     panel: (@Composable ColumnScope.() -> Unit)? = null,
+    below: (@Composable () -> Unit)? = null,
     actions: @Composable () -> Unit = {},
 ) {
     BoxWithConstraints(modifier.fillMaxWidth().glass(Shapes.Card).padding(12.dp)) {
@@ -41,19 +42,21 @@ fun WorkCard(
                 cover()
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp), content = info)
                 if (!compact && panel == null) {
-                    FlowRow(Modifier.widthIn(max = actionsWidth), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), verticalArrangement = Arrangement.spacedBy(8.dp)) { actions() }
+                    FlowRow(Modifier.widthIn(max = actionsWidth), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), verticalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) { actions() }
                 }
             }
         }
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             head()
+            // A panel that brings its own outline and buttons.
+            below?.invoke()
             if (panel != null) {
                 Column(Modifier.fillMaxWidth().border(1.dp, GlassBorderStrong, Shapes.Row).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     panel()
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { actions() }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) { actions() }
                 }
             } else if (compact) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { actions() }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) { actions() }
             }
         }
     }

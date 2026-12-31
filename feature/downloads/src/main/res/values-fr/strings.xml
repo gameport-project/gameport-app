@@ -33,4 +33,7 @@
     <string name="downloads_allow_files">Autoriser l\'accès à tous les fichiers</string>
     <string name="downloads_allow_storage">Autoriser l\'accès au stockage</string>
     <string name="downloads_retry">Réessayer</string>
+    <string name="downloads_in_progress">En cours</string>
+    <string name="downloads_storage">%1$s occupés · %2$s libres</string>
+    <string name="downloads_free">%1$s libres sur cet appareil</string>
 </resources>

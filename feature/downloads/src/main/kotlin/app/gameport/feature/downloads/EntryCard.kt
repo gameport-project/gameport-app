@@ -1,8 +1,5 @@
 package app.gameport.feature.downloads
 
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Close
@@ -12,27 +9,24 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import app.gameport.core.designsystem.component.GameInstallCard
+import app.gameport.core.designsystem.component.StateChip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import app.gameport.core.designsystem.component.ButtonKind
-import app.gameport.core.designsystem.component.InstallStatusLine
-import app.gameport.core.designsystem.component.InstallStepper
 import app.gameport.core.designsystem.component.PillButton
 import app.gameport.core.designsystem.component.WorkCard
 import app.gameport.core.designsystem.component.installErrorText
-import app.gameport.core.designsystem.theme.Shapes
 import app.gameport.core.install.ExpansionStorageAccess
 import app.gameport.core.model.InstallError
 import app.gameport.core.model.InstallState
 import app.gameport.core.model.InstallStep
 import app.gameport.core.model.Ownership
 import app.gameport.core.model.SpeedUnit
-import app.gameport.core.model.stage
 import app.gameport.core.designsystem.R as DesignR
 
 /** A game of the downloads: where it stands, and what can be done with it. One being installed shows its steps and its bar in an area of its own. */
@@ -42,6 +36,7 @@ internal fun EntryCard(
     entry: DownloadEntry,
     speedUnit: SpeedUnit,
     updateAvailable: Boolean,
+    size: String? = null,
     onUpdate: () -> Unit,
     onOpen: () -> Unit,
     onCancel: () -> Unit,
@@ -63,40 +58,30 @@ internal fun EntryCard(
         info = {
             WorkTitle(entry.game?.name ?: stringResource(R.string.downloads_unknown_game, entry.appId), onOpen)
             when (state) {
-                is InstallState.ChoosingVersion -> Text(stringResource(R.string.downloads_choose_version))
-                is InstallState.ChoosingDuplicate -> Text(stringResource(R.string.downloads_choose_duplicate))
-                InstallState.Interrupted -> Text(stringResource(R.string.downloads_interrupted))
-                is InstallState.Failed -> Text(installErrorText(state.error), color = MaterialTheme.colorScheme.error)
+                is InstallState.ChoosingVersion -> Quiet(stringResource(R.string.downloads_choose_version))
+                is InstallState.ChoosingDuplicate -> Quiet(stringResource(R.string.downloads_choose_duplicate))
+                InstallState.Interrupted -> Quiet(stringResource(R.string.downloads_interrupted))
+                is InstallState.Failed -> Quiet(installErrorText(state.error), MaterialTheme.colorScheme.error)
                 is InstallState.Installed ->
-                    if (gone) Text(stringResource(R.string.downloads_gone), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    else if (updateAvailable) UpdatePill()
-                    else Text(stringResource(R.string.downloads_installed))
+                    Quiet(listOfNotNull(stringResource(if (gone) R.string.downloads_gone else R.string.downloads_installed), size).joinToString(" · "))
                 else -> Unit
             }
         },
-        panel = if (working) {
+        below = if (working) {
             {
-                // The same steps and words as on the game's page. The steps scroll sideways where the card is narrower than them, rather than being cut.
-                state.stage?.let { InstallStepper(it, Modifier.horizontalScroll(rememberScrollState())) }
-                InstallStatusLine(state, speedUnit)
-                when (state) {
-                    is InstallState.Downloading -> LinearProgressIndicator(progress = { state.progress }, modifier = Modifier.fillMaxWidth())
-                    is InstallState.ExtraContent -> LinearProgressIndicator(progress = { state.progress }, modifier = Modifier.fillMaxWidth())
-                    else -> LinearProgressIndicator(Modifier.fillMaxWidth())
-                }
+                // The same card as on the game's page.
+                GameInstallCard(
+                    state, speedUnit, emptyList(),
+                    onCancel = onCancel.takeIf { state !is InstallState.Installing || state.step != InstallStep.WORKING },
+                    onPause = onPause.takeIf { state is InstallState.Downloading },
+                    onReopen = onReopenConfirmation.takeIf { state is InstallState.Installing && state.step == InstallStep.AWAITING_CONFIRMATION },
+                    pauseShown = state is InstallState.Downloading,
+                )
             }
         } else null,
         actions = {
+            if (working) StateChip(stringResource(R.string.downloads_in_progress), Color.White, icon = Icons.Filled.Download)
             when (state) {
-                InstallState.Queued, is InstallState.Downloading, is InstallState.ExtraContent -> {
-                    if (state is InstallState.Downloading) PillButton(stringResource(R.string.downloads_pause), Icons.Filled.Pause, onPause)
-                    PillButton(stringResource(R.string.downloads_cancel), Icons.Filled.Close, onCancel, kind = ButtonKind.DESTRUCTIVE)
-                }
-                // In the install step: the confirmation window can be opened again, and the install given up (the download stays).
-                is InstallState.Installing -> {
-                    if (state.step == InstallStep.AWAITING_CONFIRMATION) PillButton(stringResource(R.string.downloads_reopen_confirmation), Icons.AutoMirrored.Filled.OpenInNew, onReopenConfirmation)
-                    PillButton(stringResource(R.string.downloads_cancel), Icons.Filled.Close, onCancel, kind = ButtonKind.DESTRUCTIVE)
-                }
                 InstallState.Interrupted, is InstallState.Failed -> {
                     val error = (state as? InstallState.Failed)?.error
                     if ((error == InstallError.ExpansionStoragePermission || error == InstallError.ExpansionFiles) && ExpansionStorageAccess.offered(context)) {
@@ -110,6 +95,7 @@ internal fun EntryCard(
                 }
                 is InstallState.Installed -> {
                     if (!gone) {
+                        if (updateAvailable) UpdatePill()
                         if (updateAvailable) PillButton(stringResource(R.string.downloads_update), Icons.Filled.Download, onUpdate)
                         PillButton(stringResource(R.string.downloads_play), Icons.Filled.PlayArrow, onPlay, kind = ButtonKind.PRIMARY)
                     }

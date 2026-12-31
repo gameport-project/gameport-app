@@ -206,4 +206,13 @@
     <string name="cover_incompatible">Incompatible</string>
     <string name="cover_favorite">Favorite</string>
     <string name="storemedia_screenshot">Screenshot</string>
+    <string name="install_game">Game</string>
+    <string name="install_extra_with_game">With the game</string>
+    <string name="install_extras_in_place">%d in place</string>
+    <string name="install_extras_more">+%d more</string>
+    <string name="install_card_reopen">Open the confirmation</string>
+    <string name="install_card_pause">Pause</string>
+    <string name="install_card_cancel">Cancel</string>
+    <string name="install_card_downloading">Downloading the game</string>
+    <string name="install_card_extra">Adding extra content</string>
 </resources>

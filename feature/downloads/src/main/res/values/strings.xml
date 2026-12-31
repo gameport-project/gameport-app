@@ -33,4 +33,7 @@
     <string name="downloads_allow_files">Allow the access to all files</string>
     <string name="downloads_allow_storage">Allow storage access</string>
     <string name="downloads_retry">Try again</string>
+    <string name="downloads_in_progress">In progress</string>
+    <string name="downloads_storage">%1$s used · %2$s free</string>
+    <string name="downloads_free">%1$s free on this device</string>
 </resources>

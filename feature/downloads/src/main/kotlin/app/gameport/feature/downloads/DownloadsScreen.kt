@@ -1,5 +1,6 @@
 package app.gameport.feature.downloads
 
+import android.text.format.Formatter
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -45,8 +46,10 @@ fun DownloadsScreen(
     val ports by viewModel.ports.collectAsStateWithLifecycle()
     val speedUnit by viewModel.speedUnit.collectAsStateWithLifecycle()
     val updatable by viewModel.updatable.collectAsStateWithLifecycle()
+    val storage by viewModel.storage.collectAsStateWithLifecycle()
     val context = LocalContext.current
     DownloadsContent(
+        storage = storage,
         entries = entries,
         speedUnit = speedUnit,
         updatable = updatable,
@@ -96,6 +99,7 @@ internal fun DownloadsContent(
     onPlayPort: (PortDownload) -> Unit = {},
     onUninstallPort: (PortDownload) -> Unit = {},
     notice: (@Composable () -> Unit)? = null,
+    storage: Storage? = null,
 ) {
     // What waits for an update: the button at the top is only for several, one game has its own line and button below.
     val waiting = entries.filter { it.appId in updatable && it.state is InstallState.Installed && it.game != null }
@@ -105,6 +109,8 @@ internal fun DownloadsContent(
     val listState = rememberLazyListState()
     val order = entries.map { it.appId }
     LaunchedEffect(order, waiting.size > 1) { listState.scrollToItem(0) }
+    val context = LocalContext.current
+    val size: (Long) -> String = { Formatter.formatShortFileSize(context, it) }
     Scaffold { padding ->
         BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
             val side = pageSide(maxWidth)
@@ -113,7 +119,10 @@ internal fun DownloadsContent(
                     title = stringResource(R.string.downloads_title),
                     onBack = onBack,
                     modifier = Modifier.tourTarget(TourIds.DOWNLOADS_HEADER),
-                    subtitle = if (waiting.size > 1) stringResource(R.string.downloads_update_many, waiting.size) else null,
+                    subtitle = listOfNotNull(
+                        storage?.let { stringResource(R.string.downloads_free, size(it.freeBytes)) },
+                        if (waiting.size > 1) stringResource(R.string.downloads_update_many, waiting.size) else null,
+                    ).joinToString(" · ").ifEmpty { null },
                     tour = TourKind.DOWNLOADS,
                     action = if (waiting.size > 1) {
                         {
@@ -126,6 +135,7 @@ internal fun DownloadsContent(
                     mark = { MarkTile(Icons.Filled.Download) },
                 )
                 notice?.invoke()
+                storage?.let { StorageLine(it, size) }
                 if (entries.isEmpty() && ports.isEmpty()) EmptyState(stringResource(R.string.downloads_empty), icon = Icons.Filled.Download)
                 LazyColumn(state = listState, contentPadding = PaddingValues(bottom = Dimens.PageBottom), verticalArrangement = Arrangement.spacedBy(Dimens.BlockGap)) {
                     // What is being installed comes before the games; what is installed stays after them, as the games do.
@@ -142,6 +152,7 @@ internal fun DownloadsContent(
                             entry = entry,
                             speedUnit = speedUnit,
                             updateAvailable = entry.appId in updatable,
+                            size = storage?.games?.get(entry.appId)?.let(size),
                             onUpdate = { onUpdate(entry) },
                             onOpen = { onGameClick(entry.appId) },
                             onCancel = { onCancel(entry.appId) },
