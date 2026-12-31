@@ -4,6 +4,7 @@ import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.ui.draw.alpha
 import app.gameport.core.designsystem.shell.HeaderButton
+import app.gameport.core.designsystem.shell.HeaderPill
 import app.gameport.core.designsystem.shell.headerButtonSize
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -55,7 +56,7 @@ private fun ToolButtons(content: GameUiState.Content, flags: GameFlags, side: Ga
     }
     // Opens the menu of the game. The steps of the tour that point at the buttons inside it point here.
     Box(Modifier.tourTarget(TourIds.GAME_MENU)) {
-        HeaderButton(Icons.Outlined.Menu, stringResource(R.string.game_actions), tools.openMenu)
+        HeaderPill(Icons.Outlined.Menu, stringResource(R.string.game_actions), tools.openMenu)
     }
     HeaderButton(
         Icons.Outlined.Settings, stringResource(R.string.game_settings_title), { if (!flags.busy) actions.onOpenSettings() },

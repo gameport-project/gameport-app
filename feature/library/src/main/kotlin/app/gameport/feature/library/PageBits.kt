@@ -51,11 +51,13 @@ internal fun KindTabs(tab: LibraryTab, onTabSelected: (LibraryTab) -> Unit, modi
         selectedIndex = tab.ordinal,
         onSelect = { onTabSelected(LibraryTab.entries[it]) },
         height = height,
-        modifier = modifier.width(TABS_WIDTH),
+        // Tighter in a window such as a headset's, where the header has little room.
+        modifier = modifier.width(if (LocalConfiguration.current.screenWidthDp < Dimens.HeaderWide.value) TABS_WIDTH_NARROW else TABS_WIDTH),
     )
 }
 
 private val TABS_WIDTH = 132.dp
+private val TABS_WIDTH_NARROW = 100.dp
 
 /** How far the reading of the account has come. */
 @OptIn(ExperimentalLayoutApi::class)

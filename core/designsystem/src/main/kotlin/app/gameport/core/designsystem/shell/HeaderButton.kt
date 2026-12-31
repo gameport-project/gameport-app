@@ -2,6 +2,10 @@ package app.gameport.core.designsystem.shell
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.height
+import app.gameport.core.designsystem.theme.Shapes
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.offset
@@ -30,7 +34,13 @@ import app.gameport.core.designsystem.theme.controlGlass
 
 /** The size of a round button of the header in this window. */
 @Composable
-fun headerButtonSize() = if (LocalConfiguration.current.screenWidthDp < Dimens.CompactWidth.value) Dimens.HeaderButtonCompact else Dimens.HeaderButton
+fun headerButtonSize() = LocalConfiguration.current.screenWidthDp.let { width ->
+    when {
+        width < Dimens.CompactWidth.value -> Dimens.HeaderButtonCompact
+        width < Dimens.HeaderWide.value -> Dimens.HeaderButtonNarrow
+        else -> Dimens.HeaderButton
+    }
+}
 
 /**
  * A round tool of the header: glass, filled with the accent when it is the page or the window on screen ([selected]), with a red [count] at its upper right when above zero.
@@ -58,5 +68,27 @@ fun HeaderButton(icon: ImageVector, label: String, onClick: () -> Unit, modifier
                 modifier = Modifier.align(Alignment.TopEnd).offset(5.dp, (-5).dp).defaultMinSize(18.dp, 18.dp).background(BadRed, CircleShape).padding(horizontal = 4.dp).wrapContentSize(),
             )
         }
+    }
+}
+
+/** A tool of the header with its name beside its icon, as tall as the round ones; on a phone, the round one alone. */
+@Composable
+fun HeaderPill(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    if (LocalConfiguration.current.screenWidthDp < Dimens.CompactWidth.value) {
+        HeaderButton(icon, label, onClick, modifier)
+        return
+    }
+    Row(
+        modifier
+            .height(headerButtonSize())
+            .focusRing(Shapes.Pill)
+            .controlGlass(Shapes.Pill)
+            .clickable(role = Role.Button, onClickLabel = label, onClick = onClick)
+            .padding(horizontal = 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+        Text(label, color = Color.White, style = MaterialTheme.typography.labelLarge, maxLines = 1)
     }
 }

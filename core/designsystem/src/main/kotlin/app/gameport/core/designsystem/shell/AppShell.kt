@@ -60,15 +60,13 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 /** A section of the app in the navigation. [modifier] is for the anchor of a tour. */
 data class ShellNavItem(val label: String, val icon: ImageVector, val selected: Boolean, val onClick: () -> Unit, val modifier: Modifier = Modifier)
 
 /** Below this width the four sections do not fit in the header beside its buttons: they go to the bottom. */
 private const val NAV_BOTTOM_BELOW_DP = 720
-
-/** Below this width the labels of the navigation go without their icons. */
-private const val NAV_ICONS_WIDTH_DP = 900
 
 /**
  * The frame around every page: the picture behind the whole window, the header (logo or back arrow, navigation, [tools]) and, on a narrow window, the navigation at the bottom
@@ -113,7 +111,7 @@ fun AppShell(
                     ) {
                         if (visible) {
                             Box(Modifier.fillMaxWidth().windowInsetsPadding(insets.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
-                                HeaderBar(state, nav, tools, compact, bottomNav, showIcons = width >= NAV_ICONS_WIDTH_DP)
+                                HeaderBar(state, nav, tools, compact, bottomNav, narrow = width < Dimens.HeaderWide.value)
                                 Scrim(state, Modifier.matchParentSize())
                             }
                         }
@@ -144,12 +142,12 @@ private fun Scrim(state: ShellState, modifier: Modifier) {
 }
 
 @Composable
-private fun HeaderBar(state: ShellState, nav: List<ShellNavItem>, tools: @Composable RowScope.() -> Unit, compact: Boolean, bottomNav: Boolean, showIcons: Boolean) {
+private fun HeaderBar(state: ShellState, nav: List<ShellNavItem>, tools: @Composable RowScope.() -> Unit, compact: Boolean, bottomNav: Boolean, narrow: Boolean) {
     Row(
         Modifier.fillMaxWidth().height(if (compact) Dimens.HeaderCompact else Dimens.Header)
             .padding(top = if (compact) 8.dp else Dimens.HeaderTop)
-            .padding(horizontal = if (compact) 8.dp else Dimens.HeaderSide),
-        horizontalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 4.dp),
+            .padding(horizontal = when { compact -> 8.dp; narrow -> Dimens.HeaderSideNarrow; else -> Dimens.HeaderSide }),
+        horizontalArrangement = Arrangement.spacedBy(if (compact) 2.dp else if (narrow) 3.dp else 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // The buttons stand closer together than the room Android keeps around each would let them.
@@ -159,8 +157,8 @@ private fun HeaderBar(state: ShellState, nav: List<ShellNavItem>, tools: @Compos
             if (back != null) HeaderButton(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back), onClick = { back.value() })
             else GamePortLogo(Modifier.size(size))
             if (!bottomNav) {
-                Row(Modifier.padding(start = 10.dp).controlGlass(Shapes.Pill).padding(3.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                    nav.forEach { NavPill(it, showIcons) }
+                Row(Modifier.padding(start = if (narrow) 3.dp else 6.dp).controlGlass(Shapes.Pill).padding(3.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    nav.forEach { NavPill(it, narrow) }
                 }
             }
             Spacer(Modifier.weight(1f))
@@ -174,7 +172,7 @@ private fun HeaderBar(state: ShellState, nav: List<ShellNavItem>, tools: @Compos
 }
 
 @Composable
-private fun NavPill(item: ShellNavItem, showIcon: Boolean) {
+private fun NavPill(item: ShellNavItem, narrow: Boolean) {
     val content = if (item.selected) MaterialTheme.colorScheme.onPrimary else Color.White
     Row(
         item.modifier
@@ -183,12 +181,12 @@ private fun NavPill(item: ShellNavItem, showIcon: Boolean) {
             .clip(Shapes.Pill)
             .background(if (item.selected) MaterialTheme.colorScheme.primary else Color.Transparent)
             .clickable(role = Role.Tab, onClick = item.onClick)
-            .padding(horizontal = 13.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+            .padding(horizontal = if (narrow) 10.dp else 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (narrow) 4.dp else 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (showIcon) Icon(item.icon, contentDescription = null, tint = content, modifier = Modifier.size(16.dp))
-        Text(item.label, color = content, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium), maxLines = 1)
+        Icon(item.icon, contentDescription = null, tint = content, modifier = Modifier.size(16.dp))
+        Text(item.label, color = content, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium, fontSize = if (narrow) 13.sp else 14.sp), maxLines = 1)
     }
 }
 

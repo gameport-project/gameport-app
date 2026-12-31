@@ -18,6 +18,9 @@ object Dimens {
     val PageTop = 12.dp
     val PageBottom = 12.dp
     val BlockGap = 12.dp
+    /** The margin above and below the page of a game or of a port, and the room between its blocks. */
+    val DetailTop = 16.dp
+    val DetailGap = 16.dp
 
     /** The height of a pill button, and of any button beside it. */
     val Control = 44.dp
@@ -32,6 +35,10 @@ object Dimens {
     val HeaderTop = 12.dp
     val HeaderSide = 28.dp
     val HeaderButton = 40.dp
+    /** In a window between a phone and a wide one (a headset), the header is tighter so that everything keeps its icon on one line. */
+    val HeaderButtonNarrow = 38.dp
+    val HeaderSideNarrow = 24.dp
+    val HeaderWide = 900.dp
     val HeaderButtonCompact = 34.dp
     val BottomBar = 64.dp
 

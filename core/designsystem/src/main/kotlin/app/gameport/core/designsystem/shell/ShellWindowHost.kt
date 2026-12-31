@@ -89,7 +89,7 @@ internal fun ShellWindowHost(state: ShellState, pageHaze: HazeState) {
             ) {
                 Column(
                     Modifier
-                        .then(if (compact) Modifier.fillMaxWidth() else Modifier.widthIn(max = Dimens.PanelWidth).fillMaxWidth())
+                        .then(if (compact) Modifier.fillMaxWidth() else Modifier.widthIn(max = entry.width).fillMaxWidth())
                         .focusRequester(focus)
                         .focusProperties { if (entry.modal) onExit = { cancelFocusChange() } }
                         .focusGroup()

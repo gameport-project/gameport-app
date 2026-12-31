@@ -1,5 +1,6 @@
 package app.gameport.core.designsystem.shell
 
+import app.gameport.core.designsystem.theme.Dimens
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -93,7 +94,7 @@ fun ShellArtwork(art: Art?) {
     SideEffect { if (art != null) shell.art = art }
 }
 
-internal class ShellWindowEntry(val onDismiss: () -> Unit, val arrowFromEnd: Dp?, val modal: Boolean, val content: @Composable ColumnScope.() -> Unit)
+internal class ShellWindowEntry(val onDismiss: () -> Unit, val arrowFromEnd: Dp?, val modal: Boolean, val width: Dp, val content: @Composable ColumnScope.() -> Unit)
 
 /**
  * A window over the whole page, hung under the header at the right (a sheet on a phone), over a light scrim; the page behind shows through it, blurred. [content] is composed in
@@ -101,10 +102,10 @@ internal class ShellWindowEntry(val onDismiss: () -> Unit, val arrowFromEnd: Dp?
  * A window that is not [modal] leaves the page usable beside it: no scrim, and the focus stays where it is.
  */
 @Composable
-fun ShellWindow(open: Boolean, onDismiss: () -> Unit, arrowFromEnd: Dp? = null, modal: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
+fun ShellWindow(open: Boolean, onDismiss: () -> Unit, arrowFromEnd: Dp? = null, modal: Boolean = true, width: Dp = Dimens.PanelWidth, content: @Composable ColumnScope.() -> Unit) {
     if (open) {
         BackHandler(enabled = modal, onBack = onDismiss)
-        Register(ShellWindowEntry(onDismiss, arrowFromEnd, modal, content)) { it.windows }
+        Register(ShellWindowEntry(onDismiss, arrowFromEnd, modal, width, content)) { it.windows }
     }
 }
 
