@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -23,21 +24,19 @@ import androidx.compose.ui.unit.dp
 import app.gameport.core.designsystem.component.AlertNote
 import app.gameport.core.designsystem.component.EmptyState
 import app.gameport.core.designsystem.component.PillButton
-import app.gameport.core.designsystem.component.SectionHeader
 import app.gameport.core.designsystem.layout.ResetOnChange
 import app.gameport.core.designsystem.shell.TourIds
 import app.gameport.core.designsystem.shell.tourTarget
 import app.gameport.core.designsystem.theme.Dimens
 import app.gameport.core.model.AndroidApp
 
-/** A card of the list narrower than this has its picture over its text. */
-private val ROW_CARD_MIN_WIDTH = 460.dp
+/** The narrowest a wide picture may be: the player's number a row is lowered to what the window holds. */
+private val BANNER_MIN_WIDTH = 300.dp
 
-/** The narrowest a card of the list may be: the player's number of cards a row is lowered to what the window holds. */
-private val CARD_MIN_WIDTH = 160.dp
+/** The narrowest a line of the list may be. */
+private val ROW_MIN_WIDTH = 460.dp
 
-/** A stacked card narrower than this says less: no price before the sale, no count of reviews. */
-private val NARROW_CARD_WIDTH = 230.dp
+private val BANNER_GAP = 14.dp
 
 /** The games, or what says why there is none. */
 @Composable
@@ -51,16 +50,19 @@ internal fun StoreResults(
     // Whatever narrows or orders the list, quick filter, panel, sort or search, sends it back to its top.
     val shape = state.filters.encode() + "|" + state.sort.name + "|" + state.query
     ResetOnChange(shape) { gridState.scrollToItem(0) }
-    val covers = state.viewMode == StoreViewMode.COVERS
-    val gap = if (covers) Dimens.BlockGap else 10.dp
+    val mode = state.viewMode
+    val gap = if (mode == StoreViewMode.LIST) 10.dp else BANNER_GAP
+    val tagNames = remember(state.tagOptions) { state.tagOptions.associate { it.id to it.name } }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val columns = state.listColumns.coerceAtMost(((maxWidth + gap) / (CARD_MIN_WIDTH + gap)).toInt()).coerceAtLeast(1)
-        val cardWidth = (maxWidth - gap * (columns - 1)) / columns
-        val stacked = columns >= 3 || cardWidth < ROW_CARD_MIN_WIDTH
+        val banners = state.listColumns.coerceAtMost(((maxWidth + gap) / (BANNER_MIN_WIDTH + gap)).toInt()).coerceAtLeast(1)
         LazyVerticalGrid(
             modifier = Modifier.fillMaxSize().tourTarget(TourIds.STORE_LIST),
             state = gridState,
-            columns = if (covers) GridCells.Adaptive(minSize = state.coverWidth.dp) else GridCells.Fixed(columns),
+            columns = when (mode) {
+                StoreViewMode.BANNERS -> GridCells.Fixed(banners)
+                StoreViewMode.COVERS -> GridCells.Adaptive(minSize = state.coverWidth.dp)
+                StoreViewMode.LIST -> GridCells.Adaptive(minSize = minOf(ROW_MIN_WIDTH, maxWidth))
+            },
             contentPadding = PaddingValues(bottom = Dimens.PageBottom),
             horizontalArrangement = Arrangement.spacedBy(gap),
             verticalArrangement = Arrangement.spacedBy(gap),
@@ -79,12 +81,6 @@ internal fun StoreResults(
             if (compatOn && state.withoutReports > 0) {
                 fullRow("unreported") { AlertNote(null, pluralStringResource(R.plurals.store_compat_hidden, state.withoutReports, state.withoutReports)) }
             }
-            // The games on sale come first, over the whole width, and only while nothing is searched.
-            if (state.promos.isNotEmpty() && state.query.isBlank()) {
-                fullRow("promos") { PromoRail(state.promos, state.prices, state.levels, state.deviceKind, onPointed, actions.onStoreGame) }
-                // The list has its own title under the sales, so the two read as two things.
-                fullRow("all-games") { SectionHeader(stringResource(R.string.store_all_games), Modifier.padding(top = 8.dp)) }
-            }
             items(state.apps, key = { it.appid }) { app ->
                 val card = StoreCard(
                     app = app,
@@ -97,10 +93,10 @@ internal fun StoreResults(
                 )
                 val open = { if (app.appid in state.libraryIds) actions.onGameClick(app.appid) else actions.onStoreGame(app.appid) }
                 Pointable({ on -> onPointed(app, on) }) { pointed ->
-                    when {
-                        covers -> GameCover(card, open)
-                        stacked -> StackedGameCard(card, narrow = cardWidth < NARROW_CARD_WIDTH, pointed, open)
-                        else -> GameRow(card, pointed, open)
+                    when (mode) {
+                        StoreViewMode.BANNERS -> BannerCard(card, card.app.tags.mapNotNull { tagNames[it] }.take(2), open)
+                        StoreViewMode.COVERS -> GameCover(card, open)
+                        StoreViewMode.LIST -> GameRow(card, pointed, open)
                     }
                 }
             }

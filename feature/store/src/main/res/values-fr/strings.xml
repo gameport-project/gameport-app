@@ -173,4 +173,17 @@
     <string name="demo_game_summary">La courte description du jeu apparaît ici, telle que le catalogue la donne.</string>
     <string name="demo_tag_adventure">Aventure</string>
     <string name="demo_tag_vr">VR</string>
+    <string name="store_filters_title">Filtres de la boutique</string>
+    <string name="store_tab_sale">En promo</string>
+    <string name="store_view_banners">Bannières</string>
+    <string name="store_no_reviews">Aucun avis</string>
+    <string name="store_group_display">Affichage</string>
+    <string name="store_group_availability">Disponibilité</string>
+    <string name="store_group_library">Bibliothèque</string>
+    <string name="store_group_compat">Compatibilité</string>
+    <string name="store_group_language_support">Prise en charge de la langue</string>
+    <plurals name="store_show_games">
+        <item quantity="one">Afficher %1$d jeu</item>
+        <item quantity="other">Afficher %1$d jeux</item>
+    </plurals>
 </resources>

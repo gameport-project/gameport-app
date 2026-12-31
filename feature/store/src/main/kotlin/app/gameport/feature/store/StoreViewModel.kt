@@ -77,8 +77,6 @@ sealed interface StoreUiState {
         val sort: StoreSort = StoreSort.DEFAULT,
         /** What Steam sells the games for now in the country of the device, from the history the catalog keeps. */
         val prices: Map<Int, StorePrice> = emptyMap(),
-        /** The games on sale that the account does not have and that can be installed, the biggest discount first: the carousel of the store. */
-        val promos: List<AndroidApp> = emptyList(),
         /** The languages the games have, for the list the filter looks at. */
         val languageOptions: List<LanguageOption>,
         val tagOptions: List<TagOption>,
@@ -166,8 +164,6 @@ class StoreViewModel @Inject constructor(
             listColumns = columns,
             sort = order,
             prices = prices,
-            promos = forDevice.filter { (StoreFilter.VR !in chosen.quick || it.vr) && (StoreFilter.FLAT !in chosen.quick || !it.vr) }.filter { it.installable && it.appid !in ids && ((prices[it.appid] as? StorePrice.Paid)?.discountPercent ?: 0) > 0 }
-                .sortedByDescending { (prices[it.appid] as StorePrice.Paid).discountPercent }.take(PROMO_LIMIT),
             levels = levels,
             withoutReports = withoutReports(listed.apps, text, chosen, ids, today, device.isHeadset, prices, levels),
             deviceKind = device.kind,
@@ -244,7 +240,6 @@ class StoreViewModel @Inject constructor(
 
     private companion object {
         const val ENGLISH = "en"
-        const val PROMO_LIMIT = 12
         const val STOP_TIMEOUT_MS = 5_000L
     }
 }

@@ -1,17 +1,17 @@
 package app.gameport.feature.store
 
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.LocalOffer
+import androidx.compose.material.icons.outlined.Redeem
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -30,7 +30,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.gameport.core.designsystem.component.EmptyState
-import app.gameport.core.designsystem.component.PillTabs
+import app.gameport.core.designsystem.component.SectionTab
+import app.gameport.core.designsystem.component.SectionTabs
 import app.gameport.core.designsystem.layout.windowSize
 import app.gameport.core.designsystem.shell.ShellArtwork
 import app.gameport.core.model.ArtSlot
@@ -51,6 +52,9 @@ private const val TOOLBAR_ONE_LINE_WIDTH = 700
 private fun smallWindow(): Boolean = windowSize().let { it.compact || it.height < SMALL_WINDOW_HEIGHT.dp }
 
 private const val SMALL_WINDOW_HEIGHT = 480
+
+/** Between what stands above the games. */
+internal val STORE_GAP = 16.dp
 
 /** What the list of the store can ask for. */
 internal class StoreActions(
@@ -119,55 +123,59 @@ internal fun StoreContent(state: StoreUiState, actions: StoreActions) {
                 }
             }
         }
-        content?.let { StoreFilterPanel(panelOpen, it, actions, quickFilters = smallWindow(), onClose = { panelOpen = false }) }
+        content?.let { StoreFilterPanel(panelOpen, it, actions, onClose = { panelOpen = false }) }
     }
 }
 
-/**
- * What stands above the games, and stays there: the VR switch, the search and its tools, the three switches and the count. On a short window the switches and the count
- * share one line, which scrolls sideways.
- */
+/** What stands above the games, and stays there: the tabs, the search and its tools, and the count. */
 @Composable
 private fun ListHeader(state: StoreUiState.Content, actions: StoreActions, onFilters: () -> Unit) {
     val configuration = LocalConfiguration.current
     val width = configuration.screenWidthDp
     val short = configuration.screenHeightDp < SHORT_WINDOW_HEIGHT
-    val tab = tabOf(state)
     val count = countText(state)
     val counted: @Composable (Modifier) -> Unit = { modifier ->
         if (count.isNotEmpty()) {
+            val tab = tabOf(state)
             Text(
-                if (state.vrDevice) tabName(tab) + " \u00b7 " + count else count,
+                if (tab != 0) tabName(tab) + " \u00b7 " + count else count,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = modifier,
             )
         }
     }
-    val toolbar: @Composable () -> Unit = { StoreToolbar(state, actions, wrapped = width < TOOLBAR_ONE_LINE_WIDTH, short, onFilters) }
-    if (smallWindow()) {
-        StoreToolbar(state, actions, wrapped = false, short, onFilters, small = true, count = { counted(it) })
-        return
-    }
     Column {
-        if (short) {
-            toolbar()
-            Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(Dimens.BlockGap),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (state.vrDevice) DisplayTabs(tab, actions, Modifier)
-                StateFilters(state, narrow = width < Dimens.CompactWidth.value, actions.onGroupChosen, oneLine = true)
-                counted(Modifier)
-            }
+        StoreTabs(state.filters, actions, Modifier.padding(bottom = if (short) 8.dp else STORE_GAP))
+        if (smallWindow()) {
+            StoreToolbar(state, actions, wrapped = false, short, onFilters, small = true, count = { counted(it) })
         } else {
-            if (state.vrDevice) DisplayTabs(tab, actions, Modifier.padding(bottom = Dimens.BlockGap))
-            toolbar()
-            StateFilters(state, narrow = width < Dimens.CompactWidth.value, actions.onGroupChosen)
-            counted(Modifier.padding(bottom = 8.dp))
+            StoreToolbar(state, actions, wrapped = width < TOOLBAR_ONE_LINE_WIDTH, short, onFilters)
+            counted(Modifier.padding(bottom = if (short) 8.dp else STORE_GAP))
         }
     }
+}
+
+/** The quick ways into the list, each one an existing filter: new this week, on sale, everything, free. */
+@Composable
+private fun StoreTabs(filters: StoreFilters, actions: StoreActions, modifier: Modifier) {
+    val choices = listOf(StoreFilter.NEW, StoreFilter.SALE, null, StoreFilter.FREE)
+    val selected = choices.indexOfFirst { it != null && it in filters.quick }.takeIf { it >= 0 } ?: choices.indexOf(null)
+    SectionTabs(
+        listOf(
+            SectionTab(stringResource(R.string.store_filter_new_short), Icons.Outlined.AutoAwesome),
+            SectionTab(stringResource(R.string.store_tab_sale), Icons.Outlined.LocalOffer),
+            SectionTab(stringResource(R.string.store_all_games), Icons.Outlined.GridView),
+            SectionTab(stringResource(R.string.store_price_free), Icons.Outlined.Redeem),
+        ),
+        selected,
+        onSelect = { index ->
+            val chosen = choices[index]
+            // Free and paid exclude each other.
+            actions.onGroupChosen(setOfNotNull(StoreFilter.NEW, StoreFilter.SALE, StoreFilter.FREE, StoreFilter.PAID.takeIf { chosen == StoreFilter.FREE }), chosen)
+        },
+        modifier = modifier.tourTarget(TourIds.STORE_TABS),
+    )
 }
 
 internal fun tabOf(state: StoreUiState.Content): Int = when {
@@ -178,15 +186,3 @@ internal fun tabOf(state: StoreUiState.Content): Int = when {
 
 @Composable
 private fun tabName(tab: Int): String = stringResource(listOf(R.string.store_tab_all, R.string.store_filter_vr, R.string.store_tab_flat)[tab])
-
-/** The VR / flat / all switch, on a device with VR. */
-@Composable
-internal fun DisplayTabs(tab: Int, actions: StoreActions, modifier: Modifier) {
-    PillTabs(
-        labels = listOf(tabName(0), tabName(1), tabName(2)),
-        selectedIndex = tab,
-        onSelect = { actions.onGroupChosen(setOf(StoreFilter.VR, StoreFilter.FLAT), listOf(null, StoreFilter.VR, StoreFilter.FLAT)[it]) },
-        modifier = modifier.width(240.dp).tourTarget(TourIds.STORE_TABS),
-        height = Dimens.Control,
-    )
-}

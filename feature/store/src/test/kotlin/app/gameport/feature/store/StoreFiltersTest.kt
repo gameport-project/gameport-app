@@ -177,6 +177,15 @@ class StoreFiltersTest {
     }
 
     @Test
+    fun `on sale keeps only what has a discount now`() {
+        val prices = mapOf(
+            1 to StorePrice.Paid(finalCents = 500, initialCents = 1000, currency = "EUR", discountPercent = 50),
+            2 to StorePrice.Paid(finalCents = 500, initialCents = 500, currency = "EUR", discountPercent = 0),
+        )
+        assertEquals(listOf(1), storeList(apps, "", quick(StoreFilter.SALE), emptySet(), today, true, prices).map { it.appid })
+    }
+
+    @Test
     fun `free and paid cannot hold together`() {
         assertEquals(setOf(StoreFilter.PAID), StoreFilters().toggled(StoreFilter.FREE).toggled(StoreFilter.PAID).quick)
         assertEquals(1, StoreFilters().toggled(StoreFilter.FREE).activeCount)

@@ -21,6 +21,7 @@ import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.Crop169
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -69,11 +70,11 @@ internal fun StoreToolbar(
 ) {
     val filters: @Composable () -> Unit = {
         // The number of things narrowing the list sits on the button, as on the home, so a filter left on is never a mystery. In a small window the switches are behind it too.
-        val anchors = if (small) Modifier.tourTarget(TourIds.STORE_STATE).then(if (state.vrDevice) Modifier.tourTarget(TourIds.STORE_TABS) else Modifier) else Modifier
-        Box(Modifier.tourTarget(TourIds.STORE_FILTERS).then(anchors)) {
+        Box(Modifier.tourTarget(TourIds.STORE_FILTERS).tourTarget(TourIds.STORE_STATE)) {
             if (small) CircleButton(Icons.Filled.FilterList, stringResource(R.string.store_filters), onFilters, size = TOOL_HEIGHT)
             else PillButton(stringResource(R.string.store_filters), Icons.Filled.FilterList, onFilters, height = TOOL_HEIGHT)
-            CountBadge(state.filters.activeCount, Modifier.align(Alignment.TopEnd))
+            // The tabs above the list show their own choice.
+            CountBadge(state.filters.activeCount - state.filters.quick.count { it == StoreFilter.NEW || it == StoreFilter.SALE }, Modifier.align(Alignment.TopEnd))
         }
     }
     val arrange: @Composable () -> Unit = {
@@ -89,7 +90,7 @@ internal fun StoreToolbar(
     val search: @Composable (@Composable RowScope.() -> Unit) -> Unit = { beside ->
         SearchToolbar(state.query, actions.onQueryChanged, stringResource(R.string.store_search_hint), searchModifier = Modifier.tourTarget(TourIds.STORE_SEARCH), tools = beside)
     }
-    Column(Modifier.padding(bottom = if (short) 8.dp else Dimens.BlockGap), verticalArrangement = Arrangement.spacedBy(if (short) 8.dp else 10.dp)) {
+    Column(Modifier.padding(bottom = if (short) 8.dp else STORE_GAP), verticalArrangement = Arrangement.spacedBy(if (short) 8.dp else 10.dp)) {
         if (small) {
             search { filters() }
             FlowRow(
@@ -129,7 +130,7 @@ internal fun StoreTourDemos(viewMode: StoreViewMode, listColumns: Int, actions: 
     TourDemo(TourIds.DEMO_STORE_LIST, putBack) {
         if (kept[0] == null) kept[0] = shown
         tap(TourIds.STORE_VIEW_LIST)
-        actions.onViewModeChosen(StoreViewMode.LIST)
+        actions.onViewModeChosen(StoreViewMode.BANNERS)
     }
     TourDemo(TourIds.DEMO_STORE_COLUMNS, putBack) {
         tap(TourIds.STORE_VIEW_LIST)
@@ -159,24 +160,30 @@ private fun SortButton(sort: StoreSort, onChosen: (StoreSort) -> Unit) {
     }
 }
 
-/** The two ways to see the games: a low list, or the covers. The one chosen is the one the list opens with next time. */
+/** The three ways to see the games: wide pictures, covers or a list. The one chosen is the one the list opens with next time. */
 @Composable
 private fun ViewModeButtons(mode: StoreViewMode, columns: Int, onChosen: (StoreViewMode) -> Unit, onColumns: () -> Unit) {
     Row(Modifier.controlGlass(Shapes.Pill).padding(2.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
         listOf(
-            Triple(StoreViewMode.LIST, Icons.AutoMirrored.Filled.ViewList, R.string.store_view_list),
+            Triple(StoreViewMode.BANNERS, Icons.Filled.Crop169, R.string.store_view_banners),
             Triple(StoreViewMode.COVERS, Icons.Filled.GridView, R.string.store_view_covers),
+            Triple(StoreViewMode.LIST, Icons.AutoMirrored.Filled.ViewList, R.string.store_view_list),
         ).forEach { (value, icon, label) ->
             val chosen = value == mode
-            // The list button says how many games a row holds; pressed again while the list is shown, it goes to the other number.
-            Box(Modifier.tourTarget(if (value == StoreViewMode.LIST) TourIds.STORE_VIEW_LIST else TourIds.STORE_VIEW_COVERS)) {
+            // The banners button says how many games a row holds; pressed again while they are shown, it goes to the other number.
+            val anchor = when (value) {
+                StoreViewMode.BANNERS -> Modifier.tourTarget(TourIds.STORE_VIEW_LIST)
+                StoreViewMode.COVERS -> Modifier.tourTarget(TourIds.STORE_VIEW_COVERS)
+                StoreViewMode.LIST -> Modifier
+            }
+            Box(anchor) {
                 IconButton(
-                    onClick = { if (value == StoreViewMode.LIST && mode == StoreViewMode.LIST) onColumns() else onChosen(value) },
+                    onClick = { if (value == StoreViewMode.BANNERS && mode == StoreViewMode.BANNERS) onColumns() else onChosen(value) },
                     modifier = Modifier.size(TOOL_HEIGHT - 4.dp).focusRing(CircleShape).clip(CircleShape).background(if (chosen) MaterialTheme.colorScheme.primary else Color.Transparent),
                 ) {
                     Icon(icon, contentDescription = stringResource(label), tint = if (chosen) MaterialTheme.colorScheme.onPrimary else Ink, modifier = Modifier.size(20.dp))
                 }
-                if (value == StoreViewMode.LIST && chosen) CountBadge(columns, Modifier.align(Alignment.TopEnd), color = Ink)
+                if (value == StoreViewMode.BANNERS && chosen) CountBadge(columns, Modifier.align(Alignment.TopEnd), color = Ink)
             }
         }
     }

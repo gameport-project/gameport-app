@@ -18,9 +18,14 @@ class StoreFilterStore @Inject constructor(@ApplicationContext context: Context)
     fun forget() = prefs.edit().remove(KEY).apply()
 
     /** How the list is shown, as the player chose it last. */
-    fun viewMode(): StoreViewMode = StoreViewMode.entries.firstOrNull { it.name == prefs.getString(VIEW, null) } ?: StoreViewMode.LIST
+    fun viewMode(): StoreViewMode = when (prefs.getString(VIEW, null)) {
+        StoreViewMode.COVERS.name -> StoreViewMode.COVERS
+        ROWS -> StoreViewMode.LIST
+        // Nothing chosen, or the cards with a wide picture, which earlier versions wrote as their list.
+        else -> StoreViewMode.BANNERS
+    }
 
-    fun setViewMode(mode: StoreViewMode) = prefs.edit().putString(VIEW, mode.name).apply()
+    fun setViewMode(mode: StoreViewMode) = prefs.edit().putString(VIEW, if (mode == StoreViewMode.LIST) ROWS else mode.name).apply()
 
     /** How many games a row of the list holds, 2 to 4: four until the player chooses otherwise. */
     fun listColumns(): Int = prefs.getInt(COLUMNS, 4).coerceIn(2, 4)
@@ -37,5 +42,6 @@ class StoreFilterStore @Inject constructor(@ApplicationContext context: Context)
         const val COLUMNS = "list_columns"
         const val KEY = "kept_filters"
         const val VIEW = "view_mode"
+        const val ROWS = "ROWS"
     }
 }

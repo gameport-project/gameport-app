@@ -63,4 +63,5 @@ object Shapes {
     val Window = RoundedCornerShape(22.dp)
     val Row = RoundedCornerShape(14.dp)
     val Cover = RoundedCornerShape(14.dp)
+    val Banner = RoundedCornerShape(16.dp)
 }

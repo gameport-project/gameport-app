@@ -20,6 +20,9 @@ enum class StoreFilter {
     /** The Android version arrived this week. */
     NEW,
 
+    /** On sale now. */
+    SALE,
+
     /** The account has the game. */
     OWNED,
 
@@ -51,8 +54,8 @@ enum class StoreFilter {
 /** How the list is ordered: the newest Android versions first, by name, the best liked, the most reviewed, the latest release, the cheapest or dearest, or the biggest discount. */
 enum class StoreSort { DEFAULT, NAME, RATING, POPULAR, RELEASE, PRICE, PRICE_DESC, DISCOUNT }
 
-/** How the games are shown: a low list, two or three a row, or the covers. */
-enum class StoreViewMode { LIST, COVERS }
+/** How the games are shown: wide pictures, the covers, or one line a game. */
+enum class StoreViewMode { BANNERS, COVERS, LIST }
 
 /** Which of the three lists of languages of a game the language filter looks at. */
 enum class LanguageKind { TEXT, VOICE, SUBTITLES }
@@ -183,6 +186,7 @@ internal fun storeList(
                     StoreFilter.INSTALLABLE -> app.installable
                     StoreFilter.FUTURE -> app.isComing
                     StoreFilter.NEW -> app.appid in newIds
+                    StoreFilter.SALE -> prices[app.appid].discount() > 0
                     StoreFilter.OWNED -> app.appid in ownedIds
                     StoreFilter.NOT_OWNED -> app.appid !in ownedIds
                     StoreFilter.INCOMPATIBLE -> levels[app.appid] == CompatLevel.FAILS
