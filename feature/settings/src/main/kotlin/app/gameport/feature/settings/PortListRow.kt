@@ -1,17 +1,11 @@
 package app.gameport.feature.settings
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,7 +15,10 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.gameport.core.catalog.PortListRefresh
-import app.gameport.core.designsystem.component.GlassButton
+import app.gameport.core.designsystem.component.PillButton
+import app.gameport.core.designsystem.component.SettingCard
+import app.gameport.core.designsystem.component.focusRing
+import app.gameport.core.designsystem.theme.Shapes
 
 /** The look for a newer list of community ports: going on, or what came of the last one asked for on this page. */
 data class PortListUi(val running: Boolean = false, val result: PortListRefresh? = null)
@@ -29,17 +26,15 @@ data class PortListUi(val running: Boolean = false, val result: PortListRefresh?
 /** Asks for the list of community ports right now, and says what came of it. */
 @Composable
 internal fun PortListRow(state: PortListUi, onRefresh: () -> Unit) {
-    Row(Modifier.fillMaxWidth().widthIn(max = 720.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        Column(Modifier.weight(1f)) {
-            Text(stringResource(R.string.settings_port_list), style = MaterialTheme.typography.titleMedium)
-            Text(stringResource(R.string.settings_port_list_description), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            val failed = state.result is PortListRefresh.Failed
-            portListText(state)?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary) }
-        }
-        GlassButton(onClick = onRefresh, enabled = !state.running) {
-            if (state.running) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) else Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(20.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(stringResource(R.string.settings_port_list_button))
+    SettingCard(stringResource(R.string.settings_port_list), text = stringResource(R.string.settings_port_list_description)) {
+        val failed = state.result is PortListRefresh.Failed
+        portListText(state)?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary) }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            PillButton(
+                stringResource(R.string.settings_port_list_button), Icons.Filled.Refresh, onRefresh,
+                Modifier.focusRing(Shapes.Pill), enabled = !state.running,
+            )
+            if (state.running) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
         }
     }
 }

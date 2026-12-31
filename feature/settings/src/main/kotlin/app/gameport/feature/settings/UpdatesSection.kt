@@ -2,39 +2,22 @@ package app.gameport.feature.settings
 
 import android.text.format.DateUtils
 import androidx.compose.animation.animateContentSize
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.Button
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -43,15 +26,31 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import app.gameport.core.designsystem.component.AdaptiveSettingRow
+import app.gameport.core.designsystem.component.ButtonKind
+import app.gameport.core.designsystem.component.GlassCard
+import app.gameport.core.designsystem.component.NoteImage
+import app.gameport.core.designsystem.component.PillButton
+import app.gameport.core.designsystem.component.ScrollDropdown
+import app.gameport.core.designsystem.component.focusRing
+import app.gameport.core.designsystem.theme.Shapes
+import app.gameport.core.designsystem.theme.glass
 import app.gameport.core.install.UpdateGate
 import app.gameport.core.model.AppUpdateFailure
 import app.gameport.core.model.AppUpdateState
 import app.gameport.core.model.NoteBlock
 import app.gameport.core.model.ReleaseNotes
-import app.gameport.core.designsystem.component.NoteImage
 
 /** The installed version, the state of the search for a newer one, and the switch for the automatic search. */
 @Composable
@@ -71,9 +70,7 @@ internal fun UpdatesSection(
 ) {
     val french = LocalConfiguration.current.locales[0].language == "fr"
     val busy = state is AppUpdateState.Checking || state is AppUpdateState.Downloading || state is AppUpdateState.Installing
-    Text(stringResource(R.string.settings_category_updates), style = MaterialTheme.typography.headlineSmall)
-    Text(stringResource(R.string.settings_updates_description), color = MaterialTheme.colorScheme.onSurfaceVariant)
-    Text(stringResource(R.string.settings_updates_installed, installedVersion), style = MaterialTheme.typography.titleMedium)
+    SectionText(stringResource(R.string.settings_updates_description))
 
     val statusColor = if (state is AppUpdateState.Failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
     val status = when (state) {
@@ -94,9 +91,12 @@ internal fun UpdatesSection(
             },
         )
     }
-    Text(status, color = statusColor)
-    if (state is AppUpdateState.Downloading) {
-        LinearProgressIndicator(progress = { state.progress }, modifier = Modifier.fillMaxWidth().widthIn(max = 720.dp))
+    GlassCard(Modifier.fillMaxWidth()) {
+        Text(stringResource(R.string.settings_updates_installed, installedVersion), style = MaterialTheme.typography.titleMedium)
+        Text(status, color = statusColor)
+        if (state is AppUpdateState.Downloading) {
+            LinearProgressIndicator(progress = { state.progress }, modifier = Modifier.fillMaxWidth())
+        }
     }
 
     val release = when (state) {
@@ -120,12 +120,15 @@ internal fun UpdatesSection(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (offered && canUpdateInPlace) {
             val version = release?.version.orEmpty()
-            Button(onClick = onUpdate, enabled = !busy && blocker == null) { Text(stringResource(R.string.settings_updates_update, version)) }
+            PillButton(
+                stringResource(R.string.settings_updates_update, version), Icons.Filled.Download, onUpdate,
+                Modifier.focusRing(Shapes.Pill), ButtonKind.PRIMARY, enabled = !busy && blocker == null,
+            )
         }
-        OutlinedButton(onClick = onCheck, enabled = !busy) { Text(stringResource(R.string.settings_updates_check)) }
+        PillButton(stringResource(R.string.settings_updates_check), Icons.Filled.Refresh, onCheck, Modifier.focusRing(Shapes.Pill), enabled = !busy)
     }
 
     IntervalRow(R.string.settings_updates_auto, R.string.settings_updates_auto_description, checkHours, CHECK_HOURS, onCheckHoursChanged)
@@ -134,23 +137,8 @@ internal fun UpdatesSection(
 
 @Composable
 private fun IntervalRow(title: Int, description: Int, hours: Int, choices: List<Int>, onChange: (Int) -> Unit) {
-    var choosing by remember { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth().widthIn(max = 720.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        Column(Modifier.weight(1f)) {
-            Text(stringResource(title), style = MaterialTheme.typography.titleMedium)
-            Text(stringResource(description), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Box {
-            OutlinedButton(onClick = { choosing = true }, contentPadding = PaddingValues(start = 16.dp, end = 8.dp)) {
-                Text(intervalLabel(hours))
-                Icon(Icons.Filled.ArrowDropDown, contentDescription = null, modifier = Modifier.size(24.dp))
-            }
-            DropdownMenu(expanded = choosing, onDismissRequest = { choosing = false }) {
-                choices.forEach { choice ->
-                    DropdownMenuItem(text = { Text(intervalLabel(choice)) }, onClick = { onChange(choice); choosing = false })
-                }
-            }
-        }
+    AdaptiveSettingRow(stringResource(title), text = stringResource(description)) {
+        ScrollDropdown(choices, hours, { intervalLabel(it) }, onChange)
     }
 }
 
@@ -172,13 +160,12 @@ private fun ago(millis: Long): String =
 @Composable
 private fun WhatsNew(blocks: List<NoteBlock>, onFocused: () -> Unit) {
     var open by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(12.dp)
+    val shape = Shapes.Card
     Column(
         Modifier
             .fillMaxWidth()
-            .widthIn(max = 720.dp)
-            .clip(shape)
-            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
+            .focusRing(shape)
+            .glass(shape)
             .onFocusChanged { if (it.isFocused) onFocused() }
             .clickable { open = !open }
             .padding(16.dp)

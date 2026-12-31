@@ -3,92 +3,81 @@ package app.gameport.feature.settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.BugReport
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.CloudSync
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.SportsEsports
+import androidx.compose.material.icons.filled.Storefront
+import androidx.compose.material.icons.filled.VideogameAsset
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.composed
-import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Build
-import androidx.compose.material.icons.filled.BugReport
-import androidx.compose.material.icons.filled.CloudSync
-import androidx.compose.material.icons.automirrored.filled.List
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Storefront
-import androidx.compose.material.icons.filled.VideogameAsset
-import androidx.compose.material.icons.filled.SportsEsports
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Speed
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.gameport.core.designsystem.component.AttentionBadge
-import app.gameport.core.designsystem.component.PatchBadge
-import app.gameport.core.designsystem.component.QuestionBadge
-import app.gameport.core.designsystem.icon.CompatGlyph
-import app.gameport.core.designsystem.theme.CompatOrange
+import app.gameport.core.designsystem.component.ButtonKind
+import app.gameport.core.designsystem.component.GlassCard
 import app.gameport.core.designsystem.component.GlassChip
-import app.gameport.core.designsystem.icon.Glyph
-import app.gameport.core.designsystem.theme.KindBlue
+import app.gameport.core.designsystem.component.PatchBadge
+import app.gameport.core.designsystem.component.PillButton
+import app.gameport.core.designsystem.component.QuestionBadge
+import app.gameport.core.designsystem.component.SectionHeader
 import app.gameport.core.designsystem.component.UpdateBadge
+import app.gameport.core.designsystem.component.focusRing
+import app.gameport.core.designsystem.icon.CompatGlyph
+import app.gameport.core.designsystem.icon.Glyph
+import app.gameport.core.designsystem.theme.CompatOrange
+import app.gameport.core.designsystem.theme.HideRed
+import app.gameport.core.designsystem.theme.KindBlue
+import app.gameport.core.designsystem.theme.OkGreen
+import app.gameport.core.designsystem.theme.Shapes
 import app.gameport.core.model.CompatLevel
 import app.gameport.core.model.HelpIssueCase
 import app.gameport.core.model.IssueTone
 import app.gameport.core.model.TourKind
 import app.gameport.core.settings.FeaturePage
-import app.gameport.core.designsystem.R as DesignR
-
-/** Where the project is found: the invitation is the one in the README. */
-private val CompatGreen = Color(0xFF66BB6A)
-private val CompatRed = Color(0xFFE57373)
 
 /** The guided tours, then every label, notice and button of a game's page explained, then where to ask. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 internal fun HelpSection(onStartComplete: () -> Unit, onStartTour: (TourKind) -> Unit, onShowFeatures: (FeaturePage) -> Unit) {
-    Text(stringResource(R.string.settings_category_help), style = MaterialTheme.typography.headlineSmall)
     Text(stringResource(R.string.help_description), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.readable())
 
     HelpBlock(R.string.help_tours_title) {
         Text(stringResource(R.string.help_tours_text), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.readable())
-        Button(onClick = onStartComplete) {
-            Icon(Icons.Filled.PlayArrow, contentDescription = null)
-            Text(stringResource(R.string.help_tour_complete), modifier = Modifier.padding(start = 8.dp))
-        }
+        PillButton(stringResource(R.string.help_tour_complete), Icons.Filled.PlayArrow, onStartComplete, Modifier.focusRing(Shapes.Pill), ButtonKind.PRIMARY)
         Text(stringResource(R.string.help_tour_pages), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             tours.forEach { (kind, icon, label) ->
-                OutlinedButton(onClick = { onStartTour(kind) }) {
-                    Icon(icon, contentDescription = null)
-                    Text(stringResource(label), modifier = Modifier.padding(start = 8.dp))
-                }
+                PillButton(stringResource(label), icon, { onStartTour(kind) }, Modifier.focusRing(Shapes.Pill))
             }
         }
         Text(stringResource(R.string.help_tours_page_hint), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
@@ -98,14 +87,8 @@ internal fun HelpSection(onStartComplete: () -> Unit, onStartTour: (TourKind) ->
     HelpBlock(R.string.help_features_title) {
         Text(stringResource(R.string.help_features_text), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.readable())
         FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { onShowFeatures(FeaturePage.PERFORMANCE) }) {
-                Icon(Icons.Filled.Speed, contentDescription = null)
-                Text(stringResource(R.string.help_features_perf), modifier = Modifier.padding(start = 8.dp))
-            }
-            OutlinedButton(onClick = { onShowFeatures(FeaturePage.CONTROLLERS) }) {
-                Icon(Icons.Filled.SportsEsports, contentDescription = null)
-                Text(stringResource(R.string.help_features_pad), modifier = Modifier.padding(start = 8.dp))
-            }
+            PillButton(stringResource(R.string.help_features_perf), Icons.Filled.Speed, { onShowFeatures(FeaturePage.PERFORMANCE) }, Modifier.focusRing(Shapes.Pill))
+            PillButton(stringResource(R.string.help_features_pad), Icons.Filled.SportsEsports, { onShowFeatures(FeaturePage.CONTROLLERS) }, Modifier.focusRing(Shapes.Pill))
         }
     }
 
@@ -113,14 +96,14 @@ internal fun HelpSection(onStartComplete: () -> Unit, onStartTour: (TourKind) ->
         Text(stringResource(R.string.help_compat_text), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.readable())
         CompatLevel.entries.forEach { level ->
             val (label, colour, glyph, meaning) = when (level) {
-                CompatLevel.WORKS -> Legend(R.string.help_compat_works, CompatGreen, Glyph.CHECK, R.string.help_compat_works_text)
+                CompatLevel.WORKS -> Legend(R.string.help_compat_works, OkGreen, Glyph.CHECK, R.string.help_compat_works_text)
                 CompatLevel.OFFLINE_ONLY -> Legend(R.string.help_compat_offline, CompatOrange, Glyph.NO_NETWORK, R.string.help_compat_offline_text)
                 CompatLevel.MIXED -> Legend(R.string.help_compat_mixed, CompatOrange, Glyph.EXCLAMATION, R.string.help_compat_mixed_text)
-                CompatLevel.FAILS -> Legend(R.string.help_compat_fails, CompatRed, Glyph.CROSS, R.string.help_compat_fails_text)
+                CompatLevel.FAILS -> Legend(R.string.help_compat_fails, HideRed, Glyph.CROSS, R.string.help_compat_fails_text)
             }
             CompatRow(label, colour, glyph, meaning)
         }
-        CompatRow(R.string.help_compat_incompatible, CompatRed, Glyph.CROSS, R.string.help_compat_incompatible_text)
+        CompatRow(R.string.help_compat_incompatible, HideRed, Glyph.CROSS, R.string.help_compat_incompatible_text)
         Text(stringResource(R.string.help_compat_few), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, modifier = Modifier.readable())
     }
 
@@ -216,8 +199,8 @@ private data class Legend(val label: Int, val colour: Color, val glyph: Glyph, v
 
 @Composable
 private fun HelpBlock(title: Int, content: @Composable () -> Unit) {
-    Column(Modifier.fillMaxWidth().widthIn(max = 720.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(stringResource(title), style = MaterialTheme.typography.titleMedium)
+    GlassCard(Modifier.fillMaxWidth()) {
+        SectionHeader(stringResource(title))
         content()
     }
 }

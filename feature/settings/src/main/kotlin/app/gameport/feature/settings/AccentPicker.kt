@@ -2,18 +2,13 @@ package app.gameport.feature.settings
 
 import android.graphics.Color as AndroidColor
 import androidx.compose.foundation.background
-import androidx.compose.foundation.focusable
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.foundation.border
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -22,7 +17,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import app.gameport.core.designsystem.component.BackdropDialog
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -31,19 +28,27 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import app.gameport.core.designsystem.component.DangerTextButton
+import app.gameport.core.designsystem.component.BackdropDialog
+import app.gameport.core.designsystem.component.ButtonKind
+import app.gameport.core.designsystem.component.PillButton
+import app.gameport.core.designsystem.component.focusRing
+import app.gameport.core.designsystem.theme.InkOnLight
+import app.gameport.core.designsystem.theme.Shapes
 import kotlin.math.roundToInt
 
 /** Picks any accent colour with three bars: hue, saturation and brightness, and shows a button in that colour. */
@@ -71,13 +76,13 @@ internal fun AccentPickerDialog(initial: Long, title: Int, minBrightness: Float 
                     picked,
                 ) { brightness = it.coerceAtLeast(minBrightness) }
                 // A button as it will look in the chosen colour (the theme is overridden here only; the button itself does nothing).
-                MaterialTheme(colorScheme = MaterialTheme.colorScheme.copy(primary = picked, onPrimary = if (picked.luminance() > 0.5f) Color(0xFF14192A) else Color.White)) {
+                MaterialTheme(colorScheme = MaterialTheme.colorScheme.copy(primary = picked, onPrimary = if (picked.luminance() > 0.5f) InkOnLight else Color.White)) {
                     Button(onClick = {}, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.settings_accent_preview)) }
                 }
             }
         },
-        confirmButton = { Button(onClick = { onPick(picked.toArgbLong()) }) { Text(stringResource(R.string.settings_accent_use)) } },
-        dismissButton = { DangerTextButton(onClick = onDismiss) { Text(stringResource(R.string.settings_cancel)) } },
+        confirmButton = { PillButton(stringResource(R.string.settings_accent_use), Icons.Filled.Check, { onPick(picked.toArgbLong()) }, Modifier.focusRing(Shapes.Pill), ButtonKind.PRIMARY) },
+        dismissButton = { PillButton(stringResource(R.string.settings_cancel), Icons.Filled.Close, onDismiss, Modifier.focusRing(Shapes.Pill)) },
     )
 }
 
@@ -105,6 +110,7 @@ private fun Bar(label: String, fraction: Float, brush: Brush, handleColor: Color
                         else -> false
                     }
                 }
+                .focusRing(Shapes.Pill)
                 .focusable()
                 .onSizeChanged { widthPx = it.width.toFloat().coerceAtLeast(1f) }
                 .clip(RoundedCornerShape(50))

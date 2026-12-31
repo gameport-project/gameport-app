@@ -1,34 +1,13 @@
 package app.gameport.feature.settings
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.gameport.core.designsystem.component.AdaptiveSettingRow
+import app.gameport.core.designsystem.component.ScrollDropdown
 import app.gameport.core.model.AlertDisplay
 import app.gameport.core.settings.AndroidAlertStore
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -56,26 +35,7 @@ private fun label(value: AlertDisplay): Int = when (value) {
 @Composable
 fun AlertsSettingRow(viewModel: AlertsSettingViewModel = hiltViewModel()) {
     val display by viewModel.display.collectAsStateWithLifecycle()
-    var choosing by remember { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth().widthIn(max = 720.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        Column(Modifier.weight(1f)) {
-            Text(stringResource(R.string.settings_alerts), style = MaterialTheme.typography.titleMedium)
-            Text(stringResource(R.string.settings_alerts_description), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Box {
-            OutlinedButton(onClick = { choosing = true }, contentPadding = PaddingValues(start = 16.dp, end = 8.dp)) {
-                Text(stringResource(label(display)))
-                Icon(Icons.Filled.ArrowDropDown, contentDescription = null, modifier = Modifier.size(24.dp))
-            }
-            DropdownMenu(expanded = choosing, onDismissRequest = { choosing = false }) {
-                AlertDisplay.entries.forEach { value ->
-                    DropdownMenuItem(
-                        text = { Text(stringResource(label(value))) },
-                        leadingIcon = { if (value == display) Icon(Icons.Filled.Check, contentDescription = null) },
-                        onClick = { viewModel.onDisplay(value); choosing = false },
-                    )
-                }
-            }
-        }
+    AdaptiveSettingRow(stringResource(R.string.settings_alerts), text = stringResource(R.string.settings_alerts_description)) {
+        ScrollDropdown(AlertDisplay.entries, display, { stringResource(label(it)) }, viewModel::onDisplay)
     }
 }

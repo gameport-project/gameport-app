@@ -4,16 +4,15 @@ import android.text.format.DateUtils
 import android.text.format.Formatter
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Close
@@ -21,7 +20,6 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,30 +31,32 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import app.gameport.core.designsystem.component.BackdropDialog
-import app.gameport.core.designsystem.theme.CompatOrange
-import app.gameport.core.designsystem.component.DangerButton
-import app.gameport.core.designsystem.component.DangerTrashButton
-import app.gameport.core.designsystem.component.GameImage
-import app.gameport.core.designsystem.component.GlassButton
+import app.gameport.core.designsystem.component.AdaptiveSettingRow
+import app.gameport.core.designsystem.component.ButtonKind
+import app.gameport.core.designsystem.component.CircleButton
+import app.gameport.core.designsystem.component.ConfirmDialog
+import app.gameport.core.designsystem.component.CoverThumb
+import app.gameport.core.designsystem.component.FilterPill
+import app.gameport.core.designsystem.component.GlassCard
 import app.gameport.core.designsystem.component.GlassChip
-import app.gameport.core.designsystem.component.GlassIconButton
+import app.gameport.core.designsystem.component.PillButton
+import app.gameport.core.designsystem.component.focusRing
+import app.gameport.core.designsystem.theme.CompatOrange
+import app.gameport.core.designsystem.theme.OkGreen
+import app.gameport.core.designsystem.theme.Shapes
 import app.gameport.core.designsystem.theme.glass
-import app.gameport.core.model.SteamImages
 
 private enum class ManageSort(val label: Int) {
     SIZE(R.string.manage_sort_size),
     PLAYED(R.string.manage_sort_played),
     NAME(R.string.manage_sort_name),
 }
-
-private val UpdateGreen = Color(0xFF66BB6A)
 
 /**
  * The installed games with what each takes on the device, and the actions on them: update, patch again, uninstall, one or several at once. The figures are what GamePort can
@@ -79,7 +79,6 @@ internal fun ManageGamesSection(
     var discarding by remember { mutableStateOf<Pair<String, Int>?>(null) }
     val size = { bytes: Long -> Formatter.formatFileSize(context, bytes) }
 
-    Text(stringResource(R.string.settings_category_manage), style = MaterialTheme.typography.headlineSmall)
     if (state.loading) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 3.dp)
@@ -92,7 +91,7 @@ internal fun ManageGamesSection(
     val chosen = selected.intersect(shown)
 
     val total = state.total
-    Column(Modifier.fillMaxWidth().widthIn(max = 720.dp).glass(RoundedCornerShape(16.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    GlassCard(Modifier.fillMaxWidth()) {
         Text(pluralStringResource(R.plurals.manage_summary_games, state.games.size, state.games.size, size(total.bytes)), style = MaterialTheme.typography.titleMedium)
         Text(stringResource(R.string.manage_free, size(state.freeBytes)))
         if (state.unfinished.isNotEmpty()) Text(stringResource(R.string.manage_summary_unfinished, size(state.unfinishedBytes)), color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -108,7 +107,7 @@ internal fun ManageGamesSection(
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.manage_sort), color = MaterialTheme.colorScheme.onSurfaceVariant)
             ManageSort.entries.forEach { option ->
-                GlassChip(stringResource(option.label), onClick = { sort = option }, accent = if (sort == option) MaterialTheme.colorScheme.primary else null)
+                FilterPill(stringResource(option.label), sort == option, { sort = option })
             }
         }
         if (chosen.isNotEmpty()) {
@@ -116,25 +115,13 @@ internal fun ManageGamesSection(
             val toUpdate = chosen.filter { byId[it]?.updateAvailable == true }
             val toPatch = chosen.filter { byId[it]?.patchBehind == true }
             val chosenBytes = chosen.sumOf { byId[it]?.footprint?.knownBytes ?: 0L }
-            Column(Modifier.fillMaxWidth().widthIn(max = 720.dp).glass(RoundedCornerShape(16.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            GlassCard(Modifier.fillMaxWidth(), PaddingValues(12.dp)) {
                 Text(pluralStringResource(R.plurals.manage_selected, chosen.size, chosen.size, size(chosenBytes)), style = MaterialTheme.typography.titleSmall)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    GlassButton(onClick = { onUpdate(toUpdate); selected = emptySet() }, enabled = toUpdate.isNotEmpty()) {
-                        Icon(Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Text(stringResource(R.string.manage_action_update, toUpdate.size), modifier = Modifier.padding(start = 8.dp))
-                    }
-                    GlassButton(onClick = { onPatch(toPatch); selected = emptySet() }, enabled = toPatch.isNotEmpty()) {
-                        Icon(Icons.Filled.Build, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Text(stringResource(R.string.manage_action_patch, toPatch.size), modifier = Modifier.padding(start = 8.dp))
-                    }
-                    DangerButton(onClick = { confirming = chosen }) {
-                        Icon(Icons.Filled.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Text(stringResource(R.string.manage_action_uninstall, chosen.size), modifier = Modifier.padding(start = 8.dp))
-                    }
-                    GlassButton(onClick = { selected = emptySet() }) {
-                        Icon(Icons.Filled.Close, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Text(stringResource(R.string.manage_clear), modifier = Modifier.padding(start = 8.dp))
-                    }
+                    ManageAction(stringResource(R.string.manage_action_update, toUpdate.size), Icons.Filled.Download, { onUpdate(toUpdate); selected = emptySet() }, enabled = toUpdate.isNotEmpty())
+                    ManageAction(stringResource(R.string.manage_action_patch, toPatch.size), Icons.Filled.Build, { onPatch(toPatch); selected = emptySet() }, enabled = toPatch.isNotEmpty())
+                    ManageAction(stringResource(R.string.manage_action_uninstall, chosen.size), Icons.Filled.Delete, { confirming = chosen }, ButtonKind.DESTRUCTIVE)
+                    ManageAction(stringResource(R.string.manage_clear), Icons.Filled.Close, { selected = emptySet() })
                 }
             }
         }
@@ -161,53 +148,44 @@ internal fun ManageGamesSection(
         Text(stringResource(R.string.manage_unfinished_title), style = MaterialTheme.typography.titleMedium)
         Text(stringResource(R.string.manage_unfinished_text), color = MaterialTheme.colorScheme.onSurfaceVariant)
         state.unfinished.forEach { (name, download) ->
-            Row(
-                Modifier.fillMaxWidth().widthIn(max = 720.dp).glass(RoundedCornerShape(16.dp)).padding(horizontal = 16.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text(name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(size(download.bytes), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                DangerButton(onClick = { discarding = name to download.appId }) {
-                    Icon(Icons.Filled.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Text(stringResource(R.string.manage_discard), modifier = Modifier.padding(start = 8.dp))
-                }
+            AdaptiveSettingRow(name, text = size(download.bytes), icon = Icons.Filled.Download) {
+                ManageAction(stringResource(R.string.manage_discard), Icons.Filled.Delete, { discarding = name to download.appId }, ButtonKind.DESTRUCTIVE)
             }
         }
     }
 
     confirming?.let { ids ->
         val names = state.games.filter { it.appId in ids }.joinToString(", ") { it.name }
-        BackdropDialog(
-            onDismissRequest = { confirming = null },
-            title = { Text(pluralStringResource(R.plurals.manage_uninstall_title, ids.size, ids.size)) },
-            text = { Text(stringResource(R.string.manage_uninstall_text, names)) },
-            confirmButton = {
-                DangerButton(onClick = { onUninstall(ids); selected = selected - ids; confirming = null }) {
-                    Icon(Icons.Filled.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Text(stringResource(R.string.manage_uninstall_confirm), modifier = Modifier.padding(start = 8.dp))
-                }
-            },
-            dismissButton = { GlassButton(onClick = { confirming = null }) { Text(stringResource(R.string.manage_cancel)) } },
+        ConfirmDialog(
+            title = pluralStringResource(R.plurals.manage_uninstall_title, ids.size, ids.size),
+            text = stringResource(R.string.manage_uninstall_text, names),
+            confirmLabel = stringResource(R.string.manage_uninstall_confirm),
+            confirmIcon = Icons.Filled.Delete,
+            dismissLabel = stringResource(R.string.manage_cancel),
+            dismissIcon = Icons.Filled.Close,
+            onConfirm = { onUninstall(ids); selected = selected - ids; confirming = null },
+            onDismiss = { confirming = null },
+            danger = true,
         )
     }
     discarding?.let { (name, appId) ->
-        BackdropDialog(
-            onDismissRequest = { discarding = null },
-            title = { Text(stringResource(R.string.manage_discard_title)) },
-            text = { Text(stringResource(R.string.manage_discard_text, name)) },
-            confirmButton = {
-                DangerButton(onClick = { onDiscard(appId); discarding = null }) {
-                    Icon(Icons.Filled.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Text(stringResource(R.string.manage_discard), modifier = Modifier.padding(start = 8.dp))
-                }
-            },
-            dismissButton = { GlassButton(onClick = { discarding = null }) { Text(stringResource(R.string.manage_cancel)) } },
+        ConfirmDialog(
+            title = stringResource(R.string.manage_discard_title),
+            text = stringResource(R.string.manage_discard_text, name),
+            confirmLabel = stringResource(R.string.manage_discard),
+            confirmIcon = Icons.Filled.Delete,
+            dismissLabel = stringResource(R.string.manage_cancel),
+            dismissIcon = Icons.Filled.Close,
+            onConfirm = { onDiscard(appId); discarding = null },
+            onDismiss = { discarding = null },
+            danger = true,
         )
     }
 }
+
+@Composable
+private fun ManageAction(label: String, icon: ImageVector, onClick: () -> Unit, kind: ButtonKind = ButtonKind.SECONDARY, enabled: Boolean = true) =
+    PillButton(label, icon, onClick, Modifier.focusRing(Shapes.Pill), kind, enabled)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -222,18 +200,8 @@ private fun ManagedRow(
     onUninstall: () -> Unit,
 ) {
     val footprint = game.footprint
-    Row(
-        Modifier.fillMaxWidth().widthIn(max = 720.dp).glass(RoundedCornerShape(16.dp)).padding(horizontal = 8.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Checkbox(checked = checked, onCheckedChange = onChecked)
-        GameImage(
-            art = game.art,
-            contentDescription = null,
-            modifier = Modifier.size(width = 40.dp, height = 60.dp).clip(RoundedCornerShape(8.dp)),
-        )
-        Column(Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).clickable(onClick = onOpen).padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    val info: @Composable (Modifier) -> Unit = { modifier ->
+        Column(modifier.focusRing(Shapes.Row).clip(Shapes.Row).clickable(onClick = onOpen).padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(game.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(size(footprint.knownBytes), style = MaterialTheme.typography.titleSmall)
             Text(
@@ -255,15 +223,32 @@ private fun ManagedRow(
             )
             if (game.updateAvailable || game.patchBehind) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    if (game.updateAvailable) GlassChip(stringResource(R.string.manage_update_available), accent = UpdateGreen, textStyle = MaterialTheme.typography.labelSmall, verticalPadding = 2.dp)
+                    if (game.updateAvailable) GlassChip(stringResource(R.string.manage_update_available), accent = OkGreen, textStyle = MaterialTheme.typography.labelSmall, verticalPadding = 2.dp)
                     if (game.patchBehind) GlassChip(stringResource(R.string.manage_patch_behind), accent = CompatOrange, textStyle = MaterialTheme.typography.labelSmall, verticalPadding = 2.dp)
                 }
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (game.updateAvailable) GlassIconButton(onClick = onUpdate) { Icon(Icons.Filled.Download, contentDescription = stringResource(R.string.manage_update)) }
-            if (game.patchBehind) GlassIconButton(onClick = onPatch) { Icon(Icons.Filled.Build, contentDescription = stringResource(R.string.manage_patch)) }
-            DangerTrashButton(onClick = onUninstall, contentDescription = stringResource(R.string.manage_uninstall))
+    }
+    val actions: @Composable () -> Unit = {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (game.updateAvailable) CircleButton(Icons.Filled.Download, stringResource(R.string.manage_update), onUpdate, Modifier.focusRing(Shapes.Pill))
+            if (game.patchBehind) CircleButton(Icons.Filled.Build, stringResource(R.string.manage_patch), onPatch, Modifier.focusRing(Shapes.Pill))
+            CircleButton(Icons.Filled.Delete, stringResource(R.string.manage_uninstall), onUninstall, Modifier.focusRing(Shapes.Pill), ButtonKind.DESTRUCTIVE)
+        }
+    }
+    // On a narrow card the buttons go under the words, which would otherwise be squeezed.
+    BoxWithConstraints(Modifier.fillMaxWidth().glass(Shapes.Card).padding(8.dp)) {
+        val narrow = maxWidth < NARROW_ROW
+        Column(horizontalAlignment = Alignment.End) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(checked = checked, onCheckedChange = onChecked)
+                CoverThumb(game.art, width = 40.dp)
+                info(Modifier.weight(1f))
+                if (!narrow) actions()
+            }
+            if (narrow) actions()
         }
     }
 }
+
+private val NARROW_ROW = 440.dp
