@@ -1,5 +1,9 @@
 package app.gameport.feature.settings
 
+import app.gameport.core.designsystem.theme.InkOnLight
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.filled.Colorize
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -148,8 +152,14 @@ private fun AccentChoices(display: DisplaySettings, onChange: Change) {
         AccentPresets.colors.forEach { argb ->
             Swatch(SolidColor(Color(argb)), selected = argb == display.accent) { onChange { it.copy(accent = argb) } }
         }
-        // The colour the player picked, or a rainbow circle that opens the picker.
-        Swatch(if (custom) SolidColor(Color(display.accent)) else Brush.sweepGradient(RAINBOW), selected = custom, label = stringResource(R.string.look_custom_accent)) { picking = true }
+        // The player's own colour: a pipette in a rainbow ring, so it is never taken for one of the offered ones, filled with that colour once one is picked.
+        Swatch(
+            if (custom) SolidColor(Color(display.accent)) else Brush.sweepGradient(RAINBOW),
+            selected = custom,
+            label = stringResource(R.string.look_custom_accent),
+            ring = Brush.sweepGradient(RAINBOW),
+            mark = if (custom && Color(display.accent).luminance() > 0.5f) InkOnLight else Color.White,
+        ) { picking = true }
     }
 }
 
@@ -180,17 +190,21 @@ private fun BackgroundChoices(display: DisplaySettings, onChange: Change) {
 }
 
 @Composable
-private fun Swatch(fill: Brush, selected: Boolean, label: String? = null, onClick: () -> Unit) {
+private fun Swatch(fill: Brush, selected: Boolean, label: String? = null, ring: Brush? = null, mark: Color? = null, onClick: () -> Unit) {
     Box(
         Modifier
             .size(34.dp)
             .focusRing(CircleShape)
             .clip(CircleShape)
             .background(fill)
+            .then(if (ring != null) Modifier.border(6.dp, ring, CircleShape) else Modifier)
             .border(if (selected) 3.dp else 1.dp, if (selected) Color.White else Color.White.copy(alpha = 0.3f), CircleShape)
             .clickable(onClick = onClick)
             .then(if (label != null) Modifier.semantics { contentDescription = label } else Modifier),
-    )
+        contentAlignment = Alignment.Center,
+    ) {
+        if (mark != null) Icon(Icons.Filled.Colorize, contentDescription = null, tint = mark, modifier = Modifier.size(16.dp))
+    }
 }
 
 private val RAINBOW = listOf(Color.Red, Color.Yellow, Color.Green, Color.Cyan, Color.Blue, Color.Magenta, Color.Red)
