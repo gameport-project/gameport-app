@@ -1,6 +1,5 @@
 package app.gameport.feature.game
 
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -28,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.gameport.core.designsystem.component.ConfirmDialog
+import app.gameport.core.designsystem.component.horizontalScrollWithFade
 import app.gameport.core.designsystem.component.MarkTile
 import app.gameport.core.designsystem.layout.PageColumn
 import app.gameport.core.designsystem.layout.SubPage
@@ -147,7 +147,7 @@ fun GameSettingsScreen(onBack: () -> Unit, viewModel: GameSettingsViewModel = hi
         }
         // A wide window has the categories on the left; a narrow one has them in a row above the page.
         if (windowSize().compact) {
-            Row(Modifier.fillMaxWidth().padding(bottom = Dimens.BlockGap).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth().padding(bottom = Dimens.BlockGap).horizontalScrollWithFade(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 available.forEach { entry -> GameCategoryItem(entry, entry == category) { chosen = entry.name } }
             }
             PageColumn { page() }

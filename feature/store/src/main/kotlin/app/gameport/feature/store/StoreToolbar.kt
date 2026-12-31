@@ -37,6 +37,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.gameport.core.designsystem.component.BackdropMenu
 import app.gameport.core.designsystem.component.BackdropMenuItem
+import app.gameport.core.designsystem.component.CircleButton
 import app.gameport.core.designsystem.component.CountBadge
 import app.gameport.core.designsystem.component.PillButton
 import app.gameport.core.designsystem.component.SearchToolbar
@@ -56,23 +57,51 @@ private val TOOL_HEIGHT = 44.dp
 /** The search with what narrows, orders and shows the list: on one line, or under the search, on as many lines as they need (one that scrolls sideways on a [short] window). */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun StoreToolbar(state: StoreUiState.Content, actions: StoreActions, wrapped: Boolean, short: Boolean, onFilters: () -> Unit) {
-    val tools: @Composable () -> Unit = {
-        // The number of things narrowing the list sits on the button, as on the home, so a filter left on is never a mystery.
-        Box(Modifier.tourTarget(TourIds.STORE_FILTERS)) {
-            PillButton(stringResource(R.string.store_filters), Icons.Filled.FilterList, onFilters, height = TOOL_HEIGHT)
+internal fun StoreToolbar(
+    state: StoreUiState.Content,
+    actions: StoreActions,
+    wrapped: Boolean,
+    short: Boolean,
+    onFilters: () -> Unit,
+    /** A small window: the filters are one icon beside the search, then the order, the view and [count] on one line. */
+    small: Boolean = false,
+    count: @Composable (Modifier) -> Unit = {},
+) {
+    val filters: @Composable () -> Unit = {
+        // The number of things narrowing the list sits on the button, as on the home, so a filter left on is never a mystery. In a small window the switches are behind it too.
+        val anchors = if (small) Modifier.tourTarget(TourIds.STORE_STATE).then(if (state.vrDevice) Modifier.tourTarget(TourIds.STORE_TABS) else Modifier) else Modifier
+        Box(Modifier.tourTarget(TourIds.STORE_FILTERS).then(anchors)) {
+            if (small) CircleButton(Icons.Filled.FilterList, stringResource(R.string.store_filters), onFilters, size = TOOL_HEIGHT)
+            else PillButton(stringResource(R.string.store_filters), Icons.Filled.FilterList, onFilters, height = TOOL_HEIGHT)
             CountBadge(state.filters.activeCount, Modifier.align(Alignment.TopEnd))
         }
+    }
+    val arrange: @Composable () -> Unit = {
         Box(Modifier.tourTarget(TourIds.STORE_SORT)) { SortButton(state.sort, actions.onSortChosen) }
         Box(Modifier.tourTarget(TourIds.STORE_VIEW)) {
             ViewModeButtons(state.viewMode, state.listColumns, actions.onViewModeChosen, actions.onListColumnsToggled)
         }
     }
+    val tools: @Composable () -> Unit = {
+        filters()
+        arrange()
+    }
     val search: @Composable (@Composable RowScope.() -> Unit) -> Unit = { beside ->
         SearchToolbar(state.query, actions.onQueryChanged, stringResource(R.string.store_search_hint), searchModifier = Modifier.tourTarget(TourIds.STORE_SEARCH), tools = beside)
     }
     Column(Modifier.padding(bottom = if (short) 8.dp else Dimens.BlockGap), verticalArrangement = Arrangement.spacedBy(if (short) 8.dp else 10.dp)) {
-        if (wrapped) {
+        if (small) {
+            search { filters() }
+            FlowRow(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                arrange()
+                count(Modifier)
+            }
+        } else if (wrapped) {
             search {}
             if (short) {
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) { tools() }

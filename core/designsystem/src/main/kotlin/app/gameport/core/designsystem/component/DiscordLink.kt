@@ -49,15 +49,19 @@ fun DiscordButton(modifier: Modifier = Modifier) {
 fun DiscordRoundButton(modifier: Modifier = Modifier, size: Dp = 40.dp) {
     val links = LocalUriHandler.current
     val label = stringResource(R.string.discord_join)
-    Box(
-        modifier = modifier
-            .size(size)
-            .clip(CircleShape)
-            .background(DiscordBlurple)
-            .clickable(onClickLabel = label, role = Role.Button) { runCatching { links.openUri(DISCORD_URL) } },
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(painterResource(R.drawable.ic_discord), contentDescription = label, tint = Color.White, modifier = Modifier.size(size * 0.55f))
+    WithTouchArea { touch ->
+        Box(
+            modifier = touch
+                .then(modifier)
+                .size(size)
+                .focusRing(CircleShape)
+                .clip(CircleShape)
+                .background(DiscordBlurple)
+                .clickable(onClickLabel = label, role = Role.Button) { runCatching { links.openUri(DISCORD_URL) } },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(painterResource(R.drawable.ic_discord), contentDescription = label, tint = Color.White, modifier = Modifier.size(size * 0.55f))
+        }
     }
 }
 

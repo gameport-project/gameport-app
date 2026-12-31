@@ -46,7 +46,7 @@ fun MarkTitle(icon: ImageVector, title: String, modifier: Modifier = Modifier, t
 
 /**
  * The header of a page: the back arrow, the mark, the title (which wraps rather than pushing the rest out), a line under it, the action of the page and its help.
- * On a narrow window the mark is left out and the action and the help take a line of their own.
+ * On a narrow window the mark is left out, and a page with an action puts it and the help on a line of their own.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -69,12 +69,12 @@ fun PageHeader(
                     Text(title, style = if (narrow) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineMedium)
                     if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                if (!narrow) {
+                if (!narrow || action == null) {
                     action?.invoke()
                     if (tour != null) TourHelpButton(tour)
                 }
             }
-            if (narrow && (action != null || tour != null)) {
+            if (narrow && action != null) {
                 FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     action?.invoke()
                     if (tour != null) TourHelpButton(tour)

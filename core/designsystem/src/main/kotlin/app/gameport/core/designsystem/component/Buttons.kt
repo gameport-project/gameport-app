@@ -105,12 +105,14 @@ fun CircleButton(
         ButtonKind.DESTRUCTIVE -> OnDangerRed
         ButtonKind.ATTENTION -> InkOnLight
     }
-    IconButton(
-        onClick = onClick,
-        enabled = enabled,
-        modifier = modifier.minimumInteractiveComponentSize().size(size).focusRing(CircleShape).then(surface),
-        colors = IconButtonDefaults.iconButtonColors(contentColor = content),
-    ) {
-        Icon(icon, contentDescription = label, modifier = Modifier.size(size / 2))
+    WithTouchArea { touch ->
+        IconButton(
+            onClick = onClick,
+            enabled = enabled,
+            modifier = touch.then(modifier).size(size).focusRing(CircleShape).then(surface),
+            colors = IconButtonDefaults.iconButtonColors(contentColor = content),
+        ) {
+            Icon(icon, contentDescription = label, modifier = Modifier.size(size / 2))
+        }
     }
 }

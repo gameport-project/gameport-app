@@ -16,6 +16,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
+import app.gameport.core.designsystem.layout.windowSize
+import app.gameport.core.designsystem.component.MediaThumbs
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.derivedStateOf
 import app.gameport.core.designsystem.layout.DetailPage
 import app.gameport.core.designsystem.shell.TourIds
 import app.gameport.core.designsystem.shell.tourTarget
@@ -66,9 +72,22 @@ internal fun GamePage(content: GameUiState.Content, side: GameSide, actions: Gam
     GameDialogs(dialogs, content, flags, side, actions)
 
     val notes = gameNotes(content, flags, actions, dialogs)
+    // The card is only there while the page is at its top, so it never slides under the header. The bell brings both back.
+    val nearTop = with(LocalDensity.current) { 24.dp.roundToPx() }
+    val atTop by remember(scroll, nearTop) { derivedStateOf { scroll.value < nearTop } }
+    val coroutines = rememberCoroutineScope()
+    val window = windowSize()
+    val notesRoom = window.notesRoom
     val tools = GameToolsState(
         noteCount = notes.size,
-        bellClick = { notesShown = !notesShown },
+        bellClick = {
+            if (atTop) {
+                notesShown = !notesShown
+            } else {
+                notesShown = true
+                coroutines.launch { scroll.animateScrollTo(0) }
+            }
+        },
         bellPlaced = { bellCenter = it },
         openMenu = { actionsOpen = true },
     )
@@ -83,6 +102,8 @@ internal fun GamePage(content: GameUiState.Content, side: GameSide, actions: Gam
             title = content.game.name,
             cover = { GameCover(content) },
             scroll = scroll,
+            headingInset = if (notes.isNotEmpty() && notesShown) notesRoom else 0.dp,
+            aside = side.media?.takeIf { !it.isEmpty && window.width >= THUMBS_MIN_WIDTH }?.let { media -> { MediaThumbs(content.game.appId, media) } },
             artwork = content.game.heroArt,
             artworkPercent = side.artworkHeight,
             top = {
@@ -101,7 +122,7 @@ internal fun GamePage(content: GameUiState.Content, side: GameSide, actions: Gam
                 side.media?.takeIf { !it.isEmpty }?.let { MediaSection(content.game.appId, it) }
             },
         )
-        if (notes.isNotEmpty() && notesShown) NotesOverlay(notes, scroll, bellCenter, menuOpen = actionsOpen, belowTools = !toolsInHeader, onClose = { notesShown = false })
+        if (notes.isNotEmpty() && notesShown && atTop && !(window.compact && actionsOpen)) NotesOverlay(notes, bellCenter, belowTools = !toolsInHeader, onClose = { notesShown = false })
     }
     GameMenu(
         open = actionsOpen,
@@ -113,6 +134,9 @@ internal fun GamePage(content: GameUiState.Content, side: GameSide, actions: Gam
         onTroubleshoot = side.troubleshoot.onStart,
     )
 }
+
+/** From this width the first pictures of the game stand beside its cover. */
+private val THUMBS_MIN_WIDTH = 1000.dp
 
 /** The game's own version, as its APK says: the patches raise the version code but never touch the version name. */
 @Composable

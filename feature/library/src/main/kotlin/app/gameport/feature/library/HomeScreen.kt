@@ -35,6 +35,7 @@ import app.gameport.core.designsystem.theme.Dimens
 import app.gameport.core.model.AndroidApp
 import app.gameport.core.model.ArtSlot
 import app.gameport.core.model.ContinueScope
+import app.gameport.core.model.CoverSize
 import app.gameport.core.model.Game
 
 /** The start page. */
@@ -48,9 +49,12 @@ internal fun HomePage(nav: LibraryNav, viewModel: LibraryViewModel, alerts: Aler
 
 /** The game to resume, the new Android versions, the favourites and the installed ports, each as the home settings say. The artwork of the highlighted one fills the screen behind. */
 @Composable
-private fun HomeScreen(state: LibraryUiState.Content, nav: LibraryNav, viewModel: LibraryViewModel, alerts: AlertsViewModel) {
+private fun HomeScreen(shown: LibraryUiState.Content, nav: LibraryNav, viewModel: LibraryViewModel, alerts: AlertsViewModel) {
     // The window of "patch all": opened by the notice that starts it, and by the same notice while it runs. Closing it stops nothing.
     var patchWindow by rememberSaveable { mutableStateOf(false) }
+    val height = LocalConfiguration.current.screenHeightDp
+    // A short window takes the smallest covers, and so a smaller card to resume beside them: the card and its button are in view under the notices.
+    val state = if (height >= SHORT_HEIGHT) shown else shown.copy(appearance = shown.appearance.copy(coverSize = CoverSize.MINI))
     var highlightedId by remember(state.tab) { mutableStateOf<Int?>(null) }
     // The game of the new-versions carousel being pointed at: its picture fills the page behind, as a cover's does.
     var highlightedNew by remember(state.tab) { mutableStateOf<AndroidApp?>(null) }
@@ -169,3 +173,6 @@ private fun LibraryButton(onClick: () -> Unit) {
 }
 
 private const val TABS_IN_HEADER_WIDTH = 900
+
+/** Under this height of the window the covers are the smallest. */
+private const val SHORT_HEIGHT = 480

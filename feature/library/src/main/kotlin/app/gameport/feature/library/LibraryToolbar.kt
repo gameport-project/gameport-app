@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.DownloadDone
@@ -21,6 +22,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import app.gameport.core.designsystem.component.CircleButton
 import app.gameport.core.designsystem.component.CountBadge
 import app.gameport.core.designsystem.component.GlassDropdown
 import app.gameport.core.designsystem.component.GlassSearchField
@@ -29,7 +31,7 @@ import app.gameport.core.designsystem.shell.TourIds
 import app.gameport.core.designsystem.shell.tourTarget
 import app.gameport.core.model.LibrarySort
 
-/** The search, the tabs, the order and the filters on one line when the window has room, the search alone on its line otherwise; then how many games are listed. */
+/** The search, the tabs, the order and the filters on one line when the window has room, the search alone on its line otherwise; with how many games are listed. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun LibraryToolbar(
@@ -41,17 +43,26 @@ internal fun LibraryToolbar(
     onOpenFilters: () -> Unit,
 ) {
     val wide = LocalConfiguration.current.screenWidthDp >= ONE_LINE_WIDTH
+    val compact = isCompactWindow()
     val search: @Composable (Modifier) -> Unit = { modifier ->
         GlassSearchField(state.query, onQueryChanged, stringResource(R.string.library_search_hint), modifier.tourTarget(TourIds.HOME_SEARCH))
     }
     val tools: @Composable () -> Unit = {
         if (state.showTabs) KindTabs(state.tab, onTabSelected, height = TOOL_HEIGHT)
         GlassDropdown(LibrarySort.entries, state.appearance.sort, { stringResource(sortLabel(it)) }, onSortSelected, Modifier.height(TOOL_HEIGHT), icon = Icons.AutoMirrored.Filled.Sort)
-        // The number of filters narrowing the list sits on the button, so a filter left on is never a mystery.
+        GlassDropdown(
+            InstallFilter.entries, state.filters.install, { stringResource(installLabel(it)) },
+            onSelect = { onFiltersChanged(state.filters.copy(install = it)) }, modifier = Modifier.height(TOOL_HEIGHT), icon = Icons.Filled.DownloadDone,
+        )
+        // The number of filters narrowing the list sits on the button, so a filter left on is never a mystery. A phone has room for its icon alone.
         Box(Modifier.tourTarget(TourIds.HOME_FILTERS)) {
-            PillButton(stringResource(R.string.library_filters), Icons.Filled.FilterList, onClick = onOpenFilters, height = TOOL_HEIGHT)
+            if (compact) CircleButton(Icons.Filled.FilterList, stringResource(R.string.library_filters), onOpenFilters, size = TOOL_HEIGHT)
+            else PillButton(stringResource(R.string.library_filters), Icons.Filled.FilterList, onClick = onOpenFilters, height = TOOL_HEIGHT)
             CountBadge(state.filters.activeCount, Modifier.align(Alignment.TopEnd))
         }
+    }
+    val count: @Composable (Modifier) -> Unit = { modifier ->
+        Text(pluralStringResource(R.plurals.library_count, state.allGames.size, state.allGames.size), modifier, style = MaterialTheme.typography.bodySmall)
     }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (wide) {
@@ -59,18 +70,19 @@ internal fun LibraryToolbar(
                 search(Modifier.weight(1f))
                 tools()
             }
+            count(Modifier)
         } else {
             search(Modifier.fillMaxWidth())
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { tools() }
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                tools()
+                count(Modifier.padding(start = 4.dp))
+            }
         }
         if (state.isScanning) ScanStatus(state.scanProgress)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(pluralStringResource(R.plurals.library_count, state.allGames.size, state.allGames.size), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-            GlassDropdown(
-                InstallFilter.entries, state.filters.install, { stringResource(installLabel(it)) },
-                onSelect = { onFiltersChanged(state.filters.copy(install = it)) }, icon = Icons.Filled.DownloadDone,
-            )
-        }
     }
 }
 
@@ -90,5 +102,5 @@ internal fun installLabel(install: InstallFilter): Int = when (install) {
 /** The height of the search field, which the tools beside it share. */
 private val TOOL_HEIGHT = 44.dp
 
-/** From this width the search and its tools share a line: a headset window has it, a phone held upright does not. */
-private const val ONE_LINE_WIDTH = 720
+/** From this width the search and all its tools share a line without the search being squeezed. */
+private const val ONE_LINE_WIDTH = 900

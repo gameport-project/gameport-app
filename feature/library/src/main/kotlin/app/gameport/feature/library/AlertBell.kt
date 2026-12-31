@@ -21,6 +21,8 @@ import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntOffset
 import android.text.format.Formatter
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.unit.min
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -112,6 +114,7 @@ private fun AlertsCard(ui: AlertsUi, onClose: () -> Unit, onOpenStorage: () -> U
             arrowOffsetPx = arrow,
             onClose = onClose,
             minWidth = 300.dp,
+            maxWidth = min(420.dp, LocalConfiguration.current.screenWidthDp.dp - 16.dp),
             maxHeight = dialogMaxHeight(),
         ) {
             val games = if (ui.display == AlertDisplay.OFF) emptyList() else ui.items

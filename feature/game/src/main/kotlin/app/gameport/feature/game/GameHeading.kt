@@ -72,7 +72,7 @@ internal fun GameCover(content: GameUiState.Content) {
 @Composable
 internal fun GamePills(content: GameUiState.Content, flags: GameFlags, onFamilyChosen: (Long) -> Unit, onCompat: () -> Unit) {
     val game = content.game
-    FlowRow(Modifier.tourTarget(TourIds.GAME_LABELS), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(Modifier.tourTarget(TourIds.GAME_LABELS), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
         // The VR / flat label only means something where VR exists.
         game.androidBuild?.isVr?.takeIf { content.vrDevice }?.let { vr ->
             GlassChip(stringResource(if (vr) R.string.game_kind_vr else R.string.game_kind_flat))

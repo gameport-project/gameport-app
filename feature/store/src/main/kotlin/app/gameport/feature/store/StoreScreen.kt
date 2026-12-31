@@ -31,6 +31,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.gameport.core.designsystem.component.EmptyState
 import app.gameport.core.designsystem.component.PillTabs
+import app.gameport.core.designsystem.layout.windowSize
 import app.gameport.core.designsystem.shell.PageBackdrop
 import app.gameport.core.designsystem.shell.TourIds
 import app.gameport.core.designsystem.shell.tourTarget
@@ -43,6 +44,12 @@ private const val SHORT_WINDOW_HEIGHT = 700
 
 /** Under this width of the window, the tools of the search go under it. */
 private const val TOOLBAR_ONE_LINE_WIDTH = 700
+
+/** A small window (a phone, upright or on its side) keeps only the search, the order and the view above the games; the switches go in the panel of the filters. */
+@Composable
+private fun smallWindow(): Boolean = windowSize().let { it.compact || it.height < SMALL_WINDOW_HEIGHT.dp }
+
+private const val SMALL_WINDOW_HEIGHT = 480
 
 /** What the list of the store can ask for. */
 internal class StoreActions(
@@ -111,7 +118,7 @@ internal fun StoreContent(state: StoreUiState, actions: StoreActions) {
                 }
             }
         }
-        content?.let { StoreFilterPanel(panelOpen, it, actions, onClose = { panelOpen = false }) }
+        content?.let { StoreFilterPanel(panelOpen, it, actions, quickFilters = smallWindow(), onClose = { panelOpen = false }) }
     }
 }
 
@@ -137,6 +144,10 @@ private fun ListHeader(state: StoreUiState.Content, actions: StoreActions, onFil
         }
     }
     val toolbar: @Composable () -> Unit = { StoreToolbar(state, actions, wrapped = width < TOOLBAR_ONE_LINE_WIDTH, short, onFilters) }
+    if (smallWindow()) {
+        StoreToolbar(state, actions, wrapped = false, short, onFilters, small = true, count = { counted(it) })
+        return
+    }
     Column {
         if (short) {
             toolbar()
@@ -158,7 +169,7 @@ private fun ListHeader(state: StoreUiState.Content, actions: StoreActions, onFil
     }
 }
 
-private fun tabOf(state: StoreUiState.Content): Int = when {
+internal fun tabOf(state: StoreUiState.Content): Int = when {
     StoreFilter.VR in state.filters.quick -> 1
     StoreFilter.FLAT in state.filters.quick -> 2
     else -> 0
@@ -169,7 +180,7 @@ private fun tabName(tab: Int): String = stringResource(listOf(R.string.store_tab
 
 /** The VR / flat / all switch, on a device with VR. */
 @Composable
-private fun DisplayTabs(tab: Int, actions: StoreActions, modifier: Modifier) {
+internal fun DisplayTabs(tab: Int, actions: StoreActions, modifier: Modifier) {
     PillTabs(
         labels = listOf(tabName(0), tabName(1), tabName(2)),
         selectedIndex = tab,

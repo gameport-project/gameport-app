@@ -102,12 +102,14 @@ fun GlassButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boo
 /** A round icon button with the glass look. */
 @Composable
 fun GlassIconButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable () -> Unit) {
-    androidx.compose.material3.IconButton(
-        onClick = onClick,
-        enabled = enabled,
-        modifier = modifier.focusRing(androidx.compose.foundation.shape.CircleShape).controlGlass(androidx.compose.foundation.shape.CircleShape),
-        content = content,
-    )
+    WithTouchArea { touch ->
+        androidx.compose.material3.IconButton(
+            onClick = onClick,
+            enabled = enabled,
+            modifier = touch.then(modifier).focusRing(androidx.compose.foundation.shape.CircleShape).controlGlass(androidx.compose.foundation.shape.CircleShape),
+            content = content,
+        )
+    }
 }
 
 /** The height of a capital letter as a share of the size of the font (that of the Roboto of the app). */

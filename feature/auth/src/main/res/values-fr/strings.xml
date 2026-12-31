@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="auth_title">Se connecter à Steam</string>
     <string name="auth_continue_without">Continuer sans compte Steam</string>
     <string name="auth_without_hint">Un compte Steam n\'est nécessaire que pour les jeux achetés sur Steam. Il peut être ajouté plus tard.</string>
     <string name="auth_sign_in_qr">Se connecter avec un QR code</string>

@@ -212,7 +212,8 @@ private fun AccentSetting(display: DisplaySettings, defaults: DisplaySettings, o
                     .focusRing(CircleShape)
                     .clip(CircleShape)
                     .background(if (custom) SolidColor(Color(display.accent)) else Brush.sweepGradient(RAINBOW))
-                    .border(if (custom) 3.dp else 1.dp, if (custom) Color.White else Color.White.copy(alpha = 0.3f), CircleShape)
+                    // Filled with a picked colour it keeps a rainbow ring, so it stays the circle that picks any colour.
+                    .border(if (custom) 6.dp else 1.dp, if (custom) Brush.sweepGradient(RAINBOW) else SolidColor(Color.White.copy(alpha = 0.3f)), CircleShape)
                     .clickable { picking = true },
             )
         }

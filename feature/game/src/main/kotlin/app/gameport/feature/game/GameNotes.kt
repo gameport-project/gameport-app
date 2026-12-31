@@ -1,6 +1,5 @@
 package app.gameport.feature.game
 
-import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -9,7 +8,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -35,10 +33,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import app.gameport.core.designsystem.layout.detailCoverWidth
+import app.gameport.core.designsystem.layout.WindowSize
+import androidx.compose.ui.unit.Dp
 import app.gameport.core.designsystem.component.BellCard
 import app.gameport.core.designsystem.component.GlassIconButton
 import app.gameport.core.designsystem.component.PillButton
@@ -46,12 +45,20 @@ import app.gameport.core.designsystem.layout.windowSize
 import app.gameport.core.designsystem.theme.Dimens
 import app.gameport.core.designsystem.theme.Shapes
 
-/** The card of the notifications never gets wider than this: a long line wraps instead of stretching the card across a tall, narrow window. */
-private val NOTES_MAX_WIDTH = 420.dp
-
-/** What the screen keeps for the page above and below the card of notifications, and the least height the card is given. */
-private val NOTES_MARGIN = 110.dp
+/** The narrowest and widest the card of the notifications is in a wide window, the share of the window it takes between them, and the least height it is given. */
+private val NOTES_MIN_WIDTH = 300.dp
+private val NOTES_MAX_WIDTH = 400.dp
+private const val NOTES_WIDTH_SHARE = 0.42f
 private val NOTES_MIN_HEIGHT = 160.dp
+
+/** The least the heading keeps beside the card; narrower, the card goes over it rather than squeezing it. */
+private val HEADING_MIN_WIDTH = 200.dp
+
+private val WindowSize.notesWidth: Dp get() = if (compact) NOTES_MAX_WIDTH else (width * NOTES_WIDTH_SHARE).coerceIn(NOTES_MIN_WIDTH, NOTES_MAX_WIDTH)
+
+/** The room the heading of the page leaves to the card at its right, so the title, the labels and the action stay in view. */
+internal val WindowSize.notesRoom: Dp
+    get() = if (!compact && width - Dimens.PageSide * 2 - detailCoverWidth - 20.dp - notesWidth >= HEADING_MIN_WIDTH) notesWidth + Dimens.BlockGap else 0.dp
 
 /**
  * Every notification of the game, in one list: the new version, the newer patch, what the issues of the game say, then the saves and the adaptation. Only an installed game has them.
@@ -85,46 +92,45 @@ internal fun gameNotes(content: GameUiState.Content, flags: GameFlags, actions: 
 }
 
 /**
- * The card of the notifications, under the bell, over the page. With the tools on the page it scrolls with it. On a phone it sits over the cover, so it is only there while the page is at its top and the
- * menu is closed. [bellCenter] is where the bell is across the window, which the arrow points at.
+ * The card of the notifications, under the bell, over the page. It is no taller than the cover: a longer list scrolls inside it, and the action under the cover and the
+ * messages stay free. [bellCenter] is where the bell is across the window, which the arrow points at.
  */
 @Composable
-internal fun NotesOverlay(notes: List<NoteItem>, scroll: ScrollState, bellCenter: Float, menuOpen: Boolean, belowTools: Boolean, onClose: () -> Unit) {
+internal fun NotesOverlay(notes: List<NoteItem>, bellCenter: Float, belowTools: Boolean, onClose: () -> Unit) {
     val window = windowSize()
-    val compact = window.compact
-    val nearTop = with(LocalDensity.current) { 24.dp.roundToPx() }
-    if (compact && (menuOpen || scroll.value >= nearTop)) return
     var right by remember { mutableStateOf(0f) }
     Box(Modifier.fillMaxSize()) {
         Box(
             Modifier
                 .align(Alignment.TopEnd)
-                // Under the tools of the page it goes with them; under those of the header it stays where the bell is.
-                .offset { IntOffset(0, if (belowTools) -scroll.value else 0) }
-                .padding(top = if (belowTools) Dimens.PageTop + Dimens.Control + 4.dp else 0.dp, start = 8.dp, end = if (compact) Dimens.PageSideCompact else Dimens.PageSide)
+                // Under the row of tools of the page, or at the top of the page under those of the header.
+                .padding(top = if (belowTools) Dimens.PageTop + TOOL_SLOT + 4.dp else 0.dp, start = 8.dp, end = if (window.compact) Dimens.PageSideCompact else Dimens.PageSide)
                 .onGloballyPositioned { right = it.positionInRoot().x + it.size.width },
         ) {
             NotificationCard(
                 notes = notes,
                 arrowFromRightPx = (right - bellCenter).coerceAtLeast(0f),
                 onClose = onClose,
-                // What the screen leaves under the buttons: a longer list scrolls inside the card instead of being cut.
-                maxHeight = (window.height - NOTES_MARGIN).coerceAtLeast(NOTES_MIN_HEIGHT),
+                maxHeight = (window.detailCoverWidth * 1.5f).coerceAtLeast(NOTES_MIN_HEIGHT),
+                maxWidth = window.notesWidth,
             )
         }
     }
 }
 
+/** The height a tool of the page takes, the room for a finger included. */
+private val TOOL_SLOT = 48.dp
+
 /** One line for each notification, as wide as the card, its words from the left; tapping a line opens the page it is about. */
 @Composable
-private fun NotificationCard(notes: List<NoteItem>, arrowFromRightPx: Float, onClose: () -> Unit, maxHeight: androidx.compose.ui.unit.Dp) {
+private fun NotificationCard(notes: List<NoteItem>, arrowFromRightPx: Float, onClose: () -> Unit, maxHeight: Dp, maxWidth: Dp) {
     BellCard(
         title = stringResource(R.string.game_notifications_title),
         closeLabel = stringResource(R.string.game_actions_close),
         arrowOffsetPx = arrowFromRightPx,
         onClose = onClose,
         maxHeight = maxHeight,
-        maxWidth = NOTES_MAX_WIDTH,
+        maxWidth = maxWidth,
     ) {
         val readLabel = stringResource(R.string.issue_mark_read)
         CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 48.dp) { notes.forEach { note ->

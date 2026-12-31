@@ -3,7 +3,6 @@ package app.gameport.feature.settings
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -31,6 +30,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import app.gameport.core.designsystem.component.horizontalScrollWithFade
 import app.gameport.core.designsystem.component.MarkTitle
 import app.gameport.core.designsystem.component.PageHeader
 import app.gameport.core.designsystem.component.focusRing
@@ -74,7 +74,7 @@ internal fun SettingsLayout(
             if (maxWidth < Dimens.CompactWidth) {
                 Column(frame, verticalArrangement = Arrangement.spacedBy(Dimens.BlockGap)) {
                     header()
-                    Row(Modifier.tourTarget(TourIds.SETTINGS_CATEGORIES).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) { items(Modifier) }
+                    Row(Modifier.tourTarget(TourIds.SETTINGS_CATEGORIES).horizontalScrollWithFade(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) { items(Modifier) }
                     content(Modifier.weight(1f).fillMaxWidth())
                 }
             } else {

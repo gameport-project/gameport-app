@@ -52,7 +52,12 @@ internal fun GameHeaderTools(content: GameUiState.Content, flags: GameFlags, sid
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun GameToolsRow(content: GameUiState.Content, flags: GameFlags, side: GameSide, actions: GameActions, tools: GameToolsState) {
-    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
         ToolButtons(content, flags, side, actions, tools)
     }
 }

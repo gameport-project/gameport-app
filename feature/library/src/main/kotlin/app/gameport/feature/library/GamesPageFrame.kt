@@ -13,6 +13,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalContext
 import app.gameport.core.designsystem.shell.HeaderActions
 import app.gameport.core.designsystem.shell.HeaderDownloads
@@ -46,6 +54,9 @@ internal fun GamesPageFrame(
     var menuGame by remember { mutableStateOf<Game?>(null) }
     val rootFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { rootFocus.requestFocus() } }
+    // While the page itself holds the focus, a direction of the gamepad goes into it: without this nothing on the page could be reached, and no ring was ever shown.
+    val focus = LocalFocusManager.current
+    var onPageItself by remember { mutableStateOf(false) }
     val play = rememberPlay(viewModel, nav.onGameClick)
 
     // The bell and the number of installs are in the header of the app.
@@ -56,7 +67,14 @@ internal fun GamesPageFrame(
     HeaderDownloads(state.installing)
     if (state.showTabs) ShellShoulderKeys(onPrevious = { viewModel.onTabSelected(LibraryTab.VR) }, onNext = { viewModel.onTabSelected(LibraryTab.FLAT) })
 
-    Box(Modifier.fillMaxSize().focusRequester(rootFocus).focusTarget()) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .focusRequester(rootFocus)
+            .onFocusChanged { onPageItself = it.isFocused }
+            .onKeyEvent { event -> onPageItself && event.type == KeyEventType.KeyDown && event.key in DIRECTIONS && focus.moveFocus(FocusDirection.Enter) }
+            .focusTarget(),
+    ) {
         if (state.appearance.backdrop) Backdrop(backdrop, state.appearance.backdropStrength)
         content { menuGame = it }
         menuGame?.let { game ->
@@ -80,3 +98,5 @@ internal fun GamesPageFrame(
         }
     }
 }
+
+private val DIRECTIONS = setOf(Key.DirectionUp, Key.DirectionDown, Key.DirectionLeft, Key.DirectionRight)

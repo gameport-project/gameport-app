@@ -111,7 +111,7 @@
     <string name="settings_group_rows">Rows to show</string>
     <string name="settings_group_cover_names">Names</string>
     <string name="settings_return">Come back to GamePort when a game closes</string>
-    <string name="settings_return_description">Chooses for which games GamePort opens again once the game is closed. A game started from the headset\'s library otherwise leaves GamePort running in the background, without its screen. A game patched before needs to be patched again to follow a change.</string>
+    <string name="settings_return_description">Chooses for which games GamePort opens again once the game is closed. A game started from the library of this device otherwise leaves GamePort running in the background, without its screen. A game patched before needs to be patched again to follow a change.</string>
     <string name="settings_category_updates">Updates</string>
     <string name="settings_updates_description">GamePort can look for a newer version of itself. A new version is only downloaded and installed after a tap on the update button, and Android asks for a confirmation.</string>
     <string name="settings_updates_installed">Installed version: %1$s</string>

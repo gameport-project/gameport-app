@@ -25,6 +25,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
@@ -41,6 +48,7 @@ fun GlassSearchField(
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
     val shape = RoundedCornerShape(50)
+    val focus = LocalFocusManager.current
     Row(
         modifier
             .height(SEARCH_HEIGHT)
@@ -59,7 +67,15 @@ fun GlassSearchField(
                 textStyle = MaterialTheme.typography.bodyLarge.copy(color = Color.White),
                 cursorBrush = SolidColor(Color.White),
                 interactionSource = interaction,
-                modifier = Modifier.fillMaxWidth(),
+                // A line of text has nowhere to go up or down: those keys of a gamepad or a keyboard leave the field instead of staying in it.
+                modifier = Modifier.fillMaxWidth().onPreviewKeyEvent { event ->
+                    val direction = when (event.key) {
+                        Key.DirectionUp -> FocusDirection.Up
+                        Key.DirectionDown -> FocusDirection.Down
+                        else -> null
+                    }
+                    if (direction == null || event.type != KeyEventType.KeyDown) false else focus.moveFocus(direction)
+                },
             )
         }
         if (value.isNotEmpty()) {

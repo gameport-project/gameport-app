@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -21,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.gameport.core.designsystem.shell.PageBackdrop
 import app.gameport.core.designsystem.theme.Dimens
@@ -30,6 +32,9 @@ import app.gameport.core.model.Art
  * The skeleton of the page of a game and of the page of a port: cover, title, pills and facts, then a full width [banner] (an install going on), then the main [action] under the
  * cover beside the messages of the page, then the sections. On a narrow window everything is one column, in that order. A null [action] leaves the messages the whole width.
  * The tools of the page go in the header, not here; [top] is what stands above the cover.
+ *
+ * In a short wide window (a phone on its side) the main action goes under the title, so it is in view without scrolling. [aside] stands beside the cover in a wide window
+ * that is not short. [headingInset] is the room a card laid over the page takes at the right: the title, the labels and the action stay clear of it.
  *
  * The [artwork] covers [artworkPercent] percent of the screen's height, fades out at its bottom edge and scrolls with the page. The layout does not depend on it. With
  * [artworkBehindHeader] it fills the window from its very top, header included: only where the app's header is shown (not for a guest), else it starts at the top of the page.
@@ -49,6 +54,8 @@ fun DetailPage(
     facts: @Composable ColumnScope.() -> Unit = {},
     banner: @Composable () -> Unit = {},
     action: (@Composable () -> Unit)? = null,
+    aside: (@Composable () -> Unit)? = null,
+    headingInset: Dp = 0.dp,
     notices: @Composable () -> Unit = {},
     sections: @Composable ColumnScope.() -> Unit = {},
 ) {
@@ -64,9 +71,12 @@ fun DetailPage(
         val compact = maxWidth < Dimens.CompactWidth
         val side = if (compact) Dimens.PageSideCompact else Dimens.PageSide
         if (picture != null && !artworkBehindHeader) picture()
+        val short = !compact && window.height < SHORT_WINDOW
+        val clear = if (compact) Modifier else Modifier.padding(end = headingInset)
         val heading: @Composable ColumnScope.() -> Unit = {
-            Text(title, style = MaterialTheme.typography.headlineMedium)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { pills() }
+            Text(title, clear, style = MaterialTheme.typography.headlineMedium)
+            FlowRow(clear, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) { pills() }
+            if (short && action != null) Box(clear.widthIn(max = ACTION_MAX_WIDTH)) { action() }
             facts()
         }
         Column(
@@ -83,10 +93,11 @@ fun DetailPage(
             } else {
                 Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                     Box(Modifier.width(coverWidth)) { cover() }
+                    if (!short) aside?.invoke()
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp), content = heading)
                 }
                 banner()
-                if (action == null) {
+                if (action == null || short) {
                     notices()
                 } else {
                     Row(horizontalArrangement = Arrangement.spacedBy(Dimens.BlockGap), verticalAlignment = Alignment.Top) {
@@ -99,3 +110,7 @@ fun DetailPage(
         }
     }
 }
+
+/** Under this height a wide window has no room for the main action below the cover. */
+private val SHORT_WINDOW = 480.dp
+private val ACTION_MAX_WIDTH = 280.dp

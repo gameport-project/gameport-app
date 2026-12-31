@@ -14,6 +14,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -67,26 +70,46 @@ private sealed interface MediaItem {
 /** The trailers, then the screenshots, as thumbnails in a row. A click opens the viewer on the one chosen. */
 @Composable
 fun MediaGallery(appId: Int, media: AppMedia) {
-    val items = remember(media) { media.t.map { MediaItem.Trailer(it) } + media.s.map { MediaItem.Shot(it) } }
+    val items = remember(media) { mediaItems(media) }
     var open by rememberSaveable { mutableStateOf<Int?>(null) }
     LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        itemsIndexed(items) { index, item ->
-            val shape = RoundedCornerShape(12.dp)
-            Box(Modifier.size(width = 224.dp, height = 126.dp).clip(shape).clickable { open = index }) {
-                when (item) {
-                    is MediaItem.Trailer -> {
-                        GameImage(art = Art(item.trailer.thumbnail), contentDescription = null, modifier = Modifier.fillMaxSize())
-                        Box(Modifier.align(Alignment.Center).size(44.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.55f)), contentAlignment = Alignment.Center) {
-                            Icon(Icons.Filled.PlayArrow, contentDescription = stringResource(R.string.storemedia_trailer), tint = Color.White, modifier = Modifier.size(28.dp))
-                        }
-                    }
-                    is MediaItem.Shot -> GameImage(art = Art(media.screenshotThumbnail(appId, item.path)), contentDescription = null, modifier = Modifier.fillMaxSize())
-                }
-            }
-        }
+        itemsIndexed(items) { index, item -> MediaTile(appId, media, item, Modifier.size(width = 224.dp, height = 126.dp)) { open = index } }
     }
     open?.let { start -> MediaViewer(appId, media, items, start, onClose = { open = null }) }
 }
+
+/** One thumbnail, with the play mark on a trailer. */
+@Composable
+private fun MediaTile(appId: Int, media: AppMedia, item: MediaItem, modifier: Modifier, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(12.dp)
+    Box(modifier.focusRing(shape).clip(shape).clickable(onClick = onClick)) {
+        when (item) {
+            is MediaItem.Trailer -> {
+                GameImage(art = Art(item.trailer.thumbnail), contentDescription = stringResource(R.string.storemedia_trailer), modifier = Modifier.fillMaxSize())
+                Box(Modifier.align(Alignment.Center).size(44.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.55f)), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(28.dp))
+                }
+            }
+            is MediaItem.Shot -> GameImage(art = Art(media.screenshotThumbnail(appId, item.path)), contentDescription = null, modifier = Modifier.fillMaxSize())
+        }
+    }
+}
+
+/** The first pictures and trailers in a short column, to stand beside a cover; each opens the same viewer as [MediaGallery]. */
+@Composable
+fun MediaThumbs(appId: Int, media: AppMedia, modifier: Modifier = Modifier) {
+    val items = remember(media) { mediaItems(media) }
+    var open by rememberSaveable { mutableStateOf<Int?>(null) }
+    Column(modifier.width(THUMB_WIDTH), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        items.take(THUMBS).forEachIndexed { index, item -> MediaTile(appId, media, item, Modifier.fillMaxWidth().aspectRatio(16f / 9f)) { open = index } }
+    }
+    open?.let { start -> MediaViewer(appId, media, items, start) { open = null } }
+}
+
+private fun mediaItems(media: AppMedia): List<MediaItem> = media.t.map { MediaItem.Trailer(it) } + media.s.map { MediaItem.Shot(it) }
+
+private val THUMB_WIDTH = 120.dp
+private const val THUMBS = 3
 
 /** The picture or the trailer on the whole screen, with the arrows to go from one to the next. */
 @Composable

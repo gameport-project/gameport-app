@@ -26,7 +26,7 @@ import app.gameport.core.designsystem.theme.Dimens
 /** The filters that do not fit on a row of chips: the languages (in the text, the voices or the subtitles), the price, the adult content, the types and the genres. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun StoreFilterPanel(open: Boolean, state: StoreUiState.Content, actions: StoreActions, onClose: () -> Unit) {
+internal fun StoreFilterPanel(open: Boolean, state: StoreUiState.Content, actions: StoreActions, quickFilters: Boolean, onClose: () -> Unit) {
     SidePanel(
         open = open,
         title = stringResource(R.string.store_filters),
@@ -44,6 +44,11 @@ internal fun StoreFilterPanel(open: Boolean, state: StoreUiState.Content, action
             }
         },
     ) {
+        // The switches that stand above the list in a larger window.
+        if (quickFilters) {
+            if (state.vrDevice) DisplayTabs(tabOf(state), actions, Modifier)
+            StateFilters(state, narrow = true, actions.onGroupChosen)
+        }
         PanelGroup(stringResource(R.string.store_group_languages)) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
