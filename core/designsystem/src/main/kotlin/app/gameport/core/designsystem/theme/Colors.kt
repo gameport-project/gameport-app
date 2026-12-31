@@ -49,6 +49,9 @@ val OkGreen = Color(0xFF3EE58F)
 val WarnAmber = Color(0xFFFFB020)
 val BadRed = Color(0xFFFF5A66)
 
+/** The files of a port, in its section and on their cards. */
+val PortTeal = Color(0xFF4FD8C4)
+
 /** The green of a saving: a price that is good. */
 val MintGreen = Color(0xFF7BD389)
 

@@ -29,9 +29,15 @@ data class SectionTab(val label: String, val icon: ImageVector, val tint: Color 
 /** The parts of a page as pills with an icon, the chosen one filled, no line under them. More than the window holds scroll sideways. */
 @Composable
 fun SectionTabs(tabs: List<SectionTab>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
+    SectionTabs(tabs, setOf(selected), onSelect, modifier)
+}
+
+/** The same where several can be chosen at once. */
+@Composable
+fun SectionTabs(tabs: List<SectionTab>, selected: Set<Int>, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
     Row(modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         tabs.forEachIndexed { index, tab ->
-            val chosen = index == selected
+            val chosen = index in selected
             val ink = if (chosen) MaterialTheme.colorScheme.onPrimary else Color.White
             Row(
                 Modifier

@@ -51,7 +51,7 @@ private val ONE_ROW_WIDTH = 680.dp
 /** The facts of a page in one quiet strip without a title: the [facts] (a label over a value) at the left, what was measured or said of it ([end]) at the right. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun InfoStrip(facts: List<Pair<String, String>>, modifier: Modifier = Modifier, end: @Composable (Modifier) -> Unit) {
+fun InfoStrip(facts: List<Pair<String, String>>, modifier: Modifier = Modifier, end: (@Composable (Modifier) -> Unit)? = null) {
     val words: @Composable (Modifier) -> Unit = { place ->
         FlowRow(place, horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(6.dp)) {
             facts.forEach { (label, value) ->
@@ -62,8 +62,10 @@ fun InfoStrip(facts: List<Pair<String, String>>, modifier: Modifier = Modifier, 
             }
         }
     }
-    BoxWithConstraints(modifier.fillMaxWidth().glass(Shapes.Card).padding(horizontal = 16.dp, vertical = 7.dp)) {
-        if (maxWidth >= ONE_ROW_WIDTH) {
+    BoxWithConstraints(modifier.fillMaxWidth().glass(Shapes.Card).padding(horizontal = 16.dp, vertical = if (end == null) 11.dp else 7.dp)) {
+        if (end == null) {
+            words(Modifier.fillMaxWidth())
+        } else if (maxWidth >= ONE_ROW_WIDTH) {
             Row(Modifier.height(IntrinsicSize.Min).heightIn(min = 38.dp), horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
                 words(Modifier.weight(0.45f))
                 Box(Modifier.width(1.dp).fillMaxHeight().background(GlassBorder))

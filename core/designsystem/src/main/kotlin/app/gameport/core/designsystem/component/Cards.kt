@@ -47,6 +47,8 @@ fun SectionHeader(
     caps: Boolean = true,
     /** The count stands right after the title instead of at the end of the line. */
     countBeside: Boolean = false,
+    /** A label right after the count. */
+    badge: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     val tint = if (color == Color.Unspecified) MaterialTheme.colorScheme.onSurface else color
@@ -58,6 +60,7 @@ fun SectionHeader(
             style = if (caps) MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp) else MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold, fontSize = 15.sp),
         )
         if (count != null) Text(count, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold), color = tint, maxLines = 1, softWrap = false)
+        badge?.invoke()
         if (progress != null) {
             Box(Modifier.weight(1f).height(5.dp).clip(Shapes.Pill).background(Color.White.copy(alpha = 0.16f))) {
                 Box(Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).fillMaxHeight().background(tint))

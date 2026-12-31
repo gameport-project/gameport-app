@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.FlowRowScope
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -49,8 +50,31 @@ fun CoverCard(
     price: (@Composable () -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
     frame: Modifier = Modifier.focusRing(Shapes.Cover),
+    /** A band under the picture, on the same card: the state of what the cover stands for. */
+    footer: (@Composable () -> Unit)? = null,
 ) {
-    Box(modifier.fillMaxWidth().aspectRatio(2f / 3f).then(frame).clip(Shapes.Cover).combinedClickable(onClick = onClick, onLongClick = onLongClick)) {
+    if (footer != null) {
+        Column(modifier.fillMaxWidth().focusRing(Shapes.Card).clip(Shapes.Card).glass(Shapes.Card).combinedClickable(onClick = onClick, onLongClick = onLongClick)) {
+            CoverPicture(art, name, Modifier, topStart, topEnd, price)
+            Box(Modifier.fillMaxWidth().height(FOOTER_HEIGHT), contentAlignment = Alignment.Center) { footer() }
+        }
+        return
+    }
+    CoverPicture(art, name, modifier.then(frame).clip(Shapes.Cover).combinedClickable(onClick = onClick, onLongClick = onLongClick), topStart, topEnd, price)
+}
+
+private val FOOTER_HEIGHT = 42.dp
+
+@Composable
+private fun CoverPicture(
+    art: Art,
+    name: String,
+    modifier: Modifier,
+    topStart: @Composable FlowRowScope.() -> Unit,
+    topEnd: @Composable ColumnScope.() -> Unit,
+    price: (@Composable () -> Unit)?,
+) {
+    Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).then(modifier)) {
         GameImage(art = art, contentDescription = null, modifier = Modifier.fillMaxSize())
         val named = name.isNotBlank()
         if (named || price != null) {

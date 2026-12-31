@@ -57,6 +57,8 @@ fun DetailPage(
     facts: @Composable ColumnScope.() -> Unit = {},
     banner: @Composable () -> Unit = {},
     action: (@Composable () -> Unit)? = null,
+    /** More commands beside the main action, as tall as it. */
+    beside: (@Composable () -> Unit)? = null,
     strip: (@Composable () -> Unit)? = null,
     picturesWidth: Dp? = null,
     headingInset: Dp = 0.dp,
@@ -101,6 +103,7 @@ fun DetailPage(
                 strip?.invoke()
                 banner()
                 action?.invoke()
+                beside?.invoke()
                 notices()
             } else {
                 Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
@@ -113,10 +116,12 @@ fun DetailPage(
                 }
                 banner()
                 if (action == null || short) {
+                    if (action != null) beside?.invoke()
                     notices()
                 } else {
                     Row(horizontalArrangement = Arrangement.spacedBy(Dimens.BlockGap), verticalAlignment = Alignment.Top) {
                         Box(Modifier.width(Dimens.MainActionWidth)) { action() }
+                        beside?.invoke()
                         Box(Modifier.weight(1f)) { notices() }
                     }
                 }

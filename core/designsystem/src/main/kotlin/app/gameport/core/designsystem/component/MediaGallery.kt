@@ -65,6 +65,9 @@ private sealed interface MediaItem {
     data class Trailer(val trailer: MediaTrailer) : MediaItem
 
     data class Shot(val path: String) : MediaItem
+
+    /** A picture that is not from Steam, at its own address. */
+    data class Picture(val url: String) : MediaItem
 }
 
 /** The trailers, then the screenshots, as thumbnails in a row. A click opens the viewer on the one chosen. */
@@ -80,7 +83,7 @@ fun MediaGallery(appId: Int, media: AppMedia) {
 
 /** One thumbnail, with the play mark on a trailer. */
 @Composable
-private fun MediaTile(appId: Int, media: AppMedia, item: MediaItem, modifier: Modifier, onClick: () -> Unit) {
+private fun MediaTile(appId: Int, media: AppMedia?, item: MediaItem, modifier: Modifier, onClick: () -> Unit) {
     val shape = RoundedCornerShape(12.dp)
     Box(modifier.focusRing(shape).clip(shape).clickable(onClick = onClick)) {
         when (item) {
@@ -90,7 +93,9 @@ private fun MediaTile(appId: Int, media: AppMedia, item: MediaItem, modifier: Mo
                     Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(28.dp))
                 }
             }
-            is MediaItem.Shot -> GameImage(art = Art(media.screenshotThumbnail(appId, item.path)), contentDescription = null, modifier = Modifier.fillMaxSize())
+            is MediaItem.Shot -> GameImage(art = Art(media!!.screenshotThumbnail(appId, item.path)), contentDescription = null, modifier = Modifier.fillMaxSize())
+            // Whole on a dark tile: these pictures have shapes of their own.
+            is MediaItem.Picture -> GameImage(art = Art(item.url), contentDescription = null, modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f)), contentScale = ContentScale.Fit)
         }
     }
 }
@@ -106,6 +111,17 @@ fun MediaThumbs(appId: Int, media: AppMedia, modifier: Modifier = Modifier) {
     open?.let { start -> MediaViewer(appId, media, items, start) { open = null } }
 }
 
+/** [MediaThumbs] for pictures that are not from Steam, by their addresses. */
+@Composable
+fun PictureThumbs(urls: List<String>, modifier: Modifier = Modifier) {
+    val items = remember(urls) { urls.map { MediaItem.Picture(it) } }
+    var open by rememberSaveable { mutableStateOf<Int?>(null) }
+    Column(modifier.width(MediaThumbWidth), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        items.take(THUMBS).forEachIndexed { index, item -> MediaTile(0, null, item, Modifier.fillMaxWidth().height(THUMB_HEIGHT)) { open = index } }
+    }
+    open?.let { start -> MediaViewer(0, null, items, start) { open = null } }
+}
+
 private fun mediaItems(media: AppMedia): List<MediaItem> = media.t.map { MediaItem.Trailer(it) } + media.s.map { MediaItem.Shot(it) }
 
 /** The width of the column of [MediaThumbs]. */
@@ -116,18 +132,19 @@ private val VIEWER_BUTTON = 48.dp
 
 /** The picture or the trailer on the whole screen, with the arrows to go from one to the next. */
 @Composable
-private fun MediaViewer(appId: Int, media: AppMedia, items: List<MediaItem>, start: Int, onClose: () -> Unit) {
+private fun MediaViewer(appId: Int, media: AppMedia?, items: List<MediaItem>, start: Int, onClose: () -> Unit) {
     var index by remember { mutableIntStateOf(start.coerceIn(0, items.lastIndex)) }
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Box(Modifier.fillMaxSize().background(Color.Black)) {
             when (val item = items[index]) {
                 is MediaItem.Shot -> GameImage(
-                    art = Art(media.screenshotFull(appId, item.path), listOf(media.screenshotThumbnail(appId, item.path))),
+                    art = Art(media!!.screenshotFull(appId, item.path), listOf(media.screenshotThumbnail(appId, item.path))),
                     contentDescription = null,
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Fit,
                 )
                 is MediaItem.Trailer -> TrailerPlayer(item.trailer, Modifier.fillMaxSize())
+                is MediaItem.Picture -> GameImage(art = Art(item.url), contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
             }
             Row(Modifier.align(Alignment.TopEnd).padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 // The sound of the trailers: one button, whose icon says what a click does, the same on the store's page and on a game's.
@@ -152,7 +169,8 @@ private fun MediaViewer(appId: Int, media: AppMedia, items: List<MediaItem>, sta
                         Icon(Icons.Filled.ChevronLeft, contentDescription = stringResource(R.string.storemedia_previous), tint = Color.White)
                     }
                     val kind = stringResource(if (items[index] is MediaItem.Trailer) R.string.storemedia_trailer else R.string.storemedia_screenshot)
-                    Text("$kind \u00b7 ${index + 1} / ${items.size}", color = Color.White, style = MaterialTheme.typography.titleSmall)
+                    val place = "${index + 1} / ${items.size}"
+                    Text(if (items[index] is MediaItem.Picture) place else "$kind \u00b7 $place", color = Color.White, style = MaterialTheme.typography.titleSmall)
                     GlassIconButton(onClick = { index = (index + 1) % items.size }, modifier = Modifier.size(VIEWER_BUTTON)) {
                         Icon(Icons.Filled.ChevronRight, contentDescription = stringResource(R.string.storemedia_next), tint = Color.White)
                     }
