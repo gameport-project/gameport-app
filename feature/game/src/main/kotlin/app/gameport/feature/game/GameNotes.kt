@@ -85,7 +85,7 @@ internal fun gameNotes(content: GameUiState.Content, flags: GameFlags, actions: 
 }
 
 /**
- * The card of the notifications, under the bell, over the page. It scrolls with the page. On a phone it sits over the cover, so it is only there while the page is at its top and the
+ * The card of the notifications, under the bell, over the page. With the tools on the page it scrolls with it. On a phone it sits over the cover, so it is only there while the page is at its top and the
  * menu is closed. [bellCenter] is where the bell is across the window, which the arrow points at.
  */
 @Composable
@@ -99,7 +99,8 @@ internal fun NotesOverlay(notes: List<NoteItem>, scroll: ScrollState, bellCenter
         Box(
             Modifier
                 .align(Alignment.TopEnd)
-                .offset { IntOffset(0, -scroll.value) }
+                // Under the tools of the page it goes with them; under those of the header it stays where the bell is.
+                .offset { IntOffset(0, if (belowTools) -scroll.value else 0) }
                 .padding(top = if (belowTools) Dimens.PageTop + Dimens.Control + 4.dp else 0.dp, start = 8.dp, end = if (compact) Dimens.PageSideCompact else Dimens.PageSide)
                 .onGloballyPositioned { right = it.positionInRoot().x + it.size.width },
         ) {
