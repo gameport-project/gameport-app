@@ -7,6 +7,7 @@ import app.gameport.core.model.ReturnMode
 import app.gameport.core.model.CoverSize
 import app.gameport.core.model.CoverSpacing
 import app.gameport.core.model.DisplaySettings
+import app.gameport.core.model.LookProfile
 import app.gameport.core.model.HoverAnimation
 import app.gameport.core.model.NewRailSize
 import app.gameport.core.model.PillSize
@@ -204,6 +205,9 @@ class UserSettings @Inject constructor(
             .putBoolean(KEY_BACKDROP, updated.backdrop)
             .putInt(KEY_BACKDROP_STRENGTH, updated.backdropStrength)
             .putInt(KEY_GAME_ARTWORK, updated.gameArtworkHeight)
+            .putInt(KEY_GLASS, updated.glassTransparency)
+            .putString(KEY_PROFILE, updated.profile)
+            .putString(KEY_PROFILES, LookProfile.encode(updated.profiles))
             .putBoolean(KEY_COVER_TITLES, updated.coverTitles)
             .putString(KEY_COVER_SIZE, updated.coverSize.name)
             .putString(KEY_COVER_SPACING, updated.coverSpacing.name)
@@ -244,7 +248,11 @@ class UserSettings @Inject constructor(
             coverSize = enumOf(KEY_COVER_SIZE, defaults.coverSize),
             coverSpacing = enumOf(KEY_COVER_SPACING, defaults.coverSpacing),
             hoverAnimation = enumOf(KEY_HOVER, defaults.hoverAnimation),
-            accent = runCatching { prefs.getLong(KEY_ACCENT, defaults.accent) }.getOrDefault(defaults.accent),
+            glassTransparency = prefs.getInt(KEY_GLASS, defaults.glassTransparency).coerceIn(0, 100),
+            profile = prefs.getString(KEY_PROFILE, null) ?: defaults.profile,
+            profiles = prefs.getString(KEY_PROFILES, null)?.let(LookProfile::decode) ?: defaults.profiles,
+            accent = runCatching { prefs.getLong(KEY_ACCENT, defaults.accent) }.getOrDefault(defaults.accent)
+                .let { if (it == AccentPresets.FORMER_DEFAULT) defaults.accent else it },
             heroBanner = prefs.getBoolean(KEY_HERO, defaults.heroBanner),
             pillSize = enumOf(KEY_PILL_SIZE, defaults.pillSize),
             newRailSize = enumOf(KEY_NEW_RAIL_SIZE, defaults.newRailSize),
@@ -291,6 +299,9 @@ class UserSettings @Inject constructor(
         const val KEY_BACKDROP = "library_backdrop"
         const val KEY_BACKDROP_STRENGTH = "backdrop_strength"
         const val KEY_GAME_ARTWORK = "game_artwork_height"
+        const val KEY_GLASS = "glass_transparency"
+        const val KEY_PROFILE = "look_profile"
+        const val KEY_PROFILES = "look_profiles"
         const val KEY_COVER_TITLES = "cover_titles"
         const val KEY_COVER_SIZE = "cover_size"
         const val KEY_COVER_SPACING = "cover_spacing"

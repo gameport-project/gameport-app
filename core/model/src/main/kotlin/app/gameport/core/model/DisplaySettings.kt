@@ -14,7 +14,10 @@ enum class HoverAnimation { FULL, REDUCED, NONE }
 
 /** The colours offered for the buttons, switches and highlights; the player can also pick any other. */
 object AccentPresets {
-    const val DEFAULT: Long = 0xFFF5F5F7
+    const val DEFAULT: Long = 0xFFF1F2F6
+
+    /** The white of the earlier versions, stored by them: read as [DEFAULT]. */
+    const val FORMER_DEFAULT: Long = 0xFFF5F5F7
     val colors: List<Long> = listOf(
         DEFAULT,
         0xFFE53935, // red
@@ -26,6 +29,18 @@ object AccentPresets {
         0xFF8E24AA, // purple
         0xFFD81B60, // pink
     )
+
+    private const val WHITE_INK = 0xFFFFFFFF
+
+    /** The text colour that goes with each offered accent; null for a colour the player picked. */
+    fun inkOf(accent: Long): Long? = when (accent) {
+        DEFAULT -> 0xFF1B2030
+        0xFFFB8C00 -> 0xFF1D1300
+        0xFFFDD835 -> 0xFF1D1900
+        0xFF00ACC1 -> 0xFF00181C
+        in colors -> WHITE_INK
+        else -> null
+    }
 }
 
 /** How big the carousel of new Android versions is: as low as the covers, about half the width, or nearly the whole width with the next one in sight. */
@@ -85,6 +100,11 @@ data class DisplaySettings(
     val sort: LibrarySort = LibrarySort.RECENTLY_ADDED,
     /** How much of the height of a game's page its artwork covers, from 0 (none) to 100 (all of it). */
     val gameArtworkHeight: Int = DEFAULT_GAME_ARTWORK_HEIGHT,
+    /** How see-through the glass of the interface is, in percent. */
+    val glassTransparency: Int = DEFAULT_GLASS_TRANSPARENCY,
+    /** The name of the look last chosen or saved, and the looks saved besides the default one. */
+    val profile: String = LookProfile.DEFAULT,
+    val profiles: List<LookProfile> = LookProfile.starting,
 ) {
     /** The look settings, back to the creator's defaults; the home's own settings are kept. */
     fun withDefaultAppearance(): DisplaySettings {
@@ -92,7 +112,7 @@ data class DisplaySettings(
         return copy(
             backdrop = d.backdrop, backdropStrength = d.backdropStrength, gradientStart = d.gradientStart, gradientEnd = d.gradientEnd,
             coverSize = d.coverSize, coverSpacing = d.coverSpacing, hoverAnimation = d.hoverAnimation, accent = d.accent,
-            gameArtworkHeight = d.gameArtworkHeight,
+            gameArtworkHeight = d.gameArtworkHeight, glassTransparency = d.glassTransparency, profile = d.profile,
         )
     }
 
@@ -111,5 +131,7 @@ data class DisplaySettings(
 
         /** Almost half of the page, as the game page has always shown it. */
         const val DEFAULT_GAME_ARTWORK_HEIGHT = 50
+
+        const val DEFAULT_GLASS_TRANSPARENCY = 50
     }
 }
