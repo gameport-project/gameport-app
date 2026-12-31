@@ -1,5 +1,9 @@
 package app.gameport.feature.game
 
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Download
+import app.gameport.core.designsystem.component.ButtonKind
+import app.gameport.core.designsystem.component.PillButton
 import android.text.format.DateFormat
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -78,7 +82,7 @@ internal fun ChannelChoiceDialog(channels: List<UpdateChannel>, onDismiss: () ->
                 }
             }
         },
-        confirmButton = { GlassButton(enabled = picked != null, onClick = { picked?.let(onConfirm) }) { Text(stringResource(R.string.game_install)) } },
-        dismissButton = { GlassButton(onClick = onDismiss) { Text(stringResource(R.string.game_settings_cancel)) } },
+        confirmButton = { PillButton(stringResource(R.string.game_install), Icons.Filled.Download, { picked?.let(onConfirm) }, kind = ButtonKind.PRIMARY, enabled = picked != null) },
+        dismissButton = { PillButton(stringResource(R.string.game_settings_cancel), Icons.Filled.Close, onDismiss) },
     )
 }

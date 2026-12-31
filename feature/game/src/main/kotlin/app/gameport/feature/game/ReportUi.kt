@@ -1,5 +1,10 @@
 package app.gameport.feature.game
 
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.BugReport
+import androidx.compose.material.icons.automirrored.filled.Send
+import app.gameport.core.designsystem.component.ButtonKind
+import app.gameport.core.designsystem.component.PillButton
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
@@ -12,10 +17,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import app.gameport.core.designsystem.component.BackdropDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -175,13 +178,16 @@ internal fun ReportDialog(gameName: String, report: ReportActions, onClose: () -
                     if (nameMissing) Text(stringResource(R.string.report_name_missing), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                     // The two buttons share the width of the window.
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
-                        Button(onClick = { report.onSend(description, symptoms, discord, libraries, works, files.map { it.path }.toSet()) }, enabled = report.progress != ReportProgress.Working && !nameMissing && !filesTooLarge, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.report_send)) }
-                        OutlinedButton(onClick = report.onTicket, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.report_ticket)) }
+                        PillButton(
+                            stringResource(R.string.report_send), Icons.AutoMirrored.Filled.Send, { report.onSend(description, symptoms, discord, libraries, works, files.map { it.path }.toSet()) },
+                            Modifier.weight(1f), ButtonKind.PRIMARY, enabled = report.progress != ReportProgress.Working && !nameMissing && !filesTooLarge,
+                        )
+                        PillButton(stringResource(R.string.report_ticket), Icons.Filled.BugReport, report.onTicket, Modifier.weight(1f))
                     }
                 }
             }
         },
-        confirmButton = { OutlinedButton(onClick = onClose) { Text(stringResource(R.string.report_close)) } },
+        confirmButton = { PillButton(stringResource(R.string.report_close), Icons.Filled.Close, onClose) },
     )
 }
 

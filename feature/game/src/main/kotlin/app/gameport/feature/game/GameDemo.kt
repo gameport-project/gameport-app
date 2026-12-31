@@ -134,32 +134,30 @@ private fun GameDemoScreen(onBack: () -> Unit) {
     Box {
         GameContent(
             uiState = content,
-            speedUnit = SpeedUnit.MEGABYTES_PER_SECOND,
-            onOpenSettings = {}, onOpenSaves = {}, onOpenControllers = {}, onOpenCompat = {}, onOpenPerformance = {}, onOpenComfort = {},
-            onActivateFrame = {}, onToggleFavorite = {}, onSetHidden = {}, onBack = onBack,
-            onInstall = { _, _ -> }, onCancel = {}, onPause = {}, onVersionChosen = {}, onDuplicateChosen = {},
-            onDiscard = {}, onUninstall = {}, onPlay = {}, onPatchAndPlay = {}, onOpenPermissions = {},
-            onResolveConflict = {}, onRepatch = {}, onUpdate = {},
-            compatReports = app.gameport.core.model.CompatReports(
-                v = 1,
-                reports = listOf(
-                    app.gameport.core.model.CompatReport(device = "quest", model = "Quest 3S", name = "Meta Quest 3S", verdict = "works", version = "0.9.2", n = 1),
-                    app.gameport.core.model.CompatReport(
-                        device = "quest", model = "Quest 3", name = "Meta Quest 3", verdict = "works", version = "0.8.2", n = 12,
-                        perf = listOf(
-                            app.gameport.core.model.CompatPerf(target = 90, n = 6, pct = 97),
-                            app.gameport.core.model.CompatPerf(target = 72, n = 3, pct = 78),
-                            app.gameport.core.model.CompatPerf(target = 120, n = 3, pct = 52),
+            side = GameSide(
+                speedUnit = SpeedUnit.MEGABYTES_PER_SECOND,
+                compatReports = app.gameport.core.model.CompatReports(
+                    v = 1,
+                    reports = listOf(
+                        app.gameport.core.model.CompatReport(device = "quest", model = "Quest 3S", name = "Meta Quest 3S", verdict = "works", version = "0.9.2", n = 1),
+                        app.gameport.core.model.CompatReport(
+                            device = "quest", model = "Quest 3", name = "Meta Quest 3", verdict = "works", version = "0.8.2", n = 12,
+                            perf = listOf(
+                                app.gameport.core.model.CompatPerf(target = 90, n = 6, pct = 97),
+                                app.gameport.core.model.CompatPerf(target = 72, n = 3, pct = 78),
+                                app.gameport.core.model.CompatPerf(target = 120, n = 3, pct = 52),
+                            ),
+                        ),
+                        app.gameport.core.model.CompatReport(device = "quest", model = "Quest 3", name = "Meta Quest 3", verdict = "offline_only", version = "0.9.2", n = 1),
+                        app.gameport.core.model.CompatReport(
+                            device = "quest", model = "Quest 3", name = "Meta Quest 3", verdict = "fails", version = "0.7.0", n = 1,
+                            issues = mapOf("no_sound" to 1, "slow" to 1), fixedSince = "0.9.0",
                         ),
                     ),
-                    app.gameport.core.model.CompatReport(device = "quest", model = "Quest 3", name = "Meta Quest 3", verdict = "offline_only", version = "0.9.2", n = 1),
-                    app.gameport.core.model.CompatReport(
-                        device = "quest", model = "Quest 3", name = "Meta Quest 3", verdict = "fails", version = "0.7.0", n = 1,
-                        issues = mapOf("no_sound" to 1, "slow" to 1), fixedSince = "0.9.0",
-                    ),
+                    turns = mapOf("quest" to app.gameport.core.model.CompatTurn(fixedIn = "0.9.0", failedIn = "0.8.2", stillIn = "0.9.2")),
                 ),
-                turns = mapOf("quest" to app.gameport.core.model.CompatTurn(fixedIn = "0.9.0", failedIn = "0.8.2", stillIn = "0.9.2")),
             ),
+            actions = GameActions(onBack = onBack),
         )
         DemoNotice(Modifier.align(Alignment.TopEnd))
     }

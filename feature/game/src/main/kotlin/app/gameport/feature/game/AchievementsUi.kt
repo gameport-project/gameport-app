@@ -1,6 +1,8 @@
 package app.gameport.feature.game
 
 import androidx.compose.foundation.layout.Arrangement
+import app.gameport.core.designsystem.component.GlassCard
+import app.gameport.core.designsystem.component.PillButton
 import app.gameport.core.designsystem.theme.GlassBorder
 import app.gameport.core.designsystem.icon.GoldTrophy
 import androidx.compose.animation.core.animateDpAsState
@@ -29,6 +31,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -86,33 +89,29 @@ private val STRIP_MIN_WIDTH = 480.dp
 
 /** The game page's glance at the achievements: how many are unlocked and the latest ones, with a way to the full list. */
 @Composable
-internal fun AchievementsCard(list: AchievementList, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+internal fun AchievementsSection(list: AchievementList, onOpen: () -> Unit, modifier: Modifier = Modifier) {
     val recent = list.recent(PREVIEW_COUNT)
-    Column(modifier.glass(RoundedCornerShape(16.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            GoldTrophy(26.dp)
-            Text(stringResource(R.string.achievements_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-            Text(stringResource(R.string.achievements_count, list.unlockedCount, list.total), style = MaterialTheme.typography.titleMedium)
-        }
-        AchievementsProgress(list)
-        if (recent.isEmpty()) {
-            Text(stringResource(R.string.achievements_none_yet), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        } else {
-            Text(stringResource(R.string.achievements_latest), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-            // Wide (landscape): one line, the latest unlocked open and the others reduced to their picture, which open when pointed at or focused.
-            // Narrow: the three of them one under the other.
-            BoxWithConstraints(Modifier.fillMaxWidth()) {
-                if (maxWidth >= STRIP_MIN_WIDTH) {
-                    LatestStrip(list.appId, recent)
-                } else {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { recent.forEach { AchievementRow(list.appId, it, iconSize = 44.dp) } }
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        // Narrow: the progress takes a line of its own under the title, and the three latest are one under the other.
+        val wide = maxWidth >= STRIP_MIN_WIDTH
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                GoldTrophy(22.dp)
+                Text(stringResource(R.string.achievements_title), style = MaterialTheme.typography.titleMedium, modifier = if (wide) Modifier else Modifier.weight(1f))
+                Text(stringResource(R.string.achievements_count, list.unlockedCount, list.total), style = MaterialTheme.typography.titleMedium)
+                if (wide) AchievementsProgress(list, Modifier.weight(1f))
+                PillButton(stringResource(R.string.achievements_see_all), Icons.AutoMirrored.Filled.List, onOpen)
+            }
+            if (!wide) AchievementsProgress(list)
+            if (recent.isEmpty()) {
+                Text(stringResource(R.string.achievements_none_yet), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else {
+                Text(stringResource(R.string.achievements_latest), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                // Wide: one line, the latest unlocked open and the others reduced to their picture, which open when pointed at or focused.
+                GlassCard(Modifier.fillMaxWidth(), PaddingValues(if (wide) 8.dp else 12.dp)) {
+                    if (wide) LatestStrip(list.appId, recent) else recent.forEach { AchievementRow(list.appId, it, iconSize = 44.dp) }
                 }
             }
-        }
-        GlassButton(onClick = onOpen, modifier = Modifier.fillMaxWidth()) {
-            Icon(Icons.AutoMirrored.Filled.List, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(stringResource(R.string.achievements_see_all))
         }
     }
 }

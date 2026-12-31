@@ -1,6 +1,5 @@
 package app.gameport.feature.game
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -9,7 +8,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AspectRatio
 import androidx.compose.material.icons.filled.Deblur
@@ -24,7 +22,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -49,14 +46,14 @@ import app.gameport.core.designsystem.theme.SharpnessPink
  * opens a small card under it with what was changed. [resolution] is the percentage of the screen (0 when it was not changed), [sizes] the image that gives for one eye when known, and [refresh] the rate in Hz (0 when it was not changed).
  */
 @Composable
-fun PerformanceShortcut(resolution: Int, sizes: Pair<Int, Int>?, refresh: Int, onClick: () -> Unit, enabled: Boolean, fill: Brush, modifier: Modifier = Modifier, sharpening: String? = null, run: app.gameport.core.model.RunStats? = null) {
+fun PerformanceShortcut(resolution: Int, sizes: Pair<Int, Int>?, refresh: Int, onClick: () -> Unit, enabled: Boolean, modifier: Modifier = Modifier, sharpening: String? = null, run: app.gameport.core.model.RunStats? = null) {
     val source = remember { MutableInteractionSource() }
     val hovered by source.collectIsHoveredAsState()
     var closed by remember { mutableStateOf(false) }
     // The cross of the card keeps it away until the pointer has left the button and come back.
     if (!hovered && closed) closed = false
     Box(modifier.hoverable(source)) {
-        GlassIconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(40.dp).background(fill, CircleShape)) {
+        GlassIconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(40.dp)) {
             Icon(Icons.Filled.Speed, contentDescription = stringResource(R.string.gameperf_button), tint = PerformanceTeal)
         }
         if (hovered && !closed) {

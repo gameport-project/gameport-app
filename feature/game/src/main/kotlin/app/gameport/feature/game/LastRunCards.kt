@@ -7,9 +7,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.HorizontalDivider
+import app.gameport.core.designsystem.theme.GlassBorder
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -228,33 +232,40 @@ private fun PerformanceLines(run: LastRun, rendering: Boolean = false, line: @Co
 
 private fun LastRun.hasPerformance() = stats.shownImage != null || stats.hasFrameRate || stats.peakMemoryMb > 0
 
-/** The last session on the game's page: the times first, a blank line, then the performance. */
+/** The last session in the facts of the game's page: the times first, then the performance, side by side and wrapping. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun LastRunCard(run: LastRun, modifier: Modifier = Modifier) {
+internal fun LastRunFacts(run: LastRun) {
     val stats = run.stats
     val ended = run.crashed || run.stoppedAnswering
     val neutral = MaterialTheme.colorScheme.primary
-    Column(modifier.glass(RoundedCornerShape(16.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        RunTitle(stringResource(R.string.game_run_title), Icons.Filled.History)
+    val item = Modifier.width(RUN_ITEM_WIDTH)
+    HorizontalDivider(color = GlassBorder)
+    RunTitle(stringResource(R.string.game_run_title), Icons.Filled.History)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (run.seconds > 0) {
-            RunLine(Icons.Filled.Schedule, stringResource(R.string.game_run_tip_duration), if (run.seconds < 60) stringResource(R.string.game_run_seconds, run.seconds) else durationText(run.seconds / 60), neutral, label = stringResource(R.string.game_run_duration))
+            RunLine(Icons.Filled.Schedule, stringResource(R.string.game_run_tip_duration), if (run.seconds < 60) stringResource(R.string.game_run_seconds, run.seconds) else durationText(run.seconds / 60), neutral, label = stringResource(R.string.game_run_duration), modifier = item)
         }
         if (stats.startupSeconds >= 0) {
-            RunLine(Icons.Filled.HourglassBottom, stringResource(R.string.game_run_tip_start), stringResource(R.string.game_run_seconds, stats.startupSeconds), neutral, label = stringResource(R.string.game_run_start))
+            RunLine(Icons.Filled.HourglassBottom, stringResource(R.string.game_run_tip_start), stringResource(R.string.game_run_seconds, stats.startupSeconds), neutral, label = stringResource(R.string.game_run_start), modifier = item)
         }
         if (ended) {
             RunLine(
                 Icons.Filled.Warning, stringResource(R.string.game_run_tip_end),
-                if (run.crashed) stringResource(R.string.game_run_end_crash) else stringResource(R.string.game_run_end_silent, stats.handedOverSeconds), RunRed,
+                if (run.crashed) stringResource(R.string.game_run_end_crash) else stringResource(R.string.game_run_end_silent, stats.handedOverSeconds), RunRed, modifier = item,
             )
         }
-        if (run.hasPerformance()) {
-            Spacer(Modifier.height(6.dp))
-            RunTitle(stringResource(R.string.game_run_performance), Icons.Filled.Insights)
-            PerformanceLines(run) { it(Modifier) }
+    }
+    if (run.hasPerformance()) {
+        RunTitle(stringResource(R.string.game_run_performance), Icons.Filled.Insights)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            PerformanceLines(run) { it(item) }
         }
     }
 }
+
+/** The width of a measure of the last run in the facts of the game. */
+private val RUN_ITEM_WIDTH = 180.dp
 
 /** The same performance on the Performance page, the three side by side on one line. */
 @Composable
