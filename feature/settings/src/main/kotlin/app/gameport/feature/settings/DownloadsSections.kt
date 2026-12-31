@@ -9,7 +9,6 @@ import app.gameport.core.designsystem.component.ChoiceRow
 import app.gameport.core.designsystem.component.GlassCard
 import app.gameport.core.designsystem.component.GlassDropdown
 import app.gameport.core.designsystem.component.SettingCard
-import app.gameport.core.designsystem.component.focusRing
 import app.gameport.core.designsystem.theme.Shapes
 import app.gameport.core.model.AppLanguage
 import app.gameport.core.model.SpeedUnit
@@ -21,7 +20,7 @@ internal fun DownloadsSection(speedUnit: SpeedUnit, onSelect: (SpeedUnit) -> Uni
         SpeedUnit.entries.forEach { unit ->
             ChoiceRow(
                 stringResource(if (unit == SpeedUnit.MEGABYTES_PER_SECOND) R.string.settings_unit_megabytes else R.string.settings_unit_megabits),
-                unit == speedUnit, { onSelect(unit) }, Modifier.focusRing(Shapes.Pill),
+                unit == speedUnit, { onSelect(unit) }, Modifier,
             )
         }
     }
@@ -46,7 +45,7 @@ internal fun LanguageSection(selected: AppLanguage, onSelect: (AppLanguage) -> U
             // Each language is written in itself, so it stays findable whatever language is shown now.
             ChoiceRow(
                 language.nativeName ?: stringResource(R.string.settings_language_auto), language == selected,
-                { if (language != selected) onSelect(language) }, Modifier.focusRing(Shapes.Pill),
+                { if (language != selected) onSelect(language) }, Modifier,
             )
         }
     }

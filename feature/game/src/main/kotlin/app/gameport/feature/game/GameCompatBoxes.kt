@@ -23,9 +23,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.gameport.core.designsystem.component.AccentSlider
+import app.gameport.core.designsystem.component.BackdropMenuItem
 import app.gameport.core.designsystem.component.ChoiceCard
 import app.gameport.core.designsystem.component.MenuButton
-import app.gameport.core.designsystem.component.BackdropMenuItem
 import app.gameport.core.designsystem.component.NoteLine
 import app.gameport.core.designsystem.component.PillButton
 import app.gameport.core.designsystem.component.SettingCard

@@ -1,9 +1,5 @@
 package app.gameport.core.designsystem.component
 
-import app.gameport.core.designsystem.theme.GlassBorderStrong
-import app.gameport.core.designsystem.theme.LocalBackdropColors
-import app.gameport.core.designsystem.theme.LocalGlassTransparency
-import app.gameport.core.designsystem.theme.glassWindowVeil
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -22,10 +18,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,6 +37,10 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import app.gameport.core.designsystem.theme.GlassBorderStrong
+import app.gameport.core.designsystem.theme.LocalBackdropColors
+import app.gameport.core.designsystem.theme.LocalGlassTransparency
+import app.gameport.core.designsystem.theme.glassWindowVeil
 
 /**
  * The card of a bell: a title with its cross, then [content] one line after another, under the bell with an arrow on its top edge pointing at it. [arrowOffsetPx] is how far the bell's
@@ -79,7 +80,7 @@ fun BellCard(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-            GlassIconButton(onClick = onClose, modifier = Modifier.size(32.dp)) { Icon(Icons.Filled.Close, contentDescription = closeLabel, modifier = Modifier.size(16.dp)) }
+            GlassIconButton(onClick = onClose, modifier = Modifier.minimumInteractiveComponentSize().size(32.dp)) { Icon(Icons.Filled.Close, contentDescription = closeLabel, modifier = Modifier.size(16.dp)) }
         }
         // The title and its cross stay in view; the lines scroll under them when there are more than the card can show.
         Column(

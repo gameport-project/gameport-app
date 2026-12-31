@@ -1,8 +1,6 @@
 package app.gameport.feature.downloads
 
-import app.gameport.core.designsystem.component.PillButton
 import android.content.Intent
-import android.provider.Settings as AndroidSettings
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Close
@@ -17,6 +15,7 @@ import androidx.compose.ui.res.stringResource
 import app.gameport.core.catalog.inLanguage
 import app.gameport.core.designsystem.component.ButtonKind
 import app.gameport.core.designsystem.component.InstallRow
+import app.gameport.core.designsystem.component.PillButton
 import app.gameport.core.designsystem.component.Stand
 import app.gameport.core.designsystem.component.WorkCard
 import app.gameport.core.designsystem.component.installStatusText
@@ -32,6 +31,7 @@ import app.gameport.core.ports.PortInstallState
 import app.gameport.core.ports.PortPart
 import app.gameport.core.ports.PortStand
 import app.gameport.core.ports.portParts
+import android.provider.Settings as AndroidSettings
 
 /** What can be done with a port being installed, or whose install stopped. */
 internal enum class PortAction { REOPEN_CONFIRMATION, CANCEL, ALLOW_FILES, RETRY, DISCARD }

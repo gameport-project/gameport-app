@@ -31,7 +31,6 @@ import app.gameport.core.designsystem.component.PillButton
 import app.gameport.core.designsystem.component.ReachedPicker
 import app.gameport.core.designsystem.component.SharedDialogButtons
 import app.gameport.core.designsystem.component.SymptomPicker
-import app.gameport.core.designsystem.component.focusRing
 import app.gameport.core.designsystem.layout.dialogMaxHeight
 import app.gameport.core.designsystem.theme.HideRed
 import app.gameport.core.designsystem.theme.KindBlue
@@ -169,14 +168,14 @@ internal fun ReportFollowUpDialog(state: ReportFollowUp, discordName: String, on
                         { modifier ->
                             PillButton(
                                 stringResource(R.string.report_send), Icons.AutoMirrored.Filled.Send, { sentByHand = true; onSend(description, symptoms, reached) },
-                                modifier.focusRing(Shapes.Pill), ButtonKind.PRIMARY, enabled = ready && !state.busy && !nameMissing && !reachedMissing,
+                                modifier, ButtonKind.PRIMARY, enabled = ready && !state.busy && !nameMissing && !reachedMissing,
                             )
                         }
                     } else null,
                     { modifier ->
                         PillButton(
                             stringResource(R.string.report_download), Icons.Filled.Download, { onDownload(description, symptoms, reached) },
-                            modifier.focusRing(Shapes.Pill), enabled = ready && !state.busy && !reachedMissing,
+                            modifier, enabled = ready && !state.busy && !reachedMissing,
                         )
                     },
                 ),

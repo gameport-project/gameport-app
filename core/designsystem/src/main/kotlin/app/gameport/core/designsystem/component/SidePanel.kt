@@ -1,11 +1,5 @@
 package app.gameport.core.designsystem.component
 
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import app.gameport.core.designsystem.shell.ShellScrim
-import app.gameport.core.designsystem.theme.Dimens
-import app.gameport.core.designsystem.theme.Shapes
-import app.gameport.core.designsystem.theme.windowGlass
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -20,6 +14,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -45,6 +41,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import app.gameport.core.designsystem.shell.ShellScrim
+import app.gameport.core.designsystem.theme.Dimens
+import app.gameport.core.designsystem.theme.Shapes
+import app.gameport.core.designsystem.theme.windowGlass
 
 /**
  * A panel that slides in from the right over a page, on the window glass, with a title, a close button, groups that scroll when there are

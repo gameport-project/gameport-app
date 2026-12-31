@@ -13,6 +13,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -21,9 +22,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import app.gameport.core.designsystem.component.GlassChip
 import app.gameport.core.designsystem.component.PillButton
-import app.gameport.core.designsystem.component.focusRing
 import app.gameport.core.designsystem.theme.Shapes
-import androidx.compose.ui.unit.dp
 import app.gameport.core.model.PortReportLine
 import app.gameport.core.model.PortReports
 import app.gameport.core.model.PortVote
@@ -116,7 +115,7 @@ private fun VoteButton(works: Boolean, onClick: () -> Unit) {
         stringResource(if (works) R.string.port_votes_works else R.string.port_votes_fails),
         if (works) Icons.Filled.ThumbUp else Icons.Filled.ThumbDown,
         onClick,
-        Modifier.focusRing(Shapes.Pill),
+        Modifier,
         height = TOUCH,
     )
 }

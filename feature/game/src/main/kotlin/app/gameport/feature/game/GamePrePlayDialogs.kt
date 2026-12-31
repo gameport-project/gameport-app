@@ -30,8 +30,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.gameport.core.designsystem.component.BackdropDialog
 import app.gameport.core.designsystem.component.PillButton
+import app.gameport.core.designsystem.component.focusRing
 import app.gameport.core.designsystem.theme.CompatOrange
 import app.gameport.core.designsystem.theme.InkOnLight
+import app.gameport.core.designsystem.theme.Shapes
 import app.gameport.core.model.GameNotice
 import app.gameport.core.model.pick
 
@@ -63,6 +65,7 @@ internal fun NoticesDialog(notices: List<GameNotice>, onUnderstood: () -> Unit, 
             val allInfo = notices.all { it.isInfo }
             Button(
                 onClick = onUnderstood,
+                modifier = Modifier.focusRing(Shapes.Pill),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = if (allInfo) MaterialTheme.colorScheme.primary else CompatOrange,
                     contentColor = if (allInfo) MaterialTheme.colorScheme.onPrimary else InkOnLight,

@@ -7,7 +7,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import app.gameport.core.designsystem.component.AdaptiveSettingRow
 import app.gameport.core.designsystem.component.PillButton
-import app.gameport.core.designsystem.component.focusRing
 import app.gameport.core.designsystem.theme.Shapes
 import app.gameport.core.model.PatchAllInfo
 
@@ -25,7 +24,7 @@ internal fun PatchAllRow(info: PatchAllInfo, onPatchAll: () -> Unit) {
     ) {
         PillButton(
             stringResource(if (info.running) R.string.settings_patch_all_show else R.string.settings_patch_all_button), Icons.Filled.Build,
-            onPatchAll, Modifier.focusRing(Shapes.Pill), enabled = info.behind > 0 || info.running,
+            onPatchAll, Modifier, enabled = info.behind > 0 || info.running,
         )
     }
 }

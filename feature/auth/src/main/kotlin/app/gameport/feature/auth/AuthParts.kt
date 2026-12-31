@@ -17,13 +17,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.gameport.core.designsystem.component.ButtonKind
 import app.gameport.core.designsystem.component.PillButton
-import app.gameport.core.designsystem.component.focusRing
 import app.gameport.core.designsystem.theme.Shapes
 
 /** A button of the sign-in, with its icon and the outline a gamepad shows. */
 @Composable
 internal fun AuthButton(icon: ImageVector, text: Int, onClick: () -> Unit, modifier: Modifier = Modifier, kind: ButtonKind = ButtonKind.SECONDARY, enabled: Boolean = true) =
-    PillButton(stringResource(text), icon, onClick, modifier.focusRing(Shapes.Pill), kind, enabled)
+    PillButton(stringResource(text), icon, onClick, modifier, kind, enabled)
 
 @Composable
 internal fun CancelButton(onClick: () -> Unit) = AuthButton(Icons.Filled.Close, R.string.auth_cancel, onClick)

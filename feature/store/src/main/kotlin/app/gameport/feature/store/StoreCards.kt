@@ -1,6 +1,5 @@
 package app.gameport.feature.store
 
-import app.gameport.core.designsystem.component.CoverChip
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -38,6 +37,7 @@ import app.gameport.core.designsystem.component.BannerPicture
 import app.gameport.core.designsystem.component.CompatBadge
 import app.gameport.core.designsystem.component.CompatMark
 import app.gameport.core.designsystem.component.CoverCard
+import app.gameport.core.designsystem.component.CoverChip
 import app.gameport.core.designsystem.component.PricePill
 import app.gameport.core.designsystem.component.SectionHeader
 import app.gameport.core.designsystem.component.focusRing

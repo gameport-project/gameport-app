@@ -23,14 +23,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.gameport.core.designsystem.component.ButtonKind
 import app.gameport.core.designsystem.component.EmptyState
 import app.gameport.core.designsystem.component.MarkTile
-import app.gameport.core.designsystem.component.PillButton
 import app.gameport.core.designsystem.component.PageHeader
-import app.gameport.core.designsystem.component.focusRing
-import app.gameport.core.designsystem.theme.pageSide
+import app.gameport.core.designsystem.component.PillButton
 import app.gameport.core.designsystem.shell.TourIds
 import app.gameport.core.designsystem.shell.tourTarget
 import app.gameport.core.designsystem.theme.Dimens
 import app.gameport.core.designsystem.theme.Shapes
+import app.gameport.core.designsystem.theme.pageSide
 import app.gameport.core.model.InstallState
 import app.gameport.core.model.SpeedUnit
 import app.gameport.core.model.TourKind
@@ -119,7 +118,7 @@ internal fun DownloadsContent(
                         {
                             PillButton(
                                 stringResource(R.string.downloads_update_all), Icons.Filled.Download, { waiting.forEach(onUpdate) },
-                                Modifier.tourTarget(TourIds.DOWNLOADS_UPDATES).focusRing(Shapes.Pill), ButtonKind.PRIMARY,
+                                Modifier.tourTarget(TourIds.DOWNLOADS_UPDATES), ButtonKind.PRIMARY,
                             )
                         }
                     } else null,

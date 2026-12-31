@@ -25,6 +25,7 @@ import app.gameport.core.designsystem.component.GameImage
 import app.gameport.core.designsystem.component.PillButton
 import app.gameport.core.designsystem.component.SectionHeader
 import app.gameport.core.designsystem.component.UpdateBadge
+import app.gameport.core.designsystem.component.focusRing
 import app.gameport.core.designsystem.theme.Dimens
 import app.gameport.core.designsystem.theme.glass
 import app.gameport.core.model.Art

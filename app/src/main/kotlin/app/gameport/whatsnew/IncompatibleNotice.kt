@@ -30,7 +30,6 @@ import app.gameport.core.designsystem.component.BackdropDialog
 import app.gameport.core.designsystem.component.ButtonKind
 import app.gameport.core.designsystem.component.DialogTitle
 import app.gameport.core.designsystem.component.PillButton
-import app.gameport.core.designsystem.component.focusRing
 import app.gameport.core.designsystem.layout.dialogMaxHeight
 import app.gameport.core.designsystem.theme.CompatOrange
 import app.gameport.core.designsystem.theme.Shapes
@@ -105,7 +104,7 @@ fun IncompatibleNoticeHost(viewModel: IncompatibleNoticeViewModel = hiltViewMode
         },
         confirmButton = {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                PillButton(stringResource(R.string.whatsnew_got_it), Icons.Filled.Check, viewModel::onGotIt, Modifier.focusRing(Shapes.Pill), ButtonKind.PRIMARY)
+                PillButton(stringResource(R.string.whatsnew_got_it), Icons.Filled.Check, viewModel::onGotIt, Modifier, ButtonKind.PRIMARY)
             }
         },
     )

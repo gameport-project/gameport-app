@@ -1,9 +1,5 @@
 package app.gameport.core.designsystem.shell
 
-import app.gameport.core.designsystem.R
-import app.gameport.core.designsystem.component.BackdropDialog
-import app.gameport.core.designsystem.component.GlassIconButton
-import app.gameport.core.designsystem.theme.LocalBackdropColors
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
@@ -13,11 +9,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -25,11 +20,10 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material3.Button
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -52,7 +46,6 @@ import androidx.compose.ui.focus.focusTarget
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -72,6 +65,12 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import app.gameport.core.designsystem.R
+import app.gameport.core.designsystem.component.BackdropDialog
+import app.gameport.core.designsystem.component.ButtonKind
+import app.gameport.core.designsystem.component.GlassIconButton
+import app.gameport.core.designsystem.component.PillButton
+import app.gameport.core.designsystem.theme.LocalBackdropColors
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 
@@ -259,18 +258,17 @@ fun TourOverlay(steps: List<TourStep>, lastStepLabel: String? = null, onFinish: 
             Text(stringResource(step.title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.widthIn(max = TEXT_WIDTH))
             Text(stringResource(step.text), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.widthIn(max = TEXT_WIDTH))
             FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { leaving = true }) { Text(stringResource(R.string.tour_skip)) }
+                PillButton(stringResource(R.string.tour_skip), Icons.Filled.Close, { leaving = true })
                 if (index > 0) {
-                    OutlinedButton(onClick = { index-- }) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
-                        Text(stringResource(R.string.tour_back), modifier = Modifier.padding(start = 6.dp))
-                    }
+                    PillButton(stringResource(R.string.tour_back), Icons.AutoMirrored.Filled.ArrowBack, { index-- })
                 }
-                Button(onClick = next) {
-                    // On the last step the button says where it goes when another page follows, so it never reads as the end of everything.
-                    Text(lastStepLabel.takeIf { last } ?: stringResource(if (last) R.string.tour_done else R.string.tour_next), maxLines = 1, softWrap = false, modifier = Modifier.padding(end = 6.dp))
-                    Icon(if (last && lastStepLabel == null) Icons.Filled.Check else Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null)
-                }
+                // On the last step the button says where it goes when another page follows, so it never reads as the end of everything.
+                PillButton(
+                    lastStepLabel.takeIf { last } ?: stringResource(if (last) R.string.tour_done else R.string.tour_next),
+                    if (last && lastStepLabel == null) Icons.Filled.Check else Icons.AutoMirrored.Filled.ArrowForward,
+                    next,
+                    kind = ButtonKind.PRIMARY,
+                )
             }
         }
         }
@@ -279,8 +277,8 @@ fun TourOverlay(steps: List<TourStep>, lastStepLabel: String? = null, onFinish: 
                 onDismissRequest = { leaving = false },
                 title = { Text(stringResource(R.string.tour_leave_title)) },
                 text = { Text(stringResource(R.string.tour_leave_text)) },
-                confirmButton = { Button(onClick = { onFinish(false) }) { Text(stringResource(R.string.tour_leave)) } },
-                dismissButton = { OutlinedButton(onClick = { leaving = false }) { Text(stringResource(R.string.tour_continue)) } },
+                confirmButton = { PillButton(stringResource(R.string.tour_leave), Icons.Filled.Close, { onFinish(false) }, kind = ButtonKind.PRIMARY) },
+                dismissButton = { PillButton(stringResource(R.string.tour_continue), Icons.AutoMirrored.Filled.ArrowForward, { leaving = false }) },
             )
         }
     }

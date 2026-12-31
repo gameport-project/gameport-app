@@ -1,44 +1,28 @@
 package app.gameport.feature.game
 
-import app.gameport.core.designsystem.component.BackdropMenuItem
+import android.text.format.DateFormat
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Download
-import app.gameport.core.designsystem.component.ButtonKind
-import app.gameport.core.designsystem.component.PillButton
-import android.text.format.DateFormat
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.gameport.core.designsystem.component.BackdropDialog
-import app.gameport.core.designsystem.component.BackdropMenu
-import app.gameport.core.designsystem.component.GlassButton
-import app.gameport.core.designsystem.theme.KindBlue
-import app.gameport.core.model.Game
+import app.gameport.core.designsystem.component.BackdropMenuItem
+import app.gameport.core.designsystem.component.ButtonKind
+import app.gameport.core.designsystem.component.MenuButton
+import app.gameport.core.designsystem.component.PillButton
 import app.gameport.core.model.UpdateChannel
-import app.gameport.core.model.UpdateChannels
 import java.util.Date
 
 /**
@@ -49,24 +33,16 @@ import java.util.Date
 internal fun ChannelChoiceDialog(channels: List<UpdateChannel>, onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
     val context = LocalContext.current
     var picked by rememberSaveable { mutableStateOf(channels.maxByOrNull { it.updatedSeconds }?.name) }
-    var open by remember { mutableStateOf(false) }
     BackdropDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.game_channel_dialog_title)) },
         text = {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Text(stringResource(R.string.game_channel_dialog_text))
-                Box {
-                    GlassButton(onClick = { open = true }) {
-                        Text(stringResource(R.string.game_channel_dialog_pick, picked.orEmpty()))
-                        Icon(Icons.Filled.ArrowDropDown, contentDescription = null, modifier = Modifier.size(24.dp))
-                    }
-                    BackdropMenu(expanded = open, onDismissRequest = { open = false }) {
-                        channels.forEach { channel ->
-                            val on = channel.name == picked
-                            val date = if (channel.updatedSeconds > 0) DateFormat.getMediumDateFormat(context).format(Date(channel.updatedSeconds * 1000)) else null
-                            BackdropMenuItem(channel.name, { picked = channel.name; open = false }, selected = on, text = date)
-                        }
+                MenuButton(stringResource(R.string.game_channel_dialog_pick, picked.orEmpty()), null) { close ->
+                    channels.forEach { channel ->
+                        val date = if (channel.updatedSeconds > 0) DateFormat.getMediumDateFormat(context).format(Date(channel.updatedSeconds * 1000)) else null
+                        BackdropMenuItem(channel.name, { picked = channel.name; close() }, selected = channel.name == picked, text = date)
                     }
                 }
             }

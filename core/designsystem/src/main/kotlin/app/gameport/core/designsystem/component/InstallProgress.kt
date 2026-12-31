@@ -1,7 +1,8 @@
 package app.gameport.core.designsystem.component
 
-import app.gameport.core.designsystem.R
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.filled.Check
@@ -11,9 +12,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import app.gameport.core.designsystem.R
 import app.gameport.core.model.InstallStage
-import app.gameport.core.model.InstallStep
 import app.gameport.core.model.InstallState
+import app.gameport.core.model.InstallStep
 import app.gameport.core.model.SpeedUnit
 
 private fun InstallStage.label(): Int = when (this) {
@@ -27,9 +29,11 @@ private fun InstallStage.label(): Int = when (this) {
  * The steps of an install, with the current one highlighted and the earlier ones ticked. The game's page and the downloads page show the same
  * thing, so a game reads the same wherever it is looked at.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun InstallStepper(stage: InstallStage, modifier: Modifier = Modifier) {
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+    // On a narrow width the steps go on to the next line rather than being clipped.
+    FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         InstallStage.entries.forEach { entry ->
             val done = entry.ordinal < stage.ordinal
             val color = when {

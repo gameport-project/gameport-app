@@ -1,7 +1,5 @@
 package app.gameport.feature.ports
 
-import app.gameport.core.designsystem.component.FilterPill
-import app.gameport.core.designsystem.component.PanelChoices
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Refresh
@@ -12,10 +10,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.gameport.core.catalog.PortFilters
 import app.gameport.core.designsystem.component.ButtonKind
+import app.gameport.core.designsystem.component.FilterPill
+import app.gameport.core.designsystem.component.PanelChoices
 import app.gameport.core.designsystem.component.PillButton
 import app.gameport.core.designsystem.component.SidePanel
 import app.gameport.core.designsystem.component.SwitchRow
-import app.gameport.core.designsystem.component.focusRing
 import app.gameport.core.designsystem.theme.Shapes
 
 /** The filters of the store: where the files come from, the kind of port, and the switches. The list behind follows each choice. */
@@ -29,9 +28,9 @@ internal fun FiltersPanel(open: Boolean, ui: PortsUi, onChange: (PortFilters) ->
         onClose = onClose,
         buttons = {
             if (filters.activeCount > 0) {
-                PillButton(stringResource(R.string.ports_filters_clear), Icons.Filled.Refresh, { onChange(PortFilters()) }, Modifier.weight(1f).focusRing(Shapes.Pill), height = TOUCH)
+                PillButton(stringResource(R.string.ports_filters_clear), Icons.Filled.Refresh, { onChange(PortFilters()) }, Modifier.weight(1f), height = TOUCH)
             }
-            PillButton(stringResource(R.string.ports_filters_done), Icons.Filled.Check, onClose, Modifier.weight(1f).focusRing(Shapes.Pill), kind = ButtonKind.PRIMARY, height = TOUCH)
+            PillButton(stringResource(R.string.ports_filters_done), Icons.Filled.Check, onClose, Modifier.weight(1f), kind = ButtonKind.PRIMARY, height = TOUCH)
         },
     ) {
         PanelChoices(stringResource(R.string.ports_filter_source)) {

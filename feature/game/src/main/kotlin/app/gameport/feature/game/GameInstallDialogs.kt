@@ -5,12 +5,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -18,9 +15,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
-import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,7 +30,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.gameport.core.designsystem.component.BackdropDialog
 import app.gameport.core.designsystem.component.ButtonKind
-import app.gameport.core.designsystem.component.DangerTextButton
 import app.gameport.core.designsystem.component.PillButton
 import app.gameport.core.model.DlcContent
 import app.gameport.core.model.Game
@@ -105,11 +99,7 @@ internal fun DlcDialog(game: Game, dlc: List<DlcContent>, onDismiss: () -> Unit,
         confirmButton = {
             val label = stringResource(R.string.game_dlc_install, Formatter.formatFileSize(context, download), Formatter.formatFileSize(context, installed))
             // Both sizes are said: the words wrap rather than being cut.
-            Button(onClick = { onConfirm(selected) }) {
-                Icon(Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(label)
-            }
+            PillButton(label, Icons.Filled.Download, { onConfirm(selected) }, kind = ButtonKind.PRIMARY)
         },
         dismissButton = { CancelInstallButton(onDismiss) },
     )
@@ -118,9 +108,5 @@ internal fun DlcDialog(game: Game, dlc: List<DlcContent>, onDismiss: () -> Unit,
 /** Giving up what was about to be installed. */
 @Composable
 private fun CancelInstallButton(onClick: () -> Unit) {
-    DangerTextButton(onClick = onClick) {
-        Icon(Icons.Filled.Close, contentDescription = null, modifier = Modifier.size(18.dp))
-        Spacer(Modifier.width(8.dp))
-        Text(stringResource(R.string.game_cancel))
-    }
+    PillButton(stringResource(R.string.game_cancel), Icons.Filled.Close, onClick, kind = ButtonKind.DESTRUCTIVE)
 }

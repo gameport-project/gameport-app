@@ -3,20 +3,14 @@ package app.gameport.feature.game
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,7 +20,9 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.gameport.core.designsystem.component.BackdropDialog
-import app.gameport.core.designsystem.component.GlassButton
+import app.gameport.core.designsystem.component.ButtonKind
+import app.gameport.core.designsystem.component.CircleButton
+import app.gameport.core.designsystem.component.PillButton
 import app.gameport.core.model.ObbTroubleshoot
 import app.gameport.core.model.TroubleshootAdvice
 import app.gameport.core.model.TroubleshootOutcome
@@ -73,9 +69,7 @@ fun TroubleshootDialog(actions: TroubleshootActions, onPlay: () -> Unit, onAskRe
                 title = {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text(stringResource(R.string.troubleshoot_title), modifier = Modifier.weight(1f))
-                        GlassButton(onClick = actions.onClose, modifier = Modifier.size(ButtonDefaults.MinHeight), contentPadding = PaddingValues(0.dp)) {
-                            Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.troubleshoot_close), modifier = Modifier.size(18.dp))
-                        }
+                        CircleButton(Icons.Filled.Close, stringResource(R.string.troubleshoot_close), actions.onClose)
                     }
                 },
                 text = {
@@ -90,21 +84,9 @@ fun TroubleshootDialog(actions: TroubleshootActions, onPlay: () -> Unit, onAskRe
                 },
                 confirmButton = {
                     when (troubleshootButton(result)) {
-                        TroubleshootButton.REPAIR -> Button(onClick = { actions.onClose(); onAskRepair() }) {
-                            Icon(Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(20.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text(stringResource(R.string.troubleshoot_repair))
-                        }
-                        TroubleshootButton.REINSTALL -> Button(onClick = { actions.onClose(); onAskReinstall() }) {
-                            Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(20.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text(stringResource(R.string.troubleshoot_reinstall))
-                        }
-                        TroubleshootButton.PLAY -> Button(onClick = { actions.onClose(); onPlay() }) {
-                            Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(20.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text(stringResource(R.string.troubleshoot_play))
-                        }
+                        TroubleshootButton.REPAIR -> PillButton(stringResource(R.string.troubleshoot_repair), Icons.Filled.Download, { actions.onClose(); onAskRepair() }, kind = ButtonKind.PRIMARY)
+                        TroubleshootButton.REINSTALL -> PillButton(stringResource(R.string.troubleshoot_reinstall), Icons.Filled.Refresh, { actions.onClose(); onAskReinstall() }, kind = ButtonKind.PRIMARY)
+                        TroubleshootButton.PLAY -> PillButton(stringResource(R.string.troubleshoot_play), Icons.Filled.PlayArrow, { actions.onClose(); onPlay() }, kind = ButtonKind.PRIMARY)
                         TroubleshootButton.NONE -> Unit
                     }
                 },

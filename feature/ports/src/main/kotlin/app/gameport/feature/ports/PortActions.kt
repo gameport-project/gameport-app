@@ -26,7 +26,6 @@ import app.gameport.core.designsystem.component.MainActionButton
 import app.gameport.core.designsystem.component.NoticeBlock
 import app.gameport.core.designsystem.component.NoticeLine
 import app.gameport.core.designsystem.component.PillButton
-import app.gameport.core.designsystem.component.focusRing
 import app.gameport.core.designsystem.component.portErrorText
 import app.gameport.core.designsystem.theme.DangerRed
 import app.gameport.core.designsystem.theme.Dimens
@@ -57,7 +56,7 @@ internal fun PortMainAction(ui: PortUi, entry: PortEntry, actions: PortPageActio
                     PortError.NOT_INSTALLABLE, PortError.MANUAL_NOT_FOUND, PortError.MANUAL_OVERLAP -> Unit
                     else -> MainActionButton(stringResource(R.string.port_retry), Icons.Filled.Refresh, actions.onRetry)
                 }
-                PillButton(stringResource(R.string.port_cancel), Icons.Filled.Close, actions.onDismissError, Modifier.fillMaxWidth().focusRing(Shapes.Pill), height = TOUCH)
+                PillButton(stringResource(R.string.port_cancel), Icons.Filled.Close, actions.onDismissError, Modifier.fillMaxWidth(), height = TOUCH)
             }
             // Playable: the port is there and so are the games it needs. Otherwise the same button does what is missing, in the order it must be done.
             // Without the files only the player can bring it is not said to be playable, and can still be opened: several choose them inside.
@@ -98,12 +97,12 @@ internal fun PortBesideActions(ui: PortUi, entry: PortEntry, gameLanguage: Strin
                         stringResource(if (voices) R.string.port_update_voices else R.string.port_update),
                         Icons.Filled.Download,
                         actions.onUpdate,
-                        Modifier.focusRing(Shapes.Pill),
+                        Modifier,
                         height = SIDE_HEIGHT,
                     )
                 }
                 if (repo != null) {
-                    PillButton(stringResource(R.string.port_github), GithubIcon, { actions.onOpenRepository(repo) }, Modifier.focusRing(Shapes.Pill), height = SIDE_HEIGHT)
+                    PillButton(stringResource(R.string.port_github), GithubIcon, { actions.onOpenRepository(repo) }, Modifier, height = SIDE_HEIGHT)
                 }
                 if (language) LanguageButton(gameLanguage, actions.onGameLanguage, SIDE_HEIGHT)
                 if (installedCommands) {
@@ -111,7 +110,7 @@ internal fun PortBesideActions(ui: PortUi, entry: PortEntry, gameLanguage: Strin
                         Icons.Filled.Delete,
                         stringResource(R.string.port_uninstall),
                         actions.onUninstall,
-                        Modifier.focusRing(Shapes.Pill),
+                        Modifier,
                         kind = ButtonKind.DESTRUCTIVE,
                         size = SIDE_HEIGHT,
                     )

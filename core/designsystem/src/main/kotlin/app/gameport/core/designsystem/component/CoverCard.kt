@@ -1,10 +1,7 @@
 package app.gameport.core.designsystem.component
 
-import app.gameport.core.designsystem.theme.Shapes
-import app.gameport.core.designsystem.theme.glass
-import app.gameport.core.model.Art
-import androidx.compose.foundation.background
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,6 +26,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.gameport.core.designsystem.theme.Shapes
+import app.gameport.core.designsystem.theme.glass
+import app.gameport.core.model.Art
 
 /** The share of the width the labels at the upper left may take, so they never run under the marks at the upper right. */
 private const val TOP_START_SHARE = 0.75f

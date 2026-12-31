@@ -1,15 +1,12 @@
 package app.gameport.feature.game
 
-import app.gameport.core.designsystem.component.sizeText
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
@@ -18,7 +15,6 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -27,6 +23,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import app.gameport.core.designsystem.component.GlassChip
+import app.gameport.core.designsystem.component.PillButton
+import app.gameport.core.designsystem.component.sizeText
 import app.gameport.core.model.GameFile
 import app.gameport.core.sync.GameFilesOffer
 import app.gameport.core.sync.GameFilesResult
@@ -87,11 +85,7 @@ internal fun GameFilesOutcome(state: GameFilesState, onRetry: (Set<String>) -> U
                 GameFilesResult.TOO_LARGE -> Text(stringResource(R.string.game_files_too_large), color = MaterialTheme.colorScheme.error)
                 GameFilesResult.FAILED -> Text(stringResource(R.string.game_files_failed), color = MaterialTheme.colorScheme.error)
             }
-            if (state.result == GameFilesResult.LATER) OutlinedButton(onClick = { onRetry(state.paths) }) {
-                Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(stringResource(R.string.game_files_retry))
-            }
+            if (state.result == GameFilesResult.LATER) PillButton(stringResource(R.string.game_files_retry), Icons.Filled.Refresh, { onRetry(state.paths) })
         }
     }
 }

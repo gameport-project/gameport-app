@@ -32,8 +32,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.gameport.core.designsystem.component.CircleButton
 import app.gameport.core.designsystem.component.ConfirmDialog
-import app.gameport.core.designsystem.component.PillButton
 import app.gameport.core.designsystem.component.MarkTile
+import app.gameport.core.designsystem.component.PillButton
 import app.gameport.core.designsystem.layout.SubPage
 import app.gameport.core.designsystem.layout.windowSize
 import app.gameport.core.designsystem.shell.TourIds

@@ -1,6 +1,5 @@
 package app.gameport.core.designsystem.component
 
-import app.gameport.core.designsystem.theme.NotificationOrange
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -20,10 +19,11 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -33,6 +33,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.gameport.core.designsystem.theme.NotificationOrange
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -90,7 +91,7 @@ fun BellLine(text: String, new: Boolean, onClick: () -> Unit, readLabel: String,
         Box(Modifier.size(8.dp).clip(CircleShape).background(if (new) NotificationOrange else Color.White.copy(alpha = 0.3f)))
         Text(text, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = if (new) NotificationOrange else Color.White)
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, modifier = Modifier.size(16.dp))
-        if (onRead != null) GlassIconButton(onClick = onRead, modifier = Modifier.size(28.dp)) { Icon(Icons.Filled.Check, contentDescription = readLabel, modifier = Modifier.size(16.dp)) }
+        if (onRead != null) GlassIconButton(onClick = onRead, modifier = Modifier.minimumInteractiveComponentSize().size(28.dp)) { Icon(Icons.Filled.Check, contentDescription = readLabel, modifier = Modifier.size(16.dp)) }
     }
 }
 

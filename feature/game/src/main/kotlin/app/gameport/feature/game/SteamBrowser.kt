@@ -1,15 +1,5 @@
 package app.gameport.feature.game
 
-import app.gameport.core.designsystem.component.CircleButton
-import app.gameport.core.designsystem.component.EmptyState
-import app.gameport.core.designsystem.component.PillButton
-import app.gameport.core.designsystem.component.MarkTile
-import app.gameport.core.designsystem.layout.SubPage
-import app.gameport.core.designsystem.theme.Dimens
-import app.gameport.core.designsystem.theme.KindBlue
-import app.gameport.core.designsystem.theme.Shapes
-import androidx.compose.material.icons.filled.Public
-import androidx.compose.material.icons.filled.Refresh
 import android.content.pm.ApplicationInfo
 import android.webkit.CookieManager
 import android.webkit.WebResourceRequest
@@ -22,6 +12,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Public
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -35,6 +27,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.viewinterop.AndroidView
+import app.gameport.core.designsystem.component.CircleButton
+import app.gameport.core.designsystem.component.EmptyState
+import app.gameport.core.designsystem.component.MarkTile
+import app.gameport.core.designsystem.component.PillButton
+import app.gameport.core.designsystem.layout.SubPage
+import app.gameport.core.designsystem.theme.Dimens
+import app.gameport.core.designsystem.theme.KindBlue
+import app.gameport.core.designsystem.theme.Shapes
 import app.gameport.core.steam.session.WebCookies
 
 /** A page opens on the web pages of Steam only: a link that leaves them is not followed. */

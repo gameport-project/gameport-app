@@ -18,7 +18,6 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.gameport.core.designsystem.component.BackButton
-import app.gameport.core.designsystem.component.focusRing
 import app.gameport.core.designsystem.shell.HeaderBack
 import app.gameport.core.designsystem.theme.Dimens
 import app.gameport.core.designsystem.theme.Shapes
@@ -67,7 +66,7 @@ fun PortScreen(onBack: () -> Unit, viewModel: PortViewModel = hiltViewModel()) {
                 PortPage(ui, entry, gameLanguage, actions, signedIn)
             }
             // A guest has no header to go back with: the arrow is over the page, and stays there when the page scrolls.
-            if (!signedIn) BackButton(onClick = onBack, modifier = Modifier.align(Alignment.TopStart).padding(horizontal = Dimens.PageSideCompact, vertical = Dimens.PageTop).focusRing(Shapes.Pill))
+            if (!signedIn) BackButton(onClick = onBack, modifier = Modifier.align(Alignment.TopStart).padding(horizontal = Dimens.PageSideCompact, vertical = Dimens.PageTop))
         }
     }
 }

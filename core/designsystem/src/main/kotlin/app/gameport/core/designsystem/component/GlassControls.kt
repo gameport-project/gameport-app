@@ -1,16 +1,11 @@
 package app.gameport.core.designsystem.component
 
-import app.gameport.core.designsystem.theme.GlassBorderStrong
-import app.gameport.core.designsystem.theme.LocalGlassTransparency
-import app.gameport.core.designsystem.theme.Shapes
-import app.gameport.core.designsystem.theme.controlGlass
-import app.gameport.core.designsystem.theme.glass
-import app.gameport.core.designsystem.theme.glassControlFill
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -19,6 +14,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.unit.dp
+import app.gameport.core.designsystem.theme.GlassBorderStrong
+import app.gameport.core.designsystem.theme.LocalGlassTransparency
+import app.gameport.core.designsystem.theme.Shapes
+import app.gameport.core.designsystem.theme.controlGlass
+import app.gameport.core.designsystem.theme.glass
+import app.gameport.core.designsystem.theme.glassControlFill
 
 /** A small label in the glass style; tappable when [onClick] is given. */
 @Composable
@@ -44,6 +45,7 @@ fun GlassChip(
     val shape = androidx.compose.foundation.shape.RoundedCornerShape(50)
     androidx.compose.foundation.layout.Box(
         modifier
+            .then(if (onClick != null) Modifier.minimumInteractiveComponentSize() else Modifier)
             .then(
                 if (solid) {
                     val base = Color(0xFF14181D)
@@ -52,7 +54,7 @@ fun GlassChip(
                 } else if (accent == null) Modifier.glass(shape)
                 else Modifier.clip(shape).background(accent.copy(alpha = 0.22f)).border(1.dp, accent.copy(alpha = 0.65f), shape),
             )
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .then(if (onClick != null) Modifier.focusRing(shape).clickable(onClick = onClick) else Modifier)
             .padding(horizontal = horizontalPadding, vertical = verticalPadding),
         contentAlignment = androidx.compose.ui.Alignment.Center,
     ) {
@@ -87,7 +89,7 @@ fun GlassChip(
 fun GlassButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, contentPadding: androidx.compose.foundation.layout.PaddingValues = androidx.compose.material3.ButtonDefaults.ContentPadding, content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
     androidx.compose.material3.OutlinedButton(
         onClick = onClick,
-        modifier = modifier,
+        modifier = modifier.focusRing(Shapes.Pill),
         enabled = enabled,
         shape = Shapes.Pill,
         colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(containerColor = glassControlFill(LocalGlassTransparency.current), contentColor = Color.White),
@@ -103,7 +105,7 @@ fun GlassIconButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled:
     androidx.compose.material3.IconButton(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.controlGlass(androidx.compose.foundation.shape.CircleShape),
+        modifier = modifier.focusRing(androidx.compose.foundation.shape.CircleShape).controlGlass(androidx.compose.foundation.shape.CircleShape),
         content = content,
     )
 }

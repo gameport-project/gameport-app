@@ -40,9 +40,9 @@ import androidx.compose.ui.unit.dp
 import app.gameport.core.designsystem.component.AdaptiveSettingRow
 import app.gameport.core.designsystem.component.ButtonKind
 import app.gameport.core.designsystem.component.GlassCard
+import app.gameport.core.designsystem.component.GlassDropdown
 import app.gameport.core.designsystem.component.NoteImage
 import app.gameport.core.designsystem.component.PillButton
-import app.gameport.core.designsystem.component.GlassDropdown
 import app.gameport.core.designsystem.component.focusRing
 import app.gameport.core.designsystem.theme.Shapes
 import app.gameport.core.designsystem.theme.glass
@@ -125,10 +125,10 @@ internal fun UpdatesSection(
             val version = release?.version.orEmpty()
             PillButton(
                 stringResource(R.string.settings_updates_update, version), Icons.Filled.Download, onUpdate,
-                Modifier.focusRing(Shapes.Pill), ButtonKind.PRIMARY, enabled = !busy && blocker == null,
+                Modifier, ButtonKind.PRIMARY, enabled = !busy && blocker == null,
             )
         }
-        PillButton(stringResource(R.string.settings_updates_check), Icons.Filled.Refresh, onCheck, Modifier.focusRing(Shapes.Pill), enabled = !busy)
+        PillButton(stringResource(R.string.settings_updates_check), Icons.Filled.Refresh, onCheck, Modifier, enabled = !busy)
     }
 
     IntervalRow(R.string.settings_updates_auto, R.string.settings_updates_auto_description, checkHours, CHECK_HOURS, onCheckHoursChanged)

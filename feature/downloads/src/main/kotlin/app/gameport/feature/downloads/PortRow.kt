@@ -1,6 +1,5 @@
 package app.gameport.feature.downloads
 
-import app.gameport.core.designsystem.component.PillButton
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.PlayArrow
@@ -8,6 +7,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import app.gameport.core.designsystem.component.ButtonKind
+import app.gameport.core.designsystem.component.PillButton
 import app.gameport.core.designsystem.component.PortVersionText
 import app.gameport.core.designsystem.component.WorkCard
 

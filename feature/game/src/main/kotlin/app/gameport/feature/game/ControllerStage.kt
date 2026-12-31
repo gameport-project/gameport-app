@@ -1,6 +1,5 @@
 package app.gameport.feature.game
 
-import app.gameport.core.designsystem.theme.Shapes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -42,7 +41,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import app.gameport.core.designsystem.component.GlassButton
+import app.gameport.core.designsystem.component.PillButton
+import app.gameport.core.designsystem.theme.Shapes
 import app.gameport.core.designsystem.theme.glass
 import app.gameport.core.model.ControlRef
 import app.gameport.core.model.ControllerLayout
@@ -180,10 +180,7 @@ internal fun ControllerStage(
                         color = Selected,
                         modifier = Modifier.weight(1f),
                     )
-                    GlassButton(onClick = { done() }) {
-                        Icon(Icons.Filled.Close, null, modifier = Modifier.padding(end = 8.dp))
-                        Text(stringResource(R.string.controllers_cancel))
-                    }
+                    PillButton(stringResource(R.string.controllers_cancel), Icons.Filled.Close, { done() })
                 }
             }
             // One frame around the two pairs of controllers: it delimits the area the links run in, and none of them leaves it.
@@ -261,10 +258,7 @@ internal fun ControllerStage(
                     Text(stringResource(R.string.controllers_art_pick_device), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(stringResource(R.string.controllers_legend), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     for (warning in warningsForDevice(chosenDevice, sources)) WarningLine(warning)
-                    GlassButton(onClick = { done() }) {
-                        Icon(Icons.Filled.Close, null, modifier = Modifier.padding(end = 8.dp))
-                        Text(stringResource(R.string.controllers_show_all))
-                    }
+                    PillButton(stringResource(R.string.controllers_show_all), Icons.Filled.Close, { done() })
                 } else if (focused != null) {
                     val targets = allocation[focused].orEmpty()
                     val names = targets.map { targetLabel(it) }
@@ -275,10 +269,7 @@ internal fun ControllerStage(
                     Text(stringResource(R.string.controllers_art_pick), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(stringResource(R.string.controllers_legend), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     for (warning in warningsFor(focused, targets, allocation)) WarningLine(warning)
-                    GlassButton(onClick = { done() }) {
-                        Icon(Icons.Filled.Close, null, modifier = Modifier.padding(end = 8.dp))
-                        Text(stringResource(R.string.controllers_show_all))
-                    }
+                    PillButton(stringResource(R.string.controllers_show_all), Icons.Filled.Close, { done() })
                 } else {
                     Text(stringResource(R.string.controllers_art_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }

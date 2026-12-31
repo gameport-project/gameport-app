@@ -1,17 +1,10 @@
 package app.gameport.core.designsystem.component
 
-import app.gameport.core.designsystem.theme.DangerRed
-import app.gameport.core.designsystem.theme.Dimens
-import app.gameport.core.designsystem.theme.GlassBorderStrong
-import app.gameport.core.designsystem.theme.LocalGlassTransparency
-import app.gameport.core.designsystem.theme.OnDangerRed
-import app.gameport.core.designsystem.theme.Shapes
-import app.gameport.core.designsystem.theme.controlGlass
-import app.gameport.core.designsystem.theme.glassControlFill
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
@@ -22,15 +15,23 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.gameport.core.designsystem.theme.DangerRed
+import app.gameport.core.designsystem.theme.Dimens
+import app.gameport.core.designsystem.theme.GlassBorderStrong
+import app.gameport.core.designsystem.theme.LocalGlassTransparency
+import app.gameport.core.designsystem.theme.OnDangerRed
+import app.gameport.core.designsystem.theme.Shapes
+import app.gameport.core.designsystem.theme.controlGlass
+import app.gameport.core.designsystem.theme.glassControlFill
 
 /** What a button does: [PRIMARY] the one action of the page (filled with the accent), [SECONDARY] glass with an outline, [DESTRUCTIVE] solid red, it removes something. */
 enum class ButtonKind { PRIMARY, SECONDARY, DESTRUCTIVE }
@@ -58,18 +59,19 @@ fun PillButton(
     }
     Button(
         onClick = onClick,
-        modifier = modifier.height(height),
+        modifier = modifier.minimumInteractiveComponentSize().focusRing(Shapes.Pill).heightIn(min = height),
         enabled = enabled,
         shape = Shapes.Pill,
         colors = ButtonDefaults.buttonColors(containerColor = fill, contentColor = content),
         border = if (kind == ButtonKind.SECONDARY) BorderStroke(1.dp, GlassBorderStrong) else null,
-        contentPadding = PaddingValues(horizontal = 16.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 2.dp),
     ) {
         if (icon != null) {
             Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
         }
-        Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        // A long label takes a second line rather than being cut.
+        Text(label, textAlign = TextAlign.Center)
     }
 }
 
@@ -97,7 +99,7 @@ fun CircleButton(
     IconButton(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.size(size).then(surface),
+        modifier = modifier.minimumInteractiveComponentSize().size(size).focusRing(CircleShape).then(surface),
         colors = IconButtonDefaults.iconButtonColors(contentColor = content),
     ) {
         Icon(icon, contentDescription = label, modifier = Modifier.size(size / 2))

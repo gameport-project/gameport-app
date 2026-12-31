@@ -1,7 +1,5 @@
 package app.gameport.core.designsystem.component
 
-import app.gameport.core.designsystem.theme.DangerRed
-import app.gameport.core.designsystem.theme.OnDangerRed
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -19,6 +17,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
+import app.gameport.core.designsystem.theme.DangerRed
+import app.gameport.core.designsystem.theme.OnDangerRed
 
 /** Deleting or discarding something: a solid red button. */
 @Composable
@@ -31,7 +31,7 @@ fun DangerButton(
 ) {
     Button(
         onClick = onClick,
-        modifier = modifier,
+        modifier = modifier.focusRing(app.gameport.core.designsystem.theme.Shapes.Pill),
         enabled = enabled,
         colors = ButtonDefaults.buttonColors(containerColor = DangerRed, contentColor = OnDangerRed),
         contentPadding = contentPadding,
@@ -44,7 +44,7 @@ fun DangerButton(
 fun DangerTextButton(onClick: () -> Unit, modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
     OutlinedButton(
         onClick = onClick,
-        modifier = modifier,
+        modifier = modifier.focusRing(app.gameport.core.designsystem.theme.Shapes.Pill),
         colors = ButtonDefaults.outlinedButtonColors(containerColor = DangerRed.copy(alpha = 0.14f), contentColor = DangerRed),
         border = BorderStroke(1.dp, DangerRed.copy(alpha = 0.55f)),
         content = content,
@@ -58,7 +58,7 @@ fun DangerTrashButton(onClick: () -> Unit, contentDescription: String, modifier:
         onClick = onClick,
         enabled = enabled,
         // Solid red, like the other buttons that remove something.
-        modifier = modifier.clip(CircleShape).background(DangerRed),
+        modifier = modifier.focusRing(CircleShape).clip(CircleShape).background(DangerRed),
         colors = IconButtonDefaults.iconButtonColors(contentColor = OnDangerRed),
     ) {
         Icon(Icons.Filled.Delete, contentDescription = contentDescription)

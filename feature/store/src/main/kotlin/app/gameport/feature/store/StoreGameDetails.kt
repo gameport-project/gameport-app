@@ -1,6 +1,5 @@
 package app.gameport.feature.store
 
-import app.gameport.core.designsystem.component.CoverChip
 import android.text.format.Formatter
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -39,6 +38,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import app.gameport.core.designsystem.component.CoverChip
 import app.gameport.core.designsystem.component.FactTile
 import app.gameport.core.designsystem.component.GlassCard
 import app.gameport.core.designsystem.component.SectionHeader

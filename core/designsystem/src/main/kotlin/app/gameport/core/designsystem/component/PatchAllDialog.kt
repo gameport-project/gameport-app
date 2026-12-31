@@ -1,15 +1,10 @@
 package app.gameport.core.designsystem.component
 
-import app.gameport.core.designsystem.R
-import app.gameport.core.designsystem.layout.dialogMaxHeight
-import app.gameport.core.designsystem.theme.HideRed
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
@@ -24,6 +19,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import app.gameport.core.designsystem.R
+import app.gameport.core.designsystem.component.ButtonKind
+import app.gameport.core.designsystem.component.PillButton
+import app.gameport.core.designsystem.layout.dialogMaxHeight
+import app.gameport.core.designsystem.theme.HideRed
 import app.gameport.core.model.PatchAllState
 
 /**
@@ -73,19 +73,11 @@ fun PatchAllDialog(state: PatchAllState, names: Map<Int, String>, onClose: () ->
             }
         },
         confirmButton = {
-            GlassButton(onClick = onClose) {
-                Icon(Icons.Filled.Close, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(stringResource(R.string.patch_all_close))
-            }
+            PillButton(stringResource(R.string.patch_all_close), Icons.Filled.Close, onClose)
         },
         dismissButton = {
             if (running) {
-                DangerButton(onClick = onStop) {
-                    Icon(Icons.Filled.Close, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.patch_all_stop))
-                }
+                PillButton(stringResource(R.string.patch_all_stop), Icons.Filled.Close, onStop, kind = ButtonKind.DESTRUCTIVE)
             }
         },
     )

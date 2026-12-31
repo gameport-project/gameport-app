@@ -35,11 +35,11 @@ import app.gameport.core.designsystem.component.ButtonKind
 import app.gameport.core.designsystem.component.CircleButton
 import app.gameport.core.designsystem.component.CollapsibleCard
 import app.gameport.core.designsystem.component.ConfirmDialog
+import app.gameport.core.designsystem.component.MarkTile
 import app.gameport.core.designsystem.component.NoticeBlock
 import app.gameport.core.designsystem.component.NoticeLine
 import app.gameport.core.designsystem.component.PillButton
 import app.gameport.core.designsystem.layout.PageColumn
-import app.gameport.core.designsystem.component.MarkTile
 import app.gameport.core.designsystem.layout.SubPage
 import app.gameport.core.designsystem.shell.TourIds
 import app.gameport.core.designsystem.shell.tourTarget

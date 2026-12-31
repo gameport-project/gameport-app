@@ -1,8 +1,5 @@
 package app.gameport.core.designsystem.component
 
-import app.gameport.core.designsystem.R
-import app.gameport.core.designsystem.theme.KindBlue
-import app.gameport.core.designsystem.theme.glass
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,6 +28,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.gameport.core.designsystem.R
+import app.gameport.core.designsystem.theme.KindBlue
+import app.gameport.core.designsystem.theme.glass
 import app.gameport.core.model.Symptom
 
 /** The words of a symptom, the way the player reads them in a report. */

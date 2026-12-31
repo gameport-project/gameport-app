@@ -51,7 +51,6 @@ import app.gameport.core.designsystem.component.PillButton
 import app.gameport.core.designsystem.component.QuestionBadge
 import app.gameport.core.designsystem.component.SectionHeader
 import app.gameport.core.designsystem.component.UpdateBadge
-import app.gameport.core.designsystem.component.focusRing
 import app.gameport.core.designsystem.icon.CompatGlyph
 import app.gameport.core.designsystem.icon.Glyph
 import app.gameport.core.designsystem.theme.CompatOrange
@@ -73,11 +72,11 @@ internal fun HelpSection(onStartComplete: () -> Unit, onStartTour: (TourKind) ->
 
     HelpBlock(R.string.help_tours_title) {
         Text(stringResource(R.string.help_tours_text), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.readable())
-        PillButton(stringResource(R.string.help_tour_complete), Icons.Filled.PlayArrow, onStartComplete, Modifier.focusRing(Shapes.Pill), ButtonKind.PRIMARY)
+        PillButton(stringResource(R.string.help_tour_complete), Icons.Filled.PlayArrow, onStartComplete, Modifier, ButtonKind.PRIMARY)
         Text(stringResource(R.string.help_tour_pages), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             tours.forEach { (kind, icon, label) ->
-                PillButton(stringResource(label), icon, { onStartTour(kind) }, Modifier.focusRing(Shapes.Pill))
+                PillButton(stringResource(label), icon, { onStartTour(kind) }, Modifier)
             }
         }
         Text(stringResource(R.string.help_tours_page_hint), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
@@ -87,8 +86,8 @@ internal fun HelpSection(onStartComplete: () -> Unit, onStartTour: (TourKind) ->
     HelpBlock(R.string.help_features_title) {
         Text(stringResource(R.string.help_features_text), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.readable())
         FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            PillButton(stringResource(R.string.help_features_perf), Icons.Filled.Speed, { onShowFeatures(FeaturePage.PERFORMANCE) }, Modifier.focusRing(Shapes.Pill))
-            PillButton(stringResource(R.string.help_features_pad), Icons.Filled.SportsEsports, { onShowFeatures(FeaturePage.CONTROLLERS) }, Modifier.focusRing(Shapes.Pill))
+            PillButton(stringResource(R.string.help_features_perf), Icons.Filled.Speed, { onShowFeatures(FeaturePage.PERFORMANCE) }, Modifier)
+            PillButton(stringResource(R.string.help_features_pad), Icons.Filled.SportsEsports, { onShowFeatures(FeaturePage.CONTROLLERS) }, Modifier)
         }
     }
 

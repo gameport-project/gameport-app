@@ -24,7 +24,6 @@ import app.gameport.core.designsystem.component.InstallStatusLine
 import app.gameport.core.designsystem.component.InstallStepper
 import app.gameport.core.designsystem.component.PillButton
 import app.gameport.core.designsystem.component.WorkCard
-import app.gameport.core.designsystem.component.focusRing
 import app.gameport.core.designsystem.component.installErrorText
 import app.gameport.core.designsystem.theme.Shapes
 import app.gameport.core.install.ExpansionStorageAccess
@@ -103,7 +102,7 @@ internal fun EntryCard(
                     if ((error == InstallError.ExpansionStoragePermission || error == InstallError.ExpansionFiles) && ExpansionStorageAccess.offered(context)) {
                         PillButton(
                             stringResource(DesignR.string.game_error_expansion_storage_open), Icons.Filled.Settings,
-                            { ExpansionStorageAccess.openSettings(context) }, Modifier.focusRing(Shapes.Pill),
+                            { ExpansionStorageAccess.openSettings(context) }, Modifier,
                         )
                     }
                     if (entry.game != null && !gone) PillButton(stringResource(R.string.downloads_resume), Icons.Filled.PlayCircle, onResume, kind = ButtonKind.PRIMARY)

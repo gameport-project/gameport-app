@@ -17,7 +17,6 @@ import androidx.compose.ui.unit.dp
 import app.gameport.core.catalog.PortListRefresh
 import app.gameport.core.designsystem.component.PillButton
 import app.gameport.core.designsystem.component.SettingCard
-import app.gameport.core.designsystem.component.focusRing
 import app.gameport.core.designsystem.theme.Shapes
 
 /** The look for a newer list of community ports: going on, or what came of the last one asked for on this page. */
@@ -32,7 +31,7 @@ internal fun PortListRow(state: PortListUi, onRefresh: () -> Unit) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             PillButton(
                 stringResource(R.string.settings_port_list_button), Icons.Filled.Refresh, onRefresh,
-                Modifier.focusRing(Shapes.Pill), enabled = !state.running,
+                Modifier, enabled = !state.running,
             )
             if (state.running) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
         }

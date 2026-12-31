@@ -1,6 +1,5 @@
 package app.gameport.feature.ports
 
-import app.gameport.core.designsystem.component.FilterPill
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,9 +16,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.gameport.core.catalog.PortFilters
 import app.gameport.core.designsystem.component.CountBadge
+import app.gameport.core.designsystem.component.FilterPill
 import app.gameport.core.designsystem.component.PillButton
 import app.gameport.core.designsystem.component.SearchToolbar
-import app.gameport.core.designsystem.component.focusRing
 import app.gameport.core.designsystem.theme.Dimens
 import app.gameport.core.designsystem.theme.Shapes
 
@@ -38,7 +37,7 @@ internal fun PortsHeader(
         SearchToolbar(ui.filters.query, onQuery, stringResource(R.string.ports_search_hint)) {
             // The number of filters on the button, so a filter left on is never a mystery.
             Box {
-                PillButton(stringResource(R.string.ports_filters), Icons.Filled.FilterList, onFilters, Modifier.focusRing(Shapes.Pill), height = TOUCH)
+                PillButton(stringResource(R.string.ports_filters), Icons.Filled.FilterList, onFilters, Modifier, height = TOUCH)
                 CountBadge(ui.filters.activeCount, Modifier.align(Alignment.TopEnd))
             }
         }

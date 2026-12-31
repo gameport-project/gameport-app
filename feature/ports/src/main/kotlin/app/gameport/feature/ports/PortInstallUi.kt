@@ -1,28 +1,27 @@
 package app.gameport.feature.ports
 
-import app.gameport.core.designsystem.theme.Shapes
-import app.gameport.core.designsystem.component.focusRing
-import app.gameport.core.designsystem.component.GlassChip
-import app.gameport.core.designsystem.component.GlassCard
-import app.gameport.core.designsystem.component.PillButton
-import app.gameport.core.designsystem.component.ButtonKind
-import androidx.compose.ui.graphics.Color
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.material3.Text
 import androidx.compose.foundation.layout.Arrangement
-import app.gameport.core.model.InstallStep
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.automirrored.filled.OpenInNew
-import androidx.compose.material.icons.Icons
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import app.gameport.core.designsystem.component.ButtonKind
+import app.gameport.core.designsystem.component.GlassCard
+import app.gameport.core.designsystem.component.GlassChip
+import app.gameport.core.designsystem.component.PillButton
 import app.gameport.core.designsystem.component.speedText
+import app.gameport.core.designsystem.theme.Shapes
+import app.gameport.core.model.InstallStep
 import app.gameport.core.model.SpeedUnit
 import app.gameport.core.ports.PortInstallState
 
@@ -93,7 +92,7 @@ fun PortInstallProgress(state: PortInstallState, hasSteamData: Boolean, onCancel
         )
         // While Android waits for the confirmation: its window can be opened again, and the install can still be given up, as on the downloads page.
         if (state is PortInstallState.Installing && state.step == InstallStep.AWAITING_CONFIRMATION) FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            PillButton(stringResource(R.string.port_reopen_confirmation), Icons.AutoMirrored.Filled.OpenInNew, onReopenConfirmation, Modifier.focusRing(Shapes.Pill), height = TOUCH)
+            PillButton(stringResource(R.string.port_reopen_confirmation), Icons.AutoMirrored.Filled.OpenInNew, onReopenConfirmation, Modifier, height = TOUCH)
             if (showCancel) CancelButton(onCancel)
         }
         if (showCancel && state !is PortInstallState.Installing && state !is PortInstallState.PlacingData) CancelButton(onCancel)
@@ -102,7 +101,7 @@ fun PortInstallProgress(state: PortInstallState, hasSteamData: Boolean, onCancel
 
 @Composable
 private fun CancelButton(onCancel: () -> Unit) {
-    PillButton(stringResource(R.string.port_cancel), Icons.Filled.Close, onCancel, Modifier.focusRing(Shapes.Pill), kind = ButtonKind.DESTRUCTIVE, height = TOUCH)
+    PillButton(stringResource(R.string.port_cancel), Icons.Filled.Close, onCancel, Modifier, kind = ButtonKind.DESTRUCTIVE, height = TOUCH)
 }
 
 /** How far a download has got, with its [speed] when it is known, then [note] on a line of its own. */

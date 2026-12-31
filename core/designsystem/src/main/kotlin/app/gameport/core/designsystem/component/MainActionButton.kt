@@ -22,7 +22,7 @@ import app.gameport.core.designsystem.theme.Shapes
 fun MainActionButton(label: String, icon: ImageVector, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     Button(
         onClick = onClick,
-        modifier = modifier.fillMaxWidth().heightIn(min = 56.dp),
+        modifier = modifier.fillMaxWidth().focusRing(Shapes.Pill).heightIn(min = 56.dp),
         enabled = enabled,
         shape = Shapes.Pill,
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),

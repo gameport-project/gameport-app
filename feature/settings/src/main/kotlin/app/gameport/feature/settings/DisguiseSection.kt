@@ -20,7 +20,6 @@ import app.gameport.core.designsystem.component.AdaptiveSettingRow
 import app.gameport.core.designsystem.component.BackdropDialog
 import app.gameport.core.designsystem.component.ButtonKind
 import app.gameport.core.designsystem.component.PillButton
-import app.gameport.core.designsystem.component.focusRing
 import app.gameport.core.designsystem.layout.dialogMaxHeight
 import app.gameport.core.designsystem.theme.Shapes
 import app.gameport.core.model.PatchAllInfo
@@ -43,7 +42,7 @@ internal fun DisguiseSection(always: Boolean, onAlwaysChanged: (Boolean) -> Unit
         // One run at a time: while the games are being patched for another reason, the button waits.
         PillButton(
             stringResource(if (moving) R.string.settings_patch_all_show else R.string.settings_disguise_installed_button), Icons.Filled.Build,
-            { if (moving) onShowRun() else confirming = true }, Modifier.focusRing(Shapes.Pill), enabled = moving || !run.running,
+            { if (moving) onShowRun() else confirming = true }, Modifier, enabled = moving || !run.running,
         )
     }
     if (confirming && games.isNotEmpty() && !run.running) {
@@ -61,10 +60,10 @@ internal fun DisguiseSection(always: Boolean, onAlwaysChanged: (Boolean) -> Unit
             confirmButton = {
                 PillButton(
                     stringResource(R.string.settings_disguise_confirm_button), Icons.Filled.Build,
-                    { confirming = false; onMove(games.map { it.first }) }, Modifier.focusRing(Shapes.Pill), ButtonKind.PRIMARY,
+                    { confirming = false; onMove(games.map { it.first }) }, Modifier, ButtonKind.PRIMARY,
                 )
             },
-            dismissButton = { PillButton(stringResource(R.string.settings_cancel), Icons.Filled.Close, { confirming = false }, Modifier.focusRing(Shapes.Pill)) },
+            dismissButton = { PillButton(stringResource(R.string.settings_cancel), Icons.Filled.Close, { confirming = false }, Modifier) },
         )
     }
 }

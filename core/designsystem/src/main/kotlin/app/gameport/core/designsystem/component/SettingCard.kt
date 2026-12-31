@@ -48,7 +48,7 @@ fun SettingCard(
 ) {
     val card: @Composable (Boolean) -> Unit = { beside ->
         Column(
-            Modifier.fillMaxWidth().glass(Shapes.Card).then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).padding(horizontal = 16.dp, vertical = 12.dp),
+            Modifier.fillMaxWidth().then(if (onClick != null) Modifier.focusRing(Shapes.Card) else Modifier).glass(Shapes.Card).then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {

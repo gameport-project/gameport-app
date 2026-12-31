@@ -1,15 +1,12 @@
 package app.gameport.core.designsystem.component
 
-import app.gameport.core.designsystem.icon.CompatGlyph
-import app.gameport.core.designsystem.icon.Glyph
-import app.gameport.core.designsystem.theme.CompatOrange
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -17,6 +14,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
+import app.gameport.core.designsystem.icon.CompatGlyph
+import app.gameport.core.designsystem.icon.Glyph
+import app.gameport.core.designsystem.theme.CompatOrange
 
 /** A word of caution on a line of its own: the exclamation mark in a tinted circle and the text, in the orange of everything about compatibility. */
 @Composable

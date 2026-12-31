@@ -1,9 +1,9 @@
 package app.gameport.feature.compat
 
-import app.gameport.core.designsystem.component.PageHeader
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import app.gameport.core.designsystem.component.PageHeader
 import app.gameport.core.model.CompatCounts
 import app.gameport.core.model.DeviceCounts
 

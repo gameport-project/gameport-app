@@ -2,7 +2,6 @@ package app.gameport.feature.library
 
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -19,17 +18,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.composed
 import androidx.compose.ui.draw.blur
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
@@ -106,11 +100,4 @@ internal fun emptyMessage(state: LibraryUiState.Content): Int = when {
     state.isScanning -> R.string.library_scanning
     state.libraryIsEmpty -> R.string.library_empty
     else -> R.string.library_no_match
-}
-
-/** A ring around what the pointer or the gamepad is on. */
-internal fun Modifier.focusRing(shape: Shape): Modifier = composed {
-    var focused by remember { mutableStateOf(false) }
-    val ring = if (focused) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, shape) else Modifier
-    onFocusChanged { focused = it.hasFocus }.then(ring)
 }

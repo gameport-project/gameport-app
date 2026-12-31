@@ -2,8 +2,8 @@ package app.gameport.feature.game
 
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.Icon
@@ -13,12 +13,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import app.gameport.core.designsystem.icon.CompatGlyph
 import app.gameport.core.designsystem.component.GlassButton
 import app.gameport.core.designsystem.component.NoticeLine
 import app.gameport.core.designsystem.component.PillButton
-import app.gameport.core.designsystem.theme.Dimens
+import app.gameport.core.designsystem.icon.CompatGlyph
 import app.gameport.core.designsystem.icon.Glyph
+import app.gameport.core.designsystem.theme.Dimens
 import app.gameport.core.model.ControllerAnswer
 
 /** What the card that asks about the controls does with the player's choice, and whether it is shown. */
@@ -67,7 +67,7 @@ internal fun controllerFeedbackLine(ask: ControllerFeedbackAsk): NoticeLine = No
             GlassButton(onClick = { ask.onAnswer(answer) }, modifier = Modifier.height(Dimens.Control), contentPadding = PaddingValues(horizontal = 16.dp)) {
                 CompatGlyph(answer.glyph(), answer.tint(), height = 14.dp)
                 Spacer(Modifier.width(8.dp))
-                Text(answer.label(), maxLines = 1)
+                Text(answer.label())
             }
         }
         PillButton(stringResource(R.string.controllers_feedback_later), Icons.Filled.Schedule, ask.onLater)

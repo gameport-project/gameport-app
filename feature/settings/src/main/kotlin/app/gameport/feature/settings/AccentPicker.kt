@@ -1,6 +1,5 @@
 package app.gameport.feature.settings
 
-import android.graphics.Color as AndroidColor
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
@@ -50,6 +49,7 @@ import app.gameport.core.designsystem.component.focusRing
 import app.gameport.core.designsystem.theme.InkOnLight
 import app.gameport.core.designsystem.theme.Shapes
 import kotlin.math.roundToInt
+import android.graphics.Color as AndroidColor
 
 /** Picks any accent colour with three bars: hue, saturation and brightness, and shows a button in that colour. */
 @Composable
@@ -81,8 +81,8 @@ internal fun AccentPickerDialog(initial: Long, title: Int, minBrightness: Float 
                 }
             }
         },
-        confirmButton = { PillButton(stringResource(R.string.settings_accent_use), Icons.Filled.Check, { onPick(picked.toArgbLong()) }, Modifier.focusRing(Shapes.Pill), ButtonKind.PRIMARY) },
-        dismissButton = { PillButton(stringResource(R.string.settings_cancel), Icons.Filled.Close, onDismiss, Modifier.focusRing(Shapes.Pill)) },
+        confirmButton = { PillButton(stringResource(R.string.settings_accent_use), Icons.Filled.Check, { onPick(picked.toArgbLong()) }, Modifier, ButtonKind.PRIMARY) },
+        dismissButton = { PillButton(stringResource(R.string.settings_cancel), Icons.Filled.Close, onDismiss, Modifier) },
     )
 }
 

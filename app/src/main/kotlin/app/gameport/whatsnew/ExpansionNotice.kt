@@ -1,10 +1,10 @@
 package app.gameport.whatsnew
 
 import androidx.compose.material.icons.Icons
-import androidx.compose.ui.Modifier
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
@@ -14,7 +14,6 @@ import app.gameport.R
 import app.gameport.core.designsystem.component.BackdropDialog
 import app.gameport.core.designsystem.component.ButtonKind
 import app.gameport.core.designsystem.component.PillButton
-import app.gameport.core.designsystem.component.focusRing
 import app.gameport.core.designsystem.theme.Shapes
 import app.gameport.core.install.GameInstallRepository
 import app.gameport.core.model.AuthState
@@ -56,6 +55,6 @@ fun ExpansionNoticeHost(viewModel: ExpansionNoticeViewModel = hiltViewModel()) {
         onDismissRequest = {},
         title = { Text(stringResource(R.string.expansion_notice_title)) },
         text = { Text(stringResource(R.string.expansion_notice_text, games.joinToString("\n") { "• $it" })) },
-        confirmButton = { PillButton(stringResource(R.string.expansion_notice_ok), Icons.Filled.Check, viewModel::onUnderstood, Modifier.focusRing(Shapes.Pill), ButtonKind.PRIMARY) },
+        confirmButton = { PillButton(stringResource(R.string.expansion_notice_ok), Icons.Filled.Check, viewModel::onUnderstood, Modifier, ButtonKind.PRIMARY) },
     )
 }

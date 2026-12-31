@@ -1,6 +1,5 @@
 package app.gameport.feature.ports
 
-import app.gameport.core.designsystem.component.CoverChip
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -11,6 +10,7 @@ import app.gameport.core.catalog.StoreItem
 import app.gameport.core.catalog.inLanguage
 import app.gameport.core.catalog.sourcePlatforms
 import app.gameport.core.designsystem.component.CoverCard
+import app.gameport.core.designsystem.component.CoverChip
 import app.gameport.core.designsystem.component.ReadyBadge
 import app.gameport.core.model.Art
 import app.gameport.core.model.SteamImages

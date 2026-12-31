@@ -1,7 +1,5 @@
 package app.gameport.core.designsystem.component
 
-import app.gameport.core.designsystem.theme.InkOnLight
-import app.gameport.core.designsystem.theme.controlGlass
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
@@ -25,6 +23,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
+import app.gameport.core.designsystem.theme.InkOnLight
+import app.gameport.core.designsystem.theme.controlGlass
 
 /**
  * Rounded segmented tabs with a sliding highlight, the chosen one filled. Callers own the selection, so it can be
@@ -75,7 +75,7 @@ fun PillTabs(
                     label = "tab text",
                 )
                 Box(
-                    Modifier.width(tabWidths[index]).fillMaxHeight().clip(shape).clickable { onSelect(index) },
+                    Modifier.width(tabWidths[index]).fillMaxHeight().clip(shape).focusRing(shape).clickable { onSelect(index) },
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(text = label, color = color, style = textStyle, maxLines = 1)

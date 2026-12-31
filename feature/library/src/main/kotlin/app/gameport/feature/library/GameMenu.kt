@@ -1,10 +1,13 @@
 package app.gameport.feature.library
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -17,30 +20,26 @@ import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.VisibilityOff
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.LocalMinimumInteractiveComponentSize
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.Dp
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.gameport.core.designsystem.component.BackdropDialog
 import app.gameport.core.designsystem.component.GlassButton
+import app.gameport.core.designsystem.component.focusRing
 import app.gameport.core.designsystem.theme.HideRed
+import app.gameport.core.designsystem.theme.Shapes
 import app.gameport.core.model.Game
 
 /** What the actions menu of a cover does. The library's buttons and this menu share them. */
@@ -115,21 +114,19 @@ internal fun MenuEntry(icon: ImageVector, label: Int, onClick: () -> Unit, prima
     val content: @Composable RowScope.() -> Unit = {
         Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp), tint = iconTint ?: LocalContentColor.current)
         Spacer(Modifier.width(10.dp))
-        Text(stringResource(label), modifier = Modifier.weight(1f), maxLines = 1)
+        Text(stringResource(label), modifier = Modifier.weight(1f))
     }
-    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
-        val modifier = Modifier.fillMaxWidth().heightIn(min = 34.dp)
-        when {
-            primary -> Button(onClick = onClick, modifier = modifier, contentPadding = padding, content = content)
-            tint != null -> OutlinedButton(
-                onClick = onClick,
-                modifier = modifier,
-                contentPadding = padding,
-                colors = ButtonDefaults.outlinedButtonColors(containerColor = tint.copy(alpha = 0.14f), contentColor = tint),
-                border = BorderStroke(1.dp, tint.copy(alpha = 0.7f)),
-                content = content,
-            )
-            else -> GlassButton(onClick = onClick, modifier = modifier, contentPadding = padding, content = content)
-        }
+    val modifier = Modifier.fillMaxWidth().focusRing(Shapes.Pill).heightIn(min = 48.dp)
+    when {
+        primary -> Button(onClick = onClick, modifier = modifier, contentPadding = padding, content = content)
+        tint != null -> OutlinedButton(
+            onClick = onClick,
+            modifier = modifier,
+            contentPadding = padding,
+            colors = ButtonDefaults.outlinedButtonColors(containerColor = tint.copy(alpha = 0.14f), contentColor = tint),
+            border = BorderStroke(1.dp, tint.copy(alpha = 0.7f)),
+            content = content,
+        )
+        else -> GlassButton(onClick = onClick, modifier = modifier, contentPadding = padding, content = content)
     }
 }

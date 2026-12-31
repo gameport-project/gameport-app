@@ -1,6 +1,5 @@
 package app.gameport.core.designsystem.component
 
-import app.gameport.core.designsystem.R
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -15,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import app.gameport.core.designsystem.R
 import app.gameport.core.model.LibraryChoice
 
 /**

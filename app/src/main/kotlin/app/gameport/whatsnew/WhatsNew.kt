@@ -54,7 +54,6 @@ import app.gameport.core.designsystem.component.BackdropDialog
 import app.gameport.core.designsystem.component.ButtonKind
 import app.gameport.core.designsystem.component.PillButton
 import app.gameport.core.designsystem.component.SharedDialogButtons
-import app.gameport.core.designsystem.component.focusRing
 import app.gameport.core.designsystem.icon.GoldTrophy
 import app.gameport.core.designsystem.layout.dialogMaxHeight
 import app.gameport.core.designsystem.theme.CompatOrange
@@ -134,7 +133,7 @@ internal fun WhatsNewDialog(state: WhatsNewState, onPatchAll: () -> Unit, onLate
 
 /** One button of the window; stopping the patching is red, as it throws work away. */
 private fun action(onClick: () -> Unit, icon: ImageVector, text: Int, kind: ButtonKind = ButtonKind.SECONDARY): @Composable (Modifier) -> Unit =
-    { modifier -> PillButton(stringResource(text), icon, onClick, modifier.focusRing(Shapes.Pill), kind) }
+    { modifier -> PillButton(stringResource(text), icon, onClick, modifier, kind) }
 
 @Composable
 private fun Intro(state: WhatsNewState) {

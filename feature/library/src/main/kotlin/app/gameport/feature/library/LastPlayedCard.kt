@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.min
 import app.gameport.core.designsystem.component.ButtonKind
 import app.gameport.core.designsystem.component.CircleButton
 import app.gameport.core.designsystem.component.GameImage
+import app.gameport.core.designsystem.component.focusRing
 import app.gameport.core.designsystem.theme.OkGreen
 import app.gameport.core.designsystem.theme.Shapes
 import app.gameport.core.model.Art

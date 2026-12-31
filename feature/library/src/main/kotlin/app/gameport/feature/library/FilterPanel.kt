@@ -1,7 +1,5 @@
 package app.gameport.feature.library
 
-import app.gameport.core.designsystem.component.PanelChoices
-import app.gameport.core.designsystem.component.FilterPill
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -17,6 +15,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.gameport.core.designsystem.component.ButtonKind
+import app.gameport.core.designsystem.component.FilterPill
+import app.gameport.core.designsystem.component.PanelChoices
 import app.gameport.core.designsystem.component.PillButton
 import app.gameport.core.designsystem.component.SidePanel
 import app.gameport.core.designsystem.theme.GlassBorder

@@ -22,19 +22,20 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
-import app.gameport.core.designsystem.icon.CompatToolsIcon
 import app.gameport.core.designsystem.component.CountBadge
-import app.gameport.core.designsystem.theme.Dimens
 import app.gameport.core.designsystem.component.DiscordRoundButton
 import app.gameport.core.designsystem.component.GlassIconButton
+import app.gameport.core.designsystem.icon.CompatToolsIcon
 import app.gameport.core.designsystem.shell.ShellNavItem
 import app.gameport.core.designsystem.shell.ShellPageActions
 import app.gameport.core.designsystem.shell.TourIds
 import app.gameport.core.designsystem.shell.shellDownloads
 import app.gameport.core.designsystem.shell.tourTarget
+import app.gameport.core.designsystem.theme.Dimens
 import app.gameport.feature.auth.AuthRoute
 import app.gameport.feature.compat.CompatRoute
 import app.gameport.feature.downloads.DownloadsRoute
+import app.gameport.feature.game.GameRoute
 import app.gameport.feature.game.SteamPageRoute
 import app.gameport.feature.library.HomeRoute
 import app.gameport.feature.library.LibraryRoute
@@ -102,8 +103,11 @@ internal fun RowScope.ShellTools(navController: NavController, destination: NavD
         CompatToolsIcon(size = 28.dp, contentDescription = stringResource(LibraryR.string.library_compat))
     }
     ShellPageActions()
-    GlassIconButton(onClick = { navController.openTool<SettingsRoute>(destination, SettingsRoute()) }, modifier = Modifier.size(size).tourTarget(TourIds.HOME_SETTINGS)) {
-        Icon(Icons.Filled.Settings, contentDescription = stringResource(LibraryR.string.library_settings), tint = Color.White, modifier = Modifier.size(20.dp))
+    // The page of a game has the gear of its own settings: two gears side by side could not be told apart.
+    if (destination?.hasRoute<GameRoute>() != true) {
+        GlassIconButton(onClick = { navController.openTool<SettingsRoute>(destination, SettingsRoute()) }, modifier = Modifier.size(size).tourTarget(TourIds.HOME_SETTINGS)) {
+            Icon(Icons.Filled.Settings, contentDescription = stringResource(LibraryR.string.library_settings), tint = Color.White, modifier = Modifier.size(20.dp))
+        }
     }
     DiscordRoundButton(size = size)
 }

@@ -252,7 +252,7 @@ private fun Setting(title: Int, description: Int?, isDefault: Boolean, onReset: 
 
 @Composable
 private fun ResettableSwitch(title: Int, description: Int, checked: Boolean, default: Boolean, onChanged: (Boolean) -> Unit) {
-    SettingRow(stringResource(title), Modifier.focusRing(Shapes.Card), text = stringResource(description), onClick = { onChanged(!checked) }) {
+    SettingRow(stringResource(title), Modifier, text = stringResource(description), onClick = { onChanged(!checked) }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Switch(checked = checked, onCheckedChange = null)
             ResetButton(checked == default) { onChanged(default) }
@@ -293,5 +293,5 @@ private fun ResetSectionButton(label: Int, message: Int, onConfirm: () -> Unit) 
             danger = true,
         )
     }
-    PillButton(stringResource(label), Icons.Filled.RestartAlt, { confirming = true }, Modifier.focusRing(Shapes.Pill))
+    PillButton(stringResource(label), Icons.Filled.RestartAlt, { confirming = true }, Modifier)
 }

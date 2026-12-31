@@ -71,7 +71,7 @@ internal fun UpdatePill() = GlassChip(stringResource(R.string.downloads_update_a
 
 @Composable
 internal fun UninstallButton(onClick: () -> Unit) =
-    CircleButton(Icons.Filled.Delete, stringResource(R.string.downloads_uninstall), onClick, Modifier.focusRing(Shapes.Pill), ButtonKind.DESTRUCTIVE)
+    CircleButton(Icons.Filled.Delete, stringResource(R.string.downloads_uninstall), onClick, Modifier, ButtonKind.DESTRUCTIVE)
 
 /**
  * Lets the content (and what is drawn around it, such as a hover highlight) extend [horizontal] past

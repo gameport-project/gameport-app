@@ -19,11 +19,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.gameport.core.designsystem.component.AdaptiveSettingRow
 import app.gameport.core.designsystem.component.ButtonKind
 import app.gameport.core.designsystem.component.ConfirmDialog
-import app.gameport.core.designsystem.component.PillButton
 import app.gameport.core.designsystem.component.GlassDropdown
+import app.gameport.core.designsystem.component.PillButton
 import app.gameport.core.designsystem.component.SettingCard
 import app.gameport.core.designsystem.component.SwitchRow
-import app.gameport.core.designsystem.component.focusRing
 import app.gameport.core.designsystem.theme.Shapes
 import app.gameport.core.model.ReturnMode
 
@@ -74,10 +73,10 @@ internal fun AccountSection(
         if (refreshAsked) Text(stringResource(R.string.settings_refresh_library_asked), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
         PillButton(
             stringResource(R.string.settings_refresh_library_button), Icons.Filled.Refresh,
-            { refreshAsked = true; onRefreshLibrary() }, Modifier.focusRing(Shapes.Pill),
+            { refreshAsked = true; onRefreshLibrary() }, Modifier,
         )
     }
-    PillButton(stringResource(R.string.settings_sign_out), Icons.AutoMirrored.Filled.Logout, { confirming = true }, Modifier.focusRing(Shapes.Pill), ButtonKind.DESTRUCTIVE)
+    PillButton(stringResource(R.string.settings_sign_out), Icons.AutoMirrored.Filled.Logout, { confirming = true }, Modifier, ButtonKind.DESTRUCTIVE)
 }
 
 /** Whether adult games are shown: the answer to the question asked once, which can be changed here at any time. */
@@ -86,7 +85,7 @@ private fun AgeBlock(viewModel: AgeViewModel = hiltViewModel()) {
     val canSee by viewModel.canSeeAdult.collectAsStateWithLifecycle()
     SwitchRow(
         stringResource(R.string.settings_age, app.gameport.core.model.AgePolicy.ADULT_AGE), canSee, viewModel::onAnswer,
-        Modifier.focusRing(Shapes.Card), text = stringResource(R.string.settings_age_description),
+        Modifier, text = stringResource(R.string.settings_age_description),
     )
 }
 

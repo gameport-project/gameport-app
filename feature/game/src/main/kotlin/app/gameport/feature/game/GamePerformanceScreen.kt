@@ -1,6 +1,5 @@
 package app.gameport.feature.game
 
-import app.gameport.core.designsystem.theme.SharpnessPink
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Animation
@@ -22,21 +21,22 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.gameport.core.designsystem.component.ChoiceCard
 import app.gameport.core.designsystem.component.ConfirmDialog
+import app.gameport.core.designsystem.component.MarkTile
 import app.gameport.core.designsystem.component.PercentSlider
 import app.gameport.core.designsystem.component.SwitchRow
 import app.gameport.core.designsystem.layout.PageColumn
-import app.gameport.core.designsystem.component.MarkTile
 import app.gameport.core.designsystem.layout.SubPage
 import app.gameport.core.designsystem.theme.CompatOrange
 import app.gameport.core.designsystem.theme.KindBlue
 import app.gameport.core.designsystem.theme.PerformanceGreen
 import app.gameport.core.designsystem.theme.PerformanceTeal
 import app.gameport.core.designsystem.theme.PerformanceViolet
-import app.gameport.core.settings.EyeSides
+import app.gameport.core.designsystem.theme.SharpnessPink
 import app.gameport.core.model.GameSettings
-import app.gameport.core.settings.OptimizerState
 import app.gameport.core.model.PerformanceTuning
 import app.gameport.core.settings.DisplayRates
+import app.gameport.core.settings.EyeSides
+import app.gameport.core.settings.OptimizerState
 
 @Composable
 fun GamePerformanceScreen(onBack: () -> Unit, viewModel: GamePerformanceViewModel = hiltViewModel()) {

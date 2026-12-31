@@ -6,17 +6,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FilterList
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,6 +30,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.gameport.core.designsystem.R
+import app.gameport.core.designsystem.component.PillButton
 import app.gameport.core.model.CompatCounts
 import app.gameport.core.model.CompatLevel
 import app.gameport.core.model.CompatReport
@@ -105,21 +103,17 @@ fun CompatDetailDialog(
                         rows.forEach { ReportRow(it) }
                     }
                     if (canWiden) {
-                        GlassButton(onClick = { showingAll = !showingAll }) {
-                            Icon(if (showingAll) Icons.Filled.FilterList else Icons.AutoMirrored.Filled.List, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text(stringResource(if (showingAll) R.string.compat_detail_see_mine else R.string.compat_detail_see_all))
-                        }
+                        PillButton(
+                            stringResource(if (showingAll) R.string.compat_detail_see_mine else R.string.compat_detail_see_all),
+                            if (showingAll) Icons.Filled.FilterList else Icons.AutoMirrored.Filled.List,
+                            { showingAll = !showingAll },
+                        )
                     }
                 }
             }
         },
         confirmButton = {
-            GlassButton(onClick = onDismiss) {
-                Icon(Icons.Filled.Close, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(stringResource(R.string.compat_detail_close))
-            }
+            PillButton(stringResource(R.string.compat_detail_close), Icons.Filled.Close, onDismiss)
         },
     )
 }

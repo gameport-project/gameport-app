@@ -31,6 +31,7 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -55,7 +56,6 @@ import app.gameport.core.designsystem.component.GlassSearchField
 import app.gameport.core.designsystem.component.VerdictChip
 import app.gameport.core.designsystem.component.focusRing
 import app.gameport.core.designsystem.component.mark
-import app.gameport.core.designsystem.theme.pageSide
 import app.gameport.core.designsystem.icon.CompatGlyph
 import app.gameport.core.designsystem.icon.Glyph
 import app.gameport.core.designsystem.shell.TourIds
@@ -65,6 +65,7 @@ import app.gameport.core.designsystem.theme.HideRed
 import app.gameport.core.designsystem.theme.OkGreen
 import app.gameport.core.designsystem.theme.Shapes
 import app.gameport.core.designsystem.theme.glass
+import app.gameport.core.designsystem.theme.pageSide
 import app.gameport.core.model.CompatRules
 
 /**
@@ -190,7 +191,7 @@ private fun CompatCard(entry: CompatEntry, deviceKind: String, modifier: Modifie
 /** A small arrow, beside the device in hand, that unfolds the numbers for the other devices; it points up while they are shown. */
 @Composable
 private fun UnfoldButton(open: Boolean, enabled: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    IconButton(onClick = onClick, enabled = enabled, modifier = modifier.size(28.dp)) {
+    IconButton(onClick = onClick, enabled = enabled, modifier = modifier.minimumInteractiveComponentSize().size(28.dp)) {
         Icon(
             if (open) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
             contentDescription = stringResource(if (open) R.string.compat_hide_others else R.string.compat_show_others),

@@ -152,7 +152,7 @@ private fun StaleNoticeDialog(notice: StaleNotice, onUpdate: () -> Unit, onPatch
                     ) {
                         Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text(stringResource(label), maxLines = 1, style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(label), style = MaterialTheme.typography.titleMedium)
                     }
                 }
                 NotNow(onClose, R.string.verdict_close, Icons.Filled.Close)
@@ -195,11 +195,11 @@ private fun IncompatibleAskDialog(question: VerdictQuestion, onWorked: () -> Uni
 
 @Composable
 private fun Answer(text: Int, glyph: Glyph, tint: Color, onClick: () -> Unit) {
-    GlassButton(onClick = onClick, modifier = Modifier.fillMaxWidth().focusRing(Shapes.Pill), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)) {
+    GlassButton(onClick = onClick, modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)) {
         // The marks are the ones of the labels of the games; only they are in colour, the buttons are the same as everywhere else.
         CompatGlyph(glyph, tint, height = 14.dp)
         Spacer(Modifier.width(8.dp))
-        Text(stringResource(text), maxLines = 1)
+        Text(stringResource(text))
     }
 }
 
@@ -214,6 +214,6 @@ private fun NotNow(onClick: () -> Unit, label: Int = R.string.verdict_later, ico
     ) {
         Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))
-        Text(stringResource(label), maxLines = 1)
+        Text(stringResource(label))
     }
 }

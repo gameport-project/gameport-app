@@ -24,9 +24,9 @@ import androidx.compose.ui.unit.dp
 import app.gameport.core.designsystem.component.PageHeader
 import app.gameport.core.designsystem.shell.TourHelpButton
 import app.gameport.core.designsystem.theme.Dimens
-import app.gameport.core.designsystem.theme.pageSide
 import app.gameport.core.designsystem.theme.Shapes
 import app.gameport.core.designsystem.theme.glass
+import app.gameport.core.designsystem.theme.pageSide
 import app.gameport.core.model.TourKind
 
 /** A page under another one: its [PageHeader] and, under it, its content, between the margins of the width of the window. */

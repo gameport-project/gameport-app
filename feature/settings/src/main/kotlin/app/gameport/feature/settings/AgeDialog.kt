@@ -14,7 +14,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.gameport.core.designsystem.component.BackdropDialog
 import app.gameport.core.designsystem.component.ButtonKind
 import app.gameport.core.designsystem.component.PillButton
-import app.gameport.core.designsystem.component.focusRing
 import app.gameport.core.designsystem.theme.Shapes
 import app.gameport.core.model.AgePolicy
 import app.gameport.core.settings.AgeStore
@@ -40,7 +39,7 @@ fun AgeAsk(viewModel: AgeViewModel = hiltViewModel()) {
         onDismissRequest = {},
         title = { Text(stringResource(R.string.age_title)) },
         text = { Text(stringResource(R.string.age_text, AgePolicy.ADULT_AGE)) },
-        confirmButton = { PillButton(stringResource(R.string.age_yes, AgePolicy.ADULT_AGE), Icons.Filled.Check, { viewModel.onAnswer(true) }, Modifier.focusRing(Shapes.Pill), ButtonKind.PRIMARY) },
-        dismissButton = { PillButton(stringResource(R.string.age_no), Icons.Filled.Close, { viewModel.onAnswer(false) }, Modifier.focusRing(Shapes.Pill)) },
+        confirmButton = { PillButton(stringResource(R.string.age_yes, AgePolicy.ADULT_AGE), Icons.Filled.Check, { viewModel.onAnswer(true) }, Modifier, ButtonKind.PRIMARY) },
+        dismissButton = { PillButton(stringResource(R.string.age_no), Icons.Filled.Close, { viewModel.onAnswer(false) }, Modifier) },
     )
 }

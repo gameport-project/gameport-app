@@ -27,7 +27,6 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.gameport.core.designsystem.component.ButtonKind
 import app.gameport.core.designsystem.component.PillButton
-import app.gameport.core.designsystem.component.focusRing
 import app.gameport.core.designsystem.icon.GamePortLogo
 import app.gameport.core.designsystem.theme.Shapes
 
@@ -72,8 +71,8 @@ private fun GuestTitle(onSignIn: () -> Unit, onOpenSettings: () -> Unit) {
             Text(stringResource(R.string.guest_ports_title), style = MaterialTheme.typography.headlineSmall)
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            PillButton(stringResource(R.string.guest_sign_in), Icons.Filled.Key, onSignIn, Modifier.focusRing(Shapes.Pill), kind = ButtonKind.PRIMARY, height = TOUCH)
-            PillButton(stringResource(R.string.guest_settings), Icons.Filled.Settings, onOpenSettings, Modifier.focusRing(Shapes.Pill), height = TOUCH)
+            PillButton(stringResource(R.string.guest_sign_in), Icons.Filled.Key, onSignIn, Modifier, kind = ButtonKind.PRIMARY, height = TOUCH)
+            PillButton(stringResource(R.string.guest_settings), Icons.Filled.Settings, onOpenSettings, Modifier, height = TOUCH)
         }
     }
 }

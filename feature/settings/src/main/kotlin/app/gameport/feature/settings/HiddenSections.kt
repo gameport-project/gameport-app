@@ -15,7 +15,6 @@ import androidx.compose.ui.unit.dp
 import app.gameport.core.designsystem.component.CoverThumb
 import app.gameport.core.designsystem.component.PillButton
 import app.gameport.core.designsystem.component.WorkCard
-import app.gameport.core.designsystem.component.focusRing
 import app.gameport.core.designsystem.theme.Shapes
 import app.gameport.core.model.Game
 import app.gameport.core.model.pick
@@ -29,7 +28,7 @@ internal fun HiddenSection(games: List<Game>, onShowAgain: (Int) -> Unit) {
         WorkCard(
             cover = { CoverThumb(game.capsuleArt) },
             info = { Text(game.name, style = MaterialTheme.typography.titleMedium, maxLines = 2) },
-            actions = { PillButton(stringResource(R.string.settings_hidden_show), Icons.Filled.Visibility, { onShowAgain(game.appId) }, Modifier.focusRing(Shapes.Pill)) },
+            actions = { PillButton(stringResource(R.string.settings_hidden_show), Icons.Filled.Visibility, { onShowAgain(game.appId) }, Modifier) },
         )
     }
 }

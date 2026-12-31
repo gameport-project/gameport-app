@@ -1,7 +1,5 @@
 package app.gameport.feature.game
 
-import app.gameport.core.designsystem.component.PillButton
-import app.gameport.core.designsystem.theme.Shapes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -37,7 +35,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import app.gameport.core.designsystem.component.PillButton
+import app.gameport.core.designsystem.component.focusRing
 import app.gameport.core.designsystem.icon.CompatGlyph
+import app.gameport.core.designsystem.theme.Shapes
 import app.gameport.core.designsystem.theme.glass
 import app.gameport.core.model.CommunityMapping
 import app.gameport.core.model.ControlRef
@@ -93,6 +94,7 @@ internal fun AnswerButton(answer: ControllerAnswer, selected: Boolean, enabled: 
     val tint = answer.tint()
     OutlinedButton(
         onClick = onClick,
+        modifier = Modifier.focusRing(Shapes.Pill),
         enabled = enabled,
         colors = if (selected) ButtonDefaults.outlinedButtonColors(containerColor = tint.copy(alpha = 0.18f), contentColor = Color.White) else ButtonDefaults.outlinedButtonColors(containerColor = app.gameport.core.designsystem.theme.GlassFill, contentColor = Color.White),
         border = if (selected) BorderStroke(2.dp, tint) else BorderStroke(1.dp, app.gameport.core.designsystem.theme.GlassBorder),
@@ -100,7 +102,7 @@ internal fun AnswerButton(answer: ControllerAnswer, selected: Boolean, enabled: 
     ) {
         CompatGlyph(answer.glyph(), tint, height = 14.dp)
         Spacer(Modifier.width(8.dp))
-        Text(answer.label(), maxLines = 1)
+        Text(answer.label())
     }
 }
 

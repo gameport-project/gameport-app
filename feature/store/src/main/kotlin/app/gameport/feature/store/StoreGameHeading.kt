@@ -1,6 +1,5 @@
 package app.gameport.feature.store
 
-import app.gameport.core.designsystem.component.CoverChip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -14,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import app.gameport.core.designsystem.component.CoverChip
 import app.gameport.core.designsystem.component.NoticeBlock
 import app.gameport.core.designsystem.component.NoticeLine
 import app.gameport.core.designsystem.component.VerdictChip

@@ -34,7 +34,9 @@ import app.gameport.core.designsystem.component.BackdropDialog
 import app.gameport.core.designsystem.component.CompatDetailDialog
 import app.gameport.core.designsystem.component.ConfirmDialog
 import app.gameport.core.designsystem.component.PillButton
+import app.gameport.core.designsystem.component.focusRing
 import app.gameport.core.designsystem.theme.HideRed
+import app.gameport.core.designsystem.theme.Shapes
 import app.gameport.core.model.CompatLevel
 import app.gameport.core.model.pick
 
@@ -173,6 +175,7 @@ private fun HideDialog(onHide: () -> Unit, onDismiss: () -> Unit) {
         confirmButton = {
             OutlinedButton(
                 onClick = onHide,
+                modifier = Modifier.focusRing(Shapes.Pill),
                 colors = ButtonDefaults.outlinedButtonColors(containerColor = HideRed.copy(alpha = 0.14f), contentColor = HideRed),
                 border = BorderStroke(1.dp, HideRed.copy(alpha = 0.7f)),
             ) {

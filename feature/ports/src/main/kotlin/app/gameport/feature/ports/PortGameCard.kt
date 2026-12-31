@@ -5,8 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
@@ -24,11 +22,9 @@ import app.gameport.core.catalog.DataSource
 import app.gameport.core.catalog.inLanguage
 import app.gameport.core.designsystem.component.CircleButton
 import app.gameport.core.designsystem.component.CoverThumb
-import app.gameport.core.designsystem.component.GlassButton
 import app.gameport.core.designsystem.component.GlassCard
 import app.gameport.core.designsystem.component.GlassChip
-import app.gameport.core.designsystem.component.focusRing
-import app.gameport.core.designsystem.theme.Shapes
+import app.gameport.core.designsystem.component.PillButton
 import java.util.Locale
 
 /** One game of Steam the port reads: its cover, what it needs, where it stands, and what can be done about it. */
@@ -74,11 +70,11 @@ internal fun SteamGameCard(
             FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (showButton) WordsButton(if (needs.isEmpty()) stringResource(R.string.port_game_get) else stringResource(R.string.port_game_get_with, needs.joinToString()), onGet)
                 // Files of the player's own: the folder where they are.
-                CircleButton(Icons.Filled.FolderOpen, stringResource(R.string.port_pick_folder), onPickFolder, Modifier.focusRing(Shapes.Pill), size = TOUCH)
+                CircleButton(Icons.Filled.FolderOpen, stringResource(R.string.port_pick_folder), onPickFolder, Modifier, size = TOUCH)
                 // Not owned: the page of the game on Steam, to get it.
                 val appId = source.appId
                 if (owned == false && appId != null) {
-                    CircleButton(SteamIcon, stringResource(R.string.game_open_steam), { onOpenSteam(appId) }, Modifier.focusRing(Shapes.Pill), size = TOUCH)
+                    CircleButton(SteamIcon, stringResource(R.string.game_open_steam), { onOpenSteam(appId) }, Modifier, size = TOUCH)
                 }
             }
         }
@@ -118,8 +114,5 @@ private fun GameState(present: Boolean, hasUpdate: Boolean, voicesOnly: Boolean,
 /** A download button whose words go to a second line instead of being cut: the games it brings with it can be long to name. */
 @Composable
 private fun WordsButton(label: String, onClick: () -> Unit) {
-    GlassButton(onClick = onClick, modifier = Modifier.heightIn(min = TOUCH).focusRing(Shapes.Pill)) {
-        Icon(Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(18.dp))
-        Text(label, Modifier.padding(start = 8.dp))
-    }
+    PillButton(label, Icons.Filled.Download, onClick, height = TOUCH)
 }

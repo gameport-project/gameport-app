@@ -6,18 +6,14 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -30,7 +26,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.FolderOff
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -62,8 +57,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.times
 import app.gameport.core.designsystem.component.BackdropDialog
-import app.gameport.core.designsystem.component.GlassButton
+import app.gameport.core.designsystem.component.ButtonKind
 import app.gameport.core.designsystem.component.GlassChip
+import app.gameport.core.designsystem.component.PillButton
 import app.gameport.core.designsystem.layout.LocalAppWindowHeightPx
 import app.gameport.core.designsystem.layout.dialogMaxHeight
 
@@ -126,17 +122,8 @@ private fun Words(news: PortsNews, title: TextStyle) = Column(
 
 @Composable
 private fun Buttons(onOpenPorts: () -> Unit, onClose: () -> Unit, modifier: Modifier) = Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-    val label = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
-    GlassButton(onClick = onClose, modifier = Modifier.weight(1f).heightIn(min = 48.dp), contentPadding = label) {
-        Icon(Icons.Filled.Close, contentDescription = null, modifier = Modifier.size(20.dp))
-        Spacer(Modifier.width(8.dp))
-        Text(stringResource(R.string.ports_news_close), maxLines = 1)
-    }
-    Button(onClick = onOpenPorts, modifier = Modifier.weight(1f).heightIn(min = 48.dp), contentPadding = label) {
-        Icon(Icons.Filled.Extension, contentDescription = null, modifier = Modifier.size(20.dp))
-        Spacer(Modifier.width(8.dp))
-        Text(stringResource(R.string.ports_news_open), maxLines = 1)
-    }
+    PillButton(stringResource(R.string.ports_news_close), Icons.Filled.Close, onClose, Modifier.weight(1f), height = 48.dp)
+    PillButton(stringResource(R.string.ports_news_open), Icons.Filled.Extension, onOpenPorts, Modifier.weight(1f), kind = ButtonKind.PRIMARY, height = 48.dp)
 }
 
 @OptIn(ExperimentalLayoutApi::class)

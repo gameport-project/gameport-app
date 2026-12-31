@@ -18,7 +18,6 @@ import androidx.lifecycle.viewModelScope
 import app.gameport.core.designsystem.component.BackdropDialog
 import app.gameport.core.designsystem.component.ButtonKind
 import app.gameport.core.designsystem.component.PillButton
-import app.gameport.core.designsystem.component.focusRing
 import app.gameport.core.designsystem.theme.Shapes
 import app.gameport.core.sync.AppCrashLog
 import app.gameport.core.sync.ReportStatus
@@ -79,11 +78,11 @@ fun AppCrashWindow(viewModel: AppCrashViewModel = hiltViewModel()) {
             }))
         },
         dismissButton = {
-            PillButton(stringResource(R.string.crash_dismiss), Icons.Filled.Close, viewModel::close, Modifier.focusRing(Shapes.Pill))
+            PillButton(stringResource(R.string.crash_dismiss), Icons.Filled.Close, viewModel::close, Modifier)
         },
         confirmButton = if (result != null) null else {
             {
-                PillButton(stringResource(R.string.crash_send), Icons.AutoMirrored.Filled.Send, viewModel::send, Modifier.focusRing(Shapes.Pill), ButtonKind.PRIMARY, enabled = !viewModel.sending)
+                PillButton(stringResource(R.string.crash_send), Icons.AutoMirrored.Filled.Send, viewModel::send, Modifier, ButtonKind.PRIMARY, enabled = !viewModel.sending)
             }
         },
     )

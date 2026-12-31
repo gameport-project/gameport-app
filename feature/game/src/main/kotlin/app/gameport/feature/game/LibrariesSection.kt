@@ -1,6 +1,5 @@
 package app.gameport.feature.game
 
-import app.gameport.core.designsystem.component.sizeText
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -10,6 +9,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.FolderZip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -22,12 +23,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.gameport.core.designsystem.component.BackdropDialog
-import app.gameport.core.designsystem.component.DiscordNameField
 import app.gameport.core.designsystem.component.ButtonKind
+import app.gameport.core.designsystem.component.DiscordNameField
 import app.gameport.core.designsystem.component.PillButton
 import app.gameport.core.designsystem.component.SettingCard
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.FolderZip
+import app.gameport.core.designsystem.component.sizeText
 import app.gameport.core.model.DiscordName
 import app.gameport.core.model.LibraryChoice
 import app.gameport.core.sync.LibraryProgress

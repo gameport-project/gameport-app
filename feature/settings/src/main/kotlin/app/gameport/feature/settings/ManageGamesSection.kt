@@ -185,7 +185,7 @@ internal fun ManageGamesSection(
 
 @Composable
 private fun ManageAction(label: String, icon: ImageVector, onClick: () -> Unit, kind: ButtonKind = ButtonKind.SECONDARY, enabled: Boolean = true) =
-    PillButton(label, icon, onClick, Modifier.focusRing(Shapes.Pill), kind, enabled)
+    PillButton(label, icon, onClick, Modifier, kind, enabled)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -231,9 +231,9 @@ private fun ManagedRow(
     }
     val actions: @Composable () -> Unit = {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (game.updateAvailable) CircleButton(Icons.Filled.Download, stringResource(R.string.manage_update), onUpdate, Modifier.focusRing(Shapes.Pill))
-            if (game.patchBehind) CircleButton(Icons.Filled.Build, stringResource(R.string.manage_patch), onPatch, Modifier.focusRing(Shapes.Pill))
-            CircleButton(Icons.Filled.Delete, stringResource(R.string.manage_uninstall), onUninstall, Modifier.focusRing(Shapes.Pill), ButtonKind.DESTRUCTIVE)
+            if (game.updateAvailable) CircleButton(Icons.Filled.Download, stringResource(R.string.manage_update), onUpdate, Modifier)
+            if (game.patchBehind) CircleButton(Icons.Filled.Build, stringResource(R.string.manage_patch), onPatch, Modifier)
+            CircleButton(Icons.Filled.Delete, stringResource(R.string.manage_uninstall), onUninstall, Modifier, ButtonKind.DESTRUCTIVE)
         }
     }
     // On a narrow card the buttons go under the words, which would otherwise be squeezed.
