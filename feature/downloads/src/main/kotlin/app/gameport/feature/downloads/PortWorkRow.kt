@@ -1,50 +1,25 @@
-@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-
 package app.gameport.feature.downloads
 
 import android.content.Intent
-import android.provider.Settings
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
+import android.provider.Settings as AndroidSettings
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Settings as SettingsIcon
-import androidx.compose.material3.Icon
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import app.gameport.core.catalog.inLanguage
-import app.gameport.core.designsystem.component.DangerButton
-import app.gameport.core.designsystem.component.GameImage
-import app.gameport.core.designsystem.component.GlassButton
+import app.gameport.core.designsystem.component.ButtonKind
 import app.gameport.core.designsystem.component.InstallRow
 import app.gameport.core.designsystem.component.Stand
-import app.gameport.core.designsystem.theme.glass
+import app.gameport.core.designsystem.component.WorkCard
 import app.gameport.core.designsystem.component.installStatusText
+import app.gameport.core.designsystem.component.portErrorText
 import app.gameport.core.designsystem.component.speedText
 import app.gameport.core.install.ExpansionStorageAccess
 import app.gameport.core.install.SharedStorageAccess
@@ -56,7 +31,6 @@ import app.gameport.core.ports.PortInstallState
 import app.gameport.core.ports.PortPart
 import app.gameport.core.ports.PortStand
 import app.gameport.core.ports.portParts
-import app.gameport.core.designsystem.component.portErrorText
 
 /** What can be done with a port being installed, or whose install stopped. */
 internal enum class PortAction { REOPEN_CONFIRMATION, CANCEL, ALLOW_FILES, RETRY, DISCARD }
@@ -91,70 +65,31 @@ internal fun PortWorkRow(
 ) {
     val state = port.state ?: return
     val context = LocalContext.current
-    val manifest = port.manifest
-    val language = java.util.Locale.getDefault().language
-    BoxWithConstraints(Modifier.fillMaxWidth().glass(RoundedCornerShape(18.dp)).padding(12.dp)) {
-        val compact = maxWidth < 600.dp
-        val cover: @Composable () -> Unit = {
-            Box(Modifier.width(54.dp).aspectRatio(2f / 3f).clip(RoundedCornerShape(10.dp))) {
-                val game = port.game
-                if (game != null) {
-                    GameImage(
-                        app.gameport.core.model.Art(app.gameport.core.model.SteamImages.asset(game.appId, "library_600x900.jpg"), listOfNotNull(app.gameport.core.model.SteamImages.asset(game.appId, "header.jpg"))), null, Modifier.fillMaxSize(),
-                    )
-                } else manifest.media.cover?.let { GameImage(app.gameport.core.model.Art(it.url), null, Modifier.fillMaxSize()) }
-            }
-        }
-        val info: @Composable (Modifier) -> Unit = { modifier ->
-            Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    port.game?.name?.inLanguage(language)?.ifEmpty { null } ?: manifest.name,
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onOpen),
-                )
-                port.plan?.let { plan -> portParts(plan, state).forEach { PartLine(it, state, speedUnit) } }
-                if (state is PortInstallState.Failed) Text(portErrorText(state), color = MaterialTheme.colorScheme.error)
-            }
-        }
-        val actions: @Composable () -> Unit = {
+    WorkCard(
+        cover = { PortCover(port) },
+        info = {
+            WorkTitle(portName(port), onOpen)
+            if (state is PortInstallState.Failed) Text(portErrorText(state), color = MaterialTheme.colorScheme.error)
+        },
+        panel = port.plan?.let { plan -> { portParts(plan, state).forEach { PartLine(it, state, speedUnit) } } },
+        actions = {
             portActions(state).forEach { action ->
                 when (action) {
-                    PortAction.REOPEN_CONFIRMATION -> GlassButton(onClick = onReopenConfirmation) { Label(Icons.AutoMirrored.Filled.OpenInNew, R.string.downloads_reopen_confirmation) }
-                    PortAction.CANCEL -> DangerButton(onClick = onCancel) { Label(Icons.Filled.Close, R.string.downloads_cancel) }
-                    PortAction.ALLOW_FILES -> GlassButton(onClick = {
-                        if (SharedStorageAccess.usesPermission()) ExpansionStorageAccess.openSettings(context)
-                        else runCatching { context.startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                    }) { Label(Icons.Filled.SettingsIcon, if (SharedStorageAccess.usesPermission()) R.string.downloads_allow_storage else R.string.downloads_allow_files) }
-                    PortAction.RETRY -> GlassButton(onClick = onRetry) { Label(Icons.Filled.Refresh, R.string.downloads_retry) }
-                    PortAction.DISCARD -> DangerButton(onClick = onDismiss) { Label(Icons.Filled.Delete, R.string.downloads_discard) }
+                    PortAction.REOPEN_CONFIRMATION -> ActionPill(R.string.downloads_reopen_confirmation, Icons.AutoMirrored.Filled.OpenInNew, onReopenConfirmation)
+                    PortAction.CANCEL -> ActionPill(R.string.downloads_cancel, Icons.Filled.Close, onCancel, ButtonKind.DESTRUCTIVE)
+                    PortAction.ALLOW_FILES -> ActionPill(
+                        if (SharedStorageAccess.usesPermission()) R.string.downloads_allow_storage else R.string.downloads_allow_files, Icons.Filled.Settings,
+                        {
+                            if (SharedStorageAccess.usesPermission()) ExpansionStorageAccess.openSettings(context)
+                            else runCatching { context.startActivity(Intent(AndroidSettings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                        },
+                    )
+                    PortAction.RETRY -> ActionPill(R.string.downloads_retry, Icons.Filled.Refresh, onRetry)
+                    PortAction.DISCARD -> ActionPill(R.string.downloads_discard, Icons.Filled.Delete, onDismiss, ButtonKind.DESTRUCTIVE)
                 }
             }
-        }
-        if (compact) {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.Top) {
-                    cover()
-                    info(Modifier.weight(1f))
-                }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { actions() }
-            }
-        } else {
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                cover()
-                info(Modifier.weight(1f))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { actions() }
-            }
-        }
-    }
-}
-
-@Composable
-private fun Label(icon: ImageVector, text: Int) {
-    Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
-    Spacer(Modifier.width(8.dp))
-    Text(stringResource(text))
+        },
+    )
 }
 
 /** One part, with the line the page of a game uses for its extra content. */
