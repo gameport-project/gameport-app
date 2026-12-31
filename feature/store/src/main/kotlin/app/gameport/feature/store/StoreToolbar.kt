@@ -44,6 +44,7 @@ import app.gameport.core.designsystem.component.PillButton
 import app.gameport.core.designsystem.component.SearchToolbar
 import app.gameport.core.designsystem.component.focusRing
 import app.gameport.core.designsystem.layout.dialogMaxHeight
+import app.gameport.core.designsystem.layout.windowSize
 import app.gameport.core.designsystem.shell.TourDemo
 import app.gameport.core.designsystem.shell.TourIds
 import app.gameport.core.designsystem.shell.tourTarget
@@ -68,10 +69,12 @@ internal fun StoreToolbar(
     small: Boolean = false,
     count: @Composable (Modifier) -> Unit = {},
 ) {
+    // A phone has no room for the words beside the search: the filters keep theirs on the line under it.
+    val narrow = windowSize().width < Dimens.CompactWidth
     val filters: @Composable () -> Unit = {
         // The number of things narrowing the list sits on the button, as on the home, so a filter left on is never a mystery. In a small window the switches are behind it too.
         Box(Modifier.tourTarget(TourIds.STORE_FILTERS).tourTarget(TourIds.STORE_STATE)) {
-            if (small) CircleButton(Icons.Filled.FilterList, stringResource(R.string.store_filters), onFilters, size = TOOL_HEIGHT)
+            if (small && !narrow) CircleButton(Icons.Filled.FilterList, stringResource(R.string.store_filters), onFilters, size = TOOL_HEIGHT)
             else PillButton(stringResource(R.string.store_filters), Icons.Filled.FilterList, onFilters, height = TOOL_HEIGHT)
             // The tabs above the list show their own choice.
             CountBadge(state.filters.activeCount - state.filters.quick.count { it == StoreFilter.NEW || it == StoreFilter.SALE }, Modifier.align(Alignment.TopEnd))
@@ -80,7 +83,7 @@ internal fun StoreToolbar(
     val arrange: @Composable () -> Unit = {
         Box(Modifier.tourTarget(TourIds.STORE_SORT)) { SortButton(state.sort, actions.onSortChosen) }
         Box(Modifier.tourTarget(TourIds.STORE_VIEW)) {
-            ViewModeButtons(state.viewMode, state.listColumns, actions.onViewModeChosen, actions.onListColumnsToggled)
+            ViewModeButtons(state.viewMode, state.listColumns, !narrow, actions.onViewModeChosen, actions.onListColumnsToggled)
         }
     }
     val tools: @Composable () -> Unit = {
@@ -91,16 +94,18 @@ internal fun StoreToolbar(
         SearchToolbar(state.query, actions.onQueryChanged, stringResource(R.string.store_search_hint), searchModifier = Modifier.tourTarget(TourIds.STORE_SEARCH), tools = beside)
     }
     Column(Modifier.padding(bottom = if (short) 8.dp else STORE_GAP), verticalArrangement = Arrangement.spacedBy(if (short) 8.dp else 10.dp)) {
-        if (small) {
-            search { filters() }
+        if (small || narrow) {
+            search { if (!narrow) filters() }
             FlowRow(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 itemVerticalAlignment = Alignment.CenterVertically,
             ) {
+                if (narrow) filters()
                 arrange()
-                count(Modifier)
+                // The other layouts have the count under the toolbar.
+                if (small) count(Modifier)
             }
         } else if (wrapped) {
             search {}
@@ -162,7 +167,7 @@ private fun SortButton(sort: StoreSort, onChosen: (StoreSort) -> Unit) {
 
 /** The three ways to see the games: wide pictures, covers or a list. The one chosen is the one the list opens with next time. */
 @Composable
-private fun ViewModeButtons(mode: StoreViewMode, columns: Int, onChosen: (StoreViewMode) -> Unit, onColumns: () -> Unit) {
+private fun ViewModeButtons(mode: StoreViewMode, columns: Int, showColumns: Boolean, onChosen: (StoreViewMode) -> Unit, onColumns: () -> Unit) {
     Row(Modifier.controlGlass(Shapes.Pill).padding(2.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
         listOf(
             Triple(StoreViewMode.BANNERS, Icons.Filled.Crop169, R.string.store_view_banners),
@@ -183,7 +188,7 @@ private fun ViewModeButtons(mode: StoreViewMode, columns: Int, onChosen: (StoreV
                 ) {
                     Icon(icon, contentDescription = stringResource(label), tint = if (chosen) MaterialTheme.colorScheme.onPrimary else Ink, modifier = Modifier.size(20.dp))
                 }
-                if (value == StoreViewMode.BANNERS && chosen) CountBadge(columns, Modifier.align(Alignment.TopEnd), color = Ink)
+                if (showColumns && value == StoreViewMode.BANNERS && chosen) CountBadge(columns, Modifier.align(Alignment.TopEnd), color = Ink)
             }
         }
     }
