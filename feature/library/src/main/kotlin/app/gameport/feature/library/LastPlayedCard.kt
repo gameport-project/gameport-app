@@ -49,6 +49,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -118,8 +119,8 @@ internal fun LastPlayedCard(
                     coverState(game.appId, state).takeIf { it != CoverState.Installed && it != CoverState.NotInstalled }?.let { CoverStateMark(it) }
                     LikingMarks(game.appId in state.favoriteIds, state.compat[game.appId])
                 }
-                Column(Modifier.align(Alignment.BottomStart).padding(start = 12.dp, end = PLAY_SIZE + 20.dp, bottom = 10.dp)) {
-                    Text(game.name, style = MaterialTheme.typography.titleLarge, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Column(Modifier.align(Alignment.BottomStart).padding(start = 14.dp, end = PLAY_SIZE + 28.dp, bottom = 12.dp)) {
+                    Text(game.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     ResumeFacts(info)
                 }
             }
@@ -128,7 +129,7 @@ internal fun LastPlayedCard(
                 Icons.Filled.PlayArrow,
                 stringResource(R.string.library_play),
                 onClick = onPlay,
-                modifier = Modifier.align(Alignment.BottomEnd).padding(10.dp),
+                modifier = Modifier.align(Alignment.BottomEnd).padding(14.dp),
                 kind = ButtonKind.PRIMARY,
                 size = PLAY_SIZE,
             )
@@ -194,4 +195,4 @@ private const val COVER_HEIGHT_PER_WIDTH = 1.5f
 
 /** The proportions of the header picture Steam publishes (460 by 215). */
 private const val HEADER_RATIO = 460f / 215f
-private val PLAY_SIZE = 48.dp
+private val PLAY_SIZE = 54.dp

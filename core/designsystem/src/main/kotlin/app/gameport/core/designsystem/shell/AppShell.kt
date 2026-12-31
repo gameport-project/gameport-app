@@ -149,7 +149,7 @@ private fun HeaderBar(state: ShellState, nav: List<ShellNavItem>, tools: @Compos
         Modifier.fillMaxWidth().height(if (compact) Dimens.HeaderCompact else Dimens.Header)
             .padding(top = if (compact) 8.dp else Dimens.HeaderTop)
             .padding(horizontal = when { compact -> 8.dp; narrow -> Dimens.HeaderSideNarrow; else -> Dimens.HeaderSide }),
-        horizontalArrangement = Arrangement.spacedBy(if (compact) 2.dp else if (narrow) 3.dp else 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (compact) 2.dp else if (narrow) 3.dp else 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // The buttons stand closer together than the room Android keeps around each would let them.
@@ -159,7 +159,7 @@ private fun HeaderBar(state: ShellState, nav: List<ShellNavItem>, tools: @Compos
             if (back != null) HeaderButton(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back), onClick = { back.value() })
             else GamePortLogo(Modifier.size(size))
             if (!bottomNav) {
-                Row(Modifier.padding(start = if (narrow) 3.dp else 6.dp).controlGlass(Shapes.Pill).padding(3.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                Row(Modifier.padding(start = if (narrow) 3.dp else 10.dp).controlGlass(Shapes.Pill).padding(3.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                     nav.forEach { NavPill(it, narrow) }
                 }
             }
@@ -183,8 +183,8 @@ private fun NavPill(item: ShellNavItem, narrow: Boolean) {
             .clip(Shapes.Pill)
             .background(if (item.selected) MaterialTheme.colorScheme.primary else Color.Transparent)
             .clickable(role = Role.Tab, onClick = item.onClick)
-            .padding(horizontal = if (narrow) 10.dp else 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(if (narrow) 4.dp else 8.dp),
+            .padding(horizontal = if (narrow) 10.dp else 13.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (narrow) 4.dp else 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(item.icon, contentDescription = null, tint = content, modifier = Modifier.size(16.dp))

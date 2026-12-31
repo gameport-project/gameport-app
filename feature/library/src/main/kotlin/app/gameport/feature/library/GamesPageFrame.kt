@@ -61,7 +61,7 @@ internal fun GamesPageFrame(
     val play = rememberPlay(viewModel, nav.onGameClick)
 
     // The number of installs and, on a wide home, the tabs are in the header of the app.
-    if (tabsInHeader && state.showTabs) HeaderLead { KindTabs(state.tab, viewModel::onTabSelected, Modifier.tourTarget(TourIds.HOME_TABS), height = Dimens.HeaderButton) }
+    if (tabsInHeader && state.showTabs) HeaderLead { KindTabs(state.tab, viewModel::onTabSelected, Modifier.tourTarget(TourIds.HOME_TABS), height = Dimens.HeaderButton, wideWidth = TABS_WIDTH_HEADER) }
     ShellArtwork(backdrop)
     HeaderDownloads(state.installing)
     if (state.showTabs) ShellShoulderKeys(onPrevious = { viewModel.onTabSelected(LibraryTab.VR) }, onNext = { viewModel.onTabSelected(LibraryTab.FLAT) })

@@ -41,7 +41,7 @@ internal fun CoverRow(
     Box(modifier.onGloballyPositioned { pill.origin = it.positionInRoot() }) {
         Column {
             // Above the row, so its link is pressed even where the room kept for the pill runs under it.
-            SectionHeader(title, Modifier.zIndex(1f).padding(horizontal = side).padding(bottom = 4.dp), icon = icon, trailing = trailing, caps = false)
+            SectionHeader(title, Modifier.zIndex(1f).padding(horizontal = side).padding(bottom = TITLE_GAP), icon = icon, trailing = trailing, caps = false)
             LazyRow(
                 // The room for the pill reaches up beside the title, as the pill does when it shows.
                 modifier = if (display.heroBanner) Modifier.pullUp((display.pillSize.slotDp - PILL_OVER_TITLE).coerceAtLeast(0).dp) else Modifier,
@@ -61,3 +61,6 @@ internal fun CoverRow(
 
 /** How much of the pill's room stays between the title and the covers. */
 private const val PILL_OVER_TITLE = 6
+
+/** The room between a title and its covers, beside what the covers keep for their highlight. */
+private val TITLE_GAP = 10.dp

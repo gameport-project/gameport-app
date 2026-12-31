@@ -72,7 +72,7 @@ private fun HomeScreen(shown: LibraryUiState.Content, nav: LibraryNav, viewModel
             state = listState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(top = Dimens.PageTop, bottom = Dimens.PageBottom),
-            verticalArrangement = Arrangement.spacedBy(Dimens.BlockGap),
+            verticalArrangement = Arrangement.spacedBy(SECTION_GAP),
         ) {
             // Updates, patches and the connection are told in the bell; only the reading of the account stands above the rows.
             if (state.isScanning) item(key = "scan") { ScanStatus(state.scanProgress, Modifier.padding(horizontal = pageSide())) }
@@ -153,6 +153,9 @@ private fun ContinueRow(state: LibraryUiState.Content, nav: LibraryNav, onPlay: 
 private fun LibraryButton(onClick: () -> Unit) {
     PillButton(stringResource(R.string.library_title), Icons.Filled.GridView, onClick = onClick, height = Dimens.ControlSmall)
 }
+
+/** Between two rows of the home. */
+private val SECTION_GAP = 18.dp
 
 /** Under this height of the window the covers are the smallest. */
 private const val SHORT_HEIGHT = 480
