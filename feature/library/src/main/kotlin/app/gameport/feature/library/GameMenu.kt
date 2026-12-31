@@ -1,45 +1,38 @@
 package app.gameport.feature.library
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.VisibilityOff
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import app.gameport.core.designsystem.component.BackdropDialog
-import app.gameport.core.designsystem.component.GlassButton
-import app.gameport.core.designsystem.component.focusRing
-import app.gameport.core.designsystem.theme.HideRed
+import app.gameport.core.designsystem.component.ButtonKind
+import app.gameport.core.designsystem.component.PillButton
+import app.gameport.core.designsystem.shell.ShellWindow
+import app.gameport.core.designsystem.theme.LocalGlassTransparency
 import app.gameport.core.designsystem.theme.Shapes
+import app.gameport.core.designsystem.theme.glassControlFill
 import app.gameport.core.model.Game
 
 /** What the actions menu of a cover does. The library's buttons and this menu share them. */
@@ -54,8 +47,8 @@ internal class GameMenuActions(
 )
 
 /**
- * The actions of a game, opened by staying pressed on its cover. Hiding only concerns GamePort's library,
- * which the entry says; the hidden games are listed again in the settings.
+ * The actions of a game, opened by staying pressed on its cover, in a window of the app. Hiding only concerns GamePort's library,
+ * which the note says; the hidden games are listed again in the settings.
  */
 @Composable
 internal fun GameMenu(
@@ -67,66 +60,40 @@ internal fun GameMenu(
     actions: GameMenuActions,
     onDismiss: () -> Unit,
 ) {
-    fun run(action: () -> Unit): () -> Unit = {
-        onDismiss()
-        action()
+    fun entry(icon: ImageVector, label: Int, kind: ButtonKind = ButtonKind.SECONDARY, action: () -> Unit) =
+        Entry(icon, label, kind) {
+            onDismiss()
+            action()
+        }
+    // Two on a line, the one that takes the game out of sight alone on the last.
+    val entries = buildList {
+        if (installed) add(entry(Icons.Filled.PlayArrow, R.string.menu_play, ButtonKind.PRIMARY) { actions.onPlay(game) })
+        // What the cover's marks announce comes right after.
+        if (installed && hasUpdate) add(entry(Icons.Filled.Download, R.string.menu_update) { actions.onUpdate(game) })
+        if (installed && needsAttention) add(entry(Icons.Filled.Build, R.string.menu_repatch, ButtonKind.ATTENTION) { actions.onRepatch(game.appId) })
+        add(entry(Icons.AutoMirrored.Filled.OpenInNew, R.string.menu_open) { actions.onOpen(game.appId) })
+        if (installed) add(entry(Icons.Filled.Settings, R.string.menu_settings) { actions.onSettings(game.appId) })
+        add(entry(if (favorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, if (favorite) R.string.menu_unfavorite else R.string.menu_favorite) { actions.onToggleFavorite(game.appId) })
     }
-    BackdropDialog(
-        onDismissRequest = onDismiss,
-        minWidth = 220.dp,
-        maxWidth = 280.dp,
-        padding = 14.dp,
-        // On a short window the actions scroll instead of being cut.
-        maxHeight = app.gameport.core.designsystem.layout.dialogMaxHeight(0.9f),
-        title = { Text(game.name, maxLines = 2, style = MaterialTheme.typography.titleMedium) },
-        text = {
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                if (installed) MenuEntry(Icons.Filled.PlayArrow, R.string.menu_play, run { actions.onPlay(game) }, primary = true)
-                // What the cover's marks announce comes right after, in the mark's own colour.
-                if (installed && hasUpdate) MenuEntry(Icons.Filled.Download, R.string.menu_update, run { actions.onUpdate(game) }, tint = UpdateGreen)
-                if (installed && needsAttention) MenuEntry(Icons.Filled.Build, R.string.menu_repatch, run { actions.onRepatch(game.appId) }, tint = AttentionOrange)
-                MenuEntry(Icons.AutoMirrored.Filled.OpenInNew, R.string.menu_open, run { actions.onOpen(game.appId) })
-                if (installed) MenuEntry(Icons.Filled.Settings, R.string.menu_settings, run { actions.onSettings(game.appId) })
-                MenuEntry(
-                    if (favorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
-                    if (favorite) R.string.menu_unfavorite else R.string.menu_favorite,
-                    run { actions.onToggleFavorite(game.appId) },
-                    iconTint = if (favorite) FavoriteRed else null,
-                )
-                MenuEntry(Icons.Filled.VisibilityOff, R.string.menu_hide, run { actions.onHide(game.appId) }, tint = HideRed)
-                Text(stringResource(R.string.menu_hide_note), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp))
+    val hide = entry(Icons.Filled.VisibilityOff, R.string.menu_hide) { actions.onHide(game.appId) }
+    ShellWindow(open = true, onDismiss = onDismiss) {
+        Box(Modifier.size(44.dp).clip(Shapes.Card).background(glassControlFill(LocalGlassTransparency.current)), Alignment.Center) {
+            Icon(Icons.Filled.MoreHoriz, contentDescription = null, modifier = Modifier.size(20.dp))
+        }
+        Text(game.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 2)
+        Text(stringResource(R.string.menu_hide_note), style = MaterialTheme.typography.bodySmall)
+        entries.chunked(2).forEach { line ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                line.forEach { EntryButton(it, Modifier.weight(1f)) }
             }
-        },
-    )
+        }
+        EntryButton(hide, Modifier.fillMaxWidth())
+    }
 }
 
-private val UpdateGreen = Color(0xFF66BB6A)
-private val AttentionOrange = Color(0xFFFF9800)
+private class Entry(val icon: ImageVector, val label: Int, val kind: ButtonKind, val onClick: () -> Unit)
 
-/**
- * One line of the menu, as small as a menu line should be: the buttons give up the room they keep around themselves for touch,
- * so the lines sit close. [primary] is the theme's main colour, [tint] colours an outlined line, [iconTint] only the icon.
- */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun MenuEntry(icon: ImageVector, label: Int, onClick: () -> Unit, primary: Boolean = false, tint: Color? = null, iconTint: Color? = null) {
-    val padding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)
-    val content: @Composable RowScope.() -> Unit = {
-        Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp), tint = iconTint ?: LocalContentColor.current)
-        Spacer(Modifier.width(10.dp))
-        Text(stringResource(label), modifier = Modifier.weight(1f))
-    }
-    val modifier = Modifier.fillMaxWidth().focusRing(Shapes.Pill).heightIn(min = 48.dp)
-    when {
-        primary -> Button(onClick = onClick, modifier = modifier, contentPadding = padding, content = content)
-        tint != null -> OutlinedButton(
-            onClick = onClick,
-            modifier = modifier,
-            contentPadding = padding,
-            colors = ButtonDefaults.outlinedButtonColors(containerColor = tint.copy(alpha = 0.14f), contentColor = tint),
-            border = BorderStroke(1.dp, tint.copy(alpha = 0.7f)),
-            content = content,
-        )
-        else -> GlassButton(onClick = onClick, modifier = modifier, contentPadding = padding, content = content)
-    }
+private fun EntryButton(entry: Entry, modifier: Modifier) {
+    PillButton(stringResource(entry.label), entry.icon, entry.onClick, modifier, kind = entry.kind)
 }
