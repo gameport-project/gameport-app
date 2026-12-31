@@ -1,14 +1,8 @@
 package app.gameport
 
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -17,12 +11,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.gameport.core.designsystem.component.BackdropDialog
+import app.gameport.core.designsystem.component.ButtonKind
+import app.gameport.core.designsystem.component.PillButton
+import app.gameport.core.designsystem.component.focusRing
+import app.gameport.core.designsystem.theme.Shapes
 import app.gameport.core.sync.AppCrashLog
 import app.gameport.core.sync.ReportStatus
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -82,19 +79,11 @@ fun AppCrashWindow(viewModel: AppCrashViewModel = hiltViewModel()) {
             }))
         },
         dismissButton = {
-            OutlinedButton(onClick = viewModel::close) {
-                Icon(Icons.Filled.Close, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(stringResource(R.string.crash_dismiss))
-            }
+            PillButton(stringResource(R.string.crash_dismiss), Icons.Filled.Close, viewModel::close, Modifier.focusRing(Shapes.Pill))
         },
         confirmButton = if (result != null) null else {
             {
-                Button(onClick = viewModel::send, enabled = !viewModel.sending) {
-                    Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.crash_send))
-                }
+                PillButton(stringResource(R.string.crash_send), Icons.AutoMirrored.Filled.Send, viewModel::send, Modifier.focusRing(Shapes.Pill), ButtonKind.PRIMARY, enabled = !viewModel.sending)
             }
         },
     )

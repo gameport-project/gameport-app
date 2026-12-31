@@ -1,0 +1,186 @@
+package app.gameport.whatsnew
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import app.gameport.R
+import app.gameport.core.designsystem.component.BackdropDialog
+import app.gameport.core.designsystem.component.ButtonKind
+import app.gameport.core.designsystem.component.DialogTitle
+import app.gameport.core.designsystem.component.PillButton
+import app.gameport.core.designsystem.component.ReachedPicker
+import app.gameport.core.designsystem.component.SharedDialogButtons
+import app.gameport.core.designsystem.component.SymptomPicker
+import app.gameport.core.designsystem.component.focusRing
+import app.gameport.core.designsystem.layout.dialogMaxHeight
+import app.gameport.core.designsystem.theme.HideRed
+import app.gameport.core.designsystem.theme.KindBlue
+import app.gameport.core.designsystem.theme.OkGreen
+import app.gameport.core.designsystem.theme.Shapes
+import app.gameport.core.model.Reached
+import app.gameport.core.model.Symptom
+import app.gameport.core.sync.ReportDescription
+import app.gameport.core.sync.ReportStatus
+import app.gameport.core.sync.state
+import kotlinx.coroutines.flow.map
+
+/** After "works, but not the controls": the report goes by itself, the window says so and closes once it is done. Nothing to fill in. */
+@Composable
+private fun AutomaticReportDialog(state: ReportFollowUp, onClose: (String, Set<Symptom>, Reached?) -> Unit) {
+    androidx.compose.runtime.LaunchedEffect(state.delivered) {
+        if (state.delivered) {
+            kotlinx.coroutines.delay(2_000L)
+            onClose("", emptySet(), null)
+        }
+    }
+    BackdropDialog(
+        onDismissRequest = {},
+        title = { DialogTitle(Icons.Filled.Info, stringResource(R.string.report_title), KindBlue) },
+        text = {
+            if (state.status == ReportStatus.SENT) app.gameport.core.designsystem.component.ReportSentMark()
+            else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (state.status == null) androidx.compose.material3.CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                Text(
+                    stringResource(
+                        when (state.status) {
+                            null -> R.string.report_auto_sending
+                            ReportStatus.SENT -> R.string.report_status_sent
+                            ReportStatus.WAITING -> R.string.report_status_waiting
+                            ReportStatus.OFF -> R.string.report_status_off
+                            ReportStatus.REFUSED -> R.string.report_status_refused
+                            ReportStatus.UNAVAILABLE -> R.string.report_status_unavailable
+                        },
+                    ),
+                )
+            }
+        },
+    )
+}
+
+/** After "it did not work": the report that goes with the answer, what became of it, and the two ways to take it by hand. Closed by its button only. */
+@Composable
+internal fun ReportFollowUpDialog(state: ReportFollowUp, discordName: String, onDiscordName: (String) -> Unit, plan: app.gameport.core.model.LibraryChoice.Pick?, onLibraries: (Boolean) -> Unit, onDownload: (String, Set<Symptom>, Reached?) -> Unit, onSend: (String, Set<Symptom>, Reached?) -> Unit, onClose: (String, Set<Symptom>, Reached?) -> Unit) {
+    if (state.automatic) {
+        AutomaticReportDialog(state, onClose)
+        return
+    }
+    // What the player writes goes in the report, in their own words: the files show how the game ran, not what was seen.
+    var description by rememberSaveable { mutableStateOf("") }
+    // The Discord name is kept as it is typed, so the answer that leaves when the window closes carries it; it is filled in from the last time, and never asked again.
+    var discord by rememberSaveable { mutableStateOf(discordName) }
+    // What was ticked as going wrong goes in the report as fixed codes, which the project can count.
+    var codes by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    val symptoms = Symptom.parse(codes)
+    // How far the game got, in one tap: asked when the game did not work (for a game that works offline only, the answer is known), and needed before the report can go or be saved.
+    var reachedCode by rememberSaveable { mutableStateOf<String?>(null) }
+    val reached = if (state.offlineOnly) null else Reached.parse(reachedCode)
+    val reachedMissing = !state.offlineOnly && reached == null
+    // The libraries go when the box is ticked, and a Discord name is then required: without one, nothing is sent.
+    val libraries = state.withLibraries && plan?.included?.isNotEmpty() == true
+    val nameMissing = libraries && app.gameport.core.model.DiscordName.clean(discord).isEmpty()
+    val written = ReportDescription.of(description) != null || symptoms.isNotEmpty() || libraries || reached != null
+    val ready = state.ready || (state.status != null && state.status != ReportStatus.UNAVAILABLE)
+    // The report is sent by itself when the window opens; only a send the player asked for closes the window, once the project has it (with the description, if one was written).
+    var sentByHand by rememberSaveable { mutableStateOf(false) }
+    val sentNow = sentByHand && !state.busy && state.status == ReportStatus.SENT && (!written || state.describedAndSent)
+    androidx.compose.runtime.LaunchedEffect(sentByHand, state.busy, state.status, state.describedAndSent) {
+        if (sentNow) {
+            kotlinx.coroutines.delay(1_500L)
+            onClose(description, symptoms, reached)
+        }
+    }
+    // There is no Close button: the window ends by itself once the report has been saved on the device, or when none could be made (the answer has gone already, saying so), after a moment to read it.
+    androidx.compose.runtime.LaunchedEffect(state.savedName, state.busy) {
+        if (state.savedName != null && !state.busy) {
+            kotlinx.coroutines.delay(2_000L)
+            onClose(description, symptoms, reached)
+        }
+    }
+    androidx.compose.runtime.LaunchedEffect(state.status, state.delivered) {
+        if (state.status == ReportStatus.UNAVAILABLE && state.delivered) {
+            kotlinx.coroutines.delay(3_000L)
+            onClose(description, symptoms, reached)
+        }
+    }
+    BackdropDialog(
+        // A tap outside the window, or "back", is the way out for a player who wants neither: what was due goes, as it did with the Close button.
+        onDismissRequest = { onClose(description, symptoms, reached) },
+        maxHeight = dialogMaxHeight(),
+        title = { DialogTitle(Icons.Filled.Info, stringResource(R.string.report_title), KindBlue) },
+        text = {
+            if (sentNow) app.gameport.core.designsystem.component.ReportSentMark() else Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(stringResource(if (state.offlineOnly) R.string.report_intro_offline else R.string.report_intro))
+                if (state.shortRun) Text(stringResource(R.string.report_short_run), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                val (message, color) = when (state.status) {
+                    null -> (if (state.ready) R.string.report_status_ready else R.string.report_status_working) to MaterialTheme.colorScheme.onSurfaceVariant
+                    ReportStatus.SENT -> R.string.report_status_sent to OkGreen
+                    ReportStatus.WAITING -> R.string.report_status_waiting to MaterialTheme.colorScheme.onSurfaceVariant
+                    ReportStatus.OFF -> R.string.report_status_off to MaterialTheme.colorScheme.onSurfaceVariant
+                    ReportStatus.REFUSED -> R.string.report_status_refused to HideRed
+                    ReportStatus.UNAVAILABLE -> R.string.report_status_unavailable to MaterialTheme.colorScheme.onSurfaceVariant
+                }
+                Text(stringResource(message), color = color)
+                if (!state.offlineOnly) ReachedPicker(selected = reached, onSelect = { reachedCode = it.code })
+                SymptomPicker(selected = symptoms, onToggle = { symptom -> codes = Symptom.toggled(symptoms, symptom).map { it.code } })
+                OutlinedTextField(
+                    value = description,
+                    onValueChange = { description = it.take(ReportDescription.MAX) },
+                    label = { Text(stringResource(R.string.report_description_label)) },
+                    supportingText = { Text(stringResource(R.string.report_description_why)) },
+                    minLines = 2,
+                    maxLines = 5,
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
+                    colors = app.gameport.core.designsystem.theme.glassTextFieldColors(),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                app.gameport.core.designsystem.component.LibrariesTick(plan, state.withLibraries, onLibraries)
+                if (libraries) app.gameport.core.designsystem.component.DiscordNameField(discord, { discord = it; onDiscordName(it) }, label = app.gameport.core.designsystem.R.string.discord_name_label_required)
+                else app.gameport.core.designsystem.component.DiscordNameField(discord, { discord = it; onDiscordName(it) })
+                state.savedName?.let { Text(stringResource(R.string.report_saved, it), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) }
+                if (state.saveFailed) Text(stringResource(R.string.report_save_failed), color = HideRed, style = MaterialTheme.typography.bodySmall)
+            }
+        },
+        confirmButton = {
+            // The two ways to take the report, at the bottom of the window and nothing else, so the content keeps its room. They wait until the report is made.
+            SharedDialogButtons(
+                listOfNotNull<@Composable (Modifier) -> Unit>(
+                    // The send is not offered once the relay has the report, unless there is a description it does not have yet.
+                    if (state.status != ReportStatus.SENT || (written && !state.describedAndSent)) {
+                        { modifier ->
+                            PillButton(
+                                stringResource(R.string.report_send), Icons.AutoMirrored.Filled.Send, { sentByHand = true; onSend(description, symptoms, reached) },
+                                modifier.focusRing(Shapes.Pill), ButtonKind.PRIMARY, enabled = ready && !state.busy && !nameMissing && !reachedMissing,
+                            )
+                        }
+                    } else null,
+                    { modifier ->
+                        PillButton(
+                            stringResource(R.string.report_download), Icons.Filled.Download, { onDownload(description, symptoms, reached) },
+                            modifier.focusRing(Shapes.Pill), enabled = ready && !state.busy && !reachedMissing,
+                        )
+                    },
+                ),
+            )
+        },
+    )
+}

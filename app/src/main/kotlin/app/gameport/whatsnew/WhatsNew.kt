@@ -5,32 +5,29 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Deblur
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Celebration
-import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.Speed
-import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CloudSync
+import androidx.compose.material.icons.filled.Deblur
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -41,8 +38,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import app.gameport.core.settings.FeaturePage
-import app.gameport.feature.game.NewFeaturesDialog
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -56,14 +51,21 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.gameport.R
 import app.gameport.core.designsystem.component.BackdropDialog
-import app.gameport.core.designsystem.theme.DangerRed
-import app.gameport.core.designsystem.component.DangerButton
-import app.gameport.core.designsystem.component.GlassButton
+import app.gameport.core.designsystem.component.ButtonKind
+import app.gameport.core.designsystem.component.PillButton
+import app.gameport.core.designsystem.component.SharedDialogButtons
+import app.gameport.core.designsystem.component.focusRing
 import app.gameport.core.designsystem.icon.GoldTrophy
-import app.gameport.core.designsystem.theme.HideRed
 import app.gameport.core.designsystem.layout.dialogMaxHeight
+import app.gameport.core.designsystem.theme.CompatOrange
+import app.gameport.core.designsystem.theme.DangerRed
+import app.gameport.core.designsystem.theme.HideRed
+import app.gameport.core.designsystem.theme.OkGreen
+import app.gameport.core.designsystem.theme.Shapes
 import app.gameport.core.model.WindowItem
 import app.gameport.core.model.pick
+import app.gameport.core.settings.FeaturePage
+import app.gameport.feature.game.NewFeaturesDialog
 
 /** The news of a new GamePort, when there are some to show. */
 @Composable
@@ -113,42 +115,26 @@ internal fun WhatsNewDialog(state: WhatsNewState, onPatchAll: () -> Unit, onLate
             { Alert(pluralStringResource(R.plurals.whatsnew_alert_title, state.games.size, state.games.size)) }
         } else null,
         confirmButton = {
-            // The buttons share the whole width, whatever their number.
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // The buttons share the whole width, whatever their number; on a narrow window they stack.
+            SharedDialogButtons(
                 when {
-                    running -> StopAction(onStop)
-                    finished -> Action(onClose, Icons.Filled.Close, R.string.whatsnew_close)
-                    state.games.isNotEmpty() -> {
-                        Action(onPatchAll, Icons.Filled.Build, R.string.whatsnew_patch_all)
-                        Action(onLater, Icons.Filled.Schedule, R.string.whatsnew_later)
-                        Action(onClose, Icons.Filled.Check, R.string.whatsnew_got_it)
-                    }
-                    else -> Action(onClose, Icons.Filled.Check, R.string.whatsnew_got_it)
-                }
-            }
+                    running -> listOf(action(onStop, Icons.Filled.Close, R.string.whatsnew_stop, ButtonKind.DESTRUCTIVE))
+                    finished -> listOf(action(onClose, Icons.Filled.Close, R.string.whatsnew_close))
+                    state.games.isNotEmpty() -> listOf(
+                        action(onPatchAll, Icons.Filled.Build, R.string.whatsnew_patch_all, ButtonKind.PRIMARY),
+                        action(onLater, Icons.Filled.Schedule, R.string.whatsnew_later),
+                        action(onClose, Icons.Filled.Check, R.string.whatsnew_got_it),
+                    )
+                    else -> listOf(action(onClose, Icons.Filled.Check, R.string.whatsnew_got_it, ButtonKind.PRIMARY))
+                },
+            )
         },
     )
 }
 
-@Composable
-private fun RowScope.Action(onClick: () -> Unit, icon: ImageVector, text: Int) {
-    // Little padding, so a label like "See later" fits the third of the width it gets.
-    GlassButton(onClick = onClick, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)) {
-        Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
-        Spacer(Modifier.width(6.dp))
-        Text(stringResource(text), maxLines = 1)
-    }
-}
-
-/** Stops the patching; red, as it throws work away. */
-@Composable
-private fun RowScope.StopAction(onClick: () -> Unit) {
-    DangerButton(onClick = onClick, modifier = Modifier.weight(1f)) {
-        Icon(Icons.Filled.Close, contentDescription = null, modifier = Modifier.size(18.dp))
-        Spacer(Modifier.width(6.dp))
-        Text(stringResource(R.string.whatsnew_stop), maxLines = 1)
-    }
-}
+/** One button of the window; stopping the patching is red, as it throws work away. */
+private fun action(onClick: () -> Unit, icon: ImageVector, text: Int, kind: ButtonKind = ButtonKind.SECONDARY): @Composable (Modifier) -> Unit =
+    { modifier -> PillButton(stringResource(text), icon, onClick, modifier.focusRing(Shapes.Pill), kind) }
 
 @Composable
 private fun Intro(state: WhatsNewState) {
@@ -231,10 +217,10 @@ private fun WindowIcon(name: String) {
         "trophy" -> GoldTrophy(28.dp)
         "cloud-sync" -> Icon(Icons.Filled.CloudSync, contentDescription = null, tint = tint, modifier = size)
         "key" -> Icon(Icons.Filled.Key, contentDescription = null, tint = tint, modifier = size)
-        "check" -> Icon(Icons.Filled.Check, contentDescription = null, tint = Color(0xFF66BB6A), modifier = size)
+        "check" -> Icon(Icons.Filled.Check, contentDescription = null, tint = OkGreen, modifier = size)
         "download" -> Icon(Icons.Filled.Download, contentDescription = null, tint = tint, modifier = size)
         "play" -> Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = tint, modifier = size)
-        "warning" -> Icon(Icons.Filled.Warning, contentDescription = null, tint = Color(0xFFFFB74D), modifier = size)
+        "warning" -> Icon(Icons.Filled.Warning, contentDescription = null, tint = CompatOrange, modifier = size)
         "build" -> Icon(Icons.Filled.Build, contentDescription = null, tint = tint, modifier = size)
         "trash" -> Icon(Icons.Filled.Delete, contentDescription = null, tint = HideRed, modifier = size)
         "celebration" -> Icon(Icons.Filled.Celebration, contentDescription = null, tint = Color(0xFFFFB300), modifier = size)

@@ -3,27 +3,23 @@ package app.gameport.whatsnew
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
@@ -31,8 +27,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.gameport.R
 import app.gameport.core.designsystem.component.BackdropDialog
-import app.gameport.core.designsystem.component.GlassButton
+import app.gameport.core.designsystem.component.ButtonKind
+import app.gameport.core.designsystem.component.DialogTitle
+import app.gameport.core.designsystem.component.PillButton
+import app.gameport.core.designsystem.component.focusRing
 import app.gameport.core.designsystem.layout.dialogMaxHeight
+import app.gameport.core.designsystem.theme.CompatOrange
+import app.gameport.core.designsystem.theme.Shapes
 import app.gameport.core.model.AuthState
 import app.gameport.core.model.IncompatibleReason
 import app.gameport.core.model.pick
@@ -86,10 +87,7 @@ fun IncompatibleNoticeHost(viewModel: IncompatibleNoticeViewModel = hiltViewMode
         onDismissRequest = {},
         maxHeight = dialogMaxHeight(),
         title = {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Icon(Icons.Filled.Warning, contentDescription = null, tint = Color(0xFFFFB74D), modifier = Modifier.size(24.dp))
-                Text(stringResource(R.string.incompatible_title))
-            }
+            DialogTitle(Icons.Filled.Warning, stringResource(R.string.incompatible_title), CompatOrange)
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -107,11 +105,7 @@ fun IncompatibleNoticeHost(viewModel: IncompatibleNoticeViewModel = hiltViewMode
         },
         confirmButton = {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                GlassButton(onClick = viewModel::onGotIt) {
-                    Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.whatsnew_got_it))
-                }
+                PillButton(stringResource(R.string.whatsnew_got_it), Icons.Filled.Check, viewModel::onGotIt, Modifier.focusRing(Shapes.Pill), ButtonKind.PRIMARY)
             }
         },
     )
