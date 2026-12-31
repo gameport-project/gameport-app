@@ -9,8 +9,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -22,13 +22,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.gameport.core.designsystem.component.ButtonKind
 import app.gameport.core.designsystem.component.PillButton
 import app.gameport.core.designsystem.icon.GamePortLogo
-import app.gameport.core.designsystem.theme.Shapes
 
 /**
  * The store of ports for this device: a search, filters, and the covers of the ports. The section is left by the navigation of the header,
@@ -66,13 +67,13 @@ private fun PortsContent(viewModel: PortsViewModel, onOpenPort: (String, String?
 private fun GuestTitle(onSignIn: () -> Unit, onOpenSettings: () -> Unit) {
     // The buttons go under the title when the window has no room beside it.
     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(Modifier.align(Alignment.CenterVertically), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            GamePortLogo(Modifier.size(40.dp))
-            Text(stringResource(R.string.guest_ports_title), style = MaterialTheme.typography.headlineSmall)
+        Row(Modifier.align(Alignment.CenterVertically), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            GamePortLogo(Modifier.size(36.dp))
+            Text(stringResource(R.string.guest_ports_title), style = MaterialTheme.typography.headlineSmall.copy(fontSize = 22.sp, fontWeight = FontWeight.Bold))
         }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            PillButton(stringResource(R.string.guest_sign_in), Icons.Filled.Key, onSignIn, Modifier, kind = ButtonKind.PRIMARY, height = TOUCH)
-            PillButton(stringResource(R.string.guest_settings), Icons.Filled.Settings, onOpenSettings, Modifier, height = TOUCH)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            PillButton(stringResource(R.string.guest_sign_in), Icons.Outlined.Person, onSignIn, Modifier, kind = ButtonKind.PRIMARY)
+            PillButton(stringResource(R.string.guest_settings), Icons.Filled.Settings, onOpenSettings, Modifier)
         }
     }
 }

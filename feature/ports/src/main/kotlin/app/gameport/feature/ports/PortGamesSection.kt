@@ -3,51 +3,62 @@ package app.gameport.feature.ports
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Download
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.Language
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.gameport.core.catalog.DataSource
 import app.gameport.core.catalog.PortEntry
 import app.gameport.core.catalog.inLanguage
 import app.gameport.core.designsystem.component.ConfirmDialog
-import app.gameport.core.designsystem.component.GlassCard
 import app.gameport.core.designsystem.component.SectionHeader
+import app.gameport.core.designsystem.component.StateChip
+import app.gameport.core.designsystem.theme.PortTeal
 import java.util.Locale
 
+private sealed interface FileCard {
+    data class Source(val source: DataSource) : FileCard
+    data object OwnCopy : FileCard
+}
+
 /**
- * The games the page needs, with where each stands: on this device or not, and whether the Steam account has it, the family's library
- * included, with a link to its page on Steam when it does not. A port that plays several games lists them all, each with its own button, when
- * the page is not about one of them. What the player brings (a ROM, a folder) is listed after, as it is not downloaded.
+ * The files the port reads, with where each stands: the games of Steam (in the account's library or not, on this device or not), what the player brings, and a card for a
+ * copy that does not come from Steam. A port that needs nothing says so.
  */
 @Composable
-internal fun PortGames(ui: PortUi, entry: PortEntry, onGet: (String) -> Unit, onImport: (String, Uri?) -> Unit, onOpenSteam: (Int) -> Unit) {
+internal fun PortFiles(ui: PortUi, entry: PortEntry, gameLanguage: String, actions: PortPageActions) {
+    val data = entry.manifest.data
+    val sources = data?.sources.orEmpty()
+    val language = Locale.getDefault().language
+    val steam = sources.filter { it.type == "steam" }
+    // The page of one game shows it and what it requires; the page of a port shows all its games, or its only one.
+    val listed = sources.filter { it.type != "steam" || ui.focus == null || it.id in ui.needed }
+    val ready = listed.count { fileStand(it, ui, entry) == FileStand.READY }
+
     // The folder of a game of the player's own: chosen where it is, whatever else is in it.
     var pickFor by remember { mutableStateOf<String?>(null) }
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-        pickFor?.let { id -> if (uri != null) onImport(id, uri) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->
+        pickFor?.let { id -> if (uri != null) actions.onImportFolder(id, uri) }
         pickFor = null
     }
-    val data = entry.manifest.data ?: return
-    val language = Locale.getDefault().language
-    val steam = data.sources.filter { it.type == "steam" }
-    val yours = data.sources.filter { it.type != "steam" }
+    val pick = { id: String ->
+        pickFor = id
+        // Without a folder picker on the device, the drop folder is the place.
+        runCatching { picker.launch(null) }.onFailure { actions.onImportFolder(id, null) }
+        Unit
+    }
     var confirm by remember { mutableStateOf<DataSource?>(null) }
     confirm?.let { source ->
         val name = source.label.inLanguage(language).ifEmpty { source.id }
-        val extra = source.requires.filter { it !in ui.present }.mapNotNull { id -> data.sources.firstOrNull { it.id == id }?.label?.inLanguage(language) }
+        val extra = source.requires.filter { it !in ui.present }.mapNotNull { id -> sources.firstOrNull { it.id == id }?.label?.inLanguage(language) }
         ConfirmDialog(
             title = stringResource(R.string.port_game_with_title, name),
             text = stringResource(R.string.port_game_with_text, name, extra.joinToString()),
@@ -55,44 +66,37 @@ internal fun PortGames(ui: PortUi, entry: PortEntry, onGet: (String) -> Unit, on
             confirmIcon = Icons.Filled.Download,
             dismissLabel = stringResource(R.string.port_cancel),
             dismissIcon = Icons.Filled.Close,
-            onConfirm = { confirm = null; onGet(source.id) },
+            onConfirm = { confirm = null; actions.onGetGame(source.id) },
             onDismiss = { confirm = null },
         )
     }
-    // The page of one game shows it and what it requires; the page of a port shows all its games, or its only one.
-    val listed = if (ui.focus != null) steam.filter { it.id in ui.needed } else steam
-    // With several games and no focus each has its own button; elsewhere the big button of the page does it all.
-    val buttons = ui.focus == null && steam.size > 1
-    if (listed.isEmpty() && yours.isEmpty()) return
-    SectionHeader(stringResource(R.string.port_games_title))
-    if (listed.isNotEmpty()) CardColumns(listed, minCardWidth = 320.dp) { source, modifier ->
-        SteamGameCard(
-            source, ui, data.sources, showButton = buttons, modifier = modifier, onOpenSteam = onOpenSteam,
-            onPickFolder = {
-                pickFor = source.id
-                // Without a folder picker on the device, the drop folder is the place.
-                runCatching { picker.launch(null) }.onFailure { onImport(source.id, null) }
-            },
-        ) {
-            // A game that brings another with it is never added without the player knowing.
-            if (source.requires.all { it in ui.present }) onGet(source.id) else confirm = source
-        }
+    var choosing by remember { mutableStateOf(false) }
+    val absent = steam.filter { it.id !in ui.present && (ui.focus == null || it.id in ui.needed) }
+    if (choosing) OwnCopyDialog(ui, absent, onDismiss = { choosing = false }) { choosing = false; pick(it) }
+
+    val gamesOnly = sources.isNotEmpty() && steam.size == sources.size
+    SectionHeader(
+        stringResource(if (gamesOnly) R.string.port_games_title else R.string.port_files_title),
+        icon = Icons.Outlined.GridView,
+        color = PortTeal,
+        count = if (listed.isEmpty()) null else "$ready / ${listed.size}",
+        progress = if (listed.isEmpty()) 1f else ready.toFloat() / listed.size,
+        badge = if (data?.anyOf.orEmpty().isEmpty()) null else ({ StateChip(stringResource(R.string.port_one_enough), PortTeal, outlined = true) }),
+        // The language of the voices and texts of the games downloaded from Steam: not while an install runs.
+        trailing = if (steam.isEmpty()) null else ({ LanguageButton(gameLanguage, actions.onGameLanguage, 32.dp, enabled = ui.install == null) }),
+    )
+    if (sources.isEmpty()) {
+        NothingToProvide()
+        return
     }
-    if (yours.isNotEmpty()) CardColumns(yours, minCardWidth = 320.dp) { source, modifier ->
-        GlassCard(modifier) {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                SourceChip(source.platform)
-                Column {
-                    Text(source.label.inLanguage(language).ifEmpty { source.id }, style = MaterialTheme.typography.bodyLarge)
-                    val kind = stringResource(if (source.type == "user-file") R.string.source_file else R.string.source_folder)
-                    Quiet(kind + if (source.required) "" else " · " + stringResource(R.string.source_optional))
-                }
+    val cards = listed.map<DataSource, FileCard> { FileCard.Source(it) } + if (absent.isNotEmpty()) listOf(FileCard.OwnCopy) else emptyList()
+    CardColumns(cards, minCardWidth = 340.dp, maxColumns = 3) { card, modifier ->
+        when (card) {
+            is FileCard.Source -> SourceCard(card.source, ui, entry, modifier, actions.onOpenSteam) {
+                // A game that brings another with it is never added without the player knowing.
+                if (card.source.requires.all { it in ui.present }) actions.onGetGame(card.source.id) else confirm = card.source
             }
-            source.help.inLanguage(language).takeIf { it.isNotEmpty() }?.let { Quiet(it) }
+            FileCard.OwnCopy -> OwnCopyCard(ui, several = absent.size > 1, modifier) { absent.singleOrNull()?.let { pick(it.id) } ?: run { choosing = true } }
         }
     }
-    if (steam.any { it.id !in ui.present }) {
-        PortCard(stringResource(R.string.port_manual_title)) { Quiet(stringResource(R.string.port_manual_text, ui.dropFolder)) }
-    }
-    if (data.anyOf.isNotEmpty()) Quiet(stringResource(R.string.port_any_of))
 }

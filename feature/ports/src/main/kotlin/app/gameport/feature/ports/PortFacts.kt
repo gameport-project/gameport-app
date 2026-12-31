@@ -1,0 +1,45 @@
+package app.gameport.feature.ports
+
+import android.text.format.Formatter
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import app.gameport.core.catalog.PortEntry
+import app.gameport.core.designsystem.component.InfoStrip
+import app.gameport.core.ports.availableVersion
+
+/** Who made the port, under what terms, what files it takes and where they go, and the version on this device, on one strip. */
+@Composable
+internal fun PortFacts(ui: PortUi, entry: PortEntry) {
+    val manifest = entry.manifest
+    val data = manifest.data
+    val facts = buildList {
+        manifest.author.takeIf { it.isNotBlank() }?.let { add(stringResource(R.string.port_fact_author) to it) }
+        add(stringResource(R.string.port_fact_license) to (manifest.license ?: stringResource(R.string.port_license_none)))
+        val sources = data?.sources.orEmpty()
+        val files = if (sources.isEmpty()) {
+            stringResource(R.string.port_files_included)
+        } else {
+            val platforms = sources.map { platformLongName(it.platform) }.distinct()
+            val size = data?.estimatedSizeBytes?.let { " · " + stringResource(R.string.port_files_size, Formatter.formatFileSize(LocalContext.current, it)) }.orEmpty()
+            pluralStringResource(R.plurals.port_files_count, sources.size, sources.size) + " · " + platforms.joinToString() + size
+        }
+        add(stringResource(R.string.port_fact_files) to files)
+        val destination = data?.destination
+        if (destination != null) {
+            val where = when (destination.strategy) {
+                "adb-only" -> stringResource(R.string.port_destination_computer)
+                "app-picker" -> stringResource(R.string.port_destination_picker)
+                else -> destination.path?.let { "/" + it.trimStart('/') }
+            }
+            if (where != null) add(stringResource(R.string.port_fact_destination) to where)
+        }
+        if (ui.installed) {
+            val here = ui.version ?: stringResource(R.string.port_state_installed)
+            val newer = availableVersion(ui.update.appTag, ui.version)
+            add(stringResource(R.string.port_fact_version) to if (newer == null) here else here + " · " + stringResource(app.gameport.core.designsystem.R.string.port_version_available, newer))
+        }
+    }
+    InfoStrip(facts)
+}

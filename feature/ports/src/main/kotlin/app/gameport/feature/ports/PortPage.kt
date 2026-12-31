@@ -3,24 +3,36 @@ package app.gameport.feature.ports
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.gameport.core.catalog.PortEntry
 import app.gameport.core.catalog.inLanguage
-import app.gameport.core.catalog.sourcePlatforms
 import app.gameport.core.designsystem.component.GameImage
-import app.gameport.core.designsystem.component.GlassChip
+import app.gameport.core.designsystem.component.MediaThumbWidth
+import app.gameport.core.designsystem.component.PictureThumbs
 import app.gameport.core.designsystem.layout.DetailPage
+import app.gameport.core.designsystem.layout.detailCoverWidth
 import app.gameport.core.designsystem.layout.liftedShadow
+import app.gameport.core.designsystem.layout.windowSize
 import app.gameport.core.designsystem.theme.Dimens
 import app.gameport.core.designsystem.theme.Shapes
 import app.gameport.core.model.Art
@@ -30,62 +42,68 @@ import java.util.Locale
 /** How much of the screen's height the artwork covers, as on the page of a game by default. */
 private const val ARTWORK_PERCENT = 50
 
+private val THUMBS_GAP = 8.dp
+private val DESCRIPTION_WIDTH = 900.dp
+
 @Composable
-internal fun PortPage(ui: PortUi, entry: PortEntry, gameLanguage: String, actions: PortPageActions, signedIn: Boolean) {
+internal fun PortPage(ui: PortUi, entry: PortEntry, gameLanguage: String, actions: PortPageActions, signedIn: Boolean, players: PortPlayersViewModel = hiltViewModel()) {
     val manifest = entry.manifest
     val language = Locale.getDefault().language
     val focusGame = ui.focus?.let { id -> manifest.data?.sources?.firstOrNull { it.id == id } }
     val focusName = focusGame?.label?.inLanguage(language)?.ifEmpty { null } ?: manifest.name
     val state = ui.install
-    val inProgress = state != null && state !is PortInstallState.Failed
+    // A failure during one of the steps keeps the card of the install; one before them is only a message.
+    val panel = state != null && (state !is PortInstallState.Failed || failedStage(state.error) != null)
+    val answers by players.ui.collectAsStateWithLifecycle()
+    var playersOpen by rememberSaveable { mutableStateOf(false) }
+    if (playersOpen) PortPlayersDialog(installed = ui.installed, version = ui.version, onClose = { playersOpen = false }, viewModel = players)
+
+    // Pictures of the port beside its cover, only when the catalog has a wide one of its own.
+    val pictures = manifest.media.hero?.takeIf { focusGame == null }?.let { listOfNotNull(it, manifest.media.icon, manifest.media.cover).map { file -> file.url } }
+    val coverWidth = windowSize().detailCoverWidth
     DetailPage(
         title = focusName,
         cover = {
-            Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).liftedShadow(Dimens.BlockGap)) {
-                val shaped = Modifier.fillMaxSize().clip(Shapes.Row)
-                if (focusGame != null) {
-                    // The page of one game of the port: the cover of that game.
-                    GameImage(art = steamCover(focusGame.appId ?: 0), contentDescription = focusName, modifier = shaped)
-                } else {
-                    manifest.media.cover?.let { GameImage(art = Art(it.url), contentDescription = manifest.name, modifier = shaped) }
+            val cover: @Composable (Modifier) -> Unit = { place ->
+                Box(place.aspectRatio(2f / 3f).liftedShadow(Dimens.BlockGap)) {
+                    val shaped = Modifier.fillMaxSize().clip(Shapes.Cover)
+                    if (focusGame != null) {
+                        // The page of one game of the port: the cover of that game.
+                        GameImage(art = steamCover(focusGame.appId ?: 0), contentDescription = focusName, modifier = shaped)
+                    } else {
+                        manifest.media.cover?.let { GameImage(art = Art(it.url), contentDescription = manifest.name, modifier = shaped) }
+                    }
                 }
             }
+            if (pictures == null) cover(Modifier.fillMaxWidth()) else Row(horizontalArrangement = Arrangement.spacedBy(THUMBS_GAP)) {
+                cover(Modifier.width(coverWidth))
+                PictureThumbs(pictures)
+            }
         },
+        picturesWidth = if (pictures == null) null else coverWidth + THUMBS_GAP + MediaThumbWidth,
         artwork = (manifest.media.hero ?: manifest.media.cover)?.let { Art(it.url) },
         artworkPercent = ARTWORK_PERCENT,
         // Room for the back arrow that is over the page of a guest.
         top = { if (!signedIn) Spacer(Modifier.height(TOUCH)) },
-        pills = {
-            // On the page of a game, the port it is played with.
-            if (focusGame != null) GlassChip(stringResource(R.string.game_via, manifest.name))
-            CompatibilityChip(entry.compatibility)
-            ui.version?.let { GlassChip(stringResource(app.gameport.core.designsystem.R.string.port_version, it)) }
-            app.gameport.core.ports.availableVersion(ui.update.appTag, ui.version)?.let { GlassChip(stringResource(app.gameport.core.designsystem.R.string.port_version_available, it)) }
-            if (ui.preRelease) GlassChip(stringResource(R.string.port_pre_release), contentColor = PortColors.Warning, accent = PortColors.Warning)
-            GlassChip(stringResource(categoryName(manifest.category)))
-            manifest.sourcePlatforms.forEach { SourceChip(it) }
-        },
+        pills = { PortPills(ui, entry, focusGame != null, onPlayers = { playersOpen = true }, onRepository = actions.onOpenRepository) },
         facts = {
-            Column(verticalArrangement = Arrangement.spacedBy(Dimens.BlockGap)) {
-                Text(manifest.summary.inLanguage(language), style = MaterialTheme.typography.bodyLarge)
-                PortFacts(entry)
-            }
+            Text(
+                manifest.description.inLanguage(language).ifBlank { manifest.summary.inLanguage(language) },
+                Modifier.widthIn(max = DESCRIPTION_WIDTH),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         },
-        banner = {
-            if (state != null && inProgress) {
-                val hasSteamData = manifest.data?.sources.orEmpty().any { it.type == "steam" }
-                PortInstallProgress(state, hasSteamData, actions.onCancel, actions.onReopenConfirmation)
-            }
-        },
-        action = if (inProgress) null else ({ PortMainAction(ui, entry, actions) }),
-        notices = { PortBesideActions(ui, entry, gameLanguage, actions, menuInHeader = signedIn) },
+        strip = { PortFacts(ui, entry) },
+        banner = { if (state != null && panel) PortInstallProgress(state, ui, entry, actions) },
+        action = if (panel) null else ({ PortMainAction(ui, entry, actions) }),
+        beside = if (panel) null else portBeside(ui, actions, signedIn),
+        notices = { PortMessages(ui, entry, actions, answers, onPlayers = { playersOpen = true }) },
     ) {
-        PortPlayersCard(installed = ui.installed, version = ui.version)
-        ToProvideCard(ui, entry)
-        HintsCard(entry)
-        PortGames(ui, entry, actions.onGetGame, actions.onImportFolder, actions.onOpenSteam)
-        DestinationCard(entry)
-        DevicesSection(entry)
-        AboutCard(entry)
+        PortFiles(ui, entry, gameLanguage, actions)
+        DevicesSection(entry, ui)
+        manifest.media.credit.takeIf { it.isNotEmpty() }?.let {
+            Column { Text(it.inLanguage(language), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
     }
 }

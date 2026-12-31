@@ -28,6 +28,9 @@ import app.gameport.core.designsystem.theme.Dimens
 /** Under this height of the window, what stands above the covers is drawn closer to them. */
 private val SHORT_WINDOW_HEIGHT = 700.dp
 
+private val GRID_GAP = 16.dp
+private val ROW_GAP = 36.dp
+
 /** The covers, or what says why there is none, under [header], which stays in place. */
 @Composable
 internal fun PortsGrid(ui: PortsUi, onOpenPort: (String, String?) -> Unit, padding: PaddingValues, header: @Composable () -> Unit) {
@@ -36,13 +39,13 @@ internal fun PortsGrid(ui: PortsUi, onOpenPort: (String, String?) -> Unit, paddi
         val compact = maxWidth < Dimens.CompactWidth
         val side = if (compact) Dimens.PageSideCompact else Dimens.PageSide
         Column(Modifier.fillMaxSize().padding(start = side, end = side, top = Dimens.PageTop)) {
-            Box(Modifier.padding(bottom = if (short) 8.dp else Dimens.BlockGap)) { header() }
+            Box(Modifier.padding(bottom = if (short) 8.dp else GRID_GAP * 2 - Dimens.BlockGap)) { header() }
             LazyVerticalGrid(
                 columns = GridCells.Adaptive(if (compact) 150.dp else 160.dp),
                 // The same margin under the covers as above the page.
                 contentPadding = PaddingValues(bottom = Dimens.PageBottom),
-                horizontalArrangement = Arrangement.spacedBy(Dimens.BlockGap),
-                verticalArrangement = Arrangement.spacedBy(Dimens.BlockGap),
+                horizontalArrangement = Arrangement.spacedBy(if (compact) Dimens.BlockGap else GRID_GAP),
+                verticalArrangement = Arrangement.spacedBy(if (short) GRID_GAP else ROW_GAP),
             ) {
                 when {
                     ui.loading -> fullRow("loading") {
@@ -54,7 +57,7 @@ internal fun PortsGrid(ui: PortsUi, onOpenPort: (String, String?) -> Unit, paddi
                     else -> {
                         items(ui.shown, key = { it.key }) { item ->
                             val id = item.entry.manifest.id
-                            PortCover(item, ready = item.key in ui.ready) { onOpenPort(id, item.game?.sourceId) }
+                            PortCover(item, ready = item.key in ui.ready, installed = id in ui.installed) { onOpenPort(id, item.game?.sourceId) }
                         }
                         if (ui.leftOut > 0) {
                             fullRow("left-out") {

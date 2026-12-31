@@ -177,6 +177,9 @@ data class PortUi(
     val lacking: Map<String, app.gameport.core.ports.LackingFile> = emptyMap(),
     /** The version on this device is one its author calls a pre-release. */
     val preRelease: Boolean = false,
+    /** The family and the model of this device, to point them out among the devices of the port. */
+    val deviceFamily: String? = null,
+    val deviceModel: String = "",
 ) {
     /** The port is installed with the games of Steam it needs: it can be opened, if only to choose a file in it. */
     val canOpen: Boolean get() = installed && present.containsAll(needed)
@@ -270,6 +273,7 @@ class PortViewModel @Inject constructor(
             dropFolder = entry?.let { installer.dropFolder(it.manifest).path.removePrefix(android.os.Environment.getExternalStorageDirectory().path + "/") }.orEmpty(),
             version = device.version,
             focus = route.game, needed = entry?.let { neededOf(it) }.orEmpty(), owned = owned,
+            deviceFamily = this.device.vrPlatform?.id, deviceModel = this.device.countedModel,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PortUi())
 

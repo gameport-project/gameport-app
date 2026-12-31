@@ -9,6 +9,10 @@ import app.gameport.core.catalog.SourcePlatform
 @Composable
 internal fun platformName(id: String): String = platformText(id)?.let { stringResource(it) } ?: id.replace('-', ' ').uppercase()
 
+/** The same where the line has to say it is a computer game: "PC (Steam)". */
+@Composable
+internal fun platformLongName(id: String): String = if (id == SourcePlatform.PC_STEAM) stringResource(R.string.platform_pc_steam_long) else platformName(id)
+
 @StringRes
 internal fun platformText(id: String): Int? = when (id) {
     SourcePlatform.PC_STEAM -> R.string.platform_pc_steam

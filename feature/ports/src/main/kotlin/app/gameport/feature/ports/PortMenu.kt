@@ -16,7 +16,7 @@ import app.gameport.core.designsystem.component.ButtonKind
 import app.gameport.core.designsystem.component.PillButton
 import app.gameport.core.designsystem.component.WindowHeader
 import app.gameport.core.designsystem.shell.HeaderActions
-import app.gameport.core.designsystem.shell.HeaderButton
+import app.gameport.core.designsystem.shell.HeaderPill
 import app.gameport.core.designsystem.shell.ShellWindow
 import app.gameport.core.designsystem.theme.Dimens
 
@@ -29,14 +29,16 @@ internal fun PortHeaderMenu(ui: PortUi, entry: PortEntry, gameLanguage: String, 
     val language = entry.manifest.data?.sources.orEmpty().any { it.type == "steam" }
     if (repo == null && !language && !ui.canOpen) return
     var open by rememberSaveable { mutableStateOf(false) }
+    var asking by rememberSaveable { mutableStateOf(false) }
+    if (asking) UninstallDialog(ui, onDismiss = { asking = false }) { asking = false; actions.onUninstall() }
     HeaderActions {
-        HeaderButton(Icons.Outlined.Menu, stringResource(R.string.port_menu), { open = true }, selected = open)
+        HeaderPill(Icons.Outlined.Menu, stringResource(R.string.port_menu), { open = true })
         ShellWindow(open, onDismiss = { open = false }) {
             WindowHeader(stringResource(R.string.port_menu), stringResource(R.string.port_menu_close), { open = false })
             val wide = Modifier.fillMaxWidth()
             if (repo != null) PillButton(stringResource(R.string.port_github_page), GithubIcon, { actions.onOpenRepository(repo) }, wide)
             if (language) LanguageButton(gameLanguage, actions.onGameLanguage, Dimens.Control, wide)
-            if (ui.canOpen) PillButton(stringResource(R.string.port_uninstall), Icons.Filled.Delete, { open = false; actions.onUninstall() }, wide, ButtonKind.DESTRUCTIVE)
+            if (ui.canOpen) PillButton(stringResource(R.string.port_uninstall), Icons.Filled.Delete, { open = false; asking = true }, wide, ButtonKind.DESTRUCTIVE)
         }
     }
 }
