@@ -2,6 +2,7 @@ package app.gameport.core.ports
 
 import java.io.File
 import java.io.IOException
+import java.net.SocketTimeoutException
 import java.security.MessageDigest
 import java.util.Collections
 import java.util.concurrent.atomic.AtomicBoolean
@@ -43,7 +44,7 @@ class AssetDownloadTest {
             builder.build()
         }
         val client = OkHttpClient.Builder().addInterceptor(server).build()
-        val sha = runBlocking { AssetDownload(client, splitFrom = 1000).fetch("https://example.test/app.apk", target, content.size.toLong()) { _, _ -> } }
+        val sha = runBlocking { AssetDownload(client, splitFrom = 1000, pauseMs = 0).fetch("https://example.test/app.apk", target, content.size.toLong()) { _, _ -> } }
         return sha to target
     }
 
@@ -84,6 +85,15 @@ class AssetDownloadTest {
         assertWholeFile(download { from, to -> if (from > 0 && cut.compareAndSet(false, true)) 206 to content.copyOfRange(from, from + 100) else slice(from, to) })
         assertEquals(6, asked.size)
         assertFalse(null in asked)
+        val starts = asked.drop(1).map { it!!.removePrefix("bytes=").substringBefore('-').toInt() }
+        assertEquals("one part asks again, 100 bytes further", 1, starts.count { it - 100 in starts })
+    }
+
+    @Test
+    fun `a part that only times out is not asked again`() {
+        assertWholeFile(download { from, to -> if (from > 0) throw SocketTimeoutException() else slice(from, to) })
+        val starts = asked.filterNotNull().drop(1).map { it.substringBefore('-') }
+        assertEquals(starts.distinct(), starts)
     }
 
     @Test
