@@ -1,5 +1,11 @@
 package app.gameport.feature.ports
 
+import app.gameport.core.catalog.Compatibility
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.Icons
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -76,4 +82,21 @@ internal fun CoverTag(text: String, color: Color = Color.White) {
         maxLines = 1,
         modifier = Modifier.background(Color.Black.copy(alpha = 0.62f), RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 3.dp),
     )
+}
+
+/** How sure it is that the port runs on this device. */
+@Composable
+internal fun CompatibilityChip(compatibility: Compatibility) {
+    when (compatibility) {
+        Compatibility.VERIFIED -> GlassChip(
+            stringResource(R.string.compat_verified), contentColor = PortColors.Verified, accent = PortColors.Verified,
+            leading = { Icon(Icons.Filled.Check, contentDescription = null, tint = PortColors.Verified, modifier = Modifier.size(16.dp)) },
+        )
+        Compatibility.ANNOUNCED -> GlassChip(stringResource(R.string.compat_announced))
+        Compatibility.MODEL_NOT_LISTED -> GlassChip(
+            stringResource(R.string.compat_model_not_listed), contentColor = PortColors.Warning, accent = PortColors.Warning,
+            leading = { Icon(Icons.Filled.Warning, contentDescription = null, tint = PortColors.Warning, modifier = Modifier.size(16.dp)) },
+        )
+        Compatibility.NOT_FOR_THIS_DEVICE -> Unit
+    }
 }
