@@ -32,7 +32,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.gameport.core.designsystem.component.EmptyState
 import app.gameport.core.designsystem.component.PillTabs
 import app.gameport.core.designsystem.layout.windowSize
-import app.gameport.core.designsystem.shell.PageBackdrop
+import app.gameport.core.designsystem.shell.ShellArtwork
+import app.gameport.core.model.ArtSlot
 import app.gameport.core.designsystem.shell.TourIds
 import app.gameport.core.designsystem.shell.tourTarget
 import app.gameport.core.designsystem.theme.Dimens
@@ -94,7 +95,7 @@ internal fun StoreContent(state: StoreUiState, actions: StoreActions) {
     var pointed by remember { mutableStateOf<AndroidApp?>(null) }
     val gridState = rememberLazyGridState()
     val content = state as? StoreUiState.Content
-    if (content?.backdrop == true) PageBackdrop { ArtBackdrop(pointed, content.backdropStrength) }
+    if (content?.backdrop == true) ShellArtwork(pointed?.art(ArtSlot.BANNER, ArtSlot.HEADER, ArtSlot.COVER))
     StoreHelpAction(TourKind.STORE)
     Box(Modifier.fillMaxSize()) {
         Scaffold { padding ->

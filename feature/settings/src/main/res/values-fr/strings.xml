@@ -151,7 +151,7 @@
     <string name="settings_incompatible_empty">Aucun jeu de la bibliothèque n\'est confirmé comme incompatible.</string>
     <string name="settings_group_game_page">Fiche d\'un jeu</string>
     <string name="settings_game_artwork">Hauteur de l\'image</string>
-    <string name="settings_game_artwork_description">Part de la hauteur de la fiche d\'un jeu que couvre son image. À 0 il n\'y a pas d\'image, à 100 elle remplit l\'écran.</string>
+    <string name="settings_game_artwork_description">L\'image d\'un jeu apparaît floutée derrière sa fiche. À 0 il n\'y a pas d\'image.</string>
     <string name="settings_return_never">Jamais</string>
     <string name="settings_return_app">Jeux lancés depuis GamePort</string>
     <string name="settings_return_library">Jeux lancés depuis la bibliothèque</string>

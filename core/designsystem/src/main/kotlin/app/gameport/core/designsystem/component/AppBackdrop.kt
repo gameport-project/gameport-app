@@ -25,7 +25,7 @@ import app.gameport.core.model.Art
 @Composable
 fun AppBackdrop(art: Art?, modifier: Modifier = Modifier) {
     val settings = LocalBackdropArtwork.current
-    if (!settings.shown || art == null) return
+    if (!settings.shown || art == null || art.candidates.isEmpty()) return
     // Below Android 12 there is no blur effect: a picture decoded very small and stretched is soft enough.
     val canBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val saturation = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(SATURATION) })

@@ -46,6 +46,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -93,8 +94,9 @@ fun AppShell(
                 val colors = LocalBackdropColors.current.toList()
                 Box(Modifier.fillMaxSize().hazeSource(backdropHaze).background(Brush.linearGradient(colors))) {
                     if (visible) {
-                        AppBackdrop(state.art)
-                        state.backdrops.lastOrNull()?.value?.invoke()
+                        val named = state.arts.lastOrNull { it.value != null }?.value
+                        SideEffect { if (named != null) state.art = named }
+                        AppBackdrop(named ?: state.art)
                     }
                 }
                 CompositionLocalProvider(LocalBackdropHaze provides backdropHaze) {

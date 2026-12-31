@@ -53,7 +53,6 @@ internal fun PortPage(ui: PortUi, entry: PortEntry, gameLanguage: String, action
         },
         artwork = (manifest.media.hero ?: manifest.media.cover)?.let { Art(it.url) },
         artworkPercent = ARTWORK_PERCENT,
-        artworkBehindHeader = signedIn,
         // Room for the back arrow that is over the page of a guest.
         top = { if (!signedIn) Spacer(Modifier.height(TOUCH)) },
         pills = {

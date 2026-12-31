@@ -17,7 +17,6 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.SideEffect
 import app.gameport.core.model.Art
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.rememberUpdatedState
@@ -33,7 +32,7 @@ class ShellState {
     internal val backs = mutableStateListOf<State<() -> Unit>>()
     internal val shoulders = mutableStateListOf<State<Pair<() -> Unit, () -> Unit>>>()
     internal val scrims = mutableStateListOf<State<() -> Unit>>()
-    internal val backdrops = mutableStateListOf<State<@Composable () -> Unit>>()
+    internal val arts = mutableStateListOf<State<Art?>>()
     internal val leads = mutableStateListOf<State<@Composable RowScope.() -> Unit>>()
     internal val windows = mutableStateListOf<State<ShellWindowEntry>>()
 
@@ -79,20 +78,13 @@ fun ShellScrim(open: Boolean, onDismiss: () -> Unit) {
     if (open) Register(onDismiss) { it.scrims }
 }
 
-/** A picture behind the whole window, the header included: the artwork of the page. */
-@Composable
-fun PageBackdrop(content: @Composable () -> Unit) = Register(content) { it.backdrops }
-
 /** What stands before the buttons of the header, such as the tabs of a page. Composed in the header, as [HeaderActions]. */
 @Composable
 fun HeaderLead(content: @Composable RowScope.() -> Unit) = Register(content) { it.leads }
 
-/** The picture behind the pages, from this one on. */
+/** The picture behind the pages, from this one on: the latest page on screen that names one wins. An [Art] with nothing to try asks for the colours alone. */
 @Composable
-fun ShellArtwork(art: Art?) {
-    val shell = LocalShellState.current ?: return
-    SideEffect { if (art != null) shell.art = art }
-}
+fun ShellArtwork(art: Art?) = Register(art) { it.arts }
 
 internal class ShellWindowEntry(val onDismiss: () -> Unit, val arrowFromEnd: Dp?, val modal: Boolean, val width: Dp, val content: @Composable ColumnScope.() -> Unit)
 

@@ -21,12 +21,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.heightIn
-import app.gameport.core.designsystem.shell.PageBackdrop
+import app.gameport.core.designsystem.component.AppBackdrop
+import app.gameport.core.designsystem.shell.LocalShellState
+import app.gameport.core.designsystem.shell.ShellArtwork
 import app.gameport.core.designsystem.theme.Dimens
 import app.gameport.core.model.Art
 
@@ -39,8 +40,7 @@ import app.gameport.core.model.Art
  * In a short wide window (a phone on its side) the main action goes under the title, so it is in view without scrolling. [headingInset] is the room a card laid over the page
  * takes at the right: the title stays clear of it.
  *
- * The [artwork] covers [artworkPercent] percent of the screen's height, fades out at its bottom edge and scrolls with the page. The layout does not depend on it. With
- * [artworkBehindHeader] it fills the window from its very top, header included: only where the app's header is shown (not for a guest), else it starts at the top of the page.
+ * The [artwork] is the picture behind the whole page, blurred like the one of every other page. An [artworkPercent] of 0 (the player's choice) leaves the colours alone.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -51,7 +51,6 @@ fun DetailPage(
     scroll: ScrollState = rememberScrollState(),
     artwork: Art? = null,
     artworkPercent: Int = 0,
-    artworkBehindHeader: Boolean = true,
     top: @Composable () -> Unit = {},
     pills: @Composable () -> Unit = {},
     facts: @Composable ColumnScope.() -> Unit = {},
@@ -66,15 +65,14 @@ fun DetailPage(
     val window = windowSize()
     val coverWidth = window.detailCoverWidth
     val pictures = picturesWidth ?: coverWidth
-    val artworkHeight = window.height * (artworkPercent.coerceIn(0, 100) / 100f)
-    val picture: (@Composable () -> Unit)? = artwork?.takeIf { artworkHeight > 0.dp }?.let { art ->
-        { FadingArtwork(art, artworkHeight, Modifier.graphicsLayer { translationY = -scroll.value.toFloat() }) }
-    }
-    if (picture != null && artworkBehindHeader) PageBackdrop(picture)
+    val picture = artwork?.let { if (artworkPercent > 0) it else Art("") }
+    // Without the app's header (a guest) there is no shell to draw it: the page draws it behind itself.
+    val shell = LocalShellState.current
+    if (shell != null) ShellArtwork(picture)
     BoxWithConstraints(modifier.fillMaxSize()) {
         val compact = maxWidth < Dimens.CompactWidth
         val side = if (compact) Dimens.PageSideCompact else Dimens.PageSide
-        if (picture != null && !artworkBehindHeader) picture()
+        if (shell == null) AppBackdrop(picture)
         val short = !compact && window.height < SHORT_WINDOW
         val clear = if (compact) Modifier else Modifier.padding(end = headingInset)
         val roomy = maxWidth >= ROOMY_WIDTH && headingInset == 0.dp

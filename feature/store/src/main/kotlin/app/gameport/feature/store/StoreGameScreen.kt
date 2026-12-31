@@ -12,9 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -24,9 +22,7 @@ import app.gameport.core.designsystem.component.GameImage
 import app.gameport.core.designsystem.component.MediaGallery
 import app.gameport.core.designsystem.component.SectionHeader
 import app.gameport.core.designsystem.layout.DetailPage
-import app.gameport.core.designsystem.layout.FadingArtwork
 import app.gameport.core.designsystem.shell.HeaderBack
-import app.gameport.core.designsystem.shell.PageBackdrop
 import app.gameport.core.designsystem.theme.Dimens
 import app.gameport.core.designsystem.theme.Shapes
 import app.gameport.core.designsystem.theme.glass
@@ -34,9 +30,7 @@ import app.gameport.core.model.AppMedia
 import app.gameport.core.model.ArtSlot
 import app.gameport.core.model.TourKind
 
-private val ARTWORK_HEIGHT = 320.dp
 /** On a short window the picture takes no more than this share of its height. */
-private const val ARTWORK_SHARE = 0.65f
 private val COVER_MAX_WIDTH = 200.dp
 
 /**
@@ -74,9 +68,7 @@ internal fun StoreGameContent(
     val content = state as? StoreGameUiState.Content
     val app = content?.app
     HeaderBack(onBack)
-    val artworkHeight = minOf(ARTWORK_HEIGHT, (LocalConfiguration.current.screenHeightDp * ARTWORK_SHARE).dp)
     StoreHelpAction(TourKind.STORE_GAME)
-    if (app != null) PageBackdrop { FadingArtwork(app.art(ArtSlot.BANNER, ArtSlot.HEADER, ArtSlot.COVER), artworkHeight, Modifier.alpha(0.55f)) }
     Scaffold { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
             when {
@@ -86,6 +78,8 @@ internal fun StoreGameContent(
                 }
                 else -> DetailPage(
                     title = app.name,
+                    artwork = app.art(ArtSlot.BANNER, ArtSlot.HEADER, ArtSlot.COVER),
+                    artworkPercent = 100,
                     cover = {
                         GameImage(
                             art = app.art(ArtSlot.COVER, ArtSlot.HEADER, ArtSlot.BANNER, ArtSlot.CAPSULE),

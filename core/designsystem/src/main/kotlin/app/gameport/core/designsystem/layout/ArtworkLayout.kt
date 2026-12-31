@@ -1,19 +1,6 @@
 package app.gameport.core.designsystem.layout
 
-import app.gameport.core.designsystem.component.GameImage
-import androidx.compose.ui.Alignment
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -56,25 +43,4 @@ fun Modifier.pullUp(amount: Dp): Modifier = layout { measurable, constraints ->
     val up = amount.roundToPx()
     val placeable = measurable.measure(constraints)
     layout(placeable.width, (placeable.height - up).coerceAtLeast(0)) { placeable.place(0, -up) }
-}
-
-/**
- * The artwork at the top of a page: it fills [height] and fades out at its bottom edge, into the backdrop and not into a colour. The page of a
- * game and the page of a port draw it the same way.
- */
-@Composable
-fun FadingArtwork(art: app.gameport.core.model.Art, height: Dp, modifier: Modifier = Modifier) {
-    Box(
-        modifier
-            .fillMaxWidth()
-            .wrapContentHeight(Alignment.Top, unbounded = true)
-            .height(height)
-            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-            .drawWithContent {
-                drawContent()
-                drawRect(Brush.verticalGradient(listOf(Color.Black, Color.Transparent)), blendMode = BlendMode.DstIn)
-            },
-    ) {
-        GameImage(art = art, contentDescription = null, modifier = Modifier.fillMaxSize())
-    }
 }
