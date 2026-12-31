@@ -1,10 +1,6 @@
 package app.gameport.feature.game
 
 import androidx.compose.foundation.layout.Arrangement
-import app.gameport.core.designsystem.component.GlassCard
-import app.gameport.core.designsystem.component.PillButton
-import app.gameport.core.designsystem.theme.GlassBorder
-import app.gameport.core.designsystem.icon.GoldTrophy
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
@@ -20,18 +16,21 @@ import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.material.icons.outlined.EmojiEvents
+import androidx.compose.ui.text.font.FontWeight
+import app.gameport.core.designsystem.component.SectionHeader
+import app.gameport.core.designsystem.component.SectionLink
+import app.gameport.core.designsystem.theme.AchievementGold
+import app.gameport.core.designsystem.theme.GlassBorderStrong
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.fadeIn
-import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -41,7 +40,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -63,7 +61,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.gameport.core.designsystem.component.GameImage
-import app.gameport.core.designsystem.component.GlassButton
 import app.gameport.core.designsystem.theme.glass
 import app.gameport.core.model.Achievement
 import app.gameport.core.model.AchievementArtwork
@@ -75,43 +72,33 @@ import java.util.Date
 /** How many of the latest unlocked achievements the game page shows. */
 private const val PREVIEW_COUNT = 3
 
-/**
- * The height of one achievement of the strip, whatever is open: the picture and its margin. The text is kept to one line for the name and
- * one for what it asks, so the line never grows while an item unfolds.
- */
-private val STRIP_ITEM_HEIGHT = 52.dp
+/** The height of an achievement of the strip, whatever is open: the text is kept to one line for the name and one for what it asks. */
+private val STRIP_ITEM_HEIGHT = 82.dp
 
 /** How long a picture must be pointed at or focused before it opens. */
 private const val OPEN_DELAY_MS = 100L
 
-/** From this width the latest achievements share one line. */
-private val STRIP_MIN_WIDTH = 480.dp
+/** Under this width the pictures of the strip are smaller, to leave room for the words of the open one. */
+private val STRIP_COMPACT_WIDTH = 480.dp
 
 /** The game page's glance at the achievements: how many are unlocked and the latest ones, with a way to the full list. */
 @Composable
-internal fun AchievementsSection(list: AchievementList, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+fun AchievementsSection(list: AchievementList, onOpen: () -> Unit, modifier: Modifier = Modifier) {
     val recent = list.recent(PREVIEW_COUNT)
-    BoxWithConstraints(modifier.fillMaxWidth()) {
-        // Narrow: the progress takes a line of its own under the title, and the three latest are one under the other.
-        val wide = maxWidth >= STRIP_MIN_WIDTH
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                GoldTrophy(22.dp)
-                Text(stringResource(R.string.achievements_title), style = MaterialTheme.typography.titleMedium, modifier = if (wide) Modifier else Modifier.weight(1f))
-                Text(stringResource(R.string.achievements_count, list.unlockedCount, list.total), style = MaterialTheme.typography.titleMedium)
-                if (wide) AchievementsProgress(list, Modifier.weight(1f))
-                PillButton(stringResource(R.string.achievements_see_all), Icons.AutoMirrored.Filled.List, onOpen)
-            }
-            if (!wide) AchievementsProgress(list)
-            if (recent.isEmpty()) {
-                Text(stringResource(R.string.achievements_none_yet), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            } else {
-                Text(stringResource(R.string.achievements_latest), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                // Wide: one line, the latest unlocked open and the others reduced to their picture, which open when pointed at or focused.
-                GlassCard(Modifier.fillMaxWidth(), PaddingValues(if (wide) 8.dp else 12.dp)) {
-                    if (wide) LatestStrip(list.appId, recent) else recent.forEach { AchievementRow(list.appId, it, iconSize = 44.dp) }
-                }
-            }
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SectionHeader(
+            stringResource(R.string.achievements_title),
+            icon = Icons.Outlined.EmojiEvents,
+            color = AchievementGold,
+            count = stringResource(R.string.achievements_count, list.unlockedCount, list.total),
+            progress = if (list.total == 0) 0f else list.unlockedCount.toFloat() / list.total,
+        ) {
+            SectionLink(stringResource(R.string.achievements_see_all), onOpen, color = AchievementGold)
+        }
+        if (recent.isEmpty()) {
+            Text(stringResource(R.string.achievements_none_yet), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else {
+            LatestStrip(list.appId, recent)
         }
     }
 }
@@ -119,27 +106,29 @@ internal fun AchievementsSection(list: AchievementList, onOpen: () -> Unit, modi
 /**
  * The latest unlocked achievements on one line, in order. One is open, filling what the others leave, with its name, what it asks for
  * and its date; the others are only their picture. Pointing at a picture (a controller ray or a mouse) or moving the focus to it (a gamepad)
- * opens that one and closes the one that was open, the widths easing from one to the other. The one pointed at or focused has the thin
- * border of the card that holds them.
+ * opens that one and closes the one that was open, the widths easing from one to the other. The open one has a thin gold border.
  */
 @Composable
 private fun LatestStrip(appId: Int, items: List<Achievement>) {
     var open by remember(items) { mutableIntStateOf(0) }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val gap = 8.dp
-        val closed = STRIP_ITEM_HEIGHT
+        val compact = maxWidth < STRIP_COMPACT_WIDTH
+        val gap = if (compact) 8.dp else 10.dp
+        val picture = if (compact) 48.dp else 58.dp
+        val inset = if (compact) 10.dp else 12.dp
+        val closed = picture + inset * 2
         val openWidth = maxWidth - (closed + gap) * (items.size - 1)
-        Row(horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically) {
+        Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
             items.forEachIndexed { index, achievement ->
                 val width by animateDpAsState(if (index == open) openWidth else closed, tween(240), label = "achievement width")
-                StripItem(appId, achievement, isOpen = index == open, onOpen = { open = index }, modifier = Modifier.width(width).height(STRIP_ITEM_HEIGHT))
+                StripItem(appId, achievement, picture, inset, isOpen = index == open, onOpen = { open = index }, modifier = Modifier.width(width).height(STRIP_ITEM_HEIGHT))
             }
         }
     }
 }
 
 @Composable
-private fun StripItem(appId: Int, achievement: Achievement, isOpen: Boolean, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+private fun StripItem(appId: Int, achievement: Achievement, picture: Dp, inset: Dp, isOpen: Boolean, onOpen: () -> Unit, modifier: Modifier = Modifier) {
     val source = remember { MutableInteractionSource() }
     val focused by source.collectIsFocusedAsState()
     val hovered by source.collectIsHoveredAsState()
@@ -151,38 +140,45 @@ private fun StripItem(appId: Int, achievement: Achievement, isOpen: Boolean, onO
             onOpen()
         }
     }
-    val shape = RoundedCornerShape(12.dp)
-    val border by animateColorAsState(if (selected) GlassBorder else Color.Transparent, tween(150), label = "achievement border")
+    val shape = RoundedCornerShape(16.dp)
+    val border by animateColorAsState(
+        when {
+            isOpen -> AchievementGold.copy(alpha = 0.6f)
+            selected -> GlassBorderStrong
+            else -> Color.Transparent
+        },
+        tween(150),
+        label = "achievement border",
+    )
     Row(
         modifier
-            .clip(shape)
+            .glass(shape)
             .border(1.dp, border, shape)
             .hoverable(source)
             // Clickable also makes it reachable by a gamepad; the picture alone has no label, so the name is given for screen readers.
             .clickable(interactionSource = source, indication = null, onClick = onOpen)
             .semantics { contentDescription = achievement.title }
-            .padding(4.dp),
+            .padding(start = inset),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        AchievementIcon(appId, achievement, 44.dp)
+        AchievementIcon(appId, achievement, picture)
         AnimatedVisibility(
             visible = isOpen,
             modifier = Modifier.weight(1f),
             enter = fadeIn(tween(200, delayMillis = 90)),
             exit = fadeOut(tween(80)),
         ) {
-            Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(achievement.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (achievement.description.isNotEmpty()) {
-                        Text(achievement.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
+            Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(achievement.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (achievement.description.isNotEmpty()) {
+                    Text(achievement.description, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 if (achievement.unlockedAt > 0) {
                     Text(
                         DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(achievement.unlockedAt * 1000L)),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
                     )
                 }
             }
@@ -221,12 +217,13 @@ internal fun AchievementRow(appId: Int, achievement: Achievement, iconSize: Dp, 
 
 @Composable
 private fun AchievementIcon(appId: Int, achievement: Achievement, size: Dp) {
-    val shape = RoundedCornerShape(8.dp)
+    val shape = RoundedCornerShape(10.dp)
     val file = if (achievement.unlocked) achievement.icon else achievement.iconGray ?: achievement.icon
     val urls = AchievementArtwork.urls(appId, file)
     if (urls.isEmpty()) {
-        Box(Modifier.size(size).clip(shape).glass(shape), contentAlignment = Alignment.Center) {
-            Icon(Icons.Filled.EmojiEvents, contentDescription = null, modifier = Modifier.size(size / 2), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        val tint = if (achievement.unlocked) AchievementGold else MaterialTheme.colorScheme.onSurfaceVariant
+        Box(Modifier.size(size).clip(shape).background(tint.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
+            Icon(Icons.Filled.EmojiEvents, contentDescription = null, modifier = Modifier.size(size / 3), tint = tint)
         }
     } else {
         GameImage(

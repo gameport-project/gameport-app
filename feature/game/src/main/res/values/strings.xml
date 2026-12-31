@@ -428,9 +428,8 @@
     <string name="game_hide_cancel">Cancel</string>
     <string name="achievements_title">Achievements</string>
     <string name="achievements_count">%1$d / %2$d</string>
-    <string name="achievements_latest">Latest unlocked</string>
     <string name="achievements_none_yet">No achievement unlocked yet.</string>
-    <string name="achievements_see_all">All achievements</string>
+    <string name="achievements_see_all">See all</string>
     <string name="achievements_hidden">Hidden achievement, shown once unlocked.</string>
     <string name="achievements_empty">This game has no achievements.</string>
     <string name="achievements_source">Read from the Steam account. Nothing is changed on Steam from here.</string>

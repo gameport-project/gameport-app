@@ -427,9 +427,8 @@
     <string name="game_hide_cancel">Annuler</string>
     <string name="achievements_title">Succès</string>
     <string name="achievements_count">%1$d / %2$d</string>
-    <string name="achievements_latest">Derniers débloqués</string>
     <string name="achievements_none_yet">Aucun succès débloqué pour l\'instant.</string>
-    <string name="achievements_see_all">Tous les succès</string>
+    <string name="achievements_see_all">Tout voir</string>
     <string name="achievements_hidden">Succès caché, affiché une fois débloqué.</string>
     <string name="achievements_empty">Ce jeu n\'a pas de succès.</string>
     <string name="achievements_source">Lu depuis le compte Steam. Rien n\'est modifié sur Steam depuis ici.</string>

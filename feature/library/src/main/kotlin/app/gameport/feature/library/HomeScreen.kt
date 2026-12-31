@@ -25,6 +25,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.gameport.core.designsystem.component.SectionLink
 import app.gameport.core.designsystem.component.EmptyState
 import app.gameport.core.designsystem.component.PatchAllDialog
 import app.gameport.core.designsystem.component.PillButton
@@ -154,7 +155,7 @@ private fun ContinueRow(state: LibraryUiState.Content, nav: LibraryNav, onPlay: 
     val maxWidth = LocalConfiguration.current.screenWidthDp.dp - pageSide() * 2
     CoverRow(
         title, Icons.Outlined.PlayArrow, state.continueGames.drop(1), state, nav.onGameClick, onPlay, onMenu, onHighlight,
-        trailing = { LibraryButton(nav.onOpenLibrary) },
+        trailing = { SectionLink(stringResource(R.string.library_title), nav.onOpenLibrary) },
         leading = {
             LastPlayedCard(
                 first, state, state.playedAt[first.appId], maxWidth,

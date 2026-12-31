@@ -54,7 +54,7 @@ fun SectionHeader(
             if (progress == null) Modifier.weight(1f) else Modifier,
             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp),
         )
-        if (count != null) Text(count, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold), color = tint)
+        if (count != null) Text(count, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold), color = tint, maxLines = 1, softWrap = false)
         if (progress != null) {
             Box(Modifier.weight(1f).height(5.dp).clip(Shapes.Pill).background(Color.White.copy(alpha = 0.16f))) {
                 Box(Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).fillMaxHeight().background(tint))
