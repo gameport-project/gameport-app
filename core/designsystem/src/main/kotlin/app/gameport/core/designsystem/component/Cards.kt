@@ -2,6 +2,7 @@ package app.gameport.core.designsystem.component
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.ui.draw.clip
@@ -52,7 +53,11 @@ fun SectionHeader(
     trailing: (@Composable () -> Unit)? = null,
 ) {
     val tint = if (color == Color.Unspecified) MaterialTheme.colorScheme.onSurface else color
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+    // Where the line is too short for what stands at its end, that goes under it.
+    val under = trailing != null && progress != null && maxWidth < TRAILING_FROM
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.End) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
         if (icon != null) Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
         Text(
             if (caps) title.uppercase() else title,
@@ -66,6 +71,11 @@ fun SectionHeader(
                 Box(Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).fillMaxHeight().background(tint))
             }
         }
-        trailing?.invoke()
+        if (!under) trailing?.invoke()
+    }
+    if (under) trailing?.invoke()
+    }
     }
 }
+
+private val TRAILING_FROM = 480.dp

@@ -3,6 +3,7 @@ package app.gameport.core.designsystem.component
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -37,7 +38,10 @@ data class Step(val label: String, val icon: ImageVector)
  */
 @Composable
 fun StepTabs(steps: List<Step>, current: Int, modifier: Modifier = Modifier, failed: Boolean = false) {
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+    // Too narrow for every name: only the current step says its own, the others keep their mark.
+    val narrow = maxWidth < NAMES_FROM * steps.size
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         steps.forEachIndexed { index, step ->
             val here = index == current
             val done = index < current
@@ -58,13 +62,18 @@ fun StepTabs(steps: List<Step>, current: Int, modifier: Modifier = Modifier, fai
                 done -> Icons.Filled.Check
                 else -> step.icon
             }
-            Box(Modifier.weight(1f).heightIn(min = 34.dp).clip(Shapes.Pill).background(fill).padding(horizontal = 6.dp), Alignment.Center) {
+            Box(Modifier.weight(if (narrow && here) 3f else 1f).heightIn(min = 34.dp).clip(Shapes.Pill).background(fill).padding(horizontal = 6.dp), Alignment.Center) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(icon, contentDescription = null, tint = ink, modifier = Modifier.size(15.dp))
+                    Icon(icon, contentDescription = step.label.takeIf { narrow && !here }, tint = ink, modifier = Modifier.size(15.dp))
+                    if (!narrow || here) {
                     Spacer(Modifier.width(6.dp))
                     Text(step.label, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                 }
             }
         }
     }
+    }
 }
+
+private val NAMES_FROM = 96.dp
