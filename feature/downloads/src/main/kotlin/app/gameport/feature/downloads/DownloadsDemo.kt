@@ -1,13 +1,8 @@
 package app.gameport.feature.downloads
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -52,17 +47,15 @@ private fun DownloadsDemoScreen(onBack: () -> Unit) {
         )
         states.mapIndexed { index, state -> DownloadEntry(DemoGames.all[index].appId, game(index), state, installedAt = if (state is InstallState.Installed) (5 - index).toLong() else null) }
     }
-    Box {
-        DownloadsContent(
-            entries = entries,
-            speedUnit = SpeedUnit.MEGABYTES_PER_SECOND,
-            // Two games with a new version, so the line that updates them all shows.
-            updatable = setOf(DemoGames.all[3].appId, DemoGames.all[4].appId),
-            onBack = onBack,
-            onGameClick = {},
-            onUpdate = {}, onCancel = {}, onPause = {}, onDiscard = {}, onUninstall = {}, onResume = {}, onPlay = {},
-        )
-        GlassChip(stringResource(R.string.demo_notice), modifier = Modifier.align(Alignment.TopEnd).padding(top = 16.dp, end = 96.dp))
-    }
+    DownloadsContent(
+        entries = entries,
+        speedUnit = SpeedUnit.MEGABYTES_PER_SECOND,
+        // Two games with a new version, so the line that updates them all shows.
+        updatable = setOf(DemoGames.all[3].appId, DemoGames.all[4].appId),
+        onBack = onBack,
+        onGameClick = {},
+        onUpdate = {}, onCancel = {}, onPause = {}, onDiscard = {}, onUninstall = {}, onResume = {}, onPlay = {},
+        // Under the header, in the flow of the page, so it covers no button.
+        notice = { GlassChip(stringResource(R.string.demo_notice)) },
+    )
 }
-

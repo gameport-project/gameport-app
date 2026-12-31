@@ -95,6 +95,7 @@ internal fun DownloadsContent(
     onReopenPortConfirmation: () -> Unit = {},
     onPlayPort: (PortDownload) -> Unit = {},
     onUninstallPort: (PortDownload) -> Unit = {},
+    notice: (@Composable () -> Unit)? = null,
 ) {
     // What waits for an update: the button at the top is only for several, one game has its own line and button below.
     val waiting = entries.filter { it.appId in updatable && it.state is InstallState.Installed && it.game != null }
@@ -124,6 +125,7 @@ internal fun DownloadsContent(
                     } else null,
                     mark = { MarkTile(Icons.Filled.Download) },
                 )
+                notice?.invoke()
                 if (entries.isEmpty() && ports.isEmpty()) EmptyState(stringResource(R.string.downloads_empty), icon = Icons.Filled.Download)
                 LazyColumn(state = listState, contentPadding = PaddingValues(bottom = Dimens.PageBottom), verticalArrangement = Arrangement.spacedBy(Dimens.BlockGap)) {
                     // What is being installed comes before the games; what is installed stays after them, as the games do.
