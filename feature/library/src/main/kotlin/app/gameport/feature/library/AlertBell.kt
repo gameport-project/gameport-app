@@ -89,14 +89,20 @@ fun AlertBell(onOpenGame: (Int) -> Unit, onOpenStorage: () -> Unit, modifier: Mo
 /** The card under the bell, the same one as the game page's: a line for each game, tapping it opens the game; a button marks them all as read. */
 @Composable
 private fun AlertsCard(ui: AlertsUi, onClose: () -> Unit, onOpenStorage: () -> Unit, onOpenGame: (Int) -> Unit, onRead: (Int) -> Unit, onReadAll: () -> Unit) {
-    // The bell stands at the right of the header: the card hangs towards the left, its arrow that far from its right edge, never on the rounded corner.
-    val arrow = with(LocalDensity.current) { ARROW_FROM_EDGE.toPx() }
-    val shift = with(LocalDensity.current) { (ARROW_FROM_EDGE - BELL_SIZE / 2).roundToPx() }
+    // The bell stands at the right of the header: the card hangs towards the left, held inside the window, its arrow on the middle of the bell, whatever its size.
+    val minArrow = with(LocalDensity.current) { ARROW_FROM_EDGE.toPx() }
     val gap = with(LocalDensity.current) { 6.dp.roundToPx() }
-    val position = remember(gap, shift) {
+    val margin = with(LocalDensity.current) { 8.dp.roundToPx() }
+    var arrow by remember { mutableStateOf(minArrow) }
+    val position = remember(minArrow, gap, margin) {
         object : PopupPositionProvider {
-            override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize) =
-                IntOffset(anchorBounds.right + shift - popupContentSize.width, anchorBounds.bottom + gap)
+            override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize): IntOffset {
+                val bell = anchorBounds.center.x
+                val furthest = (windowSize.width - popupContentSize.width - margin).coerceAtLeast(margin)
+                val x = (bell + minArrow.toInt() - popupContentSize.width).coerceIn(margin, furthest)
+                arrow = (x + popupContentSize.width - bell).toFloat().coerceAtLeast(minArrow)
+                return IntOffset(x, anchorBounds.bottom + gap)
+            }
         }
     }
     Popup(popupPositionProvider = position, onDismissRequest = onClose, properties = PopupProperties(focusable = true)) {
