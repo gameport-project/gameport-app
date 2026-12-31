@@ -112,6 +112,7 @@ private fun mediaItems(media: AppMedia): List<MediaItem> = media.t.map { MediaIt
 val MediaThumbWidth = 115.dp
 private val THUMB_HEIGHT = 64.dp
 private const val THUMBS = 3
+private val VIEWER_BUTTON = 48.dp
 
 /** The picture or the trailer on the whole screen, with the arrows to go from one to the next. */
 @Composable
@@ -133,7 +134,7 @@ private fun MediaViewer(appId: Int, media: AppMedia, items: List<MediaItem>, sta
                 if (items[index] is MediaItem.Trailer) {
                     val context = LocalContext.current
                     val muted = TrailerSound.isMuted(context)
-                    GlassIconButton(onClick = { TrailerSound.toggle(context) }) {
+                    GlassIconButton(onClick = { TrailerSound.toggle(context) }, modifier = Modifier.size(VIEWER_BUTTON)) {
                         Icon(
                             if (muted) Icons.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
                             contentDescription = stringResource(if (muted) R.string.storemedia_unmute else R.string.storemedia_mute),
@@ -141,17 +142,18 @@ private fun MediaViewer(appId: Int, media: AppMedia, items: List<MediaItem>, sta
                         )
                     }
                 }
-                GlassIconButton(onClick = onClose) {
+                GlassIconButton(onClick = onClose, modifier = Modifier.size(VIEWER_BUTTON)) {
                     Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.storemedia_close), tint = Color.White)
                 }
             }
             if (items.size > 1) {
                 Row(Modifier.align(Alignment.BottomCenter).padding(16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    GlassIconButton(onClick = { index = (index - 1 + items.size) % items.size }) {
+                    GlassIconButton(onClick = { index = (index - 1 + items.size) % items.size }, modifier = Modifier.size(VIEWER_BUTTON)) {
                         Icon(Icons.Filled.ChevronLeft, contentDescription = stringResource(R.string.storemedia_previous), tint = Color.White)
                     }
-                    Text("${index + 1} / ${items.size}", color = Color.White, style = MaterialTheme.typography.titleMedium)
-                    GlassIconButton(onClick = { index = (index + 1) % items.size }) {
+                    val kind = stringResource(if (items[index] is MediaItem.Trailer) R.string.storemedia_trailer else R.string.storemedia_screenshot)
+                    Text("$kind \u00b7 ${index + 1} / ${items.size}", color = Color.White, style = MaterialTheme.typography.titleSmall)
+                    GlassIconButton(onClick = { index = (index + 1) % items.size }, modifier = Modifier.size(VIEWER_BUTTON)) {
                         Icon(Icons.Filled.ChevronRight, contentDescription = stringResource(R.string.storemedia_next), tint = Color.White)
                     }
                 }

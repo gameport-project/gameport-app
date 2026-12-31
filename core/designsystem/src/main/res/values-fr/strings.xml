@@ -205,4 +205,5 @@
     <string name="cover_patch">Patch</string>
     <string name="cover_incompatible">Incompatible</string>
     <string name="cover_favorite">Favori</string>
+    <string name="storemedia_screenshot">Capture</string>
 </resources>
