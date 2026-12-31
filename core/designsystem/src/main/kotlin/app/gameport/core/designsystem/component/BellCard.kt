@@ -26,16 +26,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Outline
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import app.gameport.core.designsystem.theme.GlassBorderStrong
 import app.gameport.core.designsystem.theme.LocalBackdropColors
@@ -61,10 +54,9 @@ fun BellCard(
 ) {
     val colors = LocalBackdropColors.current.toList()
     val veil = glassWindowVeil(LocalGlassTransparency.current)
-    val arrowHeight = 11.dp
     val offset = with(LocalDensity.current) { arrowOffsetPx.toDp() }
     // One shape for the card and its arrow: the edge is drawn once, all around, so nothing separates the arrow from the card.
-    val bubble = remember(offset, arrowOnLeft) { BubbleShape(corner = 22.dp, arrowWidth = 22.dp, arrowHeight = arrowHeight, arrowOffset = offset, arrowOnLeft = arrowOnLeft) }
+    val bubble = remember(offset, arrowOnLeft) { BubbleShape(offset, arrowOnLeft) }
     // The buttons keep the size they are given: without it the cross grows to the 48 dp Android keeps for a finger and sticks out of the card (the game page switches it off for its whole header).
     CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
     Column(
@@ -75,7 +67,7 @@ fun BellCard(
             .background(Brush.linearGradient(colors), bubble)
             .background(veil, bubble)
             .border(1.dp, GlassBorderStrong, bubble)
-            .padding(start = 16.dp, end = 16.dp, top = arrowHeight + 12.dp, bottom = 12.dp),
+            .padding(start = 16.dp, end = 16.dp, top = BubbleArrowHeight + 12.dp, bottom = 12.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -84,44 +76,10 @@ fun BellCard(
         }
         // The title and its cross stay in view; the lines scroll under them when there are more than the card can show.
         Column(
-            Modifier.heightIn(max = if (maxHeight == Dp.Unspecified) Dp.Infinity else maxHeight - arrowHeight - 56.dp).verticalScroll(rememberScrollState()),
+            Modifier.heightIn(max = if (maxHeight == Dp.Unspecified) Dp.Infinity else maxHeight - BubbleArrowHeight - 56.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(2.dp),
             content = content,
         )
     }
-    }
-}
-
-/** A rounded card with a small arrow on its top edge, [arrowOffset] from the right edge (the left one when [arrowOnLeft]) to the arrow's centre, as one outline. */
-private class BubbleShape(
-    private val corner: Dp,
-    private val arrowWidth: Dp,
-    private val arrowHeight: Dp,
-    private val arrowOffset: Dp,
-    private val arrowOnLeft: Boolean,
-) : Shape {
-    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
-        val r = with(density) { corner.toPx() }
-        val aw = with(density) { arrowWidth.toPx() }
-        val ah = with(density) { arrowHeight.toPx() }
-        val offset = with(density) { arrowOffset.toPx() }
-        val centre = if (arrowOnLeft) offset else size.width - offset
-        val top = ah
-        val path = Path().apply {
-            moveTo(r, top)
-            lineTo(centre - aw / 2f, top)
-            lineTo(centre, 0f)
-            lineTo(centre + aw / 2f, top)
-            lineTo(size.width - r, top)
-            arcTo(Rect(size.width - 2 * r, top, size.width, top + 2 * r), -90f, 90f, false)
-            lineTo(size.width, size.height - r)
-            arcTo(Rect(size.width - 2 * r, size.height - 2 * r, size.width, size.height), 0f, 90f, false)
-            lineTo(r, size.height)
-            arcTo(Rect(0f, size.height - 2 * r, 2 * r, size.height), 90f, 90f, false)
-            lineTo(0f, top + r)
-            arcTo(Rect(0f, top, 2 * r, top + 2 * r), 180f, 90f, false)
-            close()
-        }
-        return Outline.Generic(path)
     }
 }

@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -31,25 +30,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.nativeKeyCode
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.unit.dp
+import app.gameport.core.designsystem.component.BubbleArrowHeight
+import app.gameport.core.designsystem.component.BubbleShape
 import app.gameport.core.designsystem.theme.Dimens
-import app.gameport.core.designsystem.theme.GlassBorderStrong
 import app.gameport.core.designsystem.theme.Ink
 import app.gameport.core.designsystem.theme.LocalBackdropHaze
-import app.gameport.core.designsystem.theme.LocalGlassTransparency
 import app.gameport.core.designsystem.theme.LocalWindowHaze
 import app.gameport.core.designsystem.theme.Shapes
-import app.gameport.core.designsystem.theme.glassWindowVeil
 import app.gameport.core.designsystem.theme.windowGlass
 import dev.chrisbanes.haze.HazeState
 
@@ -73,29 +68,19 @@ internal fun ShellWindowHost(state: ShellState, pageHaze: HazeState) {
         )
         val arrow = entry.arrowFromEnd
         val side = if (compact) Dimens.WindowSideCompact else Dimens.WindowSide
+        val shape = if (arrow != null) BubbleShape((arrow - side).coerceAtLeast(0.dp)) else Shapes.Window
         Box(
             Modifier
                 .align(Alignment.TopEnd)
                 .windowInsetsPadding(WindowInsets.systemBars)
                 .padding(
-                    top = if (compact) Dimens.WindowTopCompact else Dimens.WindowTop,
+                    // The arrow stands above the window: the window itself hangs where the others do.
+                    top = (if (compact) Dimens.WindowTopCompact else Dimens.WindowTop) - if (arrow != null) BubbleArrowHeight else 0.dp,
                     start = if (compact) Dimens.WindowSideCompact else 0.dp,
                     end = side,
                     bottom = 12.dp,
                 ),
         ) {
-            if (arrow != null) {
-                val fill = glassWindowVeil(LocalGlassTransparency.current)
-                Box(
-                    Modifier.align(Alignment.TopEnd).padding(end = (arrow - side - ARROW / 2).coerceAtLeast(12.dp)).size(ARROW, ARROW / 2)
-                        .drawBehind {
-                            val path = Path().apply { moveTo(0f, size.height); lineTo(size.width / 2, 0f); lineTo(size.width, size.height); close() }
-                            drawPath(path, fill)
-                            drawLine(GlassBorderStrong, Offset(0f, size.height), Offset(size.width / 2, 0f), 1.dp.toPx())
-                            drawLine(GlassBorderStrong, Offset(size.width / 2, 0f), Offset(size.width, size.height), 1.dp.toPx())
-                        },
-                )
-            }
             CompositionLocalProvider(
                 LocalWindowHaze provides pageHaze,
                 LocalBackdropHaze provides null,
@@ -104,7 +89,6 @@ internal fun ShellWindowHost(state: ShellState, pageHaze: HazeState) {
             ) {
                 Column(
                     Modifier
-                        .padding(top = if (arrow != null) ARROW / 2 else 0.dp)
                         .then(if (compact) Modifier.fillMaxWidth() else Modifier.widthIn(max = Dimens.PanelWidth).fillMaxWidth())
                         .focusRequester(focus)
                         .focusProperties { if (entry.modal) onExit = { cancelFocusChange() } }
@@ -112,9 +96,10 @@ internal fun ShellWindowHost(state: ShellState, pageHaze: HazeState) {
                         .onKeyEvent { event ->
                             if (event.key.nativeKeyCode == KeyEvent.KEYCODE_BUTTON_B) entry.onDismiss().let { true } else false
                         }
-                        .windowGlass(Shapes.Window)
+                        .windowGlass(shape)
                         // A tap on the window must not reach the scrim behind it, which closes it.
                         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
+                        .padding(top = if (arrow != null) BubbleArrowHeight else 0.dp)
                         .verticalScroll(rememberScrollState())
                         .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -124,5 +109,3 @@ internal fun ShellWindowHost(state: ShellState, pageHaze: HazeState) {
         }
     }
 }
-
-private val ARROW = 24.dp

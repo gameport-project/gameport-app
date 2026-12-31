@@ -20,6 +20,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -57,23 +58,28 @@ fun PerformanceShortcut(resolution: Int, sizes: Pair<Int, Int>?, refresh: Int, o
     Box(modifier.hoverable(source)) {
         HeaderButton(Icons.Outlined.Speed, stringResource(R.string.gameperf_button), { if (enabled) onClick() }, Modifier.alpha(if (enabled) 1f else 0.4f))
         if (hovered && !closed) {
-            // The arrow stands on the straight part of the card's top edge, never on its rounded corner: 32 dp in from the right edge, so the card reaches that far, less the button's own
-            // half, past the button's right edge.
+            // The arrow stands on the straight part of the card's top edge, never on its rounded corner: the card reaches that far, less the button's own half, past the button's right edge.
+            // Near a side of the window the card moves back inside it, and the arrow moves with the button.
             val density = LocalDensity.current
             val gap = with(density) { 6.dp.roundToPx() }
             val margin = with(density) { 8.dp.roundToPx() }
             val arrow = with(density) { ARROW_FROM_RIGHT.toPx() }
+            var tip by remember { mutableFloatStateOf(arrow) }
             val position = remember(gap, margin, arrow) {
                 object : PopupPositionProvider {
-                    override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize) =
-                        IntOffset((anchorBounds.center.x + arrow.toInt() - popupContentSize.width).coerceAtLeast(margin), anchorBounds.bottom + gap)
+                    override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize): IntOffset {
+                        val last = (windowSize.width - popupContentSize.width - margin).coerceAtLeast(margin)
+                        val x = (anchorBounds.center.x + arrow.toInt() - popupContentSize.width).coerceIn(margin, last)
+                        tip = (x + popupContentSize.width - anchorBounds.center.x).toFloat()
+                        return IntOffset(x, anchorBounds.bottom + gap)
+                    }
                 }
             }
             Popup(popupPositionProvider = position, properties = PopupProperties(focusable = false)) {
                 BellCard(
                     title = stringResource(R.string.gameperf_hover_title),
                     closeLabel = stringResource(R.string.gameperf_hover_close),
-                    arrowOffsetPx = arrow,
+                    arrowOffsetPx = tip,
                     onClose = { closed = true },
                     minWidth = 220.dp,
                     maxWidth = 280.dp,
@@ -114,4 +120,4 @@ private fun TunedLine(tint: Color, name: String, value: String, valueColor: Colo
     }
 }
 
-private val ARROW_FROM_RIGHT = 32.dp
+private val ARROW_FROM_RIGHT = 36.dp
