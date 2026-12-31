@@ -107,10 +107,10 @@ private fun HomeScreen(shown: LibraryUiState.Content, nav: LibraryNav, viewModel
             }
             val nothingToShow = state.continueGames.isEmpty() && state.favoriteGames.isEmpty() && state.newAndroid.isEmpty() && state.ports.isEmpty()
             if (state.homeGames.isEmpty()) {
-                item(key = "empty") { EmptyState(stringResource(emptyMessage(state)), icon = Icons.Filled.GridView) }
+                item(key = "empty") { EmptyState(stringResource(emptyMessage(state)), icon = Icons.Filled.GridView, iconSize = 28.dp) }
             } else if (nothingToShow) {
                 item(key = "nothing") {
-                    EmptyState(stringResource(R.string.library_home_nothing), icon = Icons.Filled.GridView) { LibraryButton(nav.onOpenLibrary) }
+                    EmptyState(stringResource(R.string.library_home_nothing), icon = Icons.Filled.GridView, iconSize = 28.dp) { LibraryButton(nav.onOpenLibrary) }
                 }
             }
         }
