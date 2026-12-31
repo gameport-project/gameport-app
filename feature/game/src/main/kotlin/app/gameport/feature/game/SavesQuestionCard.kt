@@ -49,7 +49,9 @@ internal fun savesQuestionLine(ask: SavesAsk, busy: Boolean = false): NoticeLine
     val loss = stringResource(if (question.oldCopy) R.string.game_saves_ask_loss_old_copy else R.string.game_saves_ask_loss)
     return NoticeLine(
         title = stringResource(if (question.oldCopy) R.string.game_saves_ask_title_old_copy else R.string.game_saves_ask_title),
-        text = stringResource(why) + "\n" + loss,
+        text = stringResource(why),
+        // What would be lost is what must be read before answering.
+        warning = loss,
         actions = lineActions(ownLine = true) {
             Answer(Icons.Filled.Refresh, R.string.game_saves_ask_again, !busy, ask.onAskAgain)
             if (question.oldCopy) Answer(Icons.Filled.Delete, R.string.game_saves_ask_remove, !busy, ask.onGoOn)

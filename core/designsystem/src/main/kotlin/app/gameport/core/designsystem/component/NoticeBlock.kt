@@ -1,5 +1,6 @@
 package app.gameport.core.designsystem.component
 
+import androidx.compose.ui.graphics.takeOrElse
 import app.gameport.core.designsystem.theme.CompatOrange
 import app.gameport.core.designsystem.theme.DangerRed
 import app.gameport.core.designsystem.theme.Shapes
@@ -29,12 +30,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 
-/** One message of a page: its dot colour, a short [title] (when there is one), the words, and what answers it. */
+/**
+ * One message of a page: its dot colour, a short [title] (when there is one), the words, and what answers it. [textColor] makes the words stand out, [warning] is what must
+ * not be missed, on its own line in orange.
+ */
 data class NoticeLine(
     val text: String,
     val title: String? = null,
     val dot: Color = CompatOrange,
     val actions: (@Composable () -> Unit)? = null,
+    val textColor: Color = Color.Unspecified,
+    val warning: String? = null,
 )
 
 /**
@@ -55,17 +61,20 @@ fun NoticeBlock(lines: List<NoticeLine>, modifier: Modifier = Modifier, blocking
             FlowRow(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(Modifier.weight(1f, fill = true).align(Alignment.CenterVertically), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(8.dp).clip(CircleShape).background(line.dot))
-                    Text(
-                        buildAnnotatedString {
-                            line.title?.let {
-                                withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, color = Color.White)) { append(it) }
-                                append("  ")
-                            }
-                            append(line.text)
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            buildAnnotatedString {
+                                line.title?.let {
+                                    withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, color = Color.White)) { append(it) }
+                                    append("  ")
+                                }
+                                append(line.text)
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = line.textColor.takeOrElse { MaterialTheme.colorScheme.onSurfaceVariant },
+                        )
+                        line.warning?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = CompatOrange) }
+                    }
                 }
                 line.actions?.let { actions -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { actions() } }
             }

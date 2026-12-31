@@ -24,17 +24,22 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.gameport.core.designsystem.theme.CompatOrange
 import app.gameport.core.designsystem.theme.DangerRed
 import app.gameport.core.designsystem.theme.Dimens
 import app.gameport.core.designsystem.theme.GlassBorderStrong
+import app.gameport.core.designsystem.theme.InkOnLight
 import app.gameport.core.designsystem.theme.LocalGlassTransparency
 import app.gameport.core.designsystem.theme.OnDangerRed
 import app.gameport.core.designsystem.theme.Shapes
 import app.gameport.core.designsystem.theme.controlGlass
 import app.gameport.core.designsystem.theme.glassControlFill
 
-/** What a button does: [PRIMARY] the one action of the page (filled with the accent), [SECONDARY] glass with an outline, [DESTRUCTIVE] solid red, it removes something. */
-enum class ButtonKind { PRIMARY, SECONDARY, DESTRUCTIVE }
+/**
+ * What a button does: [PRIMARY] the one action of the page (filled with the accent), [SECONDARY] glass with an outline, [DESTRUCTIVE] solid red, it removes something,
+ * [ATTENTION] solid orange, the way out of a problem, which must stand out from the buttons beside it.
+ */
+enum class ButtonKind { PRIMARY, SECONDARY, DESTRUCTIVE, ATTENTION }
 
 /** A pill button with its icon. Buttons side by side have the same [height]. */
 @Composable
@@ -51,11 +56,13 @@ fun PillButton(
         ButtonKind.PRIMARY -> MaterialTheme.colorScheme.primary
         ButtonKind.SECONDARY -> glassControlFill(LocalGlassTransparency.current)
         ButtonKind.DESTRUCTIVE -> DangerRed
+        ButtonKind.ATTENTION -> CompatOrange
     }
     val content = when (kind) {
         ButtonKind.PRIMARY -> MaterialTheme.colorScheme.onPrimary
         ButtonKind.SECONDARY -> Color.White
         ButtonKind.DESTRUCTIVE -> OnDangerRed
+        ButtonKind.ATTENTION -> InkOnLight
     }
     Button(
         onClick = onClick,
@@ -90,11 +97,13 @@ fun CircleButton(
         ButtonKind.PRIMARY -> Modifier.clip(CircleShape).background(MaterialTheme.colorScheme.primary)
         ButtonKind.SECONDARY -> Modifier.controlGlass(CircleShape)
         ButtonKind.DESTRUCTIVE -> Modifier.clip(CircleShape).background(DangerRed)
+        ButtonKind.ATTENTION -> Modifier.clip(CircleShape).background(CompatOrange)
     }
     val content = when (kind) {
         ButtonKind.PRIMARY -> MaterialTheme.colorScheme.onPrimary
         ButtonKind.SECONDARY -> Color.White
         ButtonKind.DESTRUCTIVE -> OnDangerRed
+        ButtonKind.ATTENTION -> InkOnLight
     }
     IconButton(
         onClick = onClick,

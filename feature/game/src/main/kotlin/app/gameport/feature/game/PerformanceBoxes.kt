@@ -94,20 +94,20 @@ internal fun RefreshOutcomeNotice(outcome: app.gameport.core.model.RefreshOutcom
         app.gameport.core.model.RefreshOutcome.Verdict.NOT_KEPT -> stringResource(R.string.gameperf_refresh_not_kept, outcome.asked, outcome.observed)
         else -> return
     }
-    NoticeBlock(listOf(NoticeLine(text)))
+    NoticeBlock(listOf(NoticeLine(text, textColor = CompatOrange)))
 }
 
 /** Something else sets the graphics of this game: it takes over, and nothing here would be applied. */
 @Composable
 internal fun OptimizerNotice(state: OptimizerState) {
-    NoticeBlock(listOf(NoticeLine(stringResource(if (state == OptimizerState.APP) R.string.gameperf_optimizer else R.string.gameperf_optimizer_properties))))
+    NoticeBlock(listOf(NoticeLine(stringResource(if (state == OptimizerState.APP) R.string.gameperf_optimizer else R.string.gameperf_optimizer_properties), textColor = CompatOrange)))
 }
 
 /** A frame rate is chosen on a Quest and the game has to be patched again for the runtime to offer it: the reason, and the button that does it. */
 @Composable
 internal fun PatchAgainRow(onPatchAgain: () -> Unit) {
     val patch: @Composable () -> Unit = { PillButton(stringResource(R.string.gameperf_refresh_patch_action), Icons.Filled.Build, onPatchAgain) }
-    NoticeBlock(listOf(NoticeLine(stringResource(R.string.gameperf_refresh_patch), actions = lineActions(ownLine = true, patch))))
+    NoticeBlock(listOf(NoticeLine(stringResource(R.string.gameperf_refresh_patch), actions = lineActions(ownLine = true, patch), textColor = CompatOrange)))
 }
 
 /** Said once for a size chosen with an earlier version: what the size means now, and the button that closes the card. */

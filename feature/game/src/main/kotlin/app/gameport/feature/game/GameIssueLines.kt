@@ -9,6 +9,7 @@ import androidx.compose.material.icons.filled.Speed
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import app.gameport.core.designsystem.component.ButtonKind
 import app.gameport.core.designsystem.component.CircleButton
 import app.gameport.core.designsystem.component.NoticeLine
 import app.gameport.core.designsystem.component.PillButton
@@ -26,7 +27,7 @@ internal fun issueLines(content: GameUiState.Content, side: GameSide, actions: G
     (content.repatch as? Repatch.Failed)?.let { failed ->
         lines += issue(
             message = stringResource(R.string.issue_patch_failed, installErrorText(failed.error)),
-            actions = listOf(Action(stringResource(R.string.game_retry), Icons.Filled.Refresh, if (GameIssue.UpdateAvailable in content.issues) actions.onUpdate else actions.onRepatch)),
+            actions = listOf(Action(stringResource(R.string.game_retry), Icons.Filled.Refresh, onClick = if (GameIssue.UpdateAvailable in content.issues) actions.onUpdate else actions.onRepatch)),
             onClose = actions.onDiscard,
         )
     }
@@ -66,7 +67,7 @@ internal fun issueLines(content: GameUiState.Content, side: GameSide, actions: G
             message = stringResource(if (problem.crash) R.string.issue_problem_crash else R.string.issue_problem_short),
             actions = listOf(
                 // The game closed within seconds or crashed: the same checks as the menu's entry, in the same window.
-                Action(stringResource(R.string.troubleshoot_button), Icons.Filled.Healing, side.troubleshoot.onStart),
+                Action(stringResource(R.string.troubleshoot_button), Icons.Filled.Healing, ButtonKind.ATTENTION, side.troubleshoot.onStart),
                 Action(stringResource(R.string.issue_problem_action), Icons.Filled.BugReport) { dialogs.report = true },
             ),
             onClose = report.onDismissProblem,
@@ -81,7 +82,7 @@ internal fun issueLines(content: GameUiState.Content, side: GameSide, actions: G
             }.joinToString(", ")
             lines += issue(
                 message = stringResource(R.string.issue_performance_crash, on),
-                actions = listOf(Action(stringResource(R.string.issue_performance_action), Icons.Filled.Speed, actions.onTurnOffPerformance)),
+                actions = listOf(Action(stringResource(R.string.issue_performance_action), Icons.Filled.Speed, onClick = actions.onTurnOffPerformance)),
                 // The same cross as the message above, which it belongs to: closing one closes both, since the advice only exists for that problem.
                 onClose = report.onDismissProblem,
             )
@@ -90,7 +91,7 @@ internal fun issueLines(content: GameUiState.Content, side: GameSide, actions: G
     return lines
 }
 
-private class Action(val label: String, val icon: ImageVector, val onClick: () -> Unit)
+private class Action(val label: String, val icon: ImageVector, val kind: ButtonKind = ButtonKind.SECONDARY, val onClick: () -> Unit)
 
 /** A line with its buttons, then the round cross that closes it. [info]: a notice rather than a problem. */
 @Composable
@@ -100,7 +101,7 @@ private fun issue(message: String, actions: List<Action>, onClose: () -> Unit, i
         text = message,
         dot = if (info) KindBlue else CompatOrange,
         actions = lineActions(ownLine = actions.size > 1) {
-            actions.forEach { PillButton(it.label, it.icon, it.onClick) }
+            actions.forEach { PillButton(it.label, it.icon, it.onClick, kind = it.kind) }
             CircleButton(Icons.Filled.Close, closeLabel, onClose)
         },
     )
