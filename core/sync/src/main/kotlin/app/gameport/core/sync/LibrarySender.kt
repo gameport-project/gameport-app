@@ -18,8 +18,11 @@ import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** The two steps of sending the libraries of a game, each followed by a bar of its own. */
 enum class LibraryStage { PREPARING, SENDING }
@@ -127,11 +130,26 @@ class LibrarySender @Inject constructor(
         val found = scan(packageName)
         var pick: LibraryChoice.Pick? = LibraryChoice.pick(LibraryChoice.ofDeviceAbi(found.map { it.library }))
         onProgress(LibraryProgress(LibraryStage.PREPARING, 0f))
-        var zip: ByteArray? = null
-        while (zip == null) {
-            val current = pick ?: return@withContext LibraryResult.UNAVAILABLE.also { Log.w(TAG, "${game.appId}: the libraries do not fit") }
-            zip = reporter.bytesWith(game, LibraryChoice.MAX_ZIP_BYTES, trigger, description, symptoms, reached) { out -> writeLibraries(out, current, found, onProgress) }
-            if (zip == null) pick = LibraryChoice.withoutBiggest(current)
+        // The making cannot be interrupted: past the limit it is left to end on its own, its result dropped and its progress no longer told.
+        val dropped = java.util.concurrent.atomic.AtomicBoolean(false)
+        val making = CoroutineScope(Dispatchers.IO).async {
+            var made: ByteArray? = null
+            while (made == null && !dropped.get()) {
+                val current = pick ?: break
+                made = reporter.bytesWith(game, LibraryChoice.MAX_ZIP_BYTES, trigger, description, symptoms, reached) { out -> writeLibraries(out, current, found) { if (!dropped.get()) onProgress(it) } }
+                if (made == null) pick = LibraryChoice.withoutBiggest(current)
+            }
+            made
+        }
+        // Past the limit, or when the caller goes away, the making says nothing more.
+        val zip = try {
+            withTimeoutOrNull(MAKE_TIMEOUT_MS) { making.await() }
+        } finally {
+            dropped.set(true)
+        }
+        if (zip == null) {
+            Log.w(TAG, "${game.appId}: no zip with the libraries (they do not fit, or making it took too long)")
+            return@withContext LibraryResult.UNAVAILABLE
         }
         onProgress(LibraryProgress(LibraryStage.PREPARING, 1f))
         val meta = ReportMeta(game.appId, appVersion, device.kind, verdicts.voterId, answer)
@@ -178,5 +196,6 @@ class LibrarySender @Inject constructor(
     private companion object {
         const val TAG = "GPLibraries"
         const val BUFFER_BYTES = 64 * 1024
+        const val MAKE_TIMEOUT_MS = 180_000L
     }
 }

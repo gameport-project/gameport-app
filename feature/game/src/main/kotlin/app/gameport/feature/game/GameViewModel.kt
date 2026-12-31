@@ -454,6 +454,10 @@ class GameViewModel @Inject constructor(
     /** The libraries that would go with a report of this game. */
     internal suspend fun librariesPlan(game: Game) = reportSender.librariesPlan(game)
 
+    internal val reportStep: StateFlow<app.gameport.core.sync.ReportStep?> = reportSender.steps
+        .map { it[appId] }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
+
     /** The files of the game that can be chosen to follow a report, and where the chosen ones stand. */
     internal suspend fun filesOffer(game: Game) = gameFiles.offer(game)
 
@@ -492,8 +496,6 @@ class GameViewModel @Inject constructor(
             if (status == app.gameport.core.sync.ReportStatus.SENT || status == app.gameport.core.sync.ReportStatus.WAITING) onDismissProblem()
         }
     }
-
-    internal fun ticketUri(game: Game): android.net.Uri = reporter.ticketUrl(game, null)
 
     /** Puts the Steam Frame's controls on this game's controllers, from its next start. */
     fun onActivateFrame() = controllerMappings.setUseFrame(appId, true)

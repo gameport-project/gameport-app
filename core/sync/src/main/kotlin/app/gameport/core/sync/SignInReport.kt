@@ -50,7 +50,7 @@ class SignInReport @Inject constructor(
     suspend fun send(): SignInReportResult = withContext(Dispatchers.IO) {
         val zip = runCatching { signInZip(SignInLog.text(), facts()) }.getOrNull() ?: return@withContext SignInReportResult.Failed
         val debuggable = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
-        val delivery = HttpReportTransport(HttpReportTransport.addressFor(debuggable)).post(ReportMeta(SIGN_IN_APP_ID, appVersion(), device.kind, verdicts.voterId), zip)
+        val delivery = HttpReportTransport(HttpReportTransport.addressFor(debuggable)).post(ReportMeta(SIGN_IN_APP_ID, appVersion(), device.kind, verdicts.voterId), zip) {}
         Log.i("GPReport", "the details of the sign-in: $delivery")
         if (delivery == Delivery.SENT) return@withContext SignInReportResult.Sent
         val name = "gameport-sign-in-${SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())}.zip"

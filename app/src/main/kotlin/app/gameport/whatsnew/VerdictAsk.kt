@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -61,7 +62,10 @@ import app.gameport.core.designsystem.ReachedPicker
 import app.gameport.core.designsystem.SymptomPicker
 import app.gameport.core.sync.ProblemReporter
 import app.gameport.core.sync.ReportDescription
+import app.gameport.core.sync.PrepareResult
 import app.gameport.core.sync.ReportSender
+import app.gameport.core.sync.ReportStep
+import app.gameport.feature.game.ReportStepBar
 import app.gameport.core.sync.ReportStatus
 import app.gameport.core.sync.state
 import app.gameport.core.steam.SteamAuthRepository
@@ -79,7 +83,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** The game the player is asked about, and whether the answer will be sent to the project. */
 data class VerdictQuestion(val appId: Int, val name: String, val shared: Boolean, val cover: app.gameport.core.model.Art, val incompatible: Boolean = false)
@@ -96,6 +102,8 @@ val LocalVerdictNavigation = androidx.compose.runtime.staticCompositionLocalOf<V
 
 /** A run shorter than this says little in its files: the report asks what was seen. */
 private const val SHORT_RUN_SECONDS = 60L
+
+private const val SAVE_TIMEOUT_MS = 90_000L
 
 /**
  * The window that follows the answer "it did not work": what became of the technical report, and the two ways to take it. [status] is null while the
@@ -119,6 +127,10 @@ data class ReportFollowUp(
     val delivered: Boolean = false,
     /** The box that adds the game's libraries to the report is ticked. */
     val withLibraries: Boolean = false,
+    /** Why the report could not be made: the window says it and offers another try. */
+    val failure: PrepareResult? = null,
+    /** The player asked to send and it is under way: closing the window must not send a second time. */
+    val sending: Boolean = false,
 )
 
 /**
@@ -155,6 +167,12 @@ class VerdictAskViewModel @Inject constructor(
 
     /** The Discord name kept from an earlier answer: it fills the field of the window, and goes with the answers to talk about them on the Discord. */
     val discordName: StateFlow<String> = verdicts.discordName
+
+    /** What is being done for the report of each game. */
+    val reportSteps = reports.steps
+
+    /** Changes the window of [appId] only: a slower report of another game must not mark this one. */
+    private fun followUpOf(appId: Int, change: (ReportFollowUp) -> ReportFollowUp) = _followUp.update { if (it?.appId == appId) change(it) else it }
 
     fun onDiscordName(typed: String) = verdicts.setDiscordName(typed)
 
@@ -276,7 +294,7 @@ class VerdictAskViewModel @Inject constructor(
             val status = if (!verdicts.share.value) ReportStatus.OFF
             else runCatching { gameOf(appId)?.let { reports.sendByHand(it, symptoms = symptoms, withLibraries = true) } }.getOrNull() ?: ReportStatus.UNAVAILABLE
             verdicts.reportStated(appId, status.state())
-            _followUp.update { it?.copy(status = status, delivered = true) }
+            followUpOf(appId) { it.copy(status = status, delivered = true) }
         }
     }
 
@@ -289,15 +307,25 @@ class VerdictAskViewModel @Inject constructor(
         _followUp.value = ReportFollowUp(appId, status = null, offlineOnly = offlineOnly, shortRun = reporter.lastRunSeconds(appId)?.let { it < SHORT_RUN_SECONDS } == true)
         // A game that does not work may have lost its large files since it was last looked at: it is looked at again, and a card says so on its page.
         viewModelScope.launch { expansionVerifier.recheck(appId) }
+        makeReport(appId, offlineOnly)
+    }
+
+    private fun makeReport(appId: Int, offlineOnly: Boolean, retry: Boolean = false) {
         viewModelScope.launch {
-            val kept = gameOf(appId)?.let { reports.prepareAfterFailure(it, trigger = if (offlineOnly) "vote:offline-only" else "vote:fails") } ?: false
-            if (kept) {
-                _followUp.update { it?.copy(ready = true) }
+            val result = gameOf(appId)?.let { reports.prepareAfterFailure(it, trigger = if (offlineOnly) "vote:offline-only" else "vote:fails", retry = retry) } ?: PrepareResult.Unavailable
+            if (result == PrepareResult.Ready) {
+                followUpOf(appId) { it.copy(ready = true) }
             } else {
                 verdicts.reportStated(appId, ReportStatus.UNAVAILABLE.state())
-                _followUp.update { it?.copy(status = ReportStatus.UNAVAILABLE, delivered = true) }
+                followUpOf(appId) { it.copy(status = ReportStatus.UNAVAILABLE, failure = result, delivered = true) }
             }
         }
+    }
+
+    fun onRetryReport() {
+        val current = _followUp.value?.takeIf { !it.busy && it.failure != null } ?: return
+        _followUp.value = current.copy(status = null, failure = null, ready = false, delivered = false)
+        makeReport(current.appId, current.offlineOnly, retry = true)
     }
 
     private suspend fun gameOf(appId: Int) = library.observeLibrary().first().games.firstOrNull { it.appId == appId }
@@ -308,17 +336,25 @@ class VerdictAskViewModel @Inject constructor(
      */
     fun onSendReport(description: String, symptoms: Set<Symptom>, reached: Reached?) {
         val current = _followUp.value?.takeIf { !it.busy } ?: return
-        _followUp.value = current.copy(busy = true)
+        _followUp.value = current.copy(busy = true, sending = true, failure = null)
         // What went wrong goes with the answer itself, so that it can be counted (the report keeps the detail).
         verdicts.setIssues(current.appId, symptoms)
         val libraries = librariesGo(current)
         val detailed = ReportDescription.of(description) != null || symptoms.isNotEmpty() || libraries || reached != null
         viewModelScope.launch {
+            var notMade: PrepareResult? = null
             val status = if (!detailed) reports.sendNow(current.appId)
-            else gameOf(current.appId)?.let { reports.sendByHand(it, description = description, symptoms = symptoms, withLibraries = libraries, reached = reached ?: Reached.OFFLINE_ONLY.takeIf { current.offlineOnly }) } ?: ReportStatus.UNAVAILABLE
-            // The answer, held until now, leaves with what became of the report: one answer, once.
-            verdicts.reportStated(current.appId, status.state())
-            _followUp.update { it?.copy(status = status, busy = false, delivered = true, describedAndSent = it.describedAndSent || (detailed && (status == ReportStatus.SENT || status == ReportStatus.WAITING))) }
+            else gameOf(current.appId)?.let { reports.sendByHand(it, description = description, symptoms = symptoms, withLibraries = libraries, reached = reached ?: Reached.OFFLINE_ONLY.takeIf { current.offlineOnly }) { problem -> notMade = problem } } ?: ReportStatus.UNAVAILABLE
+            // What was written could not be put in a report: it is said, the answer stays held, and another try or closing the window sends it.
+            if (notMade != null && _followUp.value?.appId != current.appId) {
+                // The window was closed meanwhile: the answer is let go here, with the report made before when there is one.
+                verdicts.reportStated(current.appId, (if (reports.isKept(current.appId)) reports.sendNow(current.appId) else ReportStatus.UNAVAILABLE).state())
+            } else if (notMade != null) followUpOf(current.appId) { it.copy(status = ReportStatus.UNAVAILABLE, failure = notMade, busy = false, sending = false) }
+            else {
+                // The answer, held until now, leaves with what became of the report: one answer, once.
+                verdicts.reportStated(current.appId, status.state())
+                followUpOf(current.appId) { it.copy(status = status, busy = false, sending = false, delivered = true, describedAndSent = it.describedAndSent || (detailed && (status == ReportStatus.SENT || status == ReportStatus.WAITING))) }
+            }
         }
     }
 
@@ -327,8 +363,9 @@ class VerdictAskViewModel @Inject constructor(
         _followUp.value = current.copy(busy = true, saveFailed = false)
         verdicts.setIssues(current.appId, symptoms)
         viewModelScope.launch {
-            val saved = gameOf(current.appId)?.let { reporter.save(it, description = description, symptoms = symptoms, reached = reached ?: Reached.OFFLINE_ONLY.takeIf { current.offlineOnly }) }
-            _followUp.update { it?.copy(busy = false, savedName = saved?.fileName, saveFailed = saved == null) }
+            val saving = viewModelScope.async { runCatching { gameOf(current.appId)?.let { reporter.save(it, description = description, symptoms = symptoms, reached = reached ?: Reached.OFFLINE_ONLY.takeIf { current.offlineOnly }) } } }
+            val saved = withTimeoutOrNull(SAVE_TIMEOUT_MS) { saving.await() }?.getOrNull()
+            followUpOf(current.appId) { it.copy(busy = false, savedName = saved?.fileName, saveFailed = saved == null) }
         }
     }
 
@@ -339,16 +376,17 @@ class VerdictAskViewModel @Inject constructor(
     fun onCloseReport(description: String, symptoms: Set<Symptom>, reached: Reached?) {
         val current = _followUp.value
         _followUp.value = null
-        if (current == null || current.delivered) return
+        // A sending under way states its own result; after a report that could not be made, what was written is still tried.
+        if (current == null || current.sending || (current.delivered && current.failure == null)) return
         verdicts.setIssues(current.appId, symptoms)
         val libraries = librariesGo(current)
         val written = ReportDescription.of(description) != null || symptoms.isNotEmpty() || libraries || reached != null
         viewModelScope.launch {
             val status = when {
                 !verdicts.share.value -> ReportStatus.OFF
-                written -> gameOf(current.appId)?.let { reports.sendByHand(it, description = description, symptoms = symptoms, withLibraries = libraries, reached = reached ?: Reached.OFFLINE_ONLY.takeIf { current.offlineOnly }) } ?: ReportStatus.UNAVAILABLE
-                current.ready -> reports.sendNow(current.appId)
-                else -> ReportStatus.UNAVAILABLE
+                written -> (gameOf(current.appId)?.let { reports.sendByHand(it, description = description, symptoms = symptoms, withLibraries = libraries, reached = reached ?: Reached.OFFLINE_ONLY.takeIf { current.offlineOnly }) } ?: ReportStatus.UNAVAILABLE).let { if (it == ReportStatus.UNAVAILABLE && reports.isKept(current.appId)) reports.sendNow(current.appId) else it }
+                // Waits for a report still being made for this game, then sends it.
+                else -> reports.sendNow(current.appId)
             }
             verdicts.reportStated(current.appId, status.state())
         }
@@ -367,7 +405,8 @@ fun VerdictAskHost(viewModel: VerdictAskViewModel = hiltViewModel()) {
     val followUp by viewModel.followUp.collectAsStateWithLifecycle()
     val discordName by viewModel.discordName.collectAsStateWithLifecycle()
     val plan by androidx.compose.runtime.produceState<app.gameport.core.model.LibraryChoice.Pick?>(null, followUp?.appId) { value = followUp?.appId?.let { viewModel.librariesPlan(it) } }
-    followUp?.let { ReportFollowUpDialog(it, discordName, viewModel::onDiscordName, plan, viewModel::onLibraries, viewModel::onDownloadReport, viewModel::onSendReport, viewModel::onCloseReport) }
+    val steps by viewModel.reportSteps.collectAsStateWithLifecycle()
+    followUp?.let { ReportFollowUpDialog(it, steps[it.appId], viewModel::onRetryReport, discordName, viewModel::onDiscordName, plan, viewModel::onLibraries, viewModel::onDownloadReport, viewModel::onSendReport, viewModel::onCloseReport) }
     // The question waits behind the window that follows an answer: only one of the two is on screen.
     val stale by viewModel.stale.collectAsStateWithLifecycle()
     val navigation = LocalVerdictNavigation.current
@@ -533,7 +572,7 @@ private fun IncompatibleAskDialog(question: VerdictQuestion, onWorked: () -> Uni
 
 /** After "works, but not the controls": the report goes by itself, the window says so and closes once it is done. Nothing to fill in. */
 @Composable
-private fun AutomaticReportDialog(state: ReportFollowUp, onClose: (String, Set<Symptom>, Reached?) -> Unit) {
+private fun AutomaticReportDialog(state: ReportFollowUp, step: ReportStep?, onClose: (String, Set<Symptom>, Reached?) -> Unit) {
     androidx.compose.runtime.LaunchedEffect(state.delivered) {
         if (state.delivered) {
             kotlinx.coroutines.delay(2_000L)
@@ -550,12 +589,11 @@ private fun AutomaticReportDialog(state: ReportFollowUp, onClose: (String, Set<S
         },
         text = {
             if (state.status == ReportStatus.SENT) app.gameport.core.designsystem.ReportSentMark()
+            else if (state.status == null) ReportStepBar(step, sending = true)
             else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (state.status == null) androidx.compose.material3.CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
                 Text(
                     stringResource(
                         when (state.status) {
-                            null -> R.string.report_auto_sending
                             ReportStatus.SENT -> R.string.report_status_sent
                             ReportStatus.WAITING -> R.string.report_status_waiting
                             ReportStatus.OFF -> R.string.report_status_off
@@ -571,9 +609,9 @@ private fun AutomaticReportDialog(state: ReportFollowUp, onClose: (String, Set<S
 
 /** After "it did not work": the report that goes with the answer, what became of it, and the two ways to take it by hand. Closed by its button only. */
 @Composable
-private fun ReportFollowUpDialog(state: ReportFollowUp, discordName: String, onDiscordName: (String) -> Unit, plan: app.gameport.core.model.LibraryChoice.Pick?, onLibraries: (Boolean) -> Unit, onDownload: (String, Set<Symptom>, Reached?) -> Unit, onSend: (String, Set<Symptom>, Reached?) -> Unit, onClose: (String, Set<Symptom>, Reached?) -> Unit) {
+private fun ReportFollowUpDialog(state: ReportFollowUp, step: ReportStep?, onRetry: () -> Unit, discordName: String, onDiscordName: (String) -> Unit, plan: app.gameport.core.model.LibraryChoice.Pick?, onLibraries: (Boolean) -> Unit, onDownload: (String, Set<Symptom>, Reached?) -> Unit, onSend: (String, Set<Symptom>, Reached?) -> Unit, onClose: (String, Set<Symptom>, Reached?) -> Unit) {
     if (state.automatic) {
-        AutomaticReportDialog(state, onClose)
+        AutomaticReportDialog(state, step, onClose)
         return
     }
     // What the player writes goes in the report, in their own words: the files show how the game ran, not what was seen.
@@ -601,19 +639,19 @@ private fun ReportFollowUpDialog(state: ReportFollowUp, discordName: String, onD
             onClose(description, symptoms, reached)
         }
     }
-    // There is no Close button: the window ends by itself once the report has been saved on the device, or when none could be made (the answer has gone already, saying so), after a moment to read it.
+    // There is no Close button: the window ends by itself once the report has been saved on the device. A failure stays on screen, with another try.
     androidx.compose.runtime.LaunchedEffect(state.savedName, state.busy) {
         if (state.savedName != null && !state.busy) {
             kotlinx.coroutines.delay(2_000L)
             onClose(description, symptoms, reached)
         }
     }
-    androidx.compose.runtime.LaunchedEffect(state.status, state.delivered) {
-        if (state.status == ReportStatus.UNAVAILABLE && state.delivered) {
-            kotlinx.coroutines.delay(3_000L)
-            onClose(description, symptoms, reached)
-        }
+    // What holds the two buttons back is written in the log, so a button left grey can be explained afterwards.
+    androidx.compose.runtime.LaunchedEffect(state.appId, ready, state.busy, state.status, reachedMissing, nameMissing) {
+        android.util.Log.i("GPReport", "${state.appId}: report window: ready=$ready busy=${state.busy} status=${state.status} reachedMissing=$reachedMissing nameMissing=$nameMissing")
     }
+    val saving = state.busy && !state.sending
+    val working = step != null || state.sending || (!state.ready && state.status == null)
     BackdropDialog(
         // A tap outside the window, or "back", is the way out for a player who wants neither: what was due goes, as it did with the Close button.
         onDismissRequest = { onClose(description, symptoms, reached) },
@@ -636,7 +674,15 @@ private fun ReportFollowUpDialog(state: ReportFollowUp, discordName: String, onD
                     ReportStatus.REFUSED -> R.string.report_status_refused to FailsRed
                     ReportStatus.UNAVAILABLE -> R.string.report_status_unavailable to MaterialTheme.colorScheme.onSurfaceVariant
                 }
-                Text(stringResource(message), color = color)
+                // While the report is being made or sent, the bar next to the buttons says it instead.
+                if (!working) Text(
+                    when (val failure = state.failure) {
+                        PrepareResult.TimedOut -> stringResource(R.string.report_prepare_timeout)
+                        is PrepareResult.Failed -> stringResource(R.string.report_prepare_failed, failure.reason)
+                        else -> stringResource(message)
+                    },
+                    color = if (state.failure != null) FailsRed else color,
+                )
                 if (!state.offlineOnly) ReachedPicker(selected = reached, onSelect = { reachedCode = it.code })
                 SymptomPicker(selected = symptoms, onToggle = { symptom -> codes = Symptom.toggled(symptoms, symptom).map { it.code } })
                 OutlinedTextField(
@@ -660,20 +706,40 @@ private fun ReportFollowUpDialog(state: ReportFollowUp, discordName: String, onD
         confirmButton = {
             CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
                 // The two ways to take the report, side by side at the bottom of the window and nothing else, so the content keeps its room. They wait until the report is made.
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    // The send is not offered once the relay has the report, unless there is a description it does not have yet.
-                    if (state.status != ReportStatus.SENT || (written && !state.describedAndSent)) {
-                        GlassButton(onClick = { sentByHand = true; onSend(description, symptoms, reached) }, enabled = ready && !state.busy && !nameMissing && !reachedMissing, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)) {
-                            Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null, modifier = Modifier.size(18.dp))
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // A button that waits says for what, next to it: without this line it only looks broken.
+                    if (working) ReportStepBar(step, sending = state.sending)
+                    else if (saving) {
+                        Text(stringResource(R.string.report_saving))
+                        androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
+                    }
+                    val missing = when {
+                        reachedMissing -> R.string.report_reached_missing
+                        nameMissing -> R.string.report_discord_missing
+                        else -> null
+                    }
+                    if (!working && ready && missing != null) Text(stringResource(missing), color = OfflineOrange, style = MaterialTheme.typography.bodySmall)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        // The send is not offered once the relay has the report, unless there is a description it does not have yet.
+                        if (state.failure != null && !state.ready) {
+                        GlassButton(onClick = onRetry, enabled = !state.busy, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)) {
+                            Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
-                            Text(stringResource(R.string.report_send), maxLines = 1)
+                            Text(stringResource(R.string.report_retry), maxLines = 1)
                         }
-                    }
-                    GlassButton(onClick = { onDownload(description, symptoms, reached) }, enabled = ready && !state.busy && !reachedMissing, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)) {
-                        Icon(Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.report_download), maxLines = 1)
-                    }
+                    } else if (state.status != ReportStatus.SENT || (written && !state.describedAndSent)) {
+                            GlassButton(onClick = { sentByHand = true; onSend(description, symptoms, reached) }, enabled = ready && !state.busy && !nameMissing && !reachedMissing, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)) {
+                                Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text(stringResource(R.string.report_send), maxLines = 1)
+                            }
+                        }
+                        GlassButton(onClick = { onDownload(description, symptoms, reached) }, enabled = ready && !state.busy && !reachedMissing, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)) {
+                            Icon(Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text(stringResource(R.string.report_download), maxLines = 1)
+                        }
+                }
                 }
             }
         },
