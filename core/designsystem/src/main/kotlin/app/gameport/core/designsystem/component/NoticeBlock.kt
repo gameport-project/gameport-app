@@ -1,5 +1,7 @@
 package app.gameport.core.designsystem.component
 
+import androidx.compose.foundation.layout.heightIn
+import app.gameport.core.designsystem.theme.Dimens
 import androidx.compose.ui.graphics.takeOrElse
 import app.gameport.core.designsystem.theme.CompatOrange
 import app.gameport.core.designsystem.theme.DangerRed
@@ -52,9 +54,10 @@ data class NoticeLine(
 fun NoticeBlock(lines: List<NoticeLine>, modifier: Modifier = Modifier, blocking: Boolean = false) {
     if (lines.isEmpty()) return
     Column(
-        modifier.fillMaxWidth().glass(Shapes.Card)
+        modifier.fillMaxWidth().heightIn(min = Dimens.MainActionHeight).glass(Shapes.Card)
             .then(if (blocking) Modifier.border(1.dp, DangerRed, Shapes.Card) else Modifier)
             .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.Center,
     ) {
         lines.forEach { line ->
             // What answers a line goes to its far end, or under its words when there is no room beside them.

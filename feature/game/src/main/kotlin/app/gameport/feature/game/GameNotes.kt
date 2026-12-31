@@ -1,5 +1,6 @@
 package app.gameport.feature.game
 
+import app.gameport.core.designsystem.component.MediaThumbWidth
 import app.gameport.core.designsystem.theme.Dimens
 import app.gameport.core.designsystem.component.WindowHeader
 import app.gameport.core.designsystem.shell.ShellWindow
@@ -38,20 +39,19 @@ import app.gameport.core.designsystem.component.GlassIconButton
 import app.gameport.core.designsystem.component.PillButton
 import app.gameport.core.designsystem.theme.Shapes
 
-/** The narrowest and widest the card of the notifications is in a wide window, the share of the window it takes between them, and the least height it is given. */
+/** The least width of the card of the notifications, and the least the title beside it keeps: narrower than its usual width before it squeezes the title further. */
 private val NOTES_MIN_WIDTH = 300.dp
-private val NOTES_MAX_WIDTH = 400.dp
-private const val NOTES_WIDTH_SHARE = 0.42f
-private val NOTES_MIN_HEIGHT = 160.dp
+private val TITLE_MIN_WIDTH = 140.dp
 
-/** The least the heading keeps beside the card; narrower, the card goes over it rather than squeezing it. */
-private val HEADING_MIN_WIDTH = 200.dp
+/** The pictures of the page at their widest: the cover and the three beside it. */
+private val WindowSize.picturesWidth: Dp get() = detailCoverWidth + THUMBS_GAP + MediaThumbWidth
 
-private val WindowSize.notesWidth: Dp get() = if (compact) NOTES_MAX_WIDTH else (width * NOTES_WIDTH_SHARE).coerceIn(NOTES_MIN_WIDTH, NOTES_MAX_WIDTH)
+internal val WindowSize.notesWidth: Dp
+    get() = if (compact) Dimens.PanelWidth else (width - Dimens.PageSide * 2 - picturesWidth - 20.dp - TITLE_MIN_WIDTH).coerceIn(NOTES_MIN_WIDTH, Dimens.PanelWidth)
 
-/** The room the heading of the page leaves to the card at its right, so the title, the labels and the action stay in view. */
+/** The room the heading of the page leaves to the card at its right, so the title and the labels stay in view. */
 internal val WindowSize.notesRoom: Dp
-    get() = if (!compact && width - Dimens.PageSide * 2 - detailCoverWidth - 20.dp - notesWidth >= HEADING_MIN_WIDTH) notesWidth + Dimens.BlockGap else 0.dp
+    get() = if (compact) 0.dp else notesWidth + Dimens.BlockGap
 
 /**
  * Every notification of the game, in one list: the new version, the newer patch, what the issues of the game say, then the saves and the adaptation. Only an installed game has them.
@@ -88,8 +88,8 @@ internal fun gameNotes(content: GameUiState.Content, flags: GameFlags, actions: 
  * The window of the notifications, under the bell, over the page, which stays usable: it opens when the page does. [bellFromEnd] places the arrow under the bell.
  */
 @Composable
-internal fun NotesWindow(notes: List<NoteItem>, bellFromEnd: Dp?, onClose: () -> Unit) {
-    ShellWindow(open = true, onDismiss = onClose, arrowFromEnd = bellFromEnd, modal = false) {
+internal fun NotesWindow(notes: List<NoteItem>, bellFromEnd: Dp?, width: Dp, onClose: () -> Unit) {
+    ShellWindow(open = true, onDismiss = onClose, arrowFromEnd = bellFromEnd, modal = false, width = width) {
         WindowHeader(stringResource(R.string.game_notifications_title), stringResource(R.string.game_actions_close), onClose)
         NoteLines(notes)
     }

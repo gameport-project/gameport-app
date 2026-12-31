@@ -34,6 +34,9 @@ internal data class GameSide(
     val playerRequests: List<PlayerRequest> = emptyList(),
     val savesAsk: SavesAsk = SavesAsk(),
     val storeDisguise: Boolean = false,
+    /** What the page shows besides the state of the game. */
+    val page: GamePageExtras = GamePageExtras(),
+    val contentActions: ContentActions = ContentActions(),
 )
 
 /** What the page of a game can ask for. */

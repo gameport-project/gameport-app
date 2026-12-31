@@ -1,5 +1,6 @@
 package app.gameport.core.designsystem.component
 
+import app.gameport.core.designsystem.layout.windowSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -53,16 +54,19 @@ class MenuTile(
 
 /** Under this width three tiles to a row would cut their words. */
 private val THREE_COLUMNS_WIDTH = 330.dp
+private val SHORT_WINDOW = 600.dp
 
 /** The entries of a page's menu as tiles, two or three to a row by the width, all of a row as tall as the tallest. */
 @Composable
 fun MenuGrid(tiles: List<MenuTile>, modifier: Modifier = Modifier) {
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val columns = if (maxWidth < THREE_COLUMNS_WIDTH) 2 else 3
+        // In a short window such as a headset's, the tiles are lower so the whole menu shows.
+        val low = windowSize().height < SHORT_WINDOW
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             tiles.chunked(columns).forEach { row ->
                 Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    row.forEach { Tile(it, Modifier.weight(1f).fillMaxHeight()) }
+                    row.forEach { Tile(it, low, Modifier.weight(1f).fillMaxHeight()) }
                     repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
@@ -71,7 +75,7 @@ fun MenuGrid(tiles: List<MenuTile>, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun Tile(tile: MenuTile, modifier: Modifier) {
+private fun Tile(tile: MenuTile, low: Boolean, modifier: Modifier) {
     var focused by remember { mutableStateOf(false) }
     Box(
         modifier.alpha(if (tile.enabled) 1f else 0.45f).glass(Shapes.Row)
@@ -81,12 +85,12 @@ private fun Tile(tile: MenuTile, modifier: Modifier) {
             .clickable(enabled = tile.enabled, role = Role.Button, onClick = tile.onClick),
     ) {
         Column(
-            Modifier.fillMaxWidth().heightIn(min = 92.dp).padding(horizontal = 6.dp, vertical = 10.dp),
+            Modifier.fillMaxWidth().heightIn(min = if (low) 76.dp else 96.dp).padding(horizontal = 6.dp, vertical = if (low) 5.dp else 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+            verticalArrangement = Arrangement.spacedBy(if (low) 2.dp else 4.dp, Alignment.CenterVertically),
         ) {
-            Box(Modifier.size(38.dp).clip(Shapes.Cover).background(tile.tint.copy(alpha = 0.18f)), Alignment.Center) {
-                Icon(tile.icon, contentDescription = null, tint = tile.tint, modifier = Modifier.size(20.dp))
+            Box(Modifier.size(if (low) 30.dp else 38.dp).clip(Shapes.Cover).background(tile.tint.copy(alpha = 0.18f)), Alignment.Center) {
+                Icon(tile.icon, contentDescription = null, tint = tile.tint, modifier = Modifier.size(if (low) 18.dp else 20.dp))
             }
             Text(tile.label, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (tile.detail != null) {

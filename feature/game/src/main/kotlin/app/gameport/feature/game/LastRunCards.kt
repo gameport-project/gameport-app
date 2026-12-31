@@ -120,12 +120,19 @@ internal fun lastRunFlow(
     )
 }
 
+/** Green while the game leaves room on the device, orange from three fifths of it, red from four fifths: the nearer to being killed. */
+internal fun memoryColor(share: Float) = when {
+    share >= 0.8f -> RunRed
+    share >= 0.6f -> RunOrange
+    else -> RunGreen
+}
+
 private val RunGreen = Color(0xFF66BB6A)
 private val RunOrange = Color(0xFFFFB74D)
 private val RunRed = Color(0xFFE57373)
 
 /** Green when the frames asked for were nearly all handed over (nothing to notice), orange from four fifths, red under (it judders). The console colours the frame rate the same way. */
-private fun rateColor(share: Float) = when {
+internal fun rateColor(share: Float) = when {
     share >= 0.95f -> RunGreen
     share >= 0.8f -> RunOrange
     else -> RunRed
@@ -219,53 +226,13 @@ private fun PerformanceLines(run: LastRun, rendering: Boolean = false, line: @Co
     if (stats.peakMemoryMb > 0) {
         // What the game held at most, then what the device still had free at the lowest. The bar is the game's share of the two together: the fuller, the nearer to being killed.
         val share = if (stats.minFreeMb >= 0) stats.peakMemoryMb.toFloat() / (stats.peakMemoryMb + stats.minFreeMb) else null
-        val color = when {
-            share == null -> MaterialTheme.colorScheme.primary
-            share >= 0.8f -> RunRed
-            share >= 0.6f -> RunOrange
-            else -> RunGreen
-        }
+        val color = share?.let { memoryColor(it) } ?: MaterialTheme.colorScheme.primary
         val free = if (stats.minFreeMb >= 0) stringResource(R.string.game_run_memory_free_short, megabytes(stats.minFreeMb)) else null
         line { m -> RunLine(Icons.Filled.Memory, stringResource(R.string.game_run_tip_memory), megabytes(stats.peakMemoryMb), color, share, free, m) }
     }
 }
 
 private fun LastRun.hasPerformance() = stats.shownImage != null || stats.hasFrameRate || stats.peakMemoryMb > 0
-
-/** The last session in the facts of the game's page: the times first, then the performance, side by side and wrapping. */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-internal fun LastRunFacts(run: LastRun) {
-    val stats = run.stats
-    val ended = run.crashed || run.stoppedAnswering
-    val neutral = MaterialTheme.colorScheme.primary
-    val item = Modifier.width(RUN_ITEM_WIDTH)
-    HorizontalDivider(color = GlassBorder)
-    RunTitle(stringResource(R.string.game_run_title), Icons.Filled.History)
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (run.seconds > 0) {
-            RunLine(Icons.Filled.Schedule, stringResource(R.string.game_run_tip_duration), if (run.seconds < 60) stringResource(R.string.game_run_seconds, run.seconds) else durationText(run.seconds / 60), neutral, label = stringResource(R.string.game_run_duration), modifier = item)
-        }
-        if (stats.startupSeconds >= 0) {
-            RunLine(Icons.Filled.HourglassBottom, stringResource(R.string.game_run_tip_start), stringResource(R.string.game_run_seconds, stats.startupSeconds), neutral, label = stringResource(R.string.game_run_start), modifier = item)
-        }
-        if (ended) {
-            RunLine(
-                Icons.Filled.Warning, stringResource(R.string.game_run_tip_end),
-                if (run.crashed) stringResource(R.string.game_run_end_crash) else stringResource(R.string.game_run_end_silent, stats.handedOverSeconds), RunRed, modifier = item,
-            )
-        }
-    }
-    if (run.hasPerformance()) {
-        RunTitle(stringResource(R.string.game_run_performance), Icons.Filled.Insights)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            PerformanceLines(run) { it(item) }
-        }
-    }
-}
-
-/** The width of a measure of the last run in the facts of the game. */
-private val RUN_ITEM_WIDTH = 180.dp
 
 /** The same performance on the Performance page, the three side by side on one line. */
 @Composable

@@ -25,8 +25,10 @@ import app.gameport.core.designsystem.shell.HeaderBack
 import app.gameport.core.designsystem.theme.Dimens
 
 @Composable
-fun GameScreen(onBack: () -> Unit, onOpenSettings: () -> Unit, onOpenSaves: () -> Unit, onOpenControllers: () -> Unit, onOpenCompat: () -> Unit, onOpenPerformance: () -> Unit, onOpenComfort: () -> Unit, onOpenAchievements: () -> Unit, onOpenSteamSettings: () -> Unit, onOpenWorkshop: () -> Unit = {}, onOpenStore: () -> Unit = {}, viewModel: GameViewModel = hiltViewModel()) {
+fun GameScreen(onBack: () -> Unit, onOpenSteamPage: (String, String) -> Unit, onOpenSettings: () -> Unit, onOpenSaves: () -> Unit, onOpenControllers: () -> Unit, onOpenCompat: () -> Unit, onOpenPerformance: () -> Unit, onOpenComfort: () -> Unit, onOpenAchievements: () -> Unit, onOpenSteamSettings: () -> Unit, onOpenWorkshop: () -> Unit = {}, onOpenStore: () -> Unit = {}, viewModel: GameViewModel = hiltViewModel()) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val pageViewModel: GamePageExtrasViewModel = hiltViewModel()
+    val page by pageViewModel.extras.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val speedUnit by viewModel.speedUnit.collectAsStateWithLifecycle()
     val achievements by viewModel.achievements.collectAsStateWithLifecycle()
@@ -102,6 +104,13 @@ fun GameScreen(onBack: () -> Unit, onOpenSettings: () -> Unit, onOpenSaves: () -
         playerRequests = playerRequests,
         savesAsk = SavesAsk(viewModel.savesQuestion.collectAsStateWithLifecycle().value, viewModel::onSavesGoOn, viewModel::onSavesAskAgain, viewModel::onSavesLeave),
         storeDisguise = viewModel.storeDisguise,
+        page = page,
+        contentActions = ContentActions(
+            install = pageViewModel::onInstallDlc,
+            remove = pageViewModel::onRemoveDlc,
+            dismissError = pageViewModel::onDismissDlcError,
+            view = { dlc, name -> onOpenSteamPage("https://store.steampowered.com/app/$dlc", name) },
+        ),
     )
     val actions = GameActions(
         onBack = onBack,

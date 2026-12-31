@@ -72,6 +72,12 @@ import java.util.Date
 /** How many of the latest unlocked achievements the game page shows. */
 private const val PREVIEW_COUNT = 3
 
+/** The width of a closed achievement that keeps its name, as a share of the line. */
+private const val CLOSED_SHARE = 0.25f
+
+/** From this width the strip has its full-size pictures. */
+private val STRIP_WIDE_WIDTH = 900.dp
+
 /** The height of an achievement of the strip, whatever is open: the text is kept to one line for the name and one for what it asks. */
 private val STRIP_ITEM_HEIGHT = 82.dp
 
@@ -114,21 +120,25 @@ private fun LatestStrip(appId: Int, items: List<Achievement>) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val compact = maxWidth < STRIP_COMPACT_WIDTH
         val gap = if (compact) 8.dp else 10.dp
-        val picture = if (compact) 48.dp else 58.dp
-        val inset = if (compact) 10.dp else 12.dp
-        val closed = picture + inset * 2
+        // A narrow line such as a headset's has smaller pictures, so the names keep their words whole.
+        val small = compact || maxWidth < STRIP_WIDE_WIDTH
+        val picture = if (small) 48.dp else 58.dp
+        val inset = if (small) 10.dp else 12.dp
+        // With room, a closed one keeps its name beside its picture.
+        val named = !compact
+        val closed = if (named) (maxWidth - gap * (items.size - 1)) * CLOSED_SHARE else picture + inset * 2
         val openWidth = maxWidth - (closed + gap) * (items.size - 1)
         Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
             items.forEachIndexed { index, achievement ->
                 val width by animateDpAsState(if (index == open) openWidth else closed, tween(240), label = "achievement width")
-                StripItem(appId, achievement, picture, inset, isOpen = index == open, onOpen = { open = index }, modifier = Modifier.width(width).height(STRIP_ITEM_HEIGHT))
+                StripItem(appId, achievement, picture, inset, named, isOpen = index == open, onOpen = { open = index }, modifier = Modifier.width(width).height(STRIP_ITEM_HEIGHT))
             }
         }
     }
 }
 
 @Composable
-private fun StripItem(appId: Int, achievement: Achievement, picture: Dp, inset: Dp, isOpen: Boolean, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+private fun StripItem(appId: Int, achievement: Achievement, picture: Dp, inset: Dp, named: Boolean, isOpen: Boolean, onOpen: () -> Unit, modifier: Modifier = Modifier) {
     val source = remember { MutableInteractionSource() }
     val focused by source.collectIsFocusedAsState()
     val hovered by source.collectIsHoveredAsState()
@@ -162,6 +172,9 @@ private fun StripItem(appId: Int, achievement: Achievement, picture: Dp, inset: 
         verticalAlignment = Alignment.CenterVertically,
     ) {
         AchievementIcon(appId, achievement, picture)
+        if (named && !isOpen) {
+            Text(achievement.title, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(horizontal = 8.dp))
+        }
         AnimatedVisibility(
             visible = isOpen,
             modifier = Modifier.weight(1f),

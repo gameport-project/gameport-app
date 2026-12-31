@@ -15,11 +15,6 @@ class WindowSize(val width: Dp, val height: Dp) {
 @Composable
 fun windowSize(): WindowSize = LocalConfiguration.current.let { WindowSize(it.screenWidthDp.dp, it.screenHeightDp.dp) }
 
-/** The width of the cover of a detail page, and of the main action under it: smaller in a short window, so the action stays in view. */
+/** The width of the cover of a detail page: three small pictures beside it make it as wide as the main action under them. */
 val WindowSize.detailCoverWidth: Dp
-    get() = when {
-        compact -> 180.dp
-        height < 480.dp -> 150.dp
-        height < 600.dp -> 170.dp
-        else -> 190.dp
-    }
+    get() = 136.dp

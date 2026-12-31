@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
@@ -91,6 +92,15 @@ internal fun gameMessages(content: GameUiState.Content, flags: GameFlags, side: 
     }
     // After a run with the player's own controller mapping: whether the controls worked, gone once answered.
     if (!flags.gone && side.controllerFeedback.visible && content.vrDevice && flags.installed && content.repatch == Repatch.None) lines += controllerFeedbackLine(side.controllerFeedback)
+    // How the last run ended, when it did not end well: the report is offered with it.
+    side.report.lastRun?.takeIf { !flags.gone && flags.installed && (it.crashed || it.stoppedAnswering) }?.let { run ->
+        lines += NoticeLine(
+            title = stringResource(if (run.crashed) R.string.game_crash_title else R.string.game_silent_title),
+            text = stringResource(R.string.game_crash_text),
+            dot = DangerRed,
+            actions = lineActions { PillButton(stringResource(R.string.report_open), Icons.Filled.BugReport, { dialogs.report = true }) },
+        )
+    }
     val issues = if (!flags.gone && flags.installed) issueLines(content, side, actions, dialogs) else emptyList()
     lines += issues
     return PageMessages(lines, blocking = !flags.gone && (content.incompatible != null || refused), hasIssues = issues.isNotEmpty())

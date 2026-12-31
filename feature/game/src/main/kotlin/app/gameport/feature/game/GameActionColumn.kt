@@ -8,6 +8,7 @@ import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.MaterialTheme
@@ -40,7 +41,10 @@ internal fun actionColumn(content: GameUiState.Content, flags: GameFlags, side: 
     if (flags.gone) return null
     return when (val install = content.install) {
         InstallState.NotInstalled -> {
-            { MainActionButton(stringResource(R.string.game_install), Icons.Filled.Download, { dialogs.install(content, side, actions) }) }
+            {
+                val against = content.incompatible?.warns == false
+                MainActionButton(stringResource(if (against) R.string.game_install_anyway else R.string.game_install), Icons.Filled.Download, { dialogs.install(content, side, actions) }, secondary = against)
+            }
         }
         InstallState.Interrupted -> {
             {
@@ -70,7 +74,7 @@ internal fun actionColumn(content: GameUiState.Content, flags: GameFlags, side: 
                     flags.playChannel != null -> stringResource(R.string.game_play_channel, flags.playChannel)
                     else -> stringResource(R.string.game_play)
                 }
-                MainActionButton(label, Icons.Filled.PlayArrow, { dialogs.play(flags, actions) }, enabled = !flags.busy)
+                MainActionButton(label, Icons.Outlined.PlayArrow, { dialogs.play(flags, actions) }, enabled = !flags.busy, secondary = flags.playAnyway)
             }
         }
         else -> null

@@ -1,5 +1,19 @@
 package app.gameport.feature.game
 
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Extension
+import androidx.compose.material.icons.filled.FileDownload
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -16,8 +30,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.gameport.core.designsystem.component.ButtonKind
 import app.gameport.core.designsystem.component.GlassCard
-import app.gameport.core.designsystem.component.InstallRow
-import app.gameport.core.designsystem.component.InstallStepper
+import app.gameport.core.designsystem.component.StageTabs
+import app.gameport.core.designsystem.component.etaText
+import app.gameport.core.designsystem.component.speedText
 import app.gameport.core.designsystem.component.PillButton
 import app.gameport.core.designsystem.component.Stand
 import app.gameport.core.designsystem.component.installStatusText
@@ -42,26 +57,38 @@ internal fun InstallCard(state: InstallState, speedUnit: SpeedUnit, extras: List
     val shown = pending.take(EXTRAS_SHOWN)
     val gameInPlace = state is InstallState.ExtraContent
     GlassCard(Modifier.fillMaxWidth()) {
-        InstallStepper(stage, Modifier.fillMaxWidth())
-        // The game, then the extra content: the one being put in place has its bar, the game is greyed once it is in place.
-        InstallRow(
-            name = stringResource(R.string.install_game),
-            stand = if (gameInPlace) Stand.DONE else Stand.ACTIVE,
-            progress = (state as? InstallState.Downloading)?.progress ?: (state as? InstallState.Installing)?.takeIf { it.step == InstallStep.COPYING }?.progress,
-            status = if (gameInPlace) null else installStatusText(state, speedUnit),
-            dimmed = gameInPlace,
-        )
-        shown.forEach { (item, stand) ->
-            InstallRow(
-                name = item.name,
-                stand = stand,
-                progress = if (stand == Stand.ACTIVE) (state as? InstallState.ExtraContent)?.progress else null,
-                status = when {
-                    stand == Stand.ACTIVE -> "${(((state as? InstallState.ExtraContent)?.progress ?: 0f) * 100).toInt()}%"
-                    item.withGame -> stringResource(R.string.install_extra_with_game)
-                    else -> null
+        val downloading = state as? InstallState.Downloading
+        val extraProgress = (state as? InstallState.ExtraContent)?.progress
+        val overall = downloading?.progress ?: (state as? InstallState.Installing)?.takeIf { it.step == InstallStep.COPYING }?.progress ?: extraProgress
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                when {
+                    downloading != null && !downloading.verifying -> stringResource(R.string.game_downloading_title)
+                    gameInPlace -> stringResource(R.string.game_extra_title)
+                    else -> installStatusText(state, speedUnit).orEmpty()
                 },
-                dimmed = false,
+                style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.weight(1f),
+            )
+            if (downloading != null && !downloading.verifying && downloading.bytesPerSecond > 0) {
+                Text(
+                    listOfNotNull(speedText(downloading.bytesPerSecond, speedUnit), downloading.etaSeconds?.let { etaText(it) }).joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        StageTabs(stage)
+        // Always one bar under the steps, moving on its own while a step has no measure.
+        if (overall != null) LinearProgressIndicator(progress = { overall }, modifier = Modifier.fillMaxWidth()) else LinearProgressIndicator(Modifier.fillMaxWidth())
+        // The game, then the extra content: the game is greyed once it is in place.
+        ProgressLine(Icons.Filled.FileDownload, stringResource(R.string.install_game), if (gameInPlace) null else overall, if (gameInPlace) Icons.Filled.Check else null, dimmed = gameInPlace)
+        shown.forEach { (item, stand) ->
+            ProgressLine(
+                Icons.Filled.Extension,
+                item.name,
+                if (stand == Stand.ACTIVE) extraProgress else null,
+                note = if (stand != Stand.ACTIVE && item.withGame) stringResource(R.string.install_extra_with_game) else null,
             )
         }
         val more = pending.size - shown.size
@@ -82,6 +109,21 @@ internal fun InstallCard(state: InstallState, speedUnit: SpeedUnit, extras: List
             }
             PillButton(stringResource(R.string.game_pause), Icons.Filled.Pause, { onPause?.invoke() }, enabled = onPause != null)
             PillButton(stringResource(R.string.game_cancel), Icons.Filled.Close, { onCancel?.invoke() }, kind = ButtonKind.DESTRUCTIVE, enabled = onCancel != null)
+        }
+    }
+}
+
+/** One thing being fetched or put in place: its name, then a short bar and its figure at the end of the line. */
+@Composable
+private fun ProgressLine(icon: ImageVector, name: String, progress: Float?, mark: ImageVector? = null, note: String? = null, dimmed: Boolean = false) {
+    Row(Modifier.fillMaxWidth().alpha(if (dimmed) 0.55f else 1f), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp))
+        Text(name, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        if (note != null) Text(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (mark != null) Icon(mark, contentDescription = null, modifier = Modifier.size(16.dp))
+        if (progress != null) {
+            LinearProgressIndicator(progress = { progress }, modifier = Modifier.width(120.dp))
+            Text("${(progress * 100).toInt()}%", style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.End, modifier = Modifier.widthIn(min = 40.dp))
         }
     }
 }

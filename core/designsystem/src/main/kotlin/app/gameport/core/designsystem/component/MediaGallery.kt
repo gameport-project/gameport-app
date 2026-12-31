@@ -16,7 +16,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -95,20 +95,22 @@ private fun MediaTile(appId: Int, media: AppMedia, item: MediaItem, modifier: Mo
     }
 }
 
-/** The first pictures and trailers in a short column, to stand beside a cover; each opens the same viewer as [MediaGallery]. */
+/** The first pictures and trailers in a short column, to stand beside a cover as tall as the three of them; each opens the same viewer as [MediaGallery]. */
 @Composable
 fun MediaThumbs(appId: Int, media: AppMedia, modifier: Modifier = Modifier) {
     val items = remember(media) { mediaItems(media) }
     var open by rememberSaveable { mutableStateOf<Int?>(null) }
-    Column(modifier.width(THUMB_WIDTH), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        items.take(THUMBS).forEachIndexed { index, item -> MediaTile(appId, media, item, Modifier.fillMaxWidth().aspectRatio(16f / 9f)) { open = index } }
+    Column(modifier.width(MediaThumbWidth), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        items.take(THUMBS).forEachIndexed { index, item -> MediaTile(appId, media, item, Modifier.fillMaxWidth().height(THUMB_HEIGHT)) { open = index } }
     }
     open?.let { start -> MediaViewer(appId, media, items, start) { open = null } }
 }
 
 private fun mediaItems(media: AppMedia): List<MediaItem> = media.t.map { MediaItem.Trailer(it) } + media.s.map { MediaItem.Shot(it) }
 
-private val THUMB_WIDTH = 120.dp
+/** The width of the column of [MediaThumbs]. */
+val MediaThumbWidth = 115.dp
+private val THUMB_HEIGHT = 64.dp
 private const val THUMBS = 3
 
 /** The picture or the trailer on the whole screen, with the arrows to go from one to the next. */

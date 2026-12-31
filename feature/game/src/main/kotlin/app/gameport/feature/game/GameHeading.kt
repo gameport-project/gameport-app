@@ -1,5 +1,12 @@
 package app.gameport.feature.game
 
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.outlined.Group
+import app.gameport.core.designsystem.component.MediaThumbs
+import app.gameport.core.designsystem.layout.detailCoverWidth
+import app.gameport.core.designsystem.layout.windowSize
+import app.gameport.core.model.AppMedia
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,17 +29,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import app.gameport.core.designsystem.component.AttentionBadge
 import app.gameport.core.designsystem.component.BackdropMenu
 import app.gameport.core.designsystem.component.BackdropMenuItem
 import app.gameport.core.designsystem.component.GameImage
 import app.gameport.core.designsystem.component.GlassChip
-import app.gameport.core.designsystem.component.QuestionBadge
-import app.gameport.core.designsystem.component.UpdateBadge
 import app.gameport.core.designsystem.layout.liftedShadow
 import app.gameport.core.designsystem.shell.TourIds
 import app.gameport.core.designsystem.shell.tourTarget
@@ -43,26 +46,23 @@ import app.gameport.core.model.GameIssue
 import app.gameport.core.model.Ownership
 import app.gameport.core.model.needsAttention
 
-/** The cover of the game, floating above the page, with its marks. */
+/** The room between the cover and the small pictures beside it. */
+internal val THUMBS_GAP = 8.dp
+
+/** The cover of the game, floating above the page, without marks, and the first pictures and trailers beside it. */
 @Composable
-internal fun GameCover(content: GameUiState.Content) {
-    val game = content.game
-    Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).liftedShadow(10.dp)) {
-        GameImage(art = game.capsuleArt, contentDescription = game.name, modifier = Modifier.fillMaxSize().clip(Shapes.Cover))
-        // A faint sheen across the top left, as light on a glossy card.
-        Box(Modifier.fillMaxSize().clip(Shapes.Cover).background(Brush.linearGradient(0f to Color.White.copy(alpha = 0.16f), 0.45f to Color.Transparent)))
-        if (content.install is app.gameport.core.model.InstallState.Installed) {
-            // Orange for what needs attention, blue for a question, green when the only news is an update.
-            val attention = content.issues.any { it.needsAttention }
-            val question = GameIssue.ReinstallMayHelp in content.issues
-            val update = GameIssue.UpdateAvailable in content.issues
-            if (attention || question || update) {
-                Row(Modifier.align(Alignment.TopStart).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    if (attention) AttentionBadge(size = 22.dp)
-                    if (question) QuestionBadge(size = 22.dp)
-                    if (update) UpdateBadge(size = 22.dp)
-                }
-            }
+internal fun CoverWithThumbs(content: GameUiState.Content, media: AppMedia?) {
+    val cover: @Composable (Modifier) -> Unit = { place ->
+        Box(place.aspectRatio(2f / 3f).liftedShadow(10.dp)) {
+            GameImage(art = content.game.capsuleArt, contentDescription = content.game.name, modifier = Modifier.fillMaxSize().clip(Shapes.Cover))
+        }
+    }
+    if (media == null || media.isEmpty) {
+        cover(Modifier.fillMaxWidth())
+    } else {
+        Row(horizontalArrangement = Arrangement.spacedBy(THUMBS_GAP)) {
+            cover(Modifier.width(windowSize().detailCoverWidth))
+            MediaThumbs(content.game.appId, media)
         }
     }
 }
@@ -80,7 +80,7 @@ internal fun GamePills(content: GameUiState.Content, flags: GameFlags, onFamilyC
         // No licence any more: neither owned nor shared, a message says it.
         if (!flags.gone) {
             val family = content.family
-            if (family == null) GlassChip(stringResource(if (game.ownership == Ownership.OWNED) R.string.game_owned else R.string.game_family_shared))
+            if (family == null) GlassChip(stringResource(if (game.ownership == Ownership.OWNED) R.string.game_owned else R.string.game_family_shared), leading = { CopyIcon() })
             else FamilyChip(family, onFamilyChosen)
         }
         when (game.kind) {
@@ -105,6 +105,7 @@ private fun FamilyChip(family: FamilyView, onFamilyChosen: (Long) -> Unit) {
                 else -> stringResource(R.string.game_family_shared)
             },
             onClick = { picking = true },
+            leading = { CopyIcon() },
             trailing = { Icon(Icons.Filled.KeyboardArrowDown, contentDescription = null, modifier = Modifier.size(18.dp)) },
         )
         BackdropMenu(expanded = picking, onDismissRequest = { picking = false }) {
@@ -122,3 +123,7 @@ private fun FamilyChip(family: FamilyView, onFamilyChosen: (Long) -> Unit) {
         }
     }
 }
+
+/** The mark of the label that says whose copy is used. */
+@Composable
+private fun CopyIcon() = Icon(Icons.Outlined.Group, contentDescription = null, modifier = Modifier.size(16.dp))
