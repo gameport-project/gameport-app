@@ -2,6 +2,7 @@ package app.gameport.core.designsystem.component
 
 import app.gameport.core.designsystem.theme.Dimens
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -37,9 +38,9 @@ fun <T> GlassDropdown(
 ) {
     var open by remember { mutableStateOf(false) }
     Box {
-        GlassButton(onClick = { open = true }, enabled = enabled, modifier = modifier.height(Dimens.Control)) {
+        GlassButton(onClick = { open = true }, enabled = enabled, modifier = modifier.height(Dimens.Control), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 2.dp)) {
             if (icon != null) Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
-            Text(optionLabel(selected), maxLines = 1, modifier = (if (fill) Modifier.weight(1f) else Modifier).padding(horizontal = 8.dp))
+            Text(optionLabel(selected), maxLines = 1, modifier = (if (fill) Modifier.weight(1f) else Modifier).padding(start = if (icon != null) 8.dp else 0.dp, end = if (chevron) 8.dp else 0.dp))
             if (chevron) Icon(Icons.Filled.ExpandMore, contentDescription = null, modifier = Modifier.size(18.dp))
         }
         BackdropMenu(expanded = open, onDismissRequest = { open = false }) {

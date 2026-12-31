@@ -45,21 +45,17 @@ internal fun isCompactWindow(): Boolean = LocalConfiguration.current.screenWidth
 
 /** The VR / flat tabs, shared by the header of the home and the toolbar of the library. */
 @Composable
-internal fun KindTabs(tab: LibraryTab, onTabSelected: (LibraryTab) -> Unit, modifier: Modifier = Modifier, height: Dp = Dimens.Control, wideWidth: Dp = TABS_WIDTH) {
+internal fun KindTabs(tab: LibraryTab, onTabSelected: (LibraryTab) -> Unit, modifier: Modifier = Modifier, height: Dp = Dimens.Control) {
     PillTabs(
         labels = listOf(stringResource(R.string.library_tab_vr), stringResource(R.string.library_tab_flat)),
         selectedIndex = tab.ordinal,
         onSelect = { onTabSelected(LibraryTab.entries[it]) },
         height = height,
-        // Tighter in a window such as a headset's, where the header has little room.
-        modifier = modifier.width(if (LocalConfiguration.current.screenWidthDp < Dimens.HeaderWide.value) TABS_WIDTH_NARROW else wideWidth),
+        modifier = modifier.width(TABS_WIDTH),
     )
 }
 
-private val TABS_WIDTH = 132.dp
-/** In the header, beside the buttons. */
-internal val TABS_WIDTH_HEADER = 92.dp
-private val TABS_WIDTH_NARROW = 100.dp
+private val TABS_WIDTH = 92.dp
 
 /** How far the reading of the account has come. */
 @OptIn(ExperimentalLayoutApi::class)
