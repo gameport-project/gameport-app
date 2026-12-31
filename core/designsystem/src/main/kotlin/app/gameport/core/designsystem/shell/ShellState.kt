@@ -86,18 +86,36 @@ fun HeaderLead(content: @Composable RowScope.() -> Unit) = Register(content) { i
 @Composable
 fun ShellArtwork(art: Art?) = Register(art) { it.arts }
 
-internal class ShellWindowEntry(val onDismiss: () -> Unit, val arrowFromEnd: Dp?, val modal: Boolean, val width: Dp, val content: @Composable ColumnScope.() -> Unit)
+internal class ShellWindowEntry(
+    val onDismiss: () -> Unit,
+    val arrowFromEnd: Dp?,
+    val modal: Boolean,
+    val width: Dp,
+    val header: (@Composable () -> Unit)?,
+    val footer: (@Composable () -> Unit)?,
+    val content: @Composable ColumnScope.() -> Unit,
+)
 
 /**
  * A window over the whole page, hung under the header at the right (a sheet on a phone), over a light scrim; the page behind shows through it, blurred. [content] is composed in
  * the shell: a ViewModel it needs is taken by the caller and handed to it. [arrowFromEnd] puts an arrow on its top edge, that far from the right edge of the window of the app.
  * A window that is not [modal] leaves the page usable beside it: no scrim, and the focus stays where it is.
+ * [header] and [footer] stay in view; only [content] scrolls between them when the window is too short.
  */
 @Composable
-fun ShellWindow(open: Boolean, onDismiss: () -> Unit, arrowFromEnd: Dp? = null, modal: Boolean = true, width: Dp = Dimens.PanelWidth, content: @Composable ColumnScope.() -> Unit) {
+fun ShellWindow(
+    open: Boolean,
+    onDismiss: () -> Unit,
+    arrowFromEnd: Dp? = null,
+    modal: Boolean = true,
+    width: Dp = Dimens.PanelWidth,
+    header: (@Composable () -> Unit)? = null,
+    footer: (@Composable () -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     if (open) {
         BackHandler(enabled = modal, onBack = onDismiss)
-        Register(ShellWindowEntry(onDismiss, arrowFromEnd, modal, width, content)) { it.windows }
+        Register(ShellWindowEntry(onDismiss, arrowFromEnd, modal, width, header, footer, content)) { it.windows }
     }
 }
 

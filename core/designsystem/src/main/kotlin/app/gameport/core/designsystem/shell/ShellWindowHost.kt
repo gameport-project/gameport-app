@@ -100,11 +100,17 @@ internal fun ShellWindowHost(state: ShellState, pageHaze: HazeState) {
                         // A tap on the window must not reach the scrim behind it, which closes it.
                         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
                         .padding(top = if (arrow != null) BubbleArrowHeight else 0.dp)
-                        .verticalScroll(rememberScrollState())
                         .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
-                    content = entry.content,
-                )
+                ) {
+                    entry.header?.invoke()
+                    Column(
+                        Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        content = entry.content,
+                    )
+                    entry.footer?.invoke()
+                }
             }
         }
     }

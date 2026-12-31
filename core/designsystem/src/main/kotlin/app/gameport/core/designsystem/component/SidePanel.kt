@@ -19,7 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
 /**
- * A window of the app (filters, menu) with a title, a close button, its groups and buttons at the bottom that share its width. It is a [ShellWindow]: the same place and
+ * A window of the app (filters, menu) with a title, a close button, its groups and buttons at the bottom that share its width; the title and the buttons stay, the groups scroll. It is a [ShellWindow]: the same place and
  * glass as every other window.
  */
 @Composable
@@ -31,11 +31,13 @@ fun SidePanel(
     buttons: @Composable RowScope.() -> Unit,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    ShellWindow(open, onClose) {
-        WindowHeader(title, closeLabel, onClose)
-        content()
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically, content = buttons)
-    }
+    ShellWindow(
+        open,
+        onClose,
+        header = { WindowHeader(title, closeLabel, onClose) },
+        footer = { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically, content = buttons) },
+        content = content,
+    )
 }
 
 /** A titled group of a panel: the title in the accent colour, then what it holds. */
