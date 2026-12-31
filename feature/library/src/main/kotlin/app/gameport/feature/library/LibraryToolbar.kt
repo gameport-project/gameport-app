@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Sort
-import androidx.compose.material.icons.filled.DownloadDone
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -39,7 +38,6 @@ internal fun LibraryToolbar(
     onQueryChanged: (String) -> Unit,
     onTabSelected: (LibraryTab) -> Unit,
     onSortSelected: (LibrarySort) -> Unit,
-    onFiltersChanged: (LibraryFilters) -> Unit,
     onOpenFilters: () -> Unit,
 ) {
     val wide = LocalConfiguration.current.screenWidthDp >= ONE_LINE_WIDTH
@@ -49,11 +47,7 @@ internal fun LibraryToolbar(
     }
     val tools: @Composable () -> Unit = {
         if (state.showTabs) KindTabs(state.tab, onTabSelected, height = TOOL_HEIGHT)
-        GlassDropdown(LibrarySort.entries, state.appearance.sort, { stringResource(sortLabel(it)) }, onSortSelected, Modifier.height(TOOL_HEIGHT), icon = Icons.AutoMirrored.Filled.Sort)
-        GlassDropdown(
-            InstallFilter.entries, state.filters.install, { stringResource(installLabel(it)) },
-            onSelect = { onFiltersChanged(state.filters.copy(install = it)) }, modifier = Modifier.height(TOOL_HEIGHT), icon = Icons.Filled.DownloadDone,
-        )
+        GlassDropdown(LibrarySort.entries, state.appearance.sort, { stringResource(sortLabel(it)) }, onSortSelected, Modifier.height(TOOL_HEIGHT), icon = Icons.AutoMirrored.Filled.Sort, chevron = false)
         // The number of filters narrowing the list sits on the button, so a filter left on is never a mystery. A phone has room for its icon alone.
         Box(Modifier.tourTarget(TourIds.HOME_FILTERS)) {
             if (compact) CircleButton(Icons.Filled.FilterList, stringResource(R.string.library_filters), onOpenFilters, size = TOOL_HEIGHT)
@@ -65,6 +59,7 @@ internal fun LibraryToolbar(
         Text(pluralStringResource(R.plurals.library_count, state.allGames.size, state.allGames.size), modifier, style = MaterialTheme.typography.bodySmall)
     }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (state.isScanning) ScanStatus(state.scanProgress)
         if (wide) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 search(Modifier.weight(1f))
@@ -82,7 +77,6 @@ internal fun LibraryToolbar(
                 count(Modifier.padding(start = 4.dp))
             }
         }
-        if (state.isScanning) ScanStatus(state.scanProgress)
     }
 }
 
@@ -103,4 +97,4 @@ internal fun installLabel(install: InstallFilter): Int = when (install) {
 private val TOOL_HEIGHT = 44.dp
 
 /** From this width the search and all its tools share a line without the search being squeezed. */
-private const val ONE_LINE_WIDTH = 900
+private const val ONE_LINE_WIDTH = 700

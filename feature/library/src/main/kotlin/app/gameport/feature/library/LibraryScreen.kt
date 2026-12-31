@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -11,6 +12,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -70,10 +72,14 @@ private fun LibraryScreen(state: LibraryUiState.Content, nav: LibraryNav, viewMo
                 verticalArrangement = Arrangement.spacedBy(gap),
             ) {
                 item(key = "toolbar", span = { GridItemSpan(maxLineSpan) }) {
-                    LibraryToolbar(state, viewModel::onQueryChanged, viewModel::onTabSelected, viewModel::onSortSelected, viewModel::onFiltersChanged) { filtersOpen = true }
+                    LibraryToolbar(state, viewModel::onQueryChanged, viewModel::onTabSelected, viewModel::onSortSelected) { filtersOpen = true }
                 }
                 if (state.allGames.isEmpty()) {
-                    item(key = "empty", span = { GridItemSpan(maxLineSpan) }) { EmptyState(stringResource(emptyMessage(state)), icon = Icons.Filled.GridView) }
+                    item(key = "empty", span = { GridItemSpan(maxLineSpan) }) { 
+                        // A search or filters that leave nothing are told apart from a library with nothing in it.
+                        val noMatch = !state.isScanning && !state.libraryIsEmpty
+                        EmptyState(stringResource(emptyMessage(state)), Modifier.padding(top = 24.dp), icon = if (noMatch) Icons.Filled.Search else Icons.Filled.GridView, iconSize = 28.dp)
+                    }
                 }
                 items(state.allGames, key = { it.appId }) { game ->
                     CoverCell(game, state, pill, nav.onGameClick, onMenu, onHighlight = { highlightedId = it })
