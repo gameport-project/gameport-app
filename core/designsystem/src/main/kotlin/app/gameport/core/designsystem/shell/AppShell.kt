@@ -51,11 +51,14 @@ import androidx.compose.ui.unit.dp
 /** A section of the app in the navigation. [modifier] is for the anchor of a tour. */
 data class ShellNavItem(val label: String, val icon: ImageVector, val selected: Boolean, val onClick: () -> Unit, val modifier: Modifier = Modifier)
 
+/** Below this width the four sections do not fit in the header beside its buttons: they go to the bottom. */
+private const val NAV_BOTTOM_BELOW_DP = 720
+
 /** Below this width the labels of the navigation go without their icons. */
-private const val NAV_ICONS_WIDTH_DP = 720
+private const val NAV_ICONS_WIDTH_DP = 780
 
 /**
- * The frame around every page: the header (logo or back arrow, navigation, [tools]) and, on a narrow window, the navigation at the bottom. With [visible] false it is nothing but its
+ * The frame around every page: the header (logo or back arrow, navigation, [tools]) and, on a narrow window, the navigation at the bottom instead. With [visible] false it is nothing but its
  * [content]. The content is never composed anew when the frame comes or goes.
  */
 @Composable
@@ -68,6 +71,7 @@ fun AppShell(
 ) {
     val width = LocalConfiguration.current.screenWidthDp
     val compact = width < Dimens.CompactWidth.value
+    val bottomNav = width < NAV_BOTTOM_BELOW_DP
     val insets = WindowInsets.systemBars.union(WindowInsets.displayCutout)
     CompositionLocalProvider(LocalShellState provides state) {
         Box(Modifier.fillMaxSize()) {
@@ -85,17 +89,17 @@ fun AppShell(
         ) {
             if (visible) {
                 Box(Modifier.fillMaxWidth().windowInsetsPadding(insets.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
-                    HeaderBar(state, nav, tools, compact, showIcons = width >= NAV_ICONS_WIDTH_DP)
+                    HeaderBar(state, nav, tools, compact, bottomNav, showIcons = width >= NAV_ICONS_WIDTH_DP)
                     Scrim(state, Modifier.matchParentSize())
                 }
             }
             val consumed = when {
                 !visible -> WindowInsets(0, 0, 0, 0)
-                compact -> insets.only(WindowInsetsSides.Vertical)
+                bottomNav -> insets.only(WindowInsetsSides.Vertical)
                 else -> insets.only(WindowInsetsSides.Top)
             }
             Box(Modifier.weight(1f).fillMaxWidth().consumeWindowInsets(consumed)) { content() }
-            if (visible && compact) {
+            if (visible && bottomNav) {
                 Box(Modifier.fillMaxWidth().windowInsetsPadding(insets.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))) {
                     BottomNav(nav)
                     Scrim(state, Modifier.matchParentSize())
@@ -113,7 +117,7 @@ private fun Scrim(state: ShellState, modifier: Modifier) {
 }
 
 @Composable
-private fun HeaderBar(state: ShellState, nav: List<ShellNavItem>, tools: @Composable RowScope.() -> Unit, compact: Boolean, showIcons: Boolean) {
+private fun HeaderBar(state: ShellState, nav: List<ShellNavItem>, tools: @Composable RowScope.() -> Unit, compact: Boolean, bottomNav: Boolean, showIcons: Boolean) {
     Row(
         Modifier.fillMaxWidth().height(if (compact) Dimens.HeaderCompact else Dimens.Header).padding(horizontal = if (compact) Dimens.PageSideCompact else Dimens.PageSide),
         horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp),
@@ -123,7 +127,7 @@ private fun HeaderBar(state: ShellState, nav: List<ShellNavItem>, tools: @Compos
         val size = if (compact) Dimens.HeaderButtonCompact else Dimens.HeaderButton
         if (back != null) BackButton(onClick = { back.value() }, modifier = Modifier.size(size))
         else GamePortLogo(Modifier.size(size))
-        if (!compact) {
+        if (!bottomNav) {
             Row(Modifier.padding(start = 6.dp).controlGlass(Shapes.Pill).padding(3.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 nav.forEach { NavPill(it, showIcons) }
             }
