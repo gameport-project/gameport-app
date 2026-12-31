@@ -49,6 +49,9 @@ interface UpdatesSource {
     /** The ids of the games whose update is going on: their cover shows a spinner instead of the mark. */
     fun observeUpdating(): Flow<Set<Int>> = flowOf(emptySet())
 
+    /** How far each download has come, in percent. */
+    fun observeProgress(): Flow<Map<Int, Int>> = flowOf(emptyMap())
+
     /** The version of GamePort itself that can be installed, if a newer one exists. */
     fun observeApp(): Flow<String?> = flowOf(null)
 
@@ -100,6 +103,10 @@ internal class InstalledGamesUpdatesSource @Inject constructor(
     override fun observeIds(): Flow<Set<Int>> = kotlinx.coroutines.flow.combine(updates.updates, installer.observeUpdating()) { list, running -> list.map { it.appId }.toSet() - running }
 
     override fun observeUpdating(): Flow<Set<Int>> = installer.observeUpdating()
+
+    override fun observeProgress(): Flow<Map<Int, Int>> = installer.observeAll().map { games ->
+        games.mapNotNull { (appId, state) -> (state as? app.gameport.core.model.InstallState.Downloading)?.let { appId to (it.progress * 100).toInt() } }.toMap()
+    }.distinctUntilChanged()
 
     override fun observeConnection(): Flow<SteamConnection> = auth.connection
 

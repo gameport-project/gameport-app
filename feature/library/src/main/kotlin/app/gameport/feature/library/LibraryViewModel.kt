@@ -7,11 +7,9 @@ import app.gameport.core.model.ContinueScope
 import app.gameport.core.model.DisplaySettings
 import app.gameport.core.model.Game
 import app.gameport.core.model.LibrarySort
-import app.gameport.core.model.SteamConnection
 import app.gameport.core.model.Library
 import app.gameport.core.steam.SteamLibraryRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
-import app.gameport.core.model.PatchAllInfo
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -60,18 +58,14 @@ sealed interface LibraryUiState {
         val ports: List<InstalledPort> = emptyList(),
         /** The game started most recently, which the banner shows until another is highlighted. */
         val lastPlayed: Game? = null,
-        /** Names of the installed games Steam has a newer build for. */
-        val updates: List<String> = emptyList(),
-        /** The version of GamePort itself that can be installed, when a newer one exists. */
-        val appUpdate: String? = null,
         /** Installed games with a newer build, to mark their covers in green. */
         val updatable: Set<Int> = emptySet(),
         /** Installed games whose update is going on: a spinner on their cover. */
         val updating: Set<Int> = emptySet(),
-        /** How GamePort stands with Steam; a notice shows when it is not connected. */
-        val connection: SteamConnection = SteamConnection.ONLINE,
-        /** How many installed games are behind on patches, and the run that patches them. */
-        val patchAll: PatchAllInfo = PatchAllInfo(0, null),
+        /** How far each download has come, in percent, for the mark on its cover. */
+        val downloading: Map<Int, Int> = emptyMap(),
+        /** Games confirmed as incompatible that are still listed (the player chose to see them). */
+        val incompatibleIds: Set<Int> = emptySet(),
         /** How many games are being installed, shown on the downloads button. */
         val installing: Int = 0,
         /** The games whose Android version arrived this week, for the low row above the covers. */
@@ -87,7 +81,7 @@ sealed interface LibraryUiState {
     ) : LibraryUiState
 }
 
-private class HeaderInfo(val games: List<String>, val app: String?, val connection: SteamConnection, val ids: Set<Int>, val patchAll: PatchAllInfo, val installing: Int = 0, val updating: Set<Int> = emptySet())
+private class CoverWork(val ids: Set<Int>, val updating: Set<Int>, val installing: Int, val progress: Map<Int, Int>)
 
 @HiltViewModel
 class LibraryViewModel @Inject constructor(
@@ -108,7 +102,7 @@ class LibraryViewModel @Inject constructor(
     private val shelf: Flow<LibraryUiState.Content> = combine(
         combine(repository.observeLibrary(), query, tab, combine(attention.observe(), attention.observePatches(), attention.observeQuestions()) { all, patches, questions -> Triple(all, patches, questions) }, combine(appearance.observe(), history.observe(), filters) { shown, played, narrowed -> Triple(shown, played, narrowed) }) { library, query, tab, (outdated, patches, questions), (shown, played, narrowed) ->
             fun content(needle: String, filters: LibraryFilters) = library.toUiState(needle, tab, showTabs)
-                .copy(attention = outdated, patchToApply = patches, questions = questions, compat = played.compat)
+                .copy(attention = outdated, patchToApply = patches, questions = questions, compat = played.compat, incompatibleIds = played.incompatible)
                 .arranged(shown, played, filters)
             // The home's rows come from the whole library: the search and the filters belong to the library page.
             val home = content("", LibraryFilters())
@@ -120,16 +114,13 @@ class LibraryViewModel @Inject constructor(
                 playedAt = played.lastPlayed,
             )
         },
-        combine(
-            combine(updates.observe(), updates.observeApp(), updates.observeConnection(), updates.observeIds(), updates.observePatchAll()) { games, app, connection, ids, patchAll -> HeaderInfo(games, app, connection, ids, patchAll) },
-            combine(updates.observeInstalling(), updates.observeUpdating()) { installing, updating -> installing to updating },
-        ) { info, (installing, updating) -> HeaderInfo(info.games, info.app, info.connection, info.ids, info.patchAll, installing, updating) },
+        combine(updates.observeIds(), updates.observeUpdating(), updates.observeInstalling(), updates.observeProgress()) { ids, updating, installing, progress -> CoverWork(ids, updating, installing, progress) },
         updates.observePorts(),
     ) { state, info, installedPorts ->
         // A headset splits the ports in the tabs as the games, a device without VR shows the flat ones.
         val shown = if (!state.appearance.showPorts) emptyList()
         else installedPorts.filter { if (!showTabs) it.flat else if (state.tab == LibraryTab.VR) it.vr else it.flat }
-        state.copy(ports = shown, updates = info.games, appUpdate = info.app, connection = info.connection, updatable = info.ids, updating = info.updating, patchAll = info.patchAll, installing = info.installing) }
+        state.copy(ports = shown, updatable = info.ids, updating = info.updating, installing = info.installing, downloading = info.progress) }
 
     val uiState: StateFlow<LibraryUiState> = combine(shelf, catalog.observe(), tab, catalog.observePrices()) { state, android, shownTab, prices ->
         // A device without VR is shown flat games only.
@@ -169,12 +160,6 @@ class LibraryViewModel @Inject constructor(
     fun onUpdate(game: Game) = actions.update(game)
 
     fun onRepatch(appId: Int) = actions.repatch(appId)
-
-    fun onPatchAll() = updates.patchAll()
-
-    fun onStopPatchAll() = updates.stopPatchAll()
-
-    fun onClosePatchAll() = updates.clearPatchAll()
 
     private companion object {
         const val STOP_TIMEOUT_MS = 5_000L

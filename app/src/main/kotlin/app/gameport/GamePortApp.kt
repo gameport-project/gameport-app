@@ -171,14 +171,12 @@ private fun GamePortContent(viewModel: AppViewModel, openWorkshop: Int?, onWorks
         libraryScreens(
             LibraryNav(
                 onGameClick = navController::navigateToGame,
-                onOpenDownloads = { navController.navigate(DownloadsRoute) },
                 onOpenSettings = { navController.navigate(SettingsRoute()) },
-                onOpenSteamSettings = { navController.navigate(SettingsRoute(account = true)) },
-                onOpenUpdates = { navController.navigate(SettingsRoute(updates = true)) },
                 onOpenGameSettings = navController::navigateToGameSettings,
                 onOpenStoreGame = { navController.navigate(StoreGameRoute(it)) },
                 onOpenPort = { id, game -> navController.navigate(PortRoute(id, game)) },
                 onOpenLibrary = { navController.openLibrary() },
+                onSeeAllNew = { vr -> navController.navigate(StoreRoute(newOnly = true, kind = vr?.let { if (it) 1 else 0 } ?: -1)) },
             ),
             homeEntry = { navController.getBackStackEntry<HomeRoute>() },
         )
@@ -276,7 +274,7 @@ private fun TourHost(navController: NavController, viewModel: AppViewModel) {
         if (tour.chaining && kind != TourKind.HOME) navController.popBackStack<HomeRoute>(inclusive = false)
         when (kind) {
             TourKind.HOME -> if (secondPart) navController.openLibrary() else navController.popBackStack<HomeRoute>(inclusive = false)
-            TourKind.STORE -> navController.navigate(StoreRoute)
+            TourKind.STORE -> navController.navigate(StoreRoute())
             TourKind.STORE_GAME -> navController.navigateToStoreGameDemo()
             TourKind.COMPAT_TABLE -> navController.navigate(CompatRoute)
             TourKind.DOWNLOADS -> navController.navigateToDownloadsDemo()

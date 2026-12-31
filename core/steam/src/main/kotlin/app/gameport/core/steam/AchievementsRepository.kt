@@ -46,6 +46,12 @@ class AchievementsRepository @Inject constructor(
         emit(fresh)
     }
 
+    /** What was kept from the last time Steam was asked, without asking again. */
+    suspend fun kept(appId: Int): AchievementList? {
+        val steamId = (auth.authState.value as? AuthState.SignedIn)?.account?.steamId ?: return null
+        return cache.read(appId, steamId)
+    }
+
     /**
      * What the account has for [appId], to give to the game as it starts: read from Steam within [timeoutMs], else what was kept.
      * Null when neither is available. The texts do not matter here, only which achievements are unlocked, and nothing is kept.

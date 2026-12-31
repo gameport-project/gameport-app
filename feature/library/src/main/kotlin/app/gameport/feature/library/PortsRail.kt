@@ -36,9 +36,9 @@ import app.gameport.core.model.DisplaySettings
 internal fun PortsRail(ports: List<InstalledPort>, display: DisplaySettings, onOpen: (String, String?) -> Unit, onHide: () -> Unit) {
     val side = pageSide()
     Column {
-        SectionHeader(stringResource(R.string.library_row_ports), Modifier.padding(horizontal = side).padding(bottom = 8.dp), icon = Icons.Filled.Extension) {
+        SectionHeader(stringResource(R.string.library_row_ports), Modifier.padding(horizontal = side).padding(bottom = 8.dp), icon = Icons.Filled.Extension, caps = false, trailing = {
             PillButton(stringResource(R.string.library_ports_hide), Icons.Filled.VisibilityOff, onClick = onHide, height = Dimens.ControlSmall)
-        }
+        })
         LazyRow(
             contentPadding = PaddingValues(start = side, end = side, top = 4.dp, bottom = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(display.coverSpacing.dp.dp),

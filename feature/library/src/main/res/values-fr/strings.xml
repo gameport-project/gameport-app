@@ -91,4 +91,11 @@
         <item quantity="one">%d jeu</item>
         <item quantity="other">%d jeux</item>
     </plurals>
+    <string name="alerts_manage">Gérer les jeux</string>
+    <string name="alerts_steam_account">Compte Steam</string>
+    <string name="alerts_patches">%1$d jeux demandent un patch plus récent</string>
+    <string name="alerts_android_now">Version Android maintenant disponible</string>
+    <string name="library_see_all">Tout voir</string>
+    <string name="library_resume_played">%1$s de jeu</string>
+    <string name="library_resume_saved">Sauvegardé %1$s</string>
 </resources>

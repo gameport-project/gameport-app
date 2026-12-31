@@ -35,6 +35,8 @@ data class PlayHistory(
     val hidden: Set<Int> = emptySet(),
     /** What the players who use this kind of device say of the games they said enough about. */
     val compat: Map<Int, app.gameport.core.model.CompatLevel> = emptyMap(),
+    /** The games confirmed as incompatible, listed only when the player chose to see them anyway. */
+    val incompatible: Set<Int> = emptySet(),
 )
 
 fun interface HistorySource {
@@ -80,7 +82,7 @@ internal class StoredHistorySource @Inject constructor(
             .flowOn(Dispatchers.IO)
         // A game confirmed as incompatible is hidden like one the player hid, unless they chose to show those anyway.
         return combine(history.lastPlayed, history.favorites, installedAt, history.hidden, combine(incompatible.showAnyway, compat.observeLevels(), incompatible.lists) { show, levels, confirmed -> Triple(show, levels, confirmed) }) { played, starred, at, hidden, (showAnyway, levels, confirmed) ->
-            PlayHistory(played, starred, at, hidden + incompatible.hiddenIds(showAnyway, confirmed), levels)
+            PlayHistory(played, starred, at, hidden + incompatible.hiddenIds(showAnyway, confirmed), levels, incompatible.hiddenIds(false, confirmed))
         }
     }
 }

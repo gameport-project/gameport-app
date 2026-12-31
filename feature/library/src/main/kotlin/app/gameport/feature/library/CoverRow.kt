@@ -14,6 +14,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
+import app.gameport.core.designsystem.layout.pullUp
 import app.gameport.core.designsystem.component.SectionHeader
 import app.gameport.core.model.Game
 
@@ -38,8 +40,11 @@ internal fun CoverRow(
     val pill = rememberCoverPill()
     Box(modifier.onGloballyPositioned { pill.origin = it.positionInRoot() }) {
         Column {
-            SectionHeader(title, Modifier.padding(horizontal = side).padding(bottom = 4.dp), icon = icon, trailing = trailing)
+            // Above the row, so its link is pressed even where the room kept for the pill runs under it.
+            SectionHeader(title, Modifier.zIndex(1f).padding(horizontal = side).padding(bottom = 4.dp), icon = icon, trailing = trailing, caps = false)
             LazyRow(
+                // The room for the pill reaches up beside the title, as the pill does when it shows.
+                modifier = if (display.heroBanner) Modifier.pullUp((display.pillSize.slotDp - PILL_OVER_TITLE).coerceAtLeast(0).dp) else Modifier,
                 // With the pill, the room above the covers is the pill's own.
                 contentPadding = PaddingValues(start = side, end = side, top = if (display.heroBanner) 0.dp else overshoot, bottom = overshoot),
                 horizontalArrangement = Arrangement.spacedBy(display.coverSpacing.dp.dp),
@@ -53,3 +58,6 @@ internal fun CoverRow(
         CoverPillOverlay(pill, games, state, onPlay, onGameClick)
     }
 }
+
+/** How much of the pill's room stays between the title and the covers. */
+private const val PILL_OVER_TITLE = 6

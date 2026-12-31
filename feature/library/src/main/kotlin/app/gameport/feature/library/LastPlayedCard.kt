@@ -1,5 +1,15 @@
 package app.gameport.feature.library
 
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.material.icons.outlined.EmojiEvents
+import androidx.compose.material.icons.outlined.Save
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material3.Icon
+import androidx.compose.ui.graphics.vector.ImageVector
+import app.gameport.core.designsystem.component.durationText
+import app.gameport.core.designsystem.theme.AchievementGold
 import android.icu.text.RelativeDateTimeFormatter
 import android.icu.text.RelativeDateTimeFormatter.Direction
 import android.icu.text.RelativeDateTimeFormatter.RelativeUnit
@@ -46,6 +56,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import app.gameport.core.designsystem.component.ButtonKind
 import app.gameport.core.designsystem.component.CircleButton
+import app.gameport.core.designsystem.component.CoverState
+import app.gameport.core.designsystem.component.CoverStateMark
 import app.gameport.core.designsystem.component.GameImage
 import app.gameport.core.designsystem.component.focusRing
 import app.gameport.core.designsystem.theme.OkGreen
@@ -64,6 +76,7 @@ internal fun LastPlayedCard(
     game: Game,
     state: LibraryUiState.Content,
     playedAt: Long?,
+    info: ResumeInfo,
     maxWidth: Dp,
     onOpen: () -> Unit,
     onPlay: () -> Unit,
@@ -92,19 +105,21 @@ internal fun LastPlayedCard(
                 GameImage(art = Art(game.headerUrl, listOf(SteamImages.asset(game.appId, "header.jpg")) + game.heroFallbacks), contentDescription = null, modifier = Modifier.fillMaxSize())
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.4f to Color.Transparent, 1f to Color(0xD9000000))))
                 if (playedAt != null) LastPlayedLabel(playedAt, Modifier.align(Alignment.TopStart).padding(10.dp))
-                Column(Modifier.align(Alignment.TopEnd).padding(8.dp), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Badges(game)
+                Row(Modifier.align(Alignment.TopEnd).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     StatusMarks(
-                        needsAttention = game.appId in state.attention,
-                        needsPatch = game.appId in state.patchToApply,
+                        needsAttention = game.appId in state.attention && game.appId !in state.patchToApply,
+                        needsPatch = false,
                         hasQuestion = game.appId in state.questions,
-                        hasUpdate = game.appId in state.updatable,
+                        hasUpdate = false,
                         isUpdating = game.appId in state.updating,
                     )
+                    // What keeps it from playing well, in the same words as on the covers; installed is what the card is for.
+                    coverState(game.appId, state).takeIf { it != CoverState.Installed && it != CoverState.NotInstalled }?.let { CoverStateMark(it) }
+                    LikingMarks(game.appId in state.favoriteIds, state.compat[game.appId])
                 }
                 Column(Modifier.align(Alignment.BottomStart).padding(start = 12.dp, end = PLAY_SIZE + 20.dp, bottom = 10.dp)) {
                     Text(game.name, style = MaterialTheme.typography.titleLarge, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    LikingMarks(game.appId in state.favoriteIds, state.compat[game.appId], Modifier.padding(top = 4.dp))
+                    ResumeFacts(info)
                 }
             }
             // Beside the card and not inside it, so a gamepad reaches it.
@@ -131,6 +146,35 @@ private fun LastPlayedLabel(playedAt: Long, modifier: Modifier) {
     ) {
         Box(Modifier.size(8.dp).clip(CircleShape).background(OkGreen))
         Text(stringResource(R.string.library_last_played, ago), style = MaterialTheme.typography.labelSmall, color = Color.White, maxLines = 1)
+    }
+}
+
+/** Under the name: the time played, the last save and the achievements, with how far those have come. Only what is known is said. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ResumeFacts(info: ResumeInfo) {
+    val locale = LocalConfiguration.current.locales[0]
+    if (info.playedMinutes <= 0 && info.savedAt == null && info.achievements == 0) return
+    FlowRow(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        if (info.playedMinutes > 0) ResumeFact(Icons.Outlined.Schedule, stringResource(R.string.library_resume_played, durationText(info.playedMinutes)))
+        info.savedAt?.let { saved ->
+            val ago = remember(saved, locale) { timeAgo(saved, System.currentTimeMillis(), ULocale.forLocale(locale)) }
+            ResumeFact(Icons.Outlined.Save, stringResource(R.string.library_resume_saved, ago))
+        }
+        if (info.achievements > 0) ResumeFact(Icons.Outlined.EmojiEvents, "${info.unlocked} / ${info.achievements}", AchievementGold)
+    }
+    if (info.achievements > 0) {
+        Box(Modifier.padding(top = 6.dp).fillMaxWidth().height(4.dp).clip(Shapes.Pill).background(Color.White.copy(alpha = 0.25f))) {
+            Box(Modifier.fillMaxWidth(info.unlocked.toFloat() / info.achievements).fillMaxHeight().background(AchievementGold))
+        }
+    }
+}
+
+@Composable
+private fun ResumeFact(icon: ImageVector, text: String, tint: Color = Color.White) {
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(12.dp))
+        Text(text, style = MaterialTheme.typography.labelSmall, color = tint, maxLines = 1)
     }
 }
 

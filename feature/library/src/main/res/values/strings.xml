@@ -93,4 +93,11 @@
         <item quantity="one">%d game</item>
         <item quantity="other">%d games</item>
     </plurals>
+    <string name="alerts_manage">Manage games</string>
+    <string name="alerts_steam_account">Steam account</string>
+    <string name="alerts_patches">%1$d games need a newer patch</string>
+    <string name="alerts_android_now">Android version now available</string>
+    <string name="library_see_all">See all</string>
+    <string name="library_resume_played">%1$s played</string>
+    <string name="library_resume_saved">Saved %1$s</string>
 </resources>

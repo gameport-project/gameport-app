@@ -3,6 +3,9 @@ package app.gameport.feature.library
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.gameport.core.model.AlertDisplay
+import app.gameport.core.model.Art
+import app.gameport.core.model.ArtSlot
+import app.gameport.core.model.StorePrice
 import app.gameport.core.install.GameFootprints
 import app.gameport.core.settings.AndroidAlertStore
 import app.gameport.core.sync.AndroidAlertChecker
@@ -22,7 +25,15 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** One game of the bell: its name (the catalog's), why it is told, and whether the player has looked at it. */
-data class AlertItem(val appId: Int, val name: String, val wishlist: Boolean, val library: Boolean, val unread: Boolean)
+data class AlertItem(
+    val appId: Int,
+    val name: String,
+    val wishlist: Boolean,
+    val library: Boolean,
+    val unread: Boolean,
+    val art: Art? = null,
+    val price: StorePrice? = null,
+)
 
 /**
  * What the bell and the card of the home show. [lowStorageBytes] is the free space of this device when it is nearly full, else null: it concerns the whole device, not a game, so it has
@@ -48,15 +59,20 @@ class AlertsViewModel @Inject constructor(
     private val checker: AndroidAlertChecker,
     private val catalog: AndroidCatalogRepository,
     private val footprints: GameFootprints,
+    shop: AndroidCatalogSource,
 ) : ViewModel() {
     private val lowStorage = MutableStateFlow<Long?>(null)
 
-    val ui: StateFlow<AlertsUi> = combine(store.book, store.display, store.folded, catalog.observe(), lowStorage) { book, display, folded, android, low ->
-        val names = android?.apps?.associate { it.appid to it.name }.orEmpty()
+    private val listed = combine(catalog.observe(), shop.observePrices()) { android, prices -> android to prices }
+
+    val ui: StateFlow<AlertsUi> = combine(store.book, store.display, store.folded, listed, lowStorage) { book, display, folded, (android, prices), low ->
+        val apps = android?.apps?.associateBy { it.appid }.orEmpty()
         // Newest first; a game the catalog no longer names has nothing to show.
         // With the alerts about games turned off none of them is shown or counted; the device's own line (storage) is not one of them.
         val items = if (display == AlertDisplay.OFF) emptyList() else book.alerts.asReversed().mapNotNull { alert ->
-            names[alert.appId]?.let { AlertItem(alert.appId, it, alert.wishlist, alert.library, !alert.read) }
+            apps[alert.appId]?.let { app ->
+                AlertItem(alert.appId, app.name, alert.wishlist, alert.library, !alert.read, app.art(ArtSlot.HEADER, ArtSlot.BANNER, ArtSlot.COVER), prices[alert.appId])
+            }
         }
         AlertsUi(display, items, folded, low)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AlertsUi(store.display.value, emptyList(), store.folded.value))

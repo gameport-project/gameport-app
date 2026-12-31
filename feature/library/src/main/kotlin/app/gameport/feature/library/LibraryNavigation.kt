@@ -18,14 +18,13 @@ data object LibraryRoute
 /** Where the home and the library can send the player. */
 class LibraryNav(
     val onGameClick: (Int) -> Unit,
-    val onOpenDownloads: () -> Unit,
     val onOpenSettings: () -> Unit,
-    val onOpenSteamSettings: () -> Unit,
-    val onOpenUpdates: () -> Unit,
     val onOpenGameSettings: (Int) -> Unit,
     val onOpenStoreGame: (Int) -> Unit,
     val onOpenPort: (String, String?) -> Unit,
     val onOpenLibrary: () -> Unit,
+    /** The store on the new Android versions: VR ones, flat ones, or both where there are no tabs (null). */
+    val onSeeAllNew: (vr: Boolean?) -> Unit,
 )
 
 /** Both pages share one state: the ViewModels live on the entry of the home ([homeEntry]), so the tab, the search and the filters stay. */

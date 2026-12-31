@@ -46,6 +46,9 @@ import app.gameport.core.designsystem.component.AttentionBadge
 import app.gameport.core.designsystem.component.CompatMark
 import app.gameport.core.designsystem.component.CoverCard
 import app.gameport.core.designsystem.component.CoverChip
+import app.gameport.core.designsystem.component.CoverState
+import app.gameport.core.designsystem.component.CoverStateMark
+import app.gameport.core.designsystem.component.HeartMark
 import app.gameport.core.designsystem.component.PatchBadge
 import app.gameport.core.designsystem.component.QuestionBadge
 import app.gameport.core.designsystem.component.UpdateBadge
@@ -81,6 +84,8 @@ internal fun LibraryCoverCard(
     isUpdating: Boolean = false,
     /** What the players who use this kind of device say of the game, once enough of them did. */
     compat: app.gameport.core.model.CompatLevel? = null,
+    /** Where the game stands on this device; null leaves the foot of the cover to what players say. */
+    state: CoverState? = null,
     showTitle: Boolean = true,
     favorite: Boolean = false,
     hover: HoverAnimation = HoverAnimation.FULL,
@@ -149,10 +154,23 @@ internal fun LibraryCoverCard(
                         )
                     }
                 },
-            topStart = { StatusMarks(needsAttention, needsPatch, hasQuestion, hasUpdate, isUpdating) },
+            topStart = {
+                if (favorite) HeartMark()
+                // What is not told at the foot of the cover: a problem other than a patch, a question, an update going on.
+                StatusMarks(needsAttention && !needsPatch, false, hasQuestion, false, isUpdating)
+            },
             topEnd = { Badges(game) },
-            // The mark of what players say, as small as the other marks of the cover, and the heart of a favourite beside it.
-            price = if (favorite || compat != null) ({ Box(Modifier.fillMaxWidth(), Alignment.CenterEnd) { LikingMarks(favorite, compat) } }) else null,
+            // Where the game stands at the left of the foot, what players say at the right.
+            price = if (state != null || compat != null) {
+                {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+                        Box(Modifier.weight(1f)) { state?.let { CoverStateMark(it) } }
+                        LikingMarks(false, compat)
+                    }
+                }
+            } else {
+                null
+            },
         )
     }
 }
@@ -169,7 +187,7 @@ internal fun LikingMarks(favorite: Boolean, compat: app.gameport.core.model.Comp
 /** Small, so they do not hide the artwork: a wrench for a patch to apply, orange "!" for the rest that needs attention, blue "?" for a question, green for an update. */
 @Composable
 internal fun StatusMarks(needsAttention: Boolean, needsPatch: Boolean, hasQuestion: Boolean, hasUpdate: Boolean, isUpdating: Boolean, modifier: Modifier = Modifier) {
-    if (!needsAttention && !hasQuestion && !hasUpdate && !isUpdating) return
+    if (!needsAttention && !needsPatch && !hasQuestion && !hasUpdate && !isUpdating) return
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         if (needsPatch) PatchBadge(size = 18.dp) else if (needsAttention) AttentionBadge(size = 18.dp)
         if (hasQuestion) QuestionBadge(size = 18.dp)

@@ -378,9 +378,6 @@
     <string name="controllers_choose_title">Choisir la destination de « %1$s »</string>
     <string name="game_favorite">Ajouter aux favoris</string>
     <string name="game_unfavorite">Retirer des favoris</string>
-    <string name="game_duration_none">moins d\'une minute</string>
-    <string name="game_duration_minutes">%1$d min</string>
-    <string name="game_duration_hours">%1$d h %2$02d</string>
     <string name="game_info_size">Taille</string>
     <string name="game_info_download">Téléchargement</string>
     <string name="game_info_installed">Installé</string>

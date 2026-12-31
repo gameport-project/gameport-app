@@ -1,5 +1,6 @@
 package app.gameport.feature.game
 
+import app.gameport.core.designsystem.component.durationText
 import android.text.format.Formatter
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -112,10 +113,3 @@ private fun measures(run: LastRun): List<Measure> {
 @Composable
 internal fun megabytes(value: Int): String =
     if (value >= 1000) stringResource(R.string.game_run_gb, value / 1024.0) else stringResource(R.string.game_run_mb, value)
-
-@Composable
-internal fun durationText(minutes: Int): String = when {
-    minutes <= 0 -> stringResource(R.string.game_duration_none)
-    minutes < 60 -> stringResource(R.string.game_duration_minutes, minutes)
-    else -> stringResource(R.string.game_duration_hours, minutes / 60, minutes % 60)
-}

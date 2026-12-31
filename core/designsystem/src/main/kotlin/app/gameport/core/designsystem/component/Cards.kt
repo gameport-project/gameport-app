@@ -34,7 +34,7 @@ fun GlassCard(modifier: Modifier = Modifier, padding: PaddingValues = PaddingVal
 }
 
 /**
- * The title of a section: its mark, the name in spaced capitals and, when given, a counter and a progress bar in the section's [color], then something at the far end.
+ * The title of a section: its mark, the name (in spaced capitals, or as written when [caps] is false) and, when given, a counter and a progress bar in the section's [color], then something at the far end.
  */
 @Composable
 fun SectionHeader(
@@ -44,15 +44,16 @@ fun SectionHeader(
     color: Color = Color.Unspecified,
     count: String? = null,
     progress: Float? = null,
+    caps: Boolean = true,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     val tint = if (color == Color.Unspecified) MaterialTheme.colorScheme.onSurface else color
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
         if (icon != null) Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
         Text(
-            title.uppercase(),
+            if (caps) title.uppercase() else title,
             if (progress == null) Modifier.weight(1f) else Modifier,
-            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp),
+            style = if (caps) MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp) else MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold, fontSize = 15.sp),
         )
         if (count != null) Text(count, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold), color = tint, maxLines = 1, softWrap = false)
         if (progress != null) {

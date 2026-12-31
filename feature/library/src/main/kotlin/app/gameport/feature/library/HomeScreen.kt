@@ -7,7 +7,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material3.CircularProgressIndicator
@@ -16,18 +16,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.gameport.core.designsystem.component.SectionLink
 import app.gameport.core.designsystem.component.EmptyState
-import app.gameport.core.designsystem.component.PatchAllDialog
 import app.gameport.core.designsystem.component.PillButton
 import app.gameport.core.designsystem.layout.ResetOnChange
 import app.gameport.core.designsystem.shell.TourIds
@@ -51,8 +51,6 @@ internal fun HomePage(nav: LibraryNav, viewModel: LibraryViewModel, alerts: Aler
 /** The game to resume, the new Android versions, the favourites and the installed ports, each as the home settings say. The artwork of the highlighted one fills the screen behind. */
 @Composable
 private fun HomeScreen(shown: LibraryUiState.Content, nav: LibraryNav, viewModel: LibraryViewModel, alerts: AlertsViewModel) {
-    // The window of "patch all": opened by the notice that starts it, and by the same notice while it runs. Closing it stops nothing.
-    var patchWindow by rememberSaveable { mutableStateOf(false) }
     val height = LocalConfiguration.current.screenHeightDp
     // A short window takes the smallest covers, and so a smaller card to resume beside them: the card and its button are in view under the notices.
     val state = if (height >= SHORT_HEIGHT) shown else shown.copy(appearance = shown.appearance.copy(coverSize = CoverSize.MINI))
@@ -64,30 +62,20 @@ private fun HomeScreen(shown: LibraryUiState.Content, nav: LibraryNav, viewModel
         ?: state.homeGames.firstOrNull()
     val listState = rememberLazyListState()
     val alertUi by alerts.ui.collectAsStateWithLifecycle()
-    val tabsAbove = state.showTabs && LocalConfiguration.current.screenWidthDp < TABS_IN_HEADER_WIDTH
     // The list changes with the tab: it starts again from its top.
     ResetOnChange(state.tab.toString()) { listState.scrollToItem(0) }
     val play = rememberPlay(viewModel, nav.onGameClick)
-    // Wide enough, the tabs stand in the header; otherwise above the rows.
-    val tabsInHeader = LocalConfiguration.current.screenWidthDp >= TABS_IN_HEADER_WIDTH
     val backdrop = highlightedNew?.art(ArtSlot.BANNER, ArtSlot.HEADER, ArtSlot.COVER) ?: highlighted?.heroArt
 
-    GamesPageFrame(state, viewModel, nav, backdrop, tabsInHeader) { onMenu ->
+    GamesPageFrame(state, viewModel, nav, backdrop, tabsInHeader = true) { onMenu ->
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(top = Dimens.PageTop, bottom = Dimens.PageBottom),
             verticalArrangement = Arrangement.spacedBy(Dimens.BlockGap),
         ) {
-            // Only what has something to say takes a place, so the margin at the top stays the one of the bottom.
-            if (tabsAbove || state.isScanning || state.hasNotices) {
-                item(key = "notices") {
-                    HomeNotices(state, nav, showTabs = tabsAbove, onTabSelected = viewModel::onTabSelected) {
-                        if (!state.patchAll.running) viewModel.onPatchAll()
-                        patchWindow = true
-                    }
-                }
-            }
+            // Updates, patches and the connection are told in the bell; only the reading of the account stands above the rows.
+            if (state.isScanning) item(key = "scan") { ScanStatus(state.scanProgress, Modifier.padding(horizontal = pageSide())) }
             // The card that tells it in words, when the player chose it and has not folded it.
             if (alertUi.cardShown) item(key = "alert-card") { AlertCard(onOpenGame = nav.onOpenStoreGame, viewModel = alerts) }
             if (state.continueGames.isNotEmpty()) {
@@ -96,7 +84,11 @@ private fun HomeScreen(shown: LibraryUiState.Content, nav: LibraryNav, viewModel
             if (state.newAndroid.isNotEmpty()) {
                 item(key = "android-new") {
                     Box(Modifier.tourTarget(TourIds.HOME_NEW)) {
-                        NewAndroidRail(state.newAndroid, state.newPrices, state.appearance.coverSize.dp.dp, state.appearance.newRailSize, onHighlight = { highlightedNew = it }) { id ->
+                        NewAndroidRail(
+                            state.newAndroid, state.newPrices, state.appearance.coverSize.dp.dp, state.appearance.newRailSize,
+                            onHighlight = { highlightedNew = it },
+                            onSeeAll = { nav.onSeeAllNew(if (state.showTabs) state.tab == LibraryTab.VR else null) },
+                        ) { id ->
                             if (state.anyKind.any { it.appId == id }) nav.onGameClick(id) else nav.onOpenStoreGame(id)
                         }
                     }
@@ -105,7 +97,7 @@ private fun HomeScreen(shown: LibraryUiState.Content, nav: LibraryNav, viewModel
             if (state.favoriteGames.isNotEmpty()) {
                 item(key = "favorites") {
                     CoverRow(
-                        stringResource(R.string.library_row_favorites), Icons.Filled.FavoriteBorder, state.favoriteGames, state,
+                        stringResource(R.string.library_row_favorites), Icons.Outlined.FavoriteBorder, state.favoriteGames, state,
                         nav.onGameClick, play, onMenu, onHighlight = { highlightedId = it; highlightedNew = null },
                     )
                 }
@@ -122,19 +114,6 @@ private fun HomeScreen(shown: LibraryUiState.Content, nav: LibraryNav, viewModel
                 }
             }
         }
-        if (patchWindow) {
-            state.patchAll.progress?.let { progress ->
-                PatchAllDialog(
-                    state = progress,
-                    names = state.anyKind.associate { it.appId to it.name },
-                    onClose = {
-                        patchWindow = false
-                        if (progress.finished) viewModel.onClosePatchAll()
-                    },
-                    onStop = viewModel::onStopPatchAll,
-                )
-            }
-        }
     }
 }
 
@@ -142,23 +121,24 @@ private fun HomeScreen(shown: LibraryUiState.Content, nav: LibraryNav, viewModel
 @Composable
 private fun ContinueRow(state: LibraryUiState.Content, nav: LibraryNav, onPlay: (Game) -> Unit, onMenu: (Game) -> Unit, onHighlight: (Int) -> Unit) {
     val display = state.appearance
-    // On a headset the row says whose games it lists: both tabs', or the tab shown.
+    // With the two tabs, a row that follows the tab says which one it lists.
     val title = stringResource(
         when {
-            !state.showTabs -> R.string.library_row_continue
-            display.continueScope == ContinueScope.ALL -> R.string.library_row_continue_all
+            !state.showTabs || display.continueScope == ContinueScope.ALL -> R.string.library_row_continue
             state.tab == LibraryTab.VR -> R.string.library_row_continue_vr
             else -> R.string.library_row_continue_flat
         },
     )
     val first = state.continueGames.first()
+    val resume = hiltViewModel<ResumeViewModel>()
+    val info by remember(first.appId) { resume.observe(first.appId) }.collectAsStateWithLifecycle(ResumeInfo())
     val maxWidth = LocalConfiguration.current.screenWidthDp.dp - pageSide() * 2
     CoverRow(
         title, Icons.Outlined.PlayArrow, state.continueGames.drop(1), state, nav.onGameClick, onPlay, onMenu, onHighlight,
         trailing = { SectionLink(stringResource(R.string.library_title), nav.onOpenLibrary) },
         leading = {
             LastPlayedCard(
-                first, state, state.playedAt[first.appId], maxWidth,
+                first, state, state.playedAt[first.appId], info, maxWidth,
                 onOpen = { nav.onGameClick(first.appId) },
                 onPlay = { onPlay(first) },
                 onMenu = { onMenu(first) },
@@ -172,8 +152,6 @@ private fun ContinueRow(state: LibraryUiState.Content, nav: LibraryNav, onPlay: 
 private fun LibraryButton(onClick: () -> Unit) {
     PillButton(stringResource(R.string.library_title), Icons.Filled.GridView, onClick = onClick, height = Dimens.ControlSmall)
 }
-
-private const val TABS_IN_HEADER_WIDTH = 720
 
 /** Under this height of the window the covers are the smallest. */
 private const val SHORT_HEIGHT = 480

@@ -68,7 +68,7 @@ internal fun shellNav(navController: NavController, destination: NavDestination?
         ShellNavItem(stringResource(LibraryR.string.library_title), Icons.Outlined.GridView, selected = library, onClick = { navController.openLibrary() }),
         ShellNavItem(
             stringResource(DesignR.string.nav_store), Icons.Outlined.Storefront, selected = store,
-            onClick = { navController.openSection(StoreRoute) }, modifier = Modifier.tourTarget(TourIds.HOME_STORE),
+            onClick = { navController.openSection(StoreRoute()) }, modifier = Modifier.tourTarget(TourIds.HOME_STORE),
         ),
         // Only where there is a port to show: a device without VR has none as long as they all need it.
         if (offerPorts) ShellNavItem(stringResource(DesignR.string.nav_ports), Icons.Outlined.Power, selected = ports, onClick = { navController.openSection(PortsRoute) }) else null,
@@ -114,6 +114,9 @@ internal fun RowScope.ShellTools(navController: NavController, destination: NavD
         AlertBell(
             onOpenGame = { navController.navigate(StoreGameRoute(it)) },
             onOpenStorage = { navController.navigate(SettingsRoute()) },
+            onOpenDownloads = { navController.openTool<DownloadsRoute>(destination, DownloadsRoute) },
+            onOpenUpdates = { navController.navigate(SettingsRoute(updates = true)) },
+            onOpenSteamSettings = { navController.navigate(SettingsRoute(account = true)) },
         )
     }
     ShellPageActions()

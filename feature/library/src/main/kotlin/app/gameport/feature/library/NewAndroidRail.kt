@@ -3,7 +3,8 @@ package app.gameport.feature.library
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.outlined.AutoAwesome
+import app.gameport.core.designsystem.component.SectionLink
 import app.gameport.core.designsystem.component.SectionHeader
 import app.gameport.core.designsystem.theme.Dimens
 import app.gameport.core.model.NewRailSize
@@ -77,10 +78,10 @@ private fun shareOf(size: NewRailSize) = when (size) {
  * whole width. A game of the library and a game the account does not have are shown alike: both lead to the page of the game.
  */
 @Composable
-internal fun NewAndroidRail(apps: List<AndroidApp>, prices: Map<Int, StorePrice>, coverWidth: Dp, size: NewRailSize, onHighlight: (AndroidApp?) -> Unit, onClick: (Int) -> Unit) {
+internal fun NewAndroidRail(apps: List<AndroidApp>, prices: Map<Int, StorePrice>, coverWidth: Dp, size: NewRailSize, onHighlight: (AndroidApp?) -> Unit, onSeeAll: () -> Unit, onClick: (Int) -> Unit) {
     Column {
         val side = pageSide()
-        SectionHeader(stringResource(R.string.library_row_new_android), Modifier.padding(horizontal = side).padding(bottom = 6.dp), icon = Icons.Filled.AutoAwesome)
+        SectionHeader(stringResource(R.string.library_row_new_android), Modifier.padding(horizontal = side).padding(bottom = 6.dp), icon = Icons.Outlined.AutoAwesome, caps = false, trailing = { SectionLink(stringResource(R.string.library_see_all), onSeeAll) })
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val ratio = ratioOf(size)
             // A narrow window has no room for two banners side by side: the wide sizes take nearly all of it.

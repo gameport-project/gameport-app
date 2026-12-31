@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.gameport.core.designsystem.component.CoverState
 import app.gameport.core.designsystem.theme.glass
 import app.gameport.core.model.Game
 import app.gameport.core.model.PillSize
@@ -105,6 +106,7 @@ internal fun CoverCell(
         hasUpdate = game.appId in state.updatable,
         isUpdating = game.appId in state.updating,
         compat = state.compat[game.appId],
+        state = coverState(game.appId, state),
         showTitle = display.coverTitles,
         favorite = game.appId in state.favoriteIds,
         hover = display.hoverAnimation,
@@ -122,6 +124,16 @@ internal fun CoverCell(
         },
         modifier = modifier,
     )
+}
+
+/** The one thing the foot of a cover says: a download first, then what keeps the game from playing well, then whether it is here. */
+internal fun coverState(appId: Int, state: LibraryUiState.Content): CoverState = when {
+    appId in state.incompatibleIds -> CoverState.Incompatible
+    state.downloading[appId] != null -> CoverState.Downloading(state.downloading.getValue(appId))
+    appId in state.patchToApply -> CoverState.Patch
+    appId in state.updatable -> CoverState.Update
+    appId in state.installedIds -> CoverState.Installed
+    else -> CoverState.NotInstalled
 }
 
 /** The pill over the highlighted cover, placed in the box whose origin [pill] knows. */

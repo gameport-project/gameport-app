@@ -99,12 +99,21 @@ class StoreViewModel @Inject constructor(
     library: SteamLibraryRepository,
     device: DeviceProfile,
     private val age: app.gameport.core.settings.AgeStore,
+    savedStateHandle: androidx.lifecycle.SavedStateHandle,
 ) : ViewModel() {
+    // Asked for from the home: the new Android versions, whatever filters are kept. Read by name: the route is not rebuilt for tests.
+    private val arrivals: StoreFilters? = StoreFilters(
+        quick = setOfNotNull(
+            StoreFilter.NEW, StoreFilter.NOT_OWNED,
+            when (savedStateHandle.get<Int>("kind")) { 1 -> StoreFilter.VR; 0 -> StoreFilter.FLAT; else -> null },
+        ),
+    ).takeIf { savedStateHandle.get<Boolean>("newOnly") == true }
+
     private val language = CatalogLanguages.of(Locale.getDefault())
     private val query = MutableStateFlow("")
 
     // The list opens with the filters the player asked to keep; without any, with the games that can be installed and that the account does not have, the VR ones on a headset.
-    private val filters = MutableStateFlow(keptFilters.kept() ?: StoreFilters(quick = setOfNotNull(StoreFilter.INSTALLABLE, StoreFilter.NOT_OWNED, StoreFilter.VR.takeIf { device.isHeadset })))
+    private val filters = MutableStateFlow(arrivals ?: keptFilters.kept() ?: StoreFilters(quick = setOfNotNull(StoreFilter.INSTALLABLE, StoreFilter.NOT_OWNED, StoreFilter.VR.takeIf { device.isHeadset })))
     private val viewMode = MutableStateFlow(keptFilters.viewMode())
     private val listColumns = MutableStateFlow(keptFilters.listColumns())
     private val sort = MutableStateFlow(keptFilters.sort())

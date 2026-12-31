@@ -195,4 +195,14 @@
     <string name="port_error_incomplete_also">It also comes with %1$s, which can be installed from its own page.</string>
     <string name="port_error_too_many">GitHub gives no more answers for now: it limits their number per hour. A new try is possible in an hour.</string>
     <string name="port_error_no_files_named">%1$s, as Steam gives it, has none of the files the port reads: nothing is put in place. Its files can come from a personal copy: the folder button of the game.</string>
+    <!-- durations and cover marks -->
+    <string name="duration_none">less than a minute</string>
+    <string name="duration_minutes">%1$d min</string>
+    <string name="duration_hours">%1$d h %2$02d</string>
+    <string name="cover_installed">Installed</string>
+    <string name="cover_not_installed">Not installed</string>
+    <string name="cover_update">Update</string>
+    <string name="cover_patch">Patch</string>
+    <string name="cover_incompatible">Incompatible</string>
+    <string name="cover_favorite">Favorite</string>
 </resources>
