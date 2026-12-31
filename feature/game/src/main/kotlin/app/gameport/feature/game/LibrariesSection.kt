@@ -2,16 +2,13 @@ package app.gameport.feature.game
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -25,7 +22,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.gameport.core.designsystem.component.BackdropDialog
 import app.gameport.core.designsystem.component.DiscordNameField
-import app.gameport.core.designsystem.component.GlassButton
+import app.gameport.core.designsystem.component.ButtonKind
+import app.gameport.core.designsystem.component.PillButton
+import app.gameport.core.designsystem.component.SettingCard
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.FolderZip
 import app.gameport.core.model.DiscordName
 import app.gameport.core.model.LibraryChoice
 import app.gameport.core.sync.LibraryProgress
@@ -52,15 +53,9 @@ internal sealed interface LibrarySend {
 @Composable
 internal fun LibrariesSection(state: LibrarySend, savedName: String, onAsk: () -> Unit, onSend: (String) -> Unit, onClose: () -> Unit) {
     var name by rememberSaveable(savedName) { mutableStateOf(savedName) }
-    Text(stringResource(R.string.game_settings_libraries), style = MaterialTheme.typography.headlineSmall)
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(stringResource(R.string.libraries_description), color = MaterialTheme.colorScheme.onSurfaceVariant)
+    SettingCard(stringResource(R.string.game_settings_libraries), text = stringResource(R.string.libraries_description), icon = Icons.Filled.FolderZip) {
         DiscordNameField(name, { name = it }, why = R.string.libraries_name_why, label = app.gameport.core.designsystem.R.string.discord_name_label_required)
-        GlassButton(onClick = onAsk, enabled = DiscordName.clean(name).isNotEmpty()) {
-            Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(stringResource(R.string.libraries_send))
-        }
+        PillButton(stringResource(R.string.libraries_send), Icons.AutoMirrored.Filled.Send, onAsk, enabled = DiscordName.clean(name).isNotEmpty())
     }
     if (state !is LibrarySend.Idle) LibrariesDialog(state, onSend = { onSend(name) }, onClose = onClose)
 }
@@ -69,7 +64,7 @@ internal fun LibrariesSection(state: LibrarySend, savedName: String, onAsk: () -
 private fun LibrariesDialog(state: LibrarySend, onSend: () -> Unit, onClose: () -> Unit) {
     val working = state is LibrarySend.Working
     val canSend = state is LibrarySend.Asking && state.pick?.included?.isNotEmpty() == true
-    val cancel: @Composable () -> Unit = { GlassButton(onClick = onClose) { Text(stringResource(R.string.game_settings_cancel)) } }
+    val cancel: @Composable () -> Unit = { PillButton(stringResource(R.string.game_settings_cancel), Icons.Filled.Close, onClose) }
     BackdropDialog(
         // The sending is not interrupted halfway: the window stays until it ends.
         onDismissRequest = { if (!working) onClose() },
@@ -118,12 +113,8 @@ private fun LibrariesDialog(state: LibrarySend, onSend: () -> Unit, onClose: () 
         },
         confirmButton = {
             when {
-                canSend -> GlassButton(onClick = onSend) {
-                    Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.libraries_send))
-                }
-                !working -> GlassButton(onClick = onClose) { Text(stringResource(R.string.report_close)) }
+                canSend -> PillButton(stringResource(R.string.libraries_send), Icons.AutoMirrored.Filled.Send, onSend, kind = ButtonKind.PRIMARY)
+                !working -> PillButton(stringResource(R.string.report_close), Icons.Filled.Close, onClose)
             }
         },
         dismissButton = if (canSend) cancel else null,
