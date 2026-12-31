@@ -72,14 +72,15 @@ internal fun shellNav(navController: NavController, destination: NavDestination?
     )
 }
 
-/** The library: back to it when it is below, so it is found as it was left, else it opens over the home. */
-internal fun NavController.openLibrary() {
-    if (!popBackStack<LibraryRoute>(inclusive = false)) openSection(LibraryRoute)
-}
+internal fun NavController.openLibrary() = openSection(LibraryRoute)
 
-private fun NavController.openSection(route: Any) = navigate(route) {
-    popUpTo<HomeRoute>()
-    launchSingleTop = true
+/** Goes to a section: nothing when it is on screen, back to it when it is below, so it is found as it was left, else it opens over the home. */
+private inline fun <reified T : Any> NavController.openSection(route: T) {
+    if (currentDestination?.hasRoute<T>() == true || popBackStack<T>(inclusive = false)) return
+    navigate(route) {
+        popUpTo<HomeRoute>()
+        launchSingleTop = true
+    }
 }
 
 /** Goes to a tool of the header: nothing when it is on screen, back to it when it is below, else it opens. */
