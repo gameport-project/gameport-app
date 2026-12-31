@@ -21,6 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -76,7 +77,7 @@ fun DetailPage(
         val short = !compact && window.height < SHORT_WINDOW
         val clear = if (compact) Modifier else Modifier.padding(end = headingInset)
         val roomy = maxWidth >= ROOMY_WIDTH && headingInset == 0.dp
-        val titleStyle = MaterialTheme.typography.headlineMedium.let {
+        val titleStyle = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Normal).let {
             when {
                 roomy -> it.copy(fontSize = 36.sp, lineHeight = 42.sp)
                 headingInset > 0.dp -> it.copy(fontSize = 24.sp, lineHeight = 30.sp)
