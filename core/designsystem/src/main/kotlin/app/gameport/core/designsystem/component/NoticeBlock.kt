@@ -1,5 +1,7 @@
 package app.gameport.core.designsystem.component
 
+import androidx.compose.material3.Icon
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.foundation.layout.heightIn
 import app.gameport.core.designsystem.theme.Dimens
 import androidx.compose.ui.graphics.takeOrElse
@@ -43,6 +45,8 @@ data class NoticeLine(
     val actions: (@Composable () -> Unit)? = null,
     val textColor: Color = Color.Unspecified,
     val warning: String? = null,
+    /** A mark in the colour of [dot], in the place of the dot. */
+    val icon: ImageVector? = null,
 )
 
 /**
@@ -63,13 +67,15 @@ fun NoticeBlock(lines: List<NoticeLine>, modifier: Modifier = Modifier, blocking
             // What answers a line goes to its far end, or under its words when there is no room beside them.
             FlowRow(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(Modifier.weight(1f, fill = true).align(Alignment.CenterVertically), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(8.dp).clip(CircleShape).background(line.dot))
+                    if (line.icon == null) Box(Modifier.size(8.dp).clip(CircleShape).background(line.dot))
+                    else Icon(line.icon, contentDescription = null, tint = line.dot, modifier = Modifier.size(18.dp))
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
                             buildAnnotatedString {
                                 line.title?.let {
                                     withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, color = Color.White)) { append(it) }
-                                    append("  ")
+                                    // Beside a mark, the title stands on its own line above the words.
+                                    append(if (line.icon == null) "  " else "\n")
                                 }
                                 append(line.text)
                             },

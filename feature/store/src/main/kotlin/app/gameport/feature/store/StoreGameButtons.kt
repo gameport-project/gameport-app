@@ -1,5 +1,9 @@
 package app.gameport.feature.store
 
+import app.gameport.core.designsystem.theme.Shapes
+import androidx.compose.foundation.border
+import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -56,8 +60,13 @@ internal fun SteamLabelButton(price: String?, kind: ButtonKind, onClick: () -> U
 
 /** A button whose mark turns while its request is under way. */
 @Composable
-internal fun BusyButton(label: String, icon: ImageVector, busy: Boolean, enabled: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    GlassButton(onClick = onClick, enabled = enabled, modifier = modifier.heightIn(min = Dimens.Control), contentPadding = PaddingValues(horizontal = 16.dp)) {
+internal fun BusyButton(label: String, icon: ImageVector, busy: Boolean, enabled: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, accent: Color? = null, primary: Boolean = false) {
+    val tinted = modifier.heightIn(min = Dimens.Control).then(if (accent == null) Modifier else Modifier.background(accent.copy(alpha = 0.18f), Shapes.Pill).border(1.dp, accent, Shapes.Pill))
+    if (primary) {
+        PillButton(label, icon, onClick, modifier, ButtonKind.PRIMARY)
+        return
+    }
+    GlassButton(onClick = onClick, enabled = enabled, modifier = tinted, contentPadding = PaddingValues(horizontal = 16.dp)) {
         if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))
         Text(label)

@@ -38,10 +38,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import app.gameport.core.designsystem.component.CoverChip
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
 import app.gameport.core.designsystem.component.FactTile
 import app.gameport.core.designsystem.component.GlassCard
-import app.gameport.core.designsystem.component.SectionHeader
+import app.gameport.core.designsystem.component.GlassChip
 import app.gameport.core.designsystem.shell.TourIds
 import app.gameport.core.designsystem.shell.tourTarget
 import app.gameport.core.designsystem.theme.Dimens
@@ -53,16 +54,19 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
 private val TWO_COLUMNS_WIDTH = 640.dp
-private val LANGUAGE_COLUMN = 64.dp
+private val LANGUAGE_ROW = 34.dp
+
+/** The share of the line the names of the languages take, against one for each of the three marks. */
+private const val LANGUAGE_NAME_WEIGHT = 2.3f
 
 /** The text of the game and its genres, straight on the page. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun StoreGameSummary(summary: String?, tags: List<String>) {
-    summary?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
+    summary?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
     if (tags.isNotEmpty()) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            tags.forEach { CoverChip(it) }
+            tags.forEach { GlassChip(it, textStyle = MaterialTheme.typography.labelMedium, verticalPadding = 5.dp, horizontalPadding = 9.dp) }
         }
     }
 }
@@ -70,8 +74,7 @@ internal fun StoreGameSummary(summary: String?, tags: List<String>) {
 /** The facts and the languages: two halves side by side where there is room, one under the other on a narrow screen. */
 @Composable
 internal fun StoreGameDetails(app: AndroidApp) {
-    Column(Modifier.tourTarget(TourIds.STOREGAME_DETAILS), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        SectionHeader(stringResource(R.string.storegame_details))
+    Column(Modifier.tourTarget(TourIds.STOREGAME_DETAILS)) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             if (maxWidth >= TWO_COLUMNS_WIDTH) {
                 Row(horizontalArrangement = Arrangement.spacedBy(Dimens.BlockGap)) {
@@ -143,22 +146,25 @@ private fun LanguageTable(app: AndroidApp, modifier: Modifier) {
             )
             return@GlassCard
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            // The first column has no title: the languages say what it is.
-            Spacer(Modifier.weight(1f))
-            listOf(R.string.store_language_text, R.string.store_language_voice, R.string.store_language_subtitles).forEach {
-                Text(stringResource(it), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(LANGUAGE_COLUMN), textAlign = TextAlign.Center)
+        Column {
+            Row(Modifier.height(LANGUAGE_ROW), verticalAlignment = Alignment.CenterVertically) {
+                ColumnTitle(R.string.storegame_language, Modifier.weight(LANGUAGE_NAME_WEIGHT), TextAlign.Start)
+                listOf(R.string.store_language_text, R.string.store_language_voice, R.string.store_language_subtitles).forEach {
+                    ColumnTitle(it, Modifier.weight(1f), TextAlign.Center)
+                }
             }
-        }
-        codes.forEach { code ->
-            HorizontalDivider(color = GlassBorder)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(languageName(code), modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                listOf(app.languages, app.audio, app.subtitles).forEach { has ->
-                    Box(Modifier.width(LANGUAGE_COLUMN), contentAlignment = Alignment.Center) {
-                        if (code in has) {
-                            Box(Modifier.size(24.dp).background(OkGreen.copy(alpha = 0.22f), Shapes.Cover), contentAlignment = Alignment.Center) {
-                                Icon(Icons.Filled.Check, contentDescription = null, tint = OkGreen, modifier = Modifier.size(16.dp))
+            codes.forEach { code ->
+                HorizontalDivider(color = GlassBorder)
+                Row(Modifier.height(LANGUAGE_ROW), verticalAlignment = Alignment.CenterVertically) {
+                    Text(languageName(code), modifier = Modifier.weight(LANGUAGE_NAME_WEIGHT), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                    listOf(app.languages, app.audio, app.subtitles).forEach { has ->
+                        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                            if (code in has) {
+                                Box(Modifier.size(26.dp).background(OkGreen.copy(alpha = 0.22f), Shapes.Cover), contentAlignment = Alignment.Center) {
+                                    Icon(Icons.Filled.Check, contentDescription = null, tint = OkGreen, modifier = Modifier.size(16.dp))
+                                }
+                            } else {
+                                Text("\u2013", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                     }
@@ -166,4 +172,15 @@ private fun LanguageTable(app: AndroidApp, modifier: Modifier) {
             }
         }
     }
+}
+
+@Composable
+private fun ColumnTitle(title: Int, modifier: Modifier, align: TextAlign) {
+    Text(
+        stringResource(title).uppercase(),
+        modifier = modifier,
+        style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.sp),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = align,
+    )
 }

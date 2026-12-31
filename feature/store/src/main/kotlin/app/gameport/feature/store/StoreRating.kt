@@ -41,7 +41,7 @@ internal fun Rating(app: AndroidApp, modifier: Modifier = Modifier, small: Boole
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(Icons.Filled.ThumbUp, contentDescription = null, tint = colour, modifier = Modifier.size(if (small) 13.dp else 16.dp))
-        Text("$percent %", style = if (small) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge, color = colour, fontWeight = FontWeight.Bold)
+        Text(if (small) "$percent %" else stringResource(R.string.storegame_positive, percent), style = if (small) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge, color = colour, fontWeight = FontWeight.Bold)
         if (showCount) app.reviewCount?.let { Text(stringResource(R.string.storegame_reviews_count, it), style = MaterialTheme.typography.labelSmall, color = InkMuted) }
         if (!small) app.metacritic?.let { Text(stringResource(R.string.storegame_metacritic, it), style = MaterialTheme.typography.labelSmall, color = InkMuted) }
     }

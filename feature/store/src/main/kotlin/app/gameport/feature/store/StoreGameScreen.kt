@@ -1,10 +1,15 @@
 package app.gameport.feature.store
 
+import app.gameport.core.model.AndroidApp
+import app.gameport.core.designsystem.layout.windowSize
+import app.gameport.core.designsystem.layout.detailCoverWidth
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Scaffold
@@ -19,8 +24,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.gameport.core.designsystem.component.EmptyState
 import app.gameport.core.designsystem.component.GameImage
-import app.gameport.core.designsystem.component.MediaGallery
-import app.gameport.core.designsystem.component.SectionHeader
+import app.gameport.core.designsystem.component.MediaThumbWidth
+import app.gameport.core.designsystem.component.MediaThumbs
 import app.gameport.core.designsystem.layout.DetailPage
 import app.gameport.core.designsystem.shell.HeaderBack
 import app.gameport.core.designsystem.theme.Dimens
@@ -29,9 +34,6 @@ import app.gameport.core.designsystem.theme.glass
 import app.gameport.core.model.AppMedia
 import app.gameport.core.model.ArtSlot
 import app.gameport.core.model.TourKind
-
-/** On a short window the picture takes no more than this share of its height. */
-private val COVER_MAX_WIDTH = 200.dp
 
 /**
  * The page of a game of the list of Android versions: its cover over its picture, who made it, what people think of it, what Steam sells it for, what it is, and its
@@ -76,35 +78,42 @@ internal fun StoreGameContent(
                 app == null -> EmptyState(stringResource(R.string.storegame_not_listed)) {
                     SteamButton(null) { onOpenSteam(steamStoreUrl(content.appId), "Steam") }
                 }
-                else -> DetailPage(
-                    title = app.name,
-                    artwork = app.art(ArtSlot.BANNER, ArtSlot.HEADER, ArtSlot.COVER),
-                    artworkPercent = 100,
-                    cover = {
-                        GameImage(
-                            art = app.art(ArtSlot.COVER, ArtSlot.HEADER, ArtSlot.BANNER, ArtSlot.CAPSULE),
-                            contentDescription = null,
-                            modifier = Modifier.widthIn(max = COVER_MAX_WIDTH).fillMaxWidth().aspectRatio(2f / 3f).glass(Shapes.Cover).clip(Shapes.Cover),
-                        )
-                    },
-                    pills = { StoreGamePills(content, app) },
-                    facts = { StoreGameByline(app) },
-                ) {
+                else -> StoreGamePage(content, app, media) {
                     StoreGameActions(content, app, onGameClick, onAddToLibrary, onOpenSteam, wish, onWish)
-                    StoreGameSummary(content.summary, content.tags)
-                    if (media != null && !media.isEmpty) {
-                        SectionHeader(stringResource(R.string.storemedia_title))
-                        MediaGallery(app.appid, media)
-                    }
-                    // The extra content of the game, as Steam's shop lists it; it comes in the background, so the page is there before it.
-                    // While it is asked for, pale blocks hold its place; when the game has none, the section is not there at all.
-                    if (dlc.loading || dlc.items.isNotEmpty()) {
-                        SectionHeader(stringResource(R.string.storegame_dlc_title))
-                        if (dlc.loading) DlcSkeleton() else DlcList(dlc.items, dlc.owned, dlcAdds, onAddDlc, onOpenSteam)
-                    }
-                    StoreGameDetails(app)
+                    StoreGameTabs(content, app, dlc, dlcAdds, onAddDlc, onOpenSteam)
                 }
             }
         }
     }
 }
+
+/** The cover with the first pictures and trailers beside it, then the name, who made it and the labels. */
+@Composable
+private fun StoreGamePage(content: StoreGameUiState.Content, app: AndroidApp, media: AppMedia?, sections: @Composable ColumnScope.() -> Unit) {
+    val coverWidth = windowSize().detailCoverWidth
+    val shown = media?.takeUnless { it.isEmpty }
+    DetailPage(
+        title = app.name,
+        artwork = app.art(ArtSlot.BANNER, ArtSlot.HEADER, ArtSlot.COVER),
+        artworkPercent = 100,
+        picturesWidth = if (shown == null) null else coverWidth + THUMBS_GAP + MediaThumbWidth,
+        cover = {
+            Row(horizontalArrangement = Arrangement.spacedBy(THUMBS_GAP)) {
+                GameImage(
+                    art = app.art(ArtSlot.COVER, ArtSlot.HEADER, ArtSlot.BANNER, ArtSlot.CAPSULE),
+                    contentDescription = null,
+                    modifier = Modifier.width(coverWidth).aspectRatio(2f / 3f).glass(Shapes.Cover).clip(Shapes.Cover),
+                )
+                if (shown != null) MediaThumbs(app.appid, shown)
+            }
+        },
+        pills = { StoreGameByline(app) },
+        facts = {
+            StoreGamePills(content, app)
+            Box(Modifier.padding(top = 6.dp)) { StoreGameMultiplayerNote(app) }
+        },
+        sections = sections,
+    )
+}
+
+private val THUMBS_GAP = 8.dp

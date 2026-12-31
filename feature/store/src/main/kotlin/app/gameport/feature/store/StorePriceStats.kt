@@ -44,7 +44,7 @@ import java.time.format.FormatStyle
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun StorePriceStats(content: StoreGameUiState.Content, app: AndroidApp) {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(28.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (app.hasStorePage) TodayPrice(content.price, content.story?.verdict(content.price))
         if (content.storyLoading) {
             SkeletonBlock(Modifier.width(110.dp).height(40.dp))
@@ -52,15 +52,15 @@ internal fun StorePriceStats(content: StoreGameUiState.Content, app: AndroidApp)
         }
         val story = content.story?.takeIf { !content.storyLoading && it.lines >= 2 } ?: return@FlowRow
         val date = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
-        Stat(stringResource(R.string.storegame_price_lowest), story.amount(story.lowestCents)) {
+        Stat(stringResource(R.string.storegame_price_lowest), story.amount(story.lowestCents), MintGreen) {
             Fine(story.lowestDiscount?.let { stringResource(R.string.storegame_price_lowest_fine, it, story.lowestFrom.format(date)) } ?: story.lowestFrom.format(date))
         }
         val sale = story.lastSale
-        // The only colour is a small dot before the sale: green while it is on, amber once it is over.
+        // Green while the sale is on, amber once it is over.
         Stat(
             stringResource(R.string.storegame_price_last_sale),
             if (sale == null) stringResource(R.string.storegame_price_no_sale) else stringResource(R.string.storegame_price_sale_value, sale.discountPercent),
-            dot = if (sale == null) null else if (sale.ongoing) OkGreen else CompatOrange,
+            if (sale == null) Ink else if (sale.ongoing) MintGreen else CompatOrange,
         ) {
             if (sale != null) {
                 Fine(
@@ -81,7 +81,7 @@ private fun TodayPrice(price: StorePrice?, verdict: PriceVerdict?) {
     val paid = price as? StorePrice.Paid ?: return
     val sale = paid.discountPercent.takeIf { it > 0 }
     if (sale == null && verdict == null) return
-    Stat(stringResource(R.string.storegame_price_today), paid.finalText()) {
+    Stat(stringResource(R.string.storegame_price_today), paid.finalText(), verdict?.colour() ?: Ink) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             if (sale != null) Text("\u2212$sale %", style = MaterialTheme.typography.labelMedium, color = MintGreen, fontWeight = FontWeight.SemiBold)
             // Without a verdict (no history), the share off alone says little: it is given with the price it comes from.
@@ -91,35 +91,41 @@ private fun TodayPrice(price: StorePrice?, verdict: PriceVerdict?) {
     }
 }
 
+private fun PriceVerdict.colour(): Color = when (this) {
+    PriceVerdict.LOWEST, PriceVerdict.GREAT -> OkGreen
+    PriceVerdict.GOOD -> GoodPriceGreen
+    PriceVerdict.FAIR -> CompatOrange
+    PriceVerdict.WAIT -> HideRed
+    PriceVerdict.USUAL -> UsualPriceGrey
+}
+
 @Composable
 private fun VerdictPill(verdict: PriceVerdict) {
-    val (words, colour) = when (verdict) {
-        PriceVerdict.LOWEST -> R.string.storegame_verdict_lowest to OkGreen
-        PriceVerdict.GREAT -> R.string.storegame_verdict_great to OkGreen
-        PriceVerdict.GOOD -> R.string.storegame_verdict_good to GoodPriceGreen
-        PriceVerdict.FAIR -> R.string.storegame_verdict_fair to CompatOrange
-        PriceVerdict.WAIT -> R.string.storegame_verdict_wait to HideRed
-        PriceVerdict.USUAL -> R.string.storegame_verdict_usual to UsualPriceGrey
+    val words = when (verdict) {
+        PriceVerdict.LOWEST -> R.string.storegame_verdict_lowest
+        PriceVerdict.GREAT -> R.string.storegame_verdict_great
+        PriceVerdict.GOOD -> R.string.storegame_verdict_good
+        PriceVerdict.FAIR -> R.string.storegame_verdict_fair
+        PriceVerdict.WAIT -> R.string.storegame_verdict_wait
+        PriceVerdict.USUAL -> R.string.storegame_verdict_usual
     }
+    val colour = verdict.colour()
     Row(
-        Modifier.border(1.dp, colour.copy(alpha = 0.65f), Shapes.Pill).padding(horizontal = 10.dp, vertical = 3.dp),
+        Modifier.background(colour.copy(alpha = 0.10f), Shapes.Pill).border(1.dp, colour.copy(alpha = 0.65f), Shapes.Pill).padding(horizontal = 12.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(7.dp).background(colour, CircleShape))
-        Text(stringResource(words), style = MaterialTheme.typography.labelMedium, color = Ink, maxLines = 1)
+        Box(Modifier.size(8.dp).background(colour, CircleShape))
+        Text(stringResource(words), style = MaterialTheme.typography.labelLarge, color = colour, fontWeight = FontWeight.Bold, maxLines = 1)
     }
 }
 
-/** A small pale label over its figure, and a fine word under it. */
+/** A small pale label over its figure, in the colour of what it says, and a fine word under it. */
 @Composable
-private fun Stat(label: String, value: String, dot: Color? = null, fine: @Composable () -> Unit) {
+private fun Stat(label: String, value: String, colour: Color, fine: @Composable () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (dot != null) Box(Modifier.size(6.dp).background(dot, CircleShape))
-            Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-        }
-        Text(value, style = MaterialTheme.typography.titleLarge, color = Ink, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        Text(value, style = MaterialTheme.typography.titleLarge, color = colour, fontWeight = FontWeight.Bold, maxLines = 1)
         fine()
     }
 }

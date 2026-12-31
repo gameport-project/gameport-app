@@ -1,14 +1,16 @@
 package app.gameport.feature.store
 
+import app.gameport.core.designsystem.theme.HideRed
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.BookmarkAdd
-import androidx.compose.material.icons.filled.BookmarkRemove
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.filled.LibraryAdd
-import androidx.compose.material.icons.filled.VideogameAsset
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,15 +41,25 @@ internal fun StoreGameActions(
     onWish: () -> Unit,
 ) {
     GlassCard(Modifier.fillMaxWidth()) {
-        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(Dimens.BlockGap)) {
-            FlowRow(Modifier.tourTarget(TourIds.STOREGAME_BUTTONS), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalArrangement = Arrangement.spacedBy(Dimens.BlockGap),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            FlowRow(
+                Modifier.tourTarget(TourIds.STOREGAME_BUTTONS),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
                 // Not for a game whose store page is gone: the button would open nothing. The page opens inside GamePort, with the account signed in.
                 if (app.hasStorePage) SteamButton(content.price) { onOpenSteam(steamStoreUrl(app.appid), app.name) }
                 if (!content.owned && content.price == StorePrice.Free) AddToLibrary(content, app, onAdd)
                 // A game the account does not have can be put on its wishlist, and taken off it again; one it has needs no wish.
                 if (!content.owned) WishlistButton(wish, onWish)
                 // A game of the library: the way to its page there.
-                if (content.inLibrary) PillButton(stringResource(R.string.storegame_open_library), Icons.Filled.VideogameAsset, { onGameClick(content.appId) })
+                if (content.inLibrary) PillButton(stringResource(R.string.storegame_open_library), Icons.Outlined.GridView, { onGameClick(content.appId) })
             }
             StorePriceStats(content, app)
         }
@@ -72,7 +84,8 @@ private fun WishlistButton(wish: StoreGameViewModel.Wish, onWish: () -> Unit) {
                     else -> R.string.storegame_wish
                 },
             ),
-            icon = if (wish.wished) Icons.Filled.BookmarkRemove else Icons.Filled.BookmarkAdd,
+            icon = if (wish.wished) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
+            accent = HideRed.takeIf { wish.wished },
             busy = wish.running || wish.checking,
             enabled = !wish.running && !wish.checking,
             onClick = onWish,
