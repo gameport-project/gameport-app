@@ -20,7 +20,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.gameport.core.designsystem.component.ChoiceCard
 import app.gameport.core.designsystem.layout.PageColumn
-import app.gameport.core.designsystem.layout.PageMark
+import app.gameport.core.designsystem.component.MarkTile
 import app.gameport.core.designsystem.layout.SubPage
 import app.gameport.core.designsystem.shell.TourIds
 import app.gameport.core.designsystem.shell.tourTarget
@@ -98,7 +98,7 @@ internal fun GameCompatContent(
         stringResource(R.string.gamecompat_title),
         gameName,
         onBack,
-        mark = { PageMark(Icons.Filled.Build, KindBlue) },
+        mark = { MarkTile(Icons.Filled.Build, tint = KindBlue) },
         tour = app.gameport.core.model.TourKind.GAME_COMPAT,
     ) {
         PageColumn {

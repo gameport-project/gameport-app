@@ -55,7 +55,7 @@ import app.gameport.core.designsystem.component.GlassSearchField
 import app.gameport.core.designsystem.component.VerdictChip
 import app.gameport.core.designsystem.component.focusRing
 import app.gameport.core.designsystem.component.mark
-import app.gameport.core.designsystem.component.pageSide
+import app.gameport.core.designsystem.theme.pageSide
 import app.gameport.core.designsystem.icon.CompatGlyph
 import app.gameport.core.designsystem.icon.Glyph
 import app.gameport.core.designsystem.shell.TourIds

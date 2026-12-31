@@ -1,5 +1,6 @@
 package app.gameport.feature.game
 
+import app.gameport.core.designsystem.component.sizeText
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -52,7 +53,7 @@ internal fun GameFilesStep(offer: GameFilesOffer, open: Boolean, chosen: Set<Str
                 modifier = Modifier.fillMaxWidth().clickable(role = Role.Checkbox) { onChosen(if (on) chosen - file.path else chosen + file.path) }.padding(vertical = 4.dp),
             ) {
                 Checkbox(checked = on, onCheckedChange = null)
-                Text(stringResource(R.string.game_files_line, file.name, fileSize(file.size)), style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(R.string.game_files_line, file.name, sizeText(file.size)), style = MaterialTheme.typography.bodyMedium)
             }
         }
     }
@@ -63,7 +64,7 @@ internal fun GameFilesStep(offer: GameFilesOffer, open: Boolean, chosen: Set<Str
 internal fun GameFilesRecap(files: List<GameFile>, tooLarge: Boolean) {
     if (files.isEmpty()) return
     Text(
-        if (tooLarge) stringResource(R.string.game_files_too_large) else stringResource(R.string.game_files_total, files.size, fileSize(files.sumOf(GameFile::size))),
+        if (tooLarge) stringResource(R.string.game_files_too_large) else stringResource(R.string.game_files_total, files.size, sizeText(files.sumOf(GameFile::size))),
         style = MaterialTheme.typography.bodyMedium,
         color = if (tooLarge) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
     )
@@ -94,7 +95,3 @@ internal fun GameFilesOutcome(state: GameFilesState, onRetry: (Set<String>) -> U
         }
     }
 }
-
-@Composable
-private fun fileSize(bytes: Long): String =
-    if (bytes < 1_000_000) stringResource(R.string.libraries_size_kb, (bytes / 1000).toInt().coerceAtLeast(1)) else stringResource(R.string.libraries_size_mb, bytes / 1_000_000f)

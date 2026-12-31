@@ -1,5 +1,6 @@
 package app.gameport.feature.ports
 
+import app.gameport.core.designsystem.component.FilterPill
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,7 +17,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.gameport.core.catalog.PortFilters
 import app.gameport.core.designsystem.component.CountBadge
-import app.gameport.core.designsystem.component.GlassChip
 import app.gameport.core.designsystem.component.PillButton
 import app.gameport.core.designsystem.component.SearchToolbar
 import app.gameport.core.designsystem.component.focusRing
@@ -46,26 +46,14 @@ internal fun PortsHeader(
         if (ui.platforms.size > 1) {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 item {
-                    FilterChip(stringResource(R.string.ports_all), ui.filters.platforms.isEmpty(), PortColors.Source, Color.White) {
+                    FilterPill(stringResource(R.string.ports_all), ui.filters.platforms.isEmpty(), {
                         onChange(ui.filters.copy(platforms = emptySet()))
-                    }
+                    }, accent = PortColors.Source)
                 }
                 items(ui.platforms) { platform ->
-                    FilterChip(platformName(platform), platform in ui.filters.platforms, sourceColor(platform)) { onTogglePlatform(platform) }
+                    FilterPill(platformName(platform), platform in ui.filters.platforms, { onTogglePlatform(platform) }, accent = sourceColor(platform), textColor = sourceColor(platform))
                 }
             }
         }
     }
-}
-
-/** One choice of a filter: tinted in [color] when it is on, its words in [color], or in [offColor] while it is off. */
-@Composable
-internal fun FilterChip(label: String, on: Boolean, color: Color, offColor: Color = color, onClick: () -> Unit) {
-    GlassChip(
-        label,
-        modifier = Modifier.heightIn(min = TOUCH).focusRing(Shapes.Pill),
-        onClick = onClick,
-        accent = if (on) color else null,
-        contentColor = if (on) color else offColor,
-    )
 }

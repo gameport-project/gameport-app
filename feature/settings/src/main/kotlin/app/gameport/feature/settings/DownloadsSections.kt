@@ -7,7 +7,7 @@ import androidx.compose.ui.res.stringResource
 import app.gameport.core.designsystem.component.AdaptiveSettingRow
 import app.gameport.core.designsystem.component.ChoiceRow
 import app.gameport.core.designsystem.component.GlassCard
-import app.gameport.core.designsystem.component.ScrollDropdown
+import app.gameport.core.designsystem.component.GlassDropdown
 import app.gameport.core.designsystem.component.SettingCard
 import app.gameport.core.designsystem.component.focusRing
 import app.gameport.core.designsystem.theme.Shapes
@@ -27,14 +27,14 @@ internal fun DownloadsSection(speedUnit: SpeedUnit, onSelect: (SpeedUnit) -> Uni
     }
     // The region downloads come from.
     AdaptiveSettingRow(stringResource(R.string.settings_download_region), text = stringResource(R.string.settings_download_region_description)) {
-        ScrollDropdown(
+        GlassDropdown(
             listOf(SteamRegions.AUTOMATIC) + SteamRegions.all.map { (id, _) -> id }, regionId,
             { id -> SteamRegions.nameOf(id) ?: stringResource(R.string.settings_download_region_auto) }, onRegionSelected,
         )
     }
     // How many games download at once, from 1 to 10; the installs that follow always go one after the other.
     AdaptiveSettingRow(stringResource(R.string.settings_downloads_at_once), text = stringResource(R.string.settings_downloads_at_once_description)) {
-        ScrollDropdown((1..10).toList(), downloadsAtOnce, { it.toString() }, onDownloadsAtOnceChanged)
+        GlassDropdown((1..10).toList(), downloadsAtOnce, { it.toString() }, onDownloadsAtOnceChanged)
     }
 }
 

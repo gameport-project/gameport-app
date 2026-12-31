@@ -3,7 +3,7 @@ package app.gameport.feature.game
 import app.gameport.core.designsystem.component.CircleButton
 import app.gameport.core.designsystem.component.EmptyState
 import app.gameport.core.designsystem.component.PillButton
-import app.gameport.core.designsystem.layout.PageMark
+import app.gameport.core.designsystem.component.MarkTile
 import app.gameport.core.designsystem.layout.SubPage
 import app.gameport.core.designsystem.theme.Dimens
 import app.gameport.core.designsystem.theme.KindBlue
@@ -69,7 +69,7 @@ internal fun SteamBrowser(
         title,
         subtitle,
         onBack,
-        mark = { PageMark(Icons.Filled.Public, KindBlue) },
+        mark = { MarkTile(Icons.Filled.Public, tint = KindBlue) },
         action = {
             // Previous and next page, greyed when there is none: chevrons, so they are not mistaken for the arrow that leaves the screen.
             CircleButton(Icons.AutoMirrored.Filled.KeyboardArrowLeft, stringResource(R.string.workshop_previous_page), { web?.goBack() }, enabled = canGoBack)

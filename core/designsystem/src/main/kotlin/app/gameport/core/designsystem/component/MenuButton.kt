@@ -45,7 +45,6 @@ fun MenuButton(
     content: @Composable ColumnScope.(close: () -> Unit) -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
-    val maxHeight = windowSize().height * 0.6f
     Box {
         GlassButton(onClick = { open = true }, enabled = enabled, modifier = modifier.heightIn(min = Dimens.Control)) {
             if (icon != null) Icon(icon, contentDescription = null, modifier = Modifier.padding(end = 8.dp).size(18.dp))
@@ -53,40 +52,7 @@ fun MenuButton(
             Icon(Icons.Filled.ExpandMore, contentDescription = null, modifier = Modifier.padding(start = 8.dp).size(18.dp))
         }
         BackdropMenu(expanded = open, onDismissRequest = { open = false }) {
-            Column(Modifier.widthIn(max = 360.dp).heightIn(max = maxHeight).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                content { open = false }
-            }
+            content { open = false }
         }
-    }
-}
-
-/** One entry of a [MenuButton]'s list: its name, what it means under it when there is something to say, checked when chosen, and what can be done to it at the far end. */
-@Composable
-fun MenuEntry(
-    title: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    text: String? = null,
-    icon: ImageVector? = null,
-    enabled: Boolean = true,
-    trailing: (@Composable () -> Unit)? = null,
-) {
-    val color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
-    Row(
-        Modifier.fillMaxWidth().focusRing(Shapes.Row).clip(Shapes.Row)
-            .background(if (selected) Color.White.copy(alpha = 0.12f) else Color.Transparent)
-            .clickable(enabled = enabled, onClick = onClick)
-            .heightIn(min = 48.dp)
-            .padding(horizontal = 14.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (icon != null) Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(18.dp))
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyMedium, color = color)
-            if (text != null) Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        if (selected) Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(16.dp))
-        trailing?.invoke()
     }
 }

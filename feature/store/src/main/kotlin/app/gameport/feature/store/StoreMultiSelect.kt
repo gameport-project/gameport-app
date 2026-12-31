@@ -48,10 +48,8 @@ internal fun MultiSelect(placeholder: String, options: List<Option>, selected: S
             Icon(Icons.Filled.ExpandMore, contentDescription = null)
         }
         BackdropMenu(expanded = open, onDismissRequest = { open = false }) {
-            Column(Modifier.heightIn(max = minOf(320.dp, dialogMaxHeight())).verticalScroll(rememberScrollState())) {
-                options.forEach { option ->
-                    ChoiceRow(option.line, option.key in selected, onClick = { onToggle(option.key) }, role = Role.Checkbox)
-                }
+            options.forEach { option ->
+                ChoiceRow(option.line, option.key in selected, onClick = { onToggle(option.key) }, role = Role.Checkbox)
             }
         }
     }

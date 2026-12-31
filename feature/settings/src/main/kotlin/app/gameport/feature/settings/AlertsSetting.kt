@@ -7,7 +7,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.gameport.core.designsystem.component.AdaptiveSettingRow
-import app.gameport.core.designsystem.component.ScrollDropdown
+import app.gameport.core.designsystem.component.GlassDropdown
 import app.gameport.core.model.AlertDisplay
 import app.gameport.core.settings.AndroidAlertStore
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -36,6 +36,6 @@ private fun label(value: AlertDisplay): Int = when (value) {
 fun AlertsSettingRow(viewModel: AlertsSettingViewModel = hiltViewModel()) {
     val display by viewModel.display.collectAsStateWithLifecycle()
     AdaptiveSettingRow(stringResource(R.string.settings_alerts), text = stringResource(R.string.settings_alerts_description)) {
-        ScrollDropdown(AlertDisplay.entries, display, { stringResource(label(it)) }, viewModel::onDisplay)
+        GlassDropdown(AlertDisplay.entries, display, { stringResource(label(it)) }, viewModel::onDisplay)
     }
 }

@@ -12,7 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import app.gameport.core.designsystem.component.GlassChip
+import app.gameport.core.designsystem.component.FilterPill
 import app.gameport.core.designsystem.component.PillTabs
 import app.gameport.core.designsystem.shell.TourIds
 import app.gameport.core.designsystem.shell.tourTarget
@@ -77,7 +77,7 @@ private fun StateSwitch(
     if (narrow) {
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             labels.forEachIndexed { index, label ->
-                GlassChip(label, onClick = { choose(index) }, accent = if (index == selected) MaterialTheme.colorScheme.primary else null, verticalPadding = 8.dp)
+                FilterPill(label, index == selected, { choose(index) })
             }
         }
     } else {

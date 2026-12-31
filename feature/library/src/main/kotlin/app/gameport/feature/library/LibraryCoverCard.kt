@@ -1,14 +1,14 @@
 package app.gameport.feature.library
 
-import androidx.compose.foundation.border
+import app.gameport.core.designsystem.component.CoverCard
+import app.gameport.core.designsystem.component.CoverChip
+import app.gameport.core.designsystem.component.CompatMark
 import app.gameport.core.designsystem.theme.KindBlue
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -16,19 +16,15 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -37,7 +33,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -46,23 +41,15 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.gameport.core.designsystem.component.AttentionBadge
 import app.gameport.core.designsystem.component.PatchBadge
 import app.gameport.core.designsystem.component.QuestionBadge
 import app.gameport.core.designsystem.component.UpdateBadge
-import app.gameport.core.designsystem.icon.CompatGlyph
-import app.gameport.core.designsystem.component.GameImage
-import app.gameport.core.designsystem.icon.Glyph
-import app.gameport.core.designsystem.theme.glass
 import app.gameport.core.model.AppKind
 import app.gameport.core.model.Game
 import app.gameport.core.model.HoverAnimation
@@ -79,7 +66,6 @@ internal val FavoriteRed = Color(0xFFE53935)
 /** The green of the update mark, which the spinner of an update that is going on shares. */
 private val UpdateGreen = androidx.compose.ui.graphics.Color(0xFF66BB6A)
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun LibraryCoverCard(
     game: Game,
@@ -138,10 +124,13 @@ internal fun LibraryCoverCard(
     ) {
         // The room above the cover is kept for the pill, which the list draws there (see CoverPillOverlay), free of this card's bounds.
         if (showPill) Spacer(Modifier.fillMaxWidth().height(pillSize.slotDp.dp))
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(CAPSULE_RATIO)
+        CoverCard(
+            art = game.capsuleArt,
+            name = if (titleOnCover) game.name else "",
+            onClick = onClick,
+            onLongClick = onLongClick,
+            // Its own ring and zoom, set by the player, in place of the plain focus ring.
+            frame = Modifier
                 .graphicsLayer {
                     scaleX = scale
                     scaleY = scale
@@ -159,30 +148,12 @@ internal fun LibraryCoverCard(
                             style = Stroke(stroke),
                         )
                     }
-                }
-                .clip(RoundedCornerShape(COVER_CORNER))
-                .combinedClickable(onClick = onClick, onLongClick = onLongClick),
-        ) {
-            GameImage(art = game.capsuleArt, contentDescription = null, modifier = Modifier.fillMaxSize())
-            if (titleOnCover) {
-                Box(Modifier.matchParentSizeBottomFade())
-                Text(
-                    text = game.name,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = Color.White,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    // With the mark of what players say, the name rises above it.
-                    modifier = Modifier.align(Alignment.BottomStart).padding(start = 10.dp, top = 10.dp, bottom = if (compat != null) 42.dp else 10.dp, end = if (favorite && compat == null) 32.dp else 10.dp),
-                )
-            }
-            if (favorite || compat != null) {
-                // The mark of what players say, as small as the other marks of the cover, and the heart of a favourite beside it.
-                LikingMarks(favorite, compat, Modifier.align(Alignment.BottomEnd).padding(8.dp))
-            }
-            Badges(game, Modifier.align(Alignment.TopEnd).padding(8.dp))
-            StatusMarks(needsAttention, needsPatch, hasQuestion, hasUpdate, isUpdating, Modifier.align(Alignment.TopStart).padding(8.dp))
-        }
+                },
+            topStart = { StatusMarks(needsAttention, needsPatch, hasQuestion, hasUpdate, isUpdating) },
+            topEnd = { Badges(game) },
+            // The mark of what players say, as small as the other marks of the cover, and the heart of a favourite beside it.
+            price = if (favorite || compat != null) ({ Box(Modifier.fillMaxWidth(), Alignment.CenterEnd) { LikingMarks(favorite, compat) } }) else null,
+        )
     }
 }
 
@@ -190,7 +161,7 @@ internal fun LibraryCoverCard(
 @Composable
 internal fun LikingMarks(favorite: Boolean, compat: app.gameport.core.model.CompatLevel?, modifier: Modifier = Modifier) {
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-        compat?.let { CompatMark(it, size = 18.dp) }
+        compat?.let { CompatMark(it, size = 18.dp, words = stringResource(cardWords(it))) }
         if (favorite) Icon(Icons.Filled.Favorite, contentDescription = null, tint = FavoriteRed, modifier = Modifier.size(18.dp))
     }
 }
@@ -208,7 +179,7 @@ internal fun StatusMarks(needsAttention: Boolean, needsPatch: Boolean, hasQuesti
 }
 
 @Composable
-internal fun Badges(game: Game, modifier: Modifier = Modifier) {
+internal fun Badges(game: Game) {
     val kind = when {
         game.androidBuild?.isVr == true -> stringResource(R.string.library_kind_vr)
         game.ownership == Ownership.FAMILY_SHARED -> stringResource(R.string.library_family_shared)
@@ -220,66 +191,20 @@ internal fun Badges(game: Game, modifier: Modifier = Modifier) {
         AppKind.BETA -> stringResource(R.string.library_label_beta)
         AppKind.GAME -> null
     }
-    if (kind == null && notFull == null) return
-    Column(modifier, horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        kind?.let {
-            Text(
-                text = it,
-                style = MaterialTheme.typography.labelSmall,
-                color = Color.White,
-                modifier = Modifier.glass(RoundedCornerShape(50)).padding(horizontal = 8.dp, vertical = 2.dp),
-            )
-        }
-        notFull?.let {
-            val shape = RoundedCornerShape(50)
-            Text(
-                text = it,
-                style = MaterialTheme.typography.labelSmall,
-                color = Color(0xFFD6ECFB),
-                modifier = Modifier
-                    .clip(shape)
-                    .background(KindBlue.copy(alpha = 0.30f))
-                    .border(1.dp, KindBlue.copy(alpha = 0.60f), shape)
-                    .padding(horizontal = 8.dp, vertical = 2.dp),
-            )
-        }
-    }
+    kind?.let { CoverChip(it) }
+    notFull?.let { CoverChip(it, accent = KindBlue) }
 }
 
-private fun Modifier.matchParentSizeBottomFade(): Modifier = this
-    .fillMaxSize()
-    .background(Brush.verticalGradient(0.55f to Color.Transparent, 1f to Color(0xCC000000)))
-
-private const val CAPSULE_RATIO = 2f / 3f
 private const val FOCUS_SCALE = 1.03f
 internal val COVER_CORNER = 14.dp
 private val RING_STROKE = 1.5.dp
 private val RING_GAP = 2.5.dp
 private val RING_GAP_START = 0.dp
 
-
-/**
- * The label of the page of the game reduced to its mark (the same mark): a check, an exclamation mark or a cross in the tint of the label, in a
- * circle as big as the other marks of a cover.
- */
-@Composable
-private fun CompatMark(level: app.gameport.core.model.CompatLevel, size: androidx.compose.ui.unit.Dp) {
-    val (colour, glyph, words) = when (level) {
-        app.gameport.core.model.CompatLevel.WORKS -> Triple(Color(0xFF66BB6A), Glyph.CHECK, R.string.card_works)
-        app.gameport.core.model.CompatLevel.OFFLINE_ONLY -> Triple(Color(0xFFFFB74D), Glyph.NO_NETWORK, R.string.card_offline_only)
-        app.gameport.core.model.CompatLevel.MIXED -> Triple(Color(0xFFFFB74D), Glyph.EXCLAMATION, R.string.card_mixed)
-        app.gameport.core.model.CompatLevel.FAILS -> Triple(Color(0xFFE57373), Glyph.CROSS, R.string.card_fails)
-    }
-    val description = stringResource(words)
-    Box(
-        Modifier
-            .size(size)
-            .clip(CircleShape)
-            .background(colour.copy(alpha = 0.22f))
-            .border(1.dp, colour.copy(alpha = 0.65f), CircleShape)
-            .semantics { contentDescription = description },
-    ) {
-        // The mark is a bit under half the height of the circle, centred in it.
-        CompatGlyph(glyph, colour, height = size * (if (glyph == Glyph.NO_NETWORK) 0.5f else 0.46f), modifier = Modifier.align(Alignment.Center))
-    }
+/** What the mark of a cover says to who cannot see it: the verdict, on this device. */
+private fun cardWords(level: app.gameport.core.model.CompatLevel): Int = when (level) {
+    app.gameport.core.model.CompatLevel.WORKS -> R.string.card_works
+    app.gameport.core.model.CompatLevel.OFFLINE_ONLY -> R.string.card_offline_only
+    app.gameport.core.model.CompatLevel.MIXED -> R.string.card_mixed
+    app.gameport.core.model.CompatLevel.FAILS -> R.string.card_fails
 }

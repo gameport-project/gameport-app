@@ -1,5 +1,6 @@
 package app.gameport.feature.ports
 
+import app.gameport.core.designsystem.component.CoverChip
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -37,8 +38,8 @@ internal fun PortCover(item: StoreItem, ready: Boolean, onOpen: () -> Unit) {
         modifier = if (written) Modifier.semantics { contentDescription = name } else Modifier,
         // Where the files come from, at the top: the name is at the bottom of the cover, and the two never meet.
         topStart = {
-            if (game != null) CoverTag(platformName(game.platform), sourceColor(game.platform)) else entry.manifest.sourcePlatforms.forEach { CoverTag(platformName(it), sourceColor(it)) }
-            if (game != null) CoverTag(stringResource(R.string.game_via, entry.manifest.name))
+            if (game != null) CoverChip(platformName(game.platform), accent = sourceColor(game.platform), contentColor = sourceColor(game.platform)) else entry.manifest.sourcePlatforms.forEach { CoverChip(platformName(it), accent = sourceColor(it), contentColor = sourceColor(it)) }
+            if (game != null) CoverChip(stringResource(R.string.game_via, entry.manifest.name))
         },
         // One mark only: it can be played. A port installed without its game says nothing.
         topEnd = { if (ready) ReadyBadge(size = 18.dp) },

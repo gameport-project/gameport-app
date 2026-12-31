@@ -1,5 +1,6 @@
 package app.gameport.feature.game
 
+import app.gameport.core.designsystem.component.BackdropMenuItem
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Download
 import app.gameport.core.designsystem.component.ButtonKind
@@ -63,20 +64,8 @@ internal fun ChannelChoiceDialog(channels: List<UpdateChannel>, onDismiss: () ->
                     BackdropMenu(expanded = open, onDismissRequest = { open = false }) {
                         channels.forEach { channel ->
                             val on = channel.name == picked
-                            Row(
-                                Modifier.fillMaxWidth().clickable { picked = channel.name; open = false }.padding(horizontal = 16.dp, vertical = 12.dp),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Icon(Icons.Filled.Check, contentDescription = null, tint = if (on) KindBlue else Color.Transparent, modifier = Modifier.size(18.dp))
-                                Column {
-                                    Text(channel.name, color = if (on) KindBlue else MaterialTheme.colorScheme.onSurface)
-                                    if (channel.updatedSeconds > 0) {
-                                        val date = DateFormat.getMediumDateFormat(context).format(Date(channel.updatedSeconds * 1000))
-                                        Text(date, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    }
-                                }
-                            }
+                            val date = if (channel.updatedSeconds > 0) DateFormat.getMediumDateFormat(context).format(Date(channel.updatedSeconds * 1000)) else null
+                            BackdropMenuItem(channel.name, { picked = channel.name; open = false }, selected = on, text = date)
                         }
                     }
                 }

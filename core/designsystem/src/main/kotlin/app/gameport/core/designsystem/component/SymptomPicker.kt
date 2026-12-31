@@ -85,14 +85,7 @@ fun SymptomPicker(selected: Set<Symptom>, onToggle: (Symptom) -> Unit, modifier:
                 // What says more about a symptom is listed under it, once it is ticked.
                 labels.filter { (symptom, _) -> symptom.parent?.let { it in selected } != false }.forEach { (symptom, label) ->
                     val on = symptom in selected
-                    Row(
-                        Modifier.fillMaxWidth().clickable { onToggle(symptom) }.padding(start = if (symptom.parent == null) 16.dp else 44.dp, end = 16.dp, top = 10.dp, bottom = 10.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(Icons.Filled.Check, contentDescription = null, tint = if (on) KindBlue else Color.Transparent, modifier = Modifier.size(18.dp))
-                        Text(label, color = if (on) KindBlue else MaterialTheme.colorScheme.onSurface)
-                    }
+                    BackdropMenuItem(label, { onToggle(symptom) }, Modifier.padding(start = if (symptom.parent == null) 0.dp else 28.dp), selected = on)
                 }
             }
         }

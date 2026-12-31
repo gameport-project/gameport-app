@@ -29,7 +29,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.gameport.core.designsystem.component.ConfirmDialog
 import app.gameport.core.designsystem.layout.PageColumn
-import app.gameport.core.designsystem.layout.PageMark
+import app.gameport.core.designsystem.component.MarkTile
 import app.gameport.core.designsystem.layout.SubPage
 import app.gameport.core.designsystem.layout.windowSize
 import app.gameport.core.designsystem.theme.Dimens
@@ -115,7 +115,7 @@ fun GameSettingsScreen(onBack: () -> Unit, viewModel: GameSettingsViewModel = hi
     var chosen by rememberSaveable { mutableStateOf<String?>(if (viewModel.opensOnComfort) GameCategory.COMFORT.name else null) }
     val category = available.firstOrNull { it.name == chosen } ?: available.firstOrNull()
 
-    SubPage(stringResource(R.string.game_settings_title), gameName, onBack, mark = { PageMark(Icons.Filled.Settings) }) {
+    SubPage(stringResource(R.string.game_settings_title), gameName, onBack, mark = { MarkTile(Icons.Filled.Settings) }) {
         if (category == null) {
             Text(stringResource(R.string.game_settings_nothing), color = MaterialTheme.colorScheme.onSurfaceVariant)
             return@SubPage

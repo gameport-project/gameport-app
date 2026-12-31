@@ -31,7 +31,7 @@ import androidx.compose.ui.unit.dp
 import app.gameport.core.designsystem.component.AccentSlider
 import app.gameport.core.designsystem.component.ButtonKind
 import app.gameport.core.designsystem.component.MenuButton
-import app.gameport.core.designsystem.component.MenuEntry
+import app.gameport.core.designsystem.component.BackdropMenuItem
 import app.gameport.core.designsystem.component.NoteLine
 import app.gameport.core.designsystem.component.PillButton
 import app.gameport.core.designsystem.component.SettingCard
@@ -151,7 +151,7 @@ internal fun LaunchArgumentsSection(options: List<LaunchOption>, listed: Boolean
             ) {
                 options.forEach { option ->
                     // Several can be picked: the list stays open.
-                    MenuEntry(option.arguments, option.arguments in effective, { onPicked(LaunchOptions.toggled(effective, option.arguments)) }, text = option.description)
+                    BackdropMenuItem(option.arguments, { onPicked(LaunchOptions.toggled(effective, option.arguments)) }, selected = option.arguments in effective, text = option.description)
                 }
             }
             if (picked != null) {

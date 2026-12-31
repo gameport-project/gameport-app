@@ -1,5 +1,6 @@
 package app.gameport.core.designsystem.component
 
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -23,10 +24,11 @@ import app.gameport.core.designsystem.theme.glassControlFill
 
 /** A choice of a filter or of a sort, as a pill: tinted with [accent] while it is on. */
 @Composable
-fun FilterPill(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, accent: Color = Color.Unspecified, leading: (@Composable () -> Unit)? = null) {
+fun FilterPill(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, accent: Color = Color.Unspecified, leading: (@Composable () -> Unit)? = null, textColor: Color = Color.White) {
     val colour = if (accent == Color.Unspecified) MaterialTheme.colorScheme.primary else accent
     Row(
         modifier
+            .minimumInteractiveComponentSize()
             .focusRing(Shapes.Pill)
             .heightIn(min = Dimens.Control)
             .clip(Shapes.Pill)
@@ -38,6 +40,6 @@ fun FilterPill(label: String, selected: Boolean, onClick: () -> Unit, modifier: 
         verticalAlignment = Alignment.CenterVertically,
     ) {
         leading?.invoke()
-        Text(label, style = MaterialTheme.typography.labelLarge, color = Color.White)
+        Text(label, style = MaterialTheme.typography.labelLarge, color = textColor)
     }
 }

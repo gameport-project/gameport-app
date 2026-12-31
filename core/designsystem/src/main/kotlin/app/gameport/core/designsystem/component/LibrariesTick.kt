@@ -42,7 +42,8 @@ fun LibrariesTick(plan: LibraryChoice.Pick?, checked: Boolean, onCheckedChange: 
     }
 }
 
+/** A size in kilobytes, or in megabytes from the first one. */
 @Composable
-private fun sizeText(bytes: Long): String =
+fun sizeText(bytes: Long): String =
     if (bytes < 1_000_000) stringResource(R.string.libraries_tick_size_kb, (bytes / 1000).toInt().coerceAtLeast(1))
     else stringResource(R.string.libraries_tick_size_mb, bytes / 1_000_000f)

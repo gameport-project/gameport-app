@@ -71,14 +71,7 @@ fun ReachedPicker(selected: Reached?, onSelect: (Reached) -> Unit, modifier: Mod
             BackdropMenu(expanded = open, onDismissRequest = { open = false }) {
                 Reached.entries.forEach { reached ->
                     val on = reached == selected
-                    Row(
-                        Modifier.fillMaxWidth().clickable { onSelect(reached); open = false }.padding(horizontal = 16.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(Icons.Filled.Check, contentDescription = null, tint = if (on) KindBlue else Color.Transparent, modifier = Modifier.size(18.dp))
-                        Text(reachedLabel(reached), color = if (on) KindBlue else MaterialTheme.colorScheme.onSurface)
-                    }
+                    BackdropMenuItem(reachedLabel(reached), { onSelect(reached); open = false }, selected = on)
                 }
             }
         }

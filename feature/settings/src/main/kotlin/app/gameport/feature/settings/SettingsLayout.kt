@@ -32,9 +32,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import app.gameport.core.designsystem.component.MarkTitle
-import app.gameport.core.designsystem.component.ToolHeader
+import app.gameport.core.designsystem.component.PageHeader
 import app.gameport.core.designsystem.component.focusRing
-import app.gameport.core.designsystem.component.pageSide
+import app.gameport.core.designsystem.theme.pageSide
 import app.gameport.core.designsystem.shell.TourIds
 import app.gameport.core.designsystem.shell.tourTarget
 import app.gameport.core.designsystem.theme.Dimens
@@ -54,7 +54,7 @@ internal fun SettingsLayout(
     pageScroll: ScrollState,
     page: @Composable ColumnScope.() -> Unit,
 ) {
-    val header: @Composable () -> Unit = { ToolHeader(stringResource(R.string.settings_title), onBack, tour = TourKind.SETTINGS) }
+    val header: @Composable () -> Unit = { PageHeader(stringResource(R.string.settings_title), onBack, tour = TourKind.SETTINGS) }
     val content: @Composable (Modifier) -> Unit = { modifier ->
         Column(
             modifier.fillMaxHeight().tourTarget(TourIds.SETTINGS_PAGE).verticalScroll(pageScroll).padding(bottom = Dimens.PageBottom),

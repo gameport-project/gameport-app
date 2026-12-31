@@ -25,7 +25,7 @@ import androidx.compose.ui.unit.dp
 import app.gameport.core.designsystem.component.AccentSlider
 import app.gameport.core.designsystem.component.ChoiceCard
 import app.gameport.core.designsystem.component.MenuButton
-import app.gameport.core.designsystem.component.MenuEntry
+import app.gameport.core.designsystem.component.BackdropMenuItem
 import app.gameport.core.designsystem.component.NoteLine
 import app.gameport.core.designsystem.component.PillButton
 import app.gameport.core.designsystem.component.SettingCard
@@ -41,7 +41,7 @@ internal fun LanguageBox(chosen: String, onChosen: (String) -> Unit) {
     SettingCard(stringResource(R.string.gamecompat_language), text = stringResource(R.string.gamecompat_language_legend), icon = Icons.Filled.Language, tint = KindBlue) {
         MenuButton(SteamLanguage.choices.firstOrNull { it.first == chosen }?.second ?: automatic, null) { close ->
             (listOf("" to automatic) + SteamLanguage.choices).forEach { (key, label) ->
-                MenuEntry(label, key == chosen, { close(); onChosen(key) })
+                BackdropMenuItem(label, { close(); onChosen(key) }, selected = key == chosen)
             }
         }
     }

@@ -1,6 +1,6 @@
 package app.gameport.feature.compat
 
-import app.gameport.core.designsystem.component.ToolHeader
+import app.gameport.core.designsystem.component.PageHeader
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -10,7 +10,7 @@ import app.gameport.core.model.DeviceCounts
 /** The header of the page of the table: the wrench of the compatibility options in the colour of the labels. */
 @Composable
 internal fun CompatHeader(onBack: () -> Unit, subtitle: String) {
-    ToolHeader(stringResource(R.string.compat_title), onBack, subtitle = subtitle, tour = app.gameport.core.model.TourKind.COMPAT_TABLE) {
+    PageHeader(stringResource(R.string.compat_title), onBack, subtitle = subtitle, tour = app.gameport.core.model.TourKind.COMPAT_TABLE) {
         app.gameport.core.designsystem.icon.CompatToolsIcon(size = 44.dp)
     }
 }

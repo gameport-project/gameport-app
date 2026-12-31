@@ -14,7 +14,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import app.gameport.core.designsystem.component.CircleButton
 import app.gameport.core.designsystem.component.MenuButton
-import app.gameport.core.designsystem.component.MenuEntry
+import app.gameport.core.designsystem.component.BackdropMenuItem
 import app.gameport.core.model.ControllerMapping
 import app.gameport.core.model.ControllerPreset
 import app.gameport.core.model.SavedControllerProfile
@@ -37,10 +37,10 @@ internal fun PresetMenu(mapping: ControllerMapping, onAutomaticChosen: () -> Uni
         else -> stringResource(R.string.controllers_preset_custom)
     }
     MenuButton(stringResource(R.string.controllers_preset_label, shown), Icons.Filled.Tune) { close ->
-        MenuEntry(autoLabel, onAutomatic, { close(); if (mapping.enabled) onAutomaticChosen() }, text = stringResource(R.string.controllers_preset_auto_hint))
+        BackdropMenuItem(autoLabel, { close(); if (mapping.enabled) onAutomaticChosen() }, selected = onAutomatic, text = stringResource(R.string.controllers_preset_auto_hint))
         offered.forEach { preset ->
             // The preset replaces the links of its family and freezes the rest; the choice is remembered. One step, so one undo takes it back.
-            MenuEntry(presetName(preset), currentPreset == preset, { close(); onPreset(preset) }, text = presetHint(preset))
+            BackdropMenuItem(presetName(preset), { close(); onPreset(preset) }, selected = currentPreset == preset, text = presetHint(preset))
         }
     }
 }
@@ -52,18 +52,18 @@ internal fun ProfilesMenu(mapping: ControllerMapping, profiles: List<SavedContro
     // Only a customised mapping is kept: the automatic one is always one touch away.
     val canSave = !onAutomatic
     MenuButton(stringResource(R.string.controllers_profiles_button, profiles.size), Icons.Filled.Save) { close ->
-        MenuEntry(
+        BackdropMenuItem(
             stringResource(R.string.controllers_profiles_save),
-            false,
             { close(); onSaveAsked() },
+            selected = false,
             text = if (canSave) null else stringResource(R.string.controllers_profiles_need_custom),
             icon = Icons.Filled.Save,
             enabled = canSave,
         )
-        if (profiles.isEmpty()) MenuEntry(stringResource(R.string.controllers_profiles_empty), false, {}, enabled = false)
+        if (profiles.isEmpty()) BackdropMenuItem(stringResource(R.string.controllers_profiles_empty), {}, selected = false, enabled = false)
         profiles.forEach { profile ->
             // The profile the game has now carries a check: same links, same preset.
-            MenuEntry(profile.name, !onAutomatic && profile.overrides == mapping.overrides, { close(); onApply(profile) }) {
+            BackdropMenuItem(profile.name, { close(); onApply(profile) }, selected = !onAutomatic && profile.overrides == mapping.overrides) {
                 CircleButton(Icons.Filled.Delete, stringResource(R.string.controllers_profiles_delete, profile.name), { onDelete(profile.name) })
             }
         }
@@ -90,7 +90,7 @@ internal fun TableChoice(
     val shown = if (selected == app.gameport.core.model.PresentedControllers.AUTO) autoName else stringResource(tableName(selected))
     MenuButton(stringResource(R.string.controllers_table_label, shown), Icons.Filled.SportsEsports) { close ->
         offered.forEach { choice ->
-            MenuEntry(stringResource(tableName(choice)), choice == selected, { close(); onChoose(choice) }, text = stringResource(tableHint(choice)))
+            BackdropMenuItem(stringResource(tableName(choice)), { close(); onChoose(choice) }, selected = choice == selected, text = stringResource(tableHint(choice)))
         }
     }
 }

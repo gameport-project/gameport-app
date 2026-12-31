@@ -24,9 +24,9 @@ import app.gameport.core.designsystem.component.ButtonKind
 import app.gameport.core.designsystem.component.EmptyState
 import app.gameport.core.designsystem.component.MarkTile
 import app.gameport.core.designsystem.component.PillButton
-import app.gameport.core.designsystem.component.ToolHeader
+import app.gameport.core.designsystem.component.PageHeader
 import app.gameport.core.designsystem.component.focusRing
-import app.gameport.core.designsystem.component.pageSide
+import app.gameport.core.designsystem.theme.pageSide
 import app.gameport.core.designsystem.shell.TourIds
 import app.gameport.core.designsystem.shell.tourTarget
 import app.gameport.core.designsystem.theme.Dimens
@@ -109,7 +109,7 @@ internal fun DownloadsContent(
         BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
             val side = pageSide(maxWidth)
             Column(Modifier.fillMaxSize().padding(start = side, end = side, top = Dimens.PageTop), verticalArrangement = Arrangement.spacedBy(Dimens.BlockGap)) {
-                ToolHeader(
+                PageHeader(
                     title = stringResource(R.string.downloads_title),
                     onBack = onBack,
                     modifier = Modifier.tourTarget(TourIds.DOWNLOADS_HEADER),

@@ -18,13 +18,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 
-/**
- * The line that says the verdict rests on few answers and may not be reliable: on a line of its own, in the orange of everything that is about compatibility,
- * with the exclamation mark in a tinted circle, as on the covers.
- */
-@Composable
-fun FewAnswersNote(text: String, modifier: Modifier = Modifier) = CautionNote(text, modifier)
-
 /** A word of caution on a line of its own: the exclamation mark in a tinted circle and the text, in the orange of everything about compatibility. */
 @Composable
 fun CautionNote(text: String, modifier: Modifier = Modifier) {

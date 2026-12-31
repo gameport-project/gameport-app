@@ -90,13 +90,13 @@ internal fun EntryCard(
         actions = {
             when (state) {
                 InstallState.Queued, is InstallState.Downloading, is InstallState.ExtraContent -> {
-                    if (state is InstallState.Downloading) ActionPill(R.string.downloads_pause, Icons.Filled.Pause, onPause)
-                    ActionPill(R.string.downloads_cancel, Icons.Filled.Close, onCancel, ButtonKind.DESTRUCTIVE)
+                    if (state is InstallState.Downloading) PillButton(stringResource(R.string.downloads_pause), Icons.Filled.Pause, onPause)
+                    PillButton(stringResource(R.string.downloads_cancel), Icons.Filled.Close, onCancel, kind = ButtonKind.DESTRUCTIVE)
                 }
                 // In the install step: the confirmation window can be opened again, and the install given up (the download stays).
                 is InstallState.Installing -> {
-                    if (state.step == InstallStep.AWAITING_CONFIRMATION) ActionPill(R.string.downloads_reopen_confirmation, Icons.AutoMirrored.Filled.OpenInNew, onReopenConfirmation)
-                    ActionPill(R.string.downloads_cancel, Icons.Filled.Close, onCancel, ButtonKind.DESTRUCTIVE)
+                    if (state.step == InstallStep.AWAITING_CONFIRMATION) PillButton(stringResource(R.string.downloads_reopen_confirmation), Icons.AutoMirrored.Filled.OpenInNew, onReopenConfirmation)
+                    PillButton(stringResource(R.string.downloads_cancel), Icons.Filled.Close, onCancel, kind = ButtonKind.DESTRUCTIVE)
                 }
                 InstallState.Interrupted, is InstallState.Failed -> {
                     val error = (state as? InstallState.Failed)?.error
@@ -106,13 +106,13 @@ internal fun EntryCard(
                             { ExpansionStorageAccess.openSettings(context) }, Modifier.focusRing(Shapes.Pill),
                         )
                     }
-                    if (entry.game != null && !gone) ActionPill(R.string.downloads_resume, Icons.Filled.PlayCircle, onResume, ButtonKind.PRIMARY)
-                    ActionPill(R.string.downloads_discard, Icons.Filled.Delete, onDiscard, ButtonKind.DESTRUCTIVE)
+                    if (entry.game != null && !gone) PillButton(stringResource(R.string.downloads_resume), Icons.Filled.PlayCircle, onResume, kind = ButtonKind.PRIMARY)
+                    PillButton(stringResource(R.string.downloads_discard), Icons.Filled.Delete, onDiscard, kind = ButtonKind.DESTRUCTIVE)
                 }
                 is InstallState.Installed -> {
                     if (!gone) {
-                        if (updateAvailable) ActionPill(R.string.downloads_update, Icons.Filled.Download, onUpdate)
-                        ActionPill(R.string.downloads_play, Icons.Filled.PlayArrow, onPlay, ButtonKind.PRIMARY)
+                        if (updateAvailable) PillButton(stringResource(R.string.downloads_update), Icons.Filled.Download, onUpdate)
+                        PillButton(stringResource(R.string.downloads_play), Icons.Filled.PlayArrow, onPlay, kind = ButtonKind.PRIMARY)
                     }
                     UninstallButton(onUninstall)
                 }

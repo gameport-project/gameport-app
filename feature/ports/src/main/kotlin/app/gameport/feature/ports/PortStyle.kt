@@ -72,18 +72,6 @@ internal fun BrandChip(family: String) {
     GlassChip(stringResource(brandName(family)), accent = color, contentColor = color)
 }
 
-/** A small label laid over a cover: dark, so it reads on any picture. */
-@Composable
-internal fun CoverTag(text: String, color: Color = Color.White) {
-    Text(
-        text,
-        style = MaterialTheme.typography.labelMedium,
-        color = color,
-        maxLines = 1,
-        modifier = Modifier.background(Color.Black.copy(alpha = 0.62f), RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 3.dp),
-    )
-}
-
 /** How sure it is that the port runs on this device. */
 @Composable
 internal fun CompatibilityChip(compatibility: Compatibility) {

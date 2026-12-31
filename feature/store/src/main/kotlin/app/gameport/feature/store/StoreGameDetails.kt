@@ -1,5 +1,6 @@
 package app.gameport.feature.store
 
+import app.gameport.core.designsystem.component.CoverChip
 import android.text.format.Formatter
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -61,7 +62,7 @@ internal fun StoreGameSummary(summary: String?, tags: List<String>) {
     summary?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
     if (tags.isNotEmpty()) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            tags.forEach { StoreChip(it) }
+            tags.forEach { CoverChip(it) }
         }
     }
 }

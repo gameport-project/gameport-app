@@ -1,9 +1,13 @@
 package app.gameport.core.designsystem.theme
 
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /** The sizes that come back from page to page. A size used once stays where it is used. */
+/** The margin at each side of a page [width] wide. */
+fun pageSide(width: Dp): Dp = if (width < Dimens.CompactWidth) Dimens.PageSideCompact else Dimens.PageSide
+
 object Dimens {
     /** Below this width a window is laid out as a phone: navigation at the bottom. */
     val CompactWidth = 600.dp

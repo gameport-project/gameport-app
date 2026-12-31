@@ -1,5 +1,6 @@
 package app.gameport.feature.store
 
+import app.gameport.core.designsystem.component.CoverChip
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -81,8 +82,8 @@ internal fun Pointable(onChange: (Boolean) -> Unit, content: @Composable (pointe
 /** The labels of a game at the upper left of its picture: VR, new. */
 @Composable
 private fun KindChips(vr: Boolean, isNew: Boolean) {
-    if (vr) StoreChip(stringResource(R.string.store_filter_vr))
-    if (isNew) StoreChip(stringResource(R.string.store_chip_new), accent = KindBlue)
+    if (vr) CoverChip(stringResource(R.string.store_filter_vr))
+    if (isNew) CoverChip(stringResource(R.string.store_chip_new), accent = KindBlue)
 }
 
 @Composable
@@ -94,8 +95,8 @@ internal fun GameCover(card: StoreCard, onClick: () -> Unit) {
         onClick = onClick,
         topStart = {
             KindChips(app.vr, card.isNew)
-            app.unavailableChip()?.let { StoreChip(stringResource(it), accent = CompatOrange) }
-            card.sortValue?.let { StoreChip(it, accent = KindBlue) }
+            app.unavailableChip()?.let { CoverChip(stringResource(it), accent = CompatOrange) }
+            card.sortValue?.let { CoverChip(it, accent = KindBlue) }
         },
         topEnd = {
             if (card.owned) OwnedMark()
@@ -119,7 +120,7 @@ internal fun StackedGameCard(card: StoreCard, narrow: Boolean, pointed: Boolean,
                 card.level?.let { CompatBadge(it, card.deviceKind, pointed) }
             },
             // What the list is placed by, at the bottom left, in blue, so the order can be read down the list.
-            bottomStart = { card.sortValue?.let { StoreChip(it, accent = KindBlue) } },
+            bottomStart = { card.sortValue?.let { CoverChip(it, accent = KindBlue) } },
             bottomEnd = { card.price?.let { PricePill(it, compact = narrow, showInitial = !narrow) } },
         )
         Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -142,7 +143,7 @@ internal fun GameRow(card: StoreCard, pointed: Boolean, onClick: () -> Unit) {
             modifier = Modifier.width(LIST_ROW_HEIGHT * HEADER_RATIO).fillMaxHeight(),
             topStart = { KindChips(app.vr, card.isNew) },
             topEnd = { if (card.owned) OwnedMark() },
-            bottomStart = { card.sortValue?.let { StoreChip(it, accent = KindBlue) } },
+            bottomStart = { card.sortValue?.let { CoverChip(it, accent = KindBlue) } },
             bottomEnd = { card.level?.let { CompatBadge(it, card.deviceKind, pointed) } },
         )
         Column(Modifier.weight(1f).fillMaxHeight().padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.SpaceEvenly) {
@@ -176,7 +177,7 @@ internal fun PromoRail(
                         BannerPicture(
                             art = app.art(ArtSlot.HEADER, ArtSlot.CAPSULE, ArtSlot.COVER),
                             modifier = Modifier.fillMaxWidth().aspectRatio(HEADER_RATIO),
-                            topStart = { if (app.vr) StoreChip(stringResource(R.string.store_filter_vr)) },
+                            topStart = { if (app.vr) CoverChip(stringResource(R.string.store_filter_vr)) },
                             topEnd = { levels[app.appid]?.let { CompatBadge(it, deviceKind, pointed) } },
                             bottomEnd = { prices[app.appid]?.let { PricePill(it, showInitial = true) } },
                         )

@@ -636,8 +636,6 @@
     <string name="libraries_ask_left">%1$d fichiers plus volumineux sont seulement nommés dans le rapport.</string>
     <string name="libraries_ask_none">Ce jeu ne contient aucune bibliothèque à envoyer.</string>
     <string name="libraries_ask_privacy">Les fichiers sont ceux du jeu, gardés en privé sur le serveur du projet uniquement pour chercher la cause du problème, puis supprimés. Ils ne sont jamais partagés.</string>
-    <string name="libraries_size_kb">%1$d Ko</string>
-    <string name="libraries_size_mb">%1$.1f Mo</string>
     <string name="libraries_preparing">Préparation du rapport</string>
     <string name="libraries_sending">Envoi</string>
     <string name="libraries_done_sent">Envoyé au projet.</string>

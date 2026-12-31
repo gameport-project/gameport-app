@@ -20,7 +20,7 @@ import app.gameport.core.designsystem.component.AdaptiveSettingRow
 import app.gameport.core.designsystem.component.ButtonKind
 import app.gameport.core.designsystem.component.ConfirmDialog
 import app.gameport.core.designsystem.component.PillButton
-import app.gameport.core.designsystem.component.ScrollDropdown
+import app.gameport.core.designsystem.component.GlassDropdown
 import app.gameport.core.designsystem.component.SettingCard
 import app.gameport.core.designsystem.component.SwitchRow
 import app.gameport.core.designsystem.component.focusRing
@@ -65,7 +65,7 @@ internal fun AccountSection(
     PlainSwitch(R.string.settings_send_achievements, R.string.settings_send_achievements_description, sendAchievements, onSendAchievementsChanged)
     PlainSwitch(R.string.settings_share_verdicts, R.string.settings_share_verdicts_description, shareVerdicts, onShareVerdictsChanged)
     AdaptiveSettingRow(stringResource(R.string.settings_return), text = stringResource(R.string.settings_return_description)) {
-        ScrollDropdown(ReturnMode.entries, returnMode, { stringResource(returnModeLabel(it)) }, onReturnModeChanged)
+        GlassDropdown(ReturnMode.entries, returnMode, { stringResource(returnModeLabel(it)) }, onReturnModeChanged)
     }
     AlertsSettingRow()
     // Reads the library again in the background: nothing is emptied, the games shown stay while it goes on.

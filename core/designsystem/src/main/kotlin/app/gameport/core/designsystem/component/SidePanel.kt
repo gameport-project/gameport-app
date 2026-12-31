@@ -1,5 +1,7 @@
 package app.gameport.core.designsystem.component
 
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import app.gameport.core.designsystem.shell.ShellScrim
 import app.gameport.core.designsystem.theme.Dimens
 import app.gameport.core.designsystem.theme.Shapes
@@ -111,5 +113,14 @@ fun PanelGroup(title: String, content: @Composable () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
         content()
+    }
+}
+
+/** A [PanelGroup] of choices side by side, going to the next line when they do not fit. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun PanelChoices(title: String, content: @Composable () -> Unit) {
+    PanelGroup(title) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { content() }
     }
 }

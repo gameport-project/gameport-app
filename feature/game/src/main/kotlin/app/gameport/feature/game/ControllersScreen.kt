@@ -39,7 +39,7 @@ import app.gameport.core.designsystem.component.NoticeBlock
 import app.gameport.core.designsystem.component.NoticeLine
 import app.gameport.core.designsystem.component.PillButton
 import app.gameport.core.designsystem.layout.PageColumn
-import app.gameport.core.designsystem.layout.PageMark
+import app.gameport.core.designsystem.component.MarkTile
 import app.gameport.core.designsystem.layout.SubPage
 import app.gameport.core.designsystem.shell.TourIds
 import app.gameport.core.designsystem.shell.tourTarget
@@ -191,7 +191,7 @@ internal fun ControllersContent(
         stringResource(R.string.controllers_title),
         gameName,
         onBack,
-        mark = { PageMark(Icons.Filled.SportsEsports, KindBlue) },
+        mark = { MarkTile(Icons.Filled.SportsEsports, tint = KindBlue) },
         tour = app.gameport.core.model.TourKind.GAME_CONTROLLERS,
     ) {
         PageColumn {

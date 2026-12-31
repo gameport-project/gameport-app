@@ -77,9 +77,9 @@ const val CAPITAL_HEIGHT = 0.72f
 
 /** The verdict reduced to its mark, as the home shows it on a cover: the glyph in a tinted circle. */
 @Composable
-fun CompatMark(level: CompatLevel, size: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier) {
-    val (colour, glyph, words) = mark(level)
-    val description = stringResource(words)
+fun CompatMark(level: CompatLevel, size: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier, words: String? = null) {
+    val (colour, glyph, label) = mark(level)
+    val description = words ?: stringResource(label)
     androidx.compose.foundation.layout.Box(
         modifier
             .size(size)

@@ -58,7 +58,7 @@ fun ChoiceCard(
         ) {
             if (list) {
                 MenuButton(labels.getOrElse(selected) { "" }, null) { close ->
-                    labels.forEachIndexed { index, label -> MenuEntry(label, index == selected, { close(); onSelect(index) }) }
+                    labels.forEachIndexed { index, label -> BackdropMenuItem(label, { close(); onSelect(index) }, selected = index == selected) }
                 }
             } else if (!beside) {
                 PillTabs(labels, selected, onSelect, Modifier.fillMaxWidth(), height = TABS_HEIGHT, textStyle = MaterialTheme.typography.labelMedium, fitLabels = true)

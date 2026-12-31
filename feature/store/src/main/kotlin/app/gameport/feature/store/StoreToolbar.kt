@@ -117,10 +117,8 @@ private fun SortButton(sort: StoreSort, onChosen: (StoreSort) -> Unit) {
     Box {
         PillButton(sortName(sort), Icons.AutoMirrored.Filled.Sort, { open = true }, height = TOOL_HEIGHT)
         BackdropMenu(expanded = open, onDismissRequest = { open = false }) {
-            Column(Modifier.heightIn(max = dialogMaxHeight()).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                StoreSort.entries.forEach { value ->
-                    BackdropMenuItem(sortName(value), onClick = { open = false; onChosen(value) }, selected = value == sort)
-                }
+            StoreSort.entries.forEach { value ->
+                BackdropMenuItem(sortName(value), onClick = { open = false; onChosen(value) }, selected = value == sort)
             }
         }
     }

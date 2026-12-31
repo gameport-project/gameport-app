@@ -4,7 +4,8 @@ import app.gameport.core.designsystem.theme.Shapes
 import app.gameport.core.designsystem.theme.glass
 import app.gameport.core.model.Art
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -32,7 +33,11 @@ import androidx.compose.ui.unit.dp
 /** The share of the width the labels at the upper left may take, so they never run under the marks at the upper right. */
 private const val TOP_START_SHARE = 0.75f
 
-/** A game as its cover: labels at the upper left, marks at the upper right, the name over the bottom and, under it, what it costs, centred. */
+/**
+ * A game as its cover: labels at the upper left, marks at the upper right, the name over the bottom and, under it, [price] (what it costs, or the marks of the cover).
+ * A blank [name] draws no shade over the picture. [frame] is how the card stands out while it is pointed at.
+ */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun CoverCard(
     art: Art,
@@ -42,20 +47,22 @@ fun CoverCard(
     topStart: @Composable FlowRowScope.() -> Unit = {},
     topEnd: @Composable ColumnScope.() -> Unit = {},
     price: (@Composable () -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null,
+    frame: Modifier = Modifier.focusRing(Shapes.Row).glass(Shapes.Row),
 ) {
-    Box(modifier.fillMaxWidth().aspectRatio(2f / 3f).focusRing(Shapes.Row).glass(Shapes.Row).clip(Shapes.Row).clickable(onClick = onClick)) {
+    Box(modifier.fillMaxWidth().aspectRatio(2f / 3f).then(frame).clip(Shapes.Row).combinedClickable(onClick = onClick, onLongClick = onLongClick)) {
         GameImage(art = art, contentDescription = null, modifier = Modifier.fillMaxSize())
-        Column(
-            Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.82f))))
-                .padding(start = 8.dp, end = 8.dp, top = 26.dp, bottom = 8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Text(name, style = MaterialTheme.typography.labelLarge, color = Color.White, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            price?.invoke()
+        val named = name.isNotBlank()
+        if (named || price != null) {
+            val shade = if (named) Modifier.background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.82f)))) else Modifier
+            Column(
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().then(shade).padding(start = 8.dp, end = 8.dp, top = 26.dp, bottom = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                if (named) Text(name, style = MaterialTheme.typography.labelLarge, color = Color.White, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                price?.invoke()
+            }
         }
         CornerLabels(Modifier.align(Alignment.TopStart), topStart)
         CornerMarks(Modifier.align(Alignment.TopEnd), topEnd)

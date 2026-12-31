@@ -1,5 +1,6 @@
 package app.gameport.feature.game
 
+import app.gameport.core.designsystem.component.sizeText
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -120,8 +121,3 @@ private fun LibrariesDialog(state: LibrarySend, onSend: () -> Unit, onClose: () 
         dismissButton = if (canSend) cancel else null,
     )
 }
-
-/** A size in kilobytes under a megabyte, in megabytes above (decimal, as the files are counted everywhere else on the page). */
-@Composable
-private fun sizeText(bytes: Long): String =
-    if (bytes >= 1_000_000) stringResource(R.string.libraries_size_mb, bytes / 1_000_000.0) else stringResource(R.string.libraries_size_kb, maxOf(1L, bytes / 1_000).toInt())

@@ -25,7 +25,7 @@ import app.gameport.core.designsystem.component.ConfirmDialog
 import app.gameport.core.designsystem.component.PercentSlider
 import app.gameport.core.designsystem.component.SwitchRow
 import app.gameport.core.designsystem.layout.PageColumn
-import app.gameport.core.designsystem.layout.PageMark
+import app.gameport.core.designsystem.component.MarkTile
 import app.gameport.core.designsystem.layout.SubPage
 import app.gameport.core.designsystem.theme.CompatOrange
 import app.gameport.core.designsystem.theme.KindBlue
@@ -117,7 +117,7 @@ internal fun GamePerformanceContent(
         }
     }
     val levelLabels = listOf(R.string.gamecompat_mode_auto, R.string.gameperf_level_saving, R.string.gameperf_level_low, R.string.gameperf_level_high, R.string.gameperf_level_boost).map { stringResource(it) }
-    SubPage(stringResource(R.string.gameperf_title), gameName, onBack, mark = { PageMark(Icons.Filled.Speed, KindBlue) }) {
+    SubPage(stringResource(R.string.gameperf_title), gameName, onBack, mark = { MarkTile(Icons.Filled.Speed, tint = KindBlue) }) {
         PageColumn {
                 // What the last run of the game made of these choices comes first.
                 lastRun?.let { LastRunPerformanceRow(it, Modifier.fillMaxWidth()) }

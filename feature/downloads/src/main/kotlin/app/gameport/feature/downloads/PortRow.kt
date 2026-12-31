@@ -1,5 +1,6 @@
 package app.gameport.feature.downloads
 
+import app.gameport.core.designsystem.component.PillButton
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.PlayArrow
@@ -22,8 +23,8 @@ internal fun PortRow(port: PortDownload, onOpen: () -> Unit, onPlay: () -> Unit,
             PortVersionText(port.version, port.availableVersion)
         },
         actions = {
-            if (port.ready) ActionPill(R.string.downloads_play, Icons.Filled.PlayArrow, onPlay, ButtonKind.PRIMARY)
-            else if (port.canOpen) ActionPill(R.string.downloads_open, Icons.AutoMirrored.Filled.OpenInNew, onPlay)
+            if (port.ready) PillButton(stringResource(R.string.downloads_play), Icons.Filled.PlayArrow, onPlay, kind = ButtonKind.PRIMARY)
+            else if (port.canOpen) PillButton(stringResource(R.string.downloads_open), Icons.AutoMirrored.Filled.OpenInNew, onPlay)
             UninstallButton(onUninstall)
         },
     )

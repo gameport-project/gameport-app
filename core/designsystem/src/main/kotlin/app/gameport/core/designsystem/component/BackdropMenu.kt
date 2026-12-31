@@ -23,6 +23,10 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import app.gameport.core.designsystem.layout.dialogMaxHeight
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -66,6 +70,10 @@ fun BackdropMenu(expanded: Boolean, onDismissRequest: () -> Unit, content: @Comp
                 .shadow(8.dp, shape)
                 .windowGlass(shape)
                 .width(IntrinsicSize.Max)
+                .widthIn(max = 360.dp)
+                // Every entry of a list taller than the window stays reachable.
+                .heightIn(max = dialogMaxHeight(0.6f))
+                .verticalScroll(rememberScrollState())
                 .padding(10.dp),
             verticalArrangement = Arrangement.spacedBy(5.dp),
             content = content,
@@ -74,22 +82,37 @@ fun BackdropMenu(expanded: Boolean, onDismissRequest: () -> Unit, content: @Comp
     }
 }
 
-/** One entry of a [BackdropMenu]: a pill, checked and lit when it is the chosen one. */
+/** One entry of a [BackdropMenu]: its name, what it means under it when there is something to say, checked and lit when chosen, and what can be done to it at the far end. */
 @Composable
-fun BackdropMenuItem(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, selected: Boolean = false, icon: ImageVector? = null, enabled: Boolean = true) {
+fun BackdropMenuItem(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    selected: Boolean = false,
+    icon: ImageVector? = null,
+    enabled: Boolean = true,
+    text: String? = null,
+    trailing: (@Composable () -> Unit)? = null,
+) {
+    val color = if (enabled) Color.White else Color.White.copy(alpha = 0.4f)
     Row(
         modifier
             .fillMaxWidth()
+            .focusRing(Shapes.Pill)
             .clip(Shapes.Pill)
             .background(if (selected) Color.White.copy(alpha = 0.12f) else Color.Transparent)
             .clickable(enabled = enabled, onClick = onClick)
-            .heightIn(min = Dimens.Control)
-            .padding(horizontal = 14.dp),
+            .heightIn(min = 48.dp)
+            .padding(horizontal = 14.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (icon != null) Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
-        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = if (enabled) Color.White else Color.White.copy(alpha = 0.4f))
+        if (icon != null) Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(18.dp))
+        Column(Modifier.weight(1f)) {
+            Text(label, style = MaterialTheme.typography.bodyMedium, color = color)
+            if (text != null) Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         if (selected) Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(16.dp))
+        trailing?.invoke()
     }
 }

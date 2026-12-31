@@ -44,7 +44,7 @@ import app.gameport.core.model.ScanProgress
 
 /** The margin at the sides of a page, narrower on a phone. */
 @Composable
-internal fun pageSide(): Dp = if (isCompactWindow()) Dimens.PageSideCompact else Dimens.PageSide
+internal fun pageSide(): Dp = app.gameport.core.designsystem.theme.pageSide(LocalConfiguration.current.screenWidthDp.dp)
 
 @Composable
 internal fun isCompactWindow(): Boolean = LocalConfiguration.current.screenWidthDp < Dimens.CompactWidth.value

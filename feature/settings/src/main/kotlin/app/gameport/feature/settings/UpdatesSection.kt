@@ -42,7 +42,7 @@ import app.gameport.core.designsystem.component.ButtonKind
 import app.gameport.core.designsystem.component.GlassCard
 import app.gameport.core.designsystem.component.NoteImage
 import app.gameport.core.designsystem.component.PillButton
-import app.gameport.core.designsystem.component.ScrollDropdown
+import app.gameport.core.designsystem.component.GlassDropdown
 import app.gameport.core.designsystem.component.focusRing
 import app.gameport.core.designsystem.theme.Shapes
 import app.gameport.core.designsystem.theme.glass
@@ -138,7 +138,7 @@ internal fun UpdatesSection(
 @Composable
 private fun IntervalRow(title: Int, description: Int, hours: Int, choices: List<Int>, onChange: (Int) -> Unit) {
     AdaptiveSettingRow(stringResource(title), text = stringResource(description)) {
-        ScrollDropdown(choices, hours, { intervalLabel(it) }, onChange)
+        GlassDropdown(choices, hours, { intervalLabel(it) }, onChange)
     }
 }
 

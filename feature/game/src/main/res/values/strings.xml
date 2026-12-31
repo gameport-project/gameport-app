@@ -637,8 +637,6 @@
     <string name="libraries_ask_left">%1$d larger files are only named in the report.</string>
     <string name="libraries_ask_none">This game holds no library to send.</string>
     <string name="libraries_ask_privacy">The files are the game\'s own, kept privately on the project\'s server only to look for the cause of the problem, then removed. They are never shared.</string>
-    <string name="libraries_size_kb">%1$d KB</string>
-    <string name="libraries_size_mb">%1$.1f MB</string>
     <string name="libraries_preparing">Preparing the report</string>
     <string name="libraries_sending">Sending</string>
     <string name="libraries_done_sent">Sent to the project.</string>

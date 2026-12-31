@@ -1,5 +1,6 @@
 package app.gameport.feature.downloads
 
+import app.gameport.core.designsystem.component.PillButton
 import android.content.Intent
 import android.provider.Settings as AndroidSettings
 import androidx.compose.material.icons.Icons
@@ -75,17 +76,17 @@ internal fun PortWorkRow(
         actions = {
             portActions(state).forEach { action ->
                 when (action) {
-                    PortAction.REOPEN_CONFIRMATION -> ActionPill(R.string.downloads_reopen_confirmation, Icons.AutoMirrored.Filled.OpenInNew, onReopenConfirmation)
-                    PortAction.CANCEL -> ActionPill(R.string.downloads_cancel, Icons.Filled.Close, onCancel, ButtonKind.DESTRUCTIVE)
-                    PortAction.ALLOW_FILES -> ActionPill(
-                        if (SharedStorageAccess.usesPermission()) R.string.downloads_allow_storage else R.string.downloads_allow_files, Icons.Filled.Settings,
+                    PortAction.REOPEN_CONFIRMATION -> PillButton(stringResource(R.string.downloads_reopen_confirmation), Icons.AutoMirrored.Filled.OpenInNew, onReopenConfirmation)
+                    PortAction.CANCEL -> PillButton(stringResource(R.string.downloads_cancel), Icons.Filled.Close, onCancel, kind = ButtonKind.DESTRUCTIVE)
+                    PortAction.ALLOW_FILES -> PillButton(
+                        stringResource(if (SharedStorageAccess.usesPermission()) R.string.downloads_allow_storage else R.string.downloads_allow_files), Icons.Filled.Settings,
                         {
                             if (SharedStorageAccess.usesPermission()) ExpansionStorageAccess.openSettings(context)
                             else runCatching { context.startActivity(Intent(AndroidSettings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                         },
                     )
-                    PortAction.RETRY -> ActionPill(R.string.downloads_retry, Icons.Filled.Refresh, onRetry)
-                    PortAction.DISCARD -> ActionPill(R.string.downloads_discard, Icons.Filled.Delete, onDismiss, ButtonKind.DESTRUCTIVE)
+                    PortAction.RETRY -> PillButton(stringResource(R.string.downloads_retry), Icons.Filled.Refresh, onRetry)
+                    PortAction.DISCARD -> PillButton(stringResource(R.string.downloads_discard), Icons.Filled.Delete, onDismiss, kind = ButtonKind.DESTRUCTIVE)
                 }
             }
         },

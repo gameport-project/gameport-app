@@ -25,7 +25,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.gameport.core.designsystem.component.MenuButton
-import app.gameport.core.designsystem.component.MenuEntry
+import app.gameport.core.designsystem.component.BackdropMenuItem
 import app.gameport.core.designsystem.component.SettingCard
 import app.gameport.core.designsystem.layout.windowSize
 import app.gameport.core.designsystem.theme.GlassBorder
@@ -65,10 +65,10 @@ internal fun ChannelsSection(channels: List<UpdateChannel>, inUse: String = Upda
                     val on = channel.name == inUse
                     // A channel that asks a password cannot be fetched from here.
                     val usable = !channel.passwordRequired
-                    MenuEntry(
+                    BackdropMenuItem(
                         channel.name,
-                        on,
                         { close(); if (!on) onUse(channel.name) },
+                        selected = on,
                         text = if (usable) null else stringResource(R.string.game_settings_channel_password),
                         enabled = usable,
                     )

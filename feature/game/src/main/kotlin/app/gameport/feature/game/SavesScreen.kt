@@ -33,7 +33,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.gameport.core.designsystem.component.CircleButton
 import app.gameport.core.designsystem.component.ConfirmDialog
 import app.gameport.core.designsystem.component.PillButton
-import app.gameport.core.designsystem.layout.PageMark
+import app.gameport.core.designsystem.component.MarkTile
 import app.gameport.core.designsystem.layout.SubPage
 import app.gameport.core.designsystem.layout.windowSize
 import app.gameport.core.designsystem.shell.TourIds
@@ -131,7 +131,7 @@ internal fun SavesContent(
         stringResource(R.string.saves_title),
         gameName,
         onBack,
-        mark = { PageMark(Icons.Filled.Save, KindBlue) },
+        mark = { MarkTile(Icons.Filled.Save, tint = KindBlue) },
         tour = app.gameport.core.model.TourKind.GAME_SAVES,
         action = {
             if (refreshing) CircularProgressIndicator(Modifier.size(24.dp))

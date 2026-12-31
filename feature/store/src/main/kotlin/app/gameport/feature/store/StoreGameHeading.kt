@@ -1,5 +1,6 @@
 package app.gameport.feature.store
 
+import app.gameport.core.designsystem.component.CoverChip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -30,7 +31,7 @@ import app.gameport.core.model.AndroidApp
 internal fun StoreGamePills(content: StoreGameUiState.Content, app: AndroidApp) {
     FlowRow(Modifier.tourTarget(TourIds.STOREGAME_LABELS), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Rating(app)
-        StoreChip(
+        CoverChip(
             stringResource(
                 when (app.vrMode) {
                     "only" -> R.string.storegame_vr_only
@@ -40,19 +41,19 @@ internal fun StoreGamePills(content: StoreGameUiState.Content, app: AndroidApp) 
             ),
             accent = if (app.vr) KindBlue else null,
         )
-        app.unavailableLabel()?.let { StoreChip(stringResource(it), accent = CompatOrange) }
+        app.unavailableLabel()?.let { CoverChip(stringResource(it), accent = CompatOrange) }
         when (app.frame) {
-            "verified" -> StoreChip(stringResource(R.string.storegame_frame_verified), accent = OkGreen)
-            "playable" -> StoreChip(stringResource(R.string.storegame_frame_playable), accent = CompatOrange)
-            "unsupported" -> StoreChip(stringResource(R.string.storegame_frame_unsupported), accent = HideRed)
+            "verified" -> CoverChip(stringResource(R.string.storegame_frame_verified), accent = OkGreen)
+            "playable" -> CoverChip(stringResource(R.string.storegame_frame_playable), accent = CompatOrange)
+            "unsupported" -> CoverChip(stringResource(R.string.storegame_frame_unsupported), accent = HideRed)
         }
         when (app.deck) {
-            "verified" -> StoreChip(stringResource(R.string.storegame_deck_verified), accent = OkGreen)
-            "playable" -> StoreChip(stringResource(R.string.storegame_deck_playable), accent = CompatOrange)
-            "unsupported" -> StoreChip(stringResource(R.string.storegame_deck_unsupported), accent = HideRed)
+            "verified" -> CoverChip(stringResource(R.string.storegame_deck_verified), accent = OkGreen)
+            "playable" -> CoverChip(stringResource(R.string.storegame_deck_playable), accent = CompatOrange)
+            "unsupported" -> CoverChip(stringResource(R.string.storegame_deck_unsupported), accent = HideRed)
         }
         content.players?.let { VerdictChip(it.level, it.device, small = true) }
-        if (content.owned) StoreChip(stringResource(R.string.store_owned), accent = KindBlue, leading = { Icon(Icons.Filled.VideogameAsset, contentDescription = null, tint = KindBlue, modifier = Modifier.size(12.dp)) })
+        if (content.owned) CoverChip(stringResource(R.string.store_owned), accent = KindBlue, leading = { Icon(Icons.Filled.VideogameAsset, contentDescription = null, tint = KindBlue, modifier = Modifier.size(12.dp)) })
     }
 }
 

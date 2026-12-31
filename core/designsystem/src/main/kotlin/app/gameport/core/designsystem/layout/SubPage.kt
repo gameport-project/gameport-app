@@ -24,15 +24,12 @@ import androidx.compose.ui.unit.dp
 import app.gameport.core.designsystem.component.PageHeader
 import app.gameport.core.designsystem.shell.TourHelpButton
 import app.gameport.core.designsystem.theme.Dimens
+import app.gameport.core.designsystem.theme.pageSide
 import app.gameport.core.designsystem.theme.Shapes
 import app.gameport.core.designsystem.theme.glass
 import app.gameport.core.model.TourKind
 
-/**
- * A page under another one: its header and, under it, its content, between the margins of the width of the window. On a phone held upright the [action] of the page and its help
- * button take a line of their own, so that neither the title nor they are squeezed.
- */
-@OptIn(ExperimentalLayoutApi::class)
+/** A page under another one: its [PageHeader] and, under it, its content, between the margins of the width of the window. */
 @Composable
 fun SubPage(
     title: String,
@@ -44,24 +41,10 @@ fun SubPage(
     action: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val compact = windowSize().compact
+    val side = pageSide(windowSize().width)
     Scaffold(modifier) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = if (compact) Dimens.PageSideCompact else Dimens.PageSide)) {
-            if (compact) {
-                PageHeader(onBack, title, subtitle, mark = mark)
-                if (action != null || tour != null) {
-                    FlowRow(
-                        Modifier.fillMaxWidth().padding(bottom = Dimens.PageTop),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        action?.invoke()
-                        if (tour != null) TourHelpButton(tour)
-                    }
-                }
-            } else {
-                PageHeader(onBack, title, subtitle, tour = tour, action = action, mark = mark)
-            }
+        Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = side)) {
+            PageHeader(title, onBack, subtitle = subtitle, tour = tour, action = action, mark = mark)
             content()
         }
     }
@@ -75,12 +58,4 @@ fun ColumnScope.PageColumn(modifier: Modifier = Modifier, content: @Composable C
         verticalArrangement = Arrangement.spacedBy(Dimens.BlockGap),
         content = content,
     )
-}
-
-/** The mark of a page in its header: its icon on a small square of glass. */
-@Composable
-fun PageMark(icon: ImageVector, tint: Color = Color.Unspecified) {
-    Box(Modifier.size(44.dp).glass(Shapes.Row), Alignment.Center) {
-        Icon(icon, contentDescription = null, tint = if (tint == Color.Unspecified) MaterialTheme.colorScheme.onSurface else tint, modifier = Modifier.size(24.dp))
-    }
 }
