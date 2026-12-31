@@ -54,6 +54,7 @@ fun PillButton(
     kind: ButtonKind = ButtonKind.SECONDARY,
     enabled: Boolean = true,
     height: Dp = Dimens.Control,
+    trailingIcon: ImageVector? = null,
 ) {
     val fill = when (kind) {
         ButtonKind.PRIMARY -> MaterialTheme.colorScheme.primary
@@ -85,6 +86,10 @@ fun PillButton(
             }
             // A long label takes a second line rather than being cut.
             Text(label, textAlign = TextAlign.Center)
+            if (trailingIcon != null) {
+                Spacer(Modifier.width(8.dp))
+                Icon(trailingIcon, contentDescription = null, modifier = Modifier.size(18.dp))
+            }
         }
     }
 }

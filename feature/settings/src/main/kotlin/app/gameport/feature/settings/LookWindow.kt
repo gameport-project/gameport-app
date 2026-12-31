@@ -2,7 +2,7 @@ package app.gameport.feature.settings
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -34,6 +34,6 @@ fun LookWindow(open: Boolean, onClose: () -> Unit, onAllSettings: () -> Unit) {
         val display by viewModel.display.collectAsStateWithLifecycle()
         WindowHeader(stringResource(R.string.look_title), stringResource(R.string.look_close), onClose)
         LookControls(display, viewModel::change)
-        PillButton(stringResource(R.string.look_all), Icons.Outlined.Tune, onAllSettings, Modifier.fillMaxWidth())
+        PillButton(stringResource(R.string.look_all), null, onAllSettings, Modifier.fillMaxWidth(), trailingIcon = Icons.AutoMirrored.Filled.KeyboardArrowRight)
     }
 }
