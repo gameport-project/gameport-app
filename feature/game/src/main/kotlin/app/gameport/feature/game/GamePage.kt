@@ -91,7 +91,8 @@ internal fun GamePage(content: GameUiState.Content, side: GameSide, actions: Gam
             },
             pills = { GamePills(content, flags, actions.onFamilyChosen, onCompat = { dialogs.compat = true }) },
             facts = { GameFacts(content, flags, side.report.lastRun, versionName) },
-            banner = banner ?: {},
+            // With no main action, the steps of the tour about the buttons point at the card of the install or of its failure.
+            banner = banner?.let { card -> if (column != null) card else { { Box(Modifier.tourTarget(TourIds.GAME_ACTIONS)) { card() } } } } ?: {},
             action = column?.let { { Box(Modifier.tourTarget(TourIds.GAME_ACTIONS)) { it() } } },
             notices = { GameMessages(messages, anchorActions = column == null && banner == null) },
             sections = {
