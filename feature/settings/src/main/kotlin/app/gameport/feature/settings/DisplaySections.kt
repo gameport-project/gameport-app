@@ -1,18 +1,10 @@
 package app.gameport.feature.settings
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Refresh
@@ -31,10 +23,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.gameport.core.designsystem.component.ConfirmDialog
@@ -43,10 +31,7 @@ import app.gameport.core.designsystem.component.PillTabs
 import app.gameport.core.designsystem.component.SectionHeader
 import app.gameport.core.designsystem.component.SettingCard
 import app.gameport.core.designsystem.component.SettingRow
-import app.gameport.core.designsystem.component.focusRing
 import app.gameport.core.designsystem.theme.Shapes
-import app.gameport.core.model.AccentPresets
-import app.gameport.core.model.BackdropPresets
 import app.gameport.core.model.ContinueScope
 import app.gameport.core.model.CoverSize
 import app.gameport.core.model.CoverSpacing
@@ -55,19 +40,12 @@ import app.gameport.core.model.HoverAnimation
 import app.gameport.core.model.NewRailSize
 import app.gameport.core.model.PillSize
 
-private typealias Change = ((DisplaySettings) -> DisplaySettings) -> Unit
-
 /** How the app looks. Every setting has a button on its right that puts it back to the default. */
 @Composable
 internal fun AppearanceSection(display: DisplaySettings, onChange: Change) {
     val defaults = DisplaySettings()
-    // The main colour of buttons and highlights, and the background of the pages.
-    GroupTitle(R.string.settings_group_colors)
-    AccentSetting(display, defaults, onChange)
-    GradientSetting(display, defaults, onChange)
-
-    GroupTitle(R.string.settings_group_backdrop)
-    ResettableSwitch(R.string.settings_backdrop, R.string.settings_backdrop_description, display.backdrop, defaults.backdrop) { value -> onChange { it.copy(backdrop = value) } }
+    LookControls(display, onChange)
+    // How clear the artwork is, where it is what stands behind the pages.
     if (display.backdrop) {
         Setting(R.string.settings_backdrop_strength, R.string.settings_backdrop_strength_description, display.backdropStrength == defaults.backdropStrength, { onChange { it.copy(backdropStrength = defaults.backdropStrength) } }) { modifier ->
             Slider(
@@ -156,86 +134,6 @@ internal fun HomeSection(display: DisplaySettings, isHeadset: Boolean, hasPorts:
 
     ResetSectionButton(R.string.settings_reset_home, R.string.settings_reset_home_message) { onChange { it.withDefaultHome() } }
 }
-
-@Composable
-private fun GradientSetting(display: DisplaySettings, defaults: DisplaySettings, onChange: Change) {
-    var picking by rememberSaveable { mutableStateOf<Int?>(null) }
-    when (picking) {
-        START -> AccentPickerDialog(display.gradientStart, R.string.settings_gradient_start, minBrightness = 0f, onDismiss = { picking = null }) { picked -> picking = null; onChange { it.copy(gradientStart = picked) } }
-        END -> AccentPickerDialog(display.gradientEnd, R.string.settings_gradient_end, minBrightness = 0f, onDismiss = { picking = null }) { picked -> picking = null; onChange { it.copy(gradientEnd = picked) } }
-    }
-    Setting(
-        R.string.settings_gradient, R.string.settings_gradient_description,
-        display.gradientStart == defaults.gradientStart && display.gradientEnd == defaults.gradientEnd,
-        { onChange { it.copy(gradientStart = defaults.gradientStart, gradientEnd = defaults.gradientEnd) } },
-    ) { modifier ->
-        Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                BackdropPresets.pairs.forEach { (start, end) ->
-                    val selected = start == display.gradientStart && end == display.gradientEnd
-                    Box(
-                        Modifier
-                            .size(48.dp)
-                            .focusRing(CircleShape)
-                            .clip(CircleShape)
-                            .background(Brush.linearGradient(listOf(Color(start), Color(end))))
-                            .border(if (selected) 3.dp else 1.dp, if (selected) Color.White else Color.White.copy(alpha = 0.3f), CircleShape)
-                            .clickable { onChange { it.copy(gradientStart = start, gradientEnd = end) } },
-                    )
-                }
-            }
-            // Any other pair: each end opens the colour picker.
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.settings_gradient_start))
-                Swatch(Color(display.gradientStart), selected = false) { picking = START }
-                Text(stringResource(R.string.settings_gradient_end))
-                Swatch(Color(display.gradientEnd), selected = false) { picking = END }
-            }
-        }
-    }
-}
-
-@Composable
-private fun AccentSetting(display: DisplaySettings, defaults: DisplaySettings, onChange: Change) {
-    var picking by rememberSaveable { mutableStateOf(false) }
-    if (picking) AccentPickerDialog(display.accent, R.string.settings_accent_picker_title, onDismiss = { picking = false }) { picked -> picking = false; onChange { it.copy(accent = picked) } }
-    val custom = display.accent !in AccentPresets.colors
-    Setting(R.string.settings_accent, R.string.settings_accent_description, display.accent == defaults.accent, { onChange { it.copy(accent = defaults.accent) } }) { modifier ->
-        FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            AccentPresets.colors.forEach { argb ->
-                Swatch(Color(argb), selected = argb == display.accent) { onChange { it.copy(accent = argb) } }
-            }
-            // The colour the player picked, or a rainbow circle that opens the picker.
-            Box(
-                Modifier
-                    .size(48.dp)
-                    .focusRing(CircleShape)
-                    .clip(CircleShape)
-                    .background(if (custom) SolidColor(Color(display.accent)) else Brush.sweepGradient(RAINBOW))
-                    // Filled with a picked colour it keeps a rainbow ring, so it stays the circle that picks any colour.
-                    .border(if (custom) 6.dp else 1.dp, if (custom) Brush.sweepGradient(RAINBOW) else SolidColor(Color.White.copy(alpha = 0.3f)), CircleShape)
-                    .clickable { picking = true },
-            )
-        }
-    }
-}
-
-@Composable
-private fun Swatch(color: Color, selected: Boolean, onClick: () -> Unit) {
-    Box(
-        Modifier
-            .size(48.dp)
-            .focusRing(CircleShape)
-            .clip(CircleShape)
-            .background(color)
-            .border(if (selected) 3.dp else 1.dp, if (selected) Color.White else Color.White.copy(alpha = 0.3f), CircleShape)
-            .clickable(onClick = onClick),
-    )
-}
-
-private val RAINBOW = listOf(Color.Red, Color.Yellow, Color.Green, Color.Cyan, Color.Blue, Color.Magenta, Color.Red)
-private const val START = 0
-private const val END = 1
 
 /** A small title over a group of related settings. */
 @Composable

@@ -47,6 +47,8 @@ class MenuTile(
     val tint: Color = Color.White,
     val enabled: Boolean = true,
     val badge: Color? = null,
+    /** A second line under the label: what the entry holds now. */
+    val detail: String? = null,
 )
 
 /** Under this width three tiles to a row would cut their words. */
@@ -81,12 +83,15 @@ private fun Tile(tile: MenuTile, modifier: Modifier) {
         Column(
             Modifier.fillMaxWidth().heightIn(min = 92.dp).padding(horizontal = 6.dp, vertical = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+            verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
         ) {
             Box(Modifier.size(38.dp).clip(Shapes.Cover).background(tile.tint.copy(alpha = 0.18f)), Alignment.Center) {
                 Icon(tile.icon, contentDescription = null, tint = tile.tint, modifier = Modifier.size(20.dp))
             }
             Text(tile.label, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (tile.detail != null) {
+                Text(tile.detail, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
         if (tile.badge != null) Box(Modifier.align(Alignment.TopEnd).padding(8.dp).size(10.dp).clip(CircleShape).background(tile.badge))
     }

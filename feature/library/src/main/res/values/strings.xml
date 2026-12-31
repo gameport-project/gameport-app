@@ -42,7 +42,10 @@
     <string name="filter_family">Family</string>
     <string name="filter_favorites">Favorites only</string>
     <string name="filter_reset">Reset</string>
-    <string name="filter_apply">Apply</string>
+    <plurals name="filter_apply_count">
+        <item quantity="one">Apply · %d game</item>
+        <item quantity="other">Apply · %d games</item>
+    </plurals>
     <string name="filter_close">Close</string>
     <string name="library_kind_game">Games</string>
     <string name="library_kind_demo">Demos</string>

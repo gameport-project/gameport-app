@@ -1,5 +1,12 @@
 package app.gameport.core.designsystem.component
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import app.gameport.core.designsystem.theme.Shapes
 import app.gameport.core.designsystem.theme.glass
 import androidx.compose.foundation.layout.Arrangement
@@ -26,12 +33,33 @@ fun GlassCard(modifier: Modifier = Modifier, padding: PaddingValues = PaddingVal
     Column(modifier.glass(Shapes.Card).padding(padding), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
 }
 
-/** The title of a row or of a block of a page, with its mark at the left and, when given, something at the far end. */
+/**
+ * The title of a section: its mark, the name in spaced capitals and, when given, a counter and a progress bar in the section's [color], then something at the far end.
+ */
 @Composable
-fun SectionHeader(title: String, modifier: Modifier = Modifier, icon: ImageVector? = null, color: Color = Color.Unspecified, trailing: (@Composable () -> Unit)? = null) {
+fun SectionHeader(
+    title: String,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    color: Color = Color.Unspecified,
+    count: String? = null,
+    progress: Float? = null,
+    trailing: (@Composable () -> Unit)? = null,
+) {
+    val tint = if (color == Color.Unspecified) MaterialTheme.colorScheme.onSurface else color
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (icon != null) Icon(icon, contentDescription = null, tint = if (color == Color.Unspecified) MaterialTheme.colorScheme.onSurface else color, modifier = Modifier.size(18.dp))
-        Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, color = color)
+        if (icon != null) Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
+        Text(
+            title.uppercase(),
+            if (progress == null) Modifier.weight(1f) else Modifier,
+            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp),
+        )
+        if (count != null) Text(count, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold), color = tint)
+        if (progress != null) {
+            Box(Modifier.weight(1f).height(5.dp).clip(Shapes.Pill).background(Color.White.copy(alpha = 0.16f))) {
+                Box(Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).fillMaxHeight().background(tint))
+            }
+        }
         trailing?.invoke()
     }
 }

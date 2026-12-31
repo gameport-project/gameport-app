@@ -1,9 +1,23 @@
 package app.gameport.core.designsystem.shell
 
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.runtime.remember
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.ui.unit.Dp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.SideEffect
+import app.gameport.core.model.Art
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshots.SnapshotStateList
@@ -19,6 +33,11 @@ class ShellState {
     internal val shoulders = mutableStateListOf<State<Pair<() -> Unit, () -> Unit>>>()
     internal val scrims = mutableStateListOf<State<() -> Unit>>()
     internal val backdrops = mutableStateListOf<State<@Composable () -> Unit>>()
+    internal val leads = mutableStateListOf<State<@Composable RowScope.() -> Unit>>()
+    internal val windows = mutableStateListOf<State<ShellWindowEntry>>()
+
+    /** The picture last asked for behind the pages: a page that names none keeps it. */
+    internal var art by mutableStateOf<Art?>(null)
 }
 
 /** Null where there is no shell (sign-in, guest, previews): the effects then do nothing. */
@@ -62,3 +81,43 @@ fun ShellScrim(open: Boolean, onDismiss: () -> Unit) {
 /** A picture behind the whole window, the header included: the artwork of the page. */
 @Composable
 fun PageBackdrop(content: @Composable () -> Unit) = Register(content) { it.backdrops }
+
+/** What stands before the buttons of the header, such as the tabs of a page. Composed in the header, as [HeaderActions]. */
+@Composable
+fun HeaderLead(content: @Composable RowScope.() -> Unit) = Register(content) { it.leads }
+
+/** The picture behind the pages, from this one on. */
+@Composable
+fun ShellArtwork(art: Art?) {
+    val shell = LocalShellState.current ?: return
+    SideEffect { if (art != null) shell.art = art }
+}
+
+internal class ShellWindowEntry(val onDismiss: () -> Unit, val arrowFromEnd: Dp?, val modal: Boolean, val content: @Composable ColumnScope.() -> Unit)
+
+/**
+ * A window over the whole page, hung under the header at the right (a sheet on a phone), over a light scrim; the page behind shows through it, blurred. [content] is composed in
+ * the shell: a ViewModel it needs is taken by the caller and handed to it. [arrowFromEnd] puts an arrow on its top edge, that far from the right edge of the window of the app.
+ * A window that is not [modal] leaves the page usable beside it: no scrim, and the focus stays where it is.
+ */
+@Composable
+fun ShellWindow(open: Boolean, onDismiss: () -> Unit, arrowFromEnd: Dp? = null, modal: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
+    if (open) {
+        BackHandler(enabled = modal, onBack = onDismiss)
+        Register(ShellWindowEntry(onDismiss, arrowFromEnd, modal, content)) { it.windows }
+    }
+}
+
+/** Where a button of the header stands, for the arrow of its window: put [modifier] on the button and give [fromEnd] to [ShellWindow]. */
+class WindowArrow internal constructor(val modifier: Modifier, val fromEnd: Dp?)
+
+@Composable
+fun rememberWindowArrow(): WindowArrow {
+    var fromEnd by remember { mutableStateOf<Dp?>(null) }
+    val density = LocalDensity.current
+    val view = LocalView.current
+    val modifier = Modifier.onGloballyPositioned { at ->
+        fromEnd = with(density) { (view.rootView.width - at.positionInRoot().x - at.size.width / 2f).toDp() }
+    }
+    return WindowArrow(modifier, fromEnd)
+}

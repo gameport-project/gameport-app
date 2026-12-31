@@ -30,12 +30,14 @@ fun <T> GlassDropdown(
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
     enabled: Boolean = true,
+    /** As wide as it is given: the choice at the left, the chevron at the right. */
+    fill: Boolean = false,
 ) {
     var open by remember { mutableStateOf(false) }
     Box {
         GlassButton(onClick = { open = true }, enabled = enabled, modifier = modifier.height(Dimens.Control)) {
             if (icon != null) Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
-            Text(optionLabel(selected), maxLines = 1, modifier = Modifier.padding(horizontal = 8.dp))
+            Text(optionLabel(selected), maxLines = 1, modifier = (if (fill) Modifier.weight(1f) else Modifier).padding(horizontal = 8.dp))
             Icon(Icons.Filled.ExpandMore, contentDescription = null, modifier = Modifier.size(18.dp))
         }
         BackdropMenu(expanded = open, onDismissRequest = { open = false }) {

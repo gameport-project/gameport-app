@@ -1,5 +1,6 @@
 package app.gameport.feature.game
 
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -47,6 +48,7 @@ internal class GameDialogsState(compatOpen: MutableState<Boolean>) {
     var compat by compatOpen
     var report by mutableStateOf(false)
     var hide by mutableStateOf(false)
+    var uninstall by mutableStateOf(false)
     var play by mutableStateOf(false)
     var dlc by mutableStateOf(false)
     var channel by mutableStateOf(false)
@@ -103,6 +105,19 @@ internal fun GameDialogs(dialogs: GameDialogsState, content: GameUiState.Content
     }
     // The troubleshooting the player asks for: its window, and the two questions it can lead to (the same as the notifications lead to).
     TroubleshootDialog(side.troubleshoot, onPlay = actions.onPlay, onAskRepair = { dialogs.repair = true }, onAskReinstall = { dialogs.reinstall = true })
+    if (dialogs.uninstall) {
+        ConfirmDialog(
+            title = stringResource(R.string.game_settings_uninstall_title, game.name),
+            text = stringResource(R.string.game_settings_uninstall_confirm),
+            confirmLabel = stringResource(R.string.game_settings_uninstall),
+            confirmIcon = Icons.Filled.Delete,
+            dismissLabel = stringResource(R.string.game_settings_cancel),
+            dismissIcon = Icons.Filled.Close,
+            onConfirm = { dialogs.uninstall = false; actions.onUninstall() },
+            onDismiss = { dialogs.uninstall = false },
+            danger = true,
+        )
+    }
     if (dialogs.compat) CompatDetails(content, side, actions.onCompatDetailsOpened) { dialogs.compat = false }
     if (dialogs.hide) HideDialog(onHide = { dialogs.hide = false; actions.onSetHidden(true) }, onDismiss = { dialogs.hide = false })
     if (dialogs.report) ReportDialog(game.name, side.report) { dialogs.report = false; side.report.onResetProgress(); side.report.onFilesSeen() }

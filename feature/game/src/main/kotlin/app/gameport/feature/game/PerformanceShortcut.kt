@@ -1,5 +1,8 @@
 package app.gameport.feature.game
 
+import androidx.compose.material.icons.outlined.Speed
+import androidx.compose.ui.draw.alpha
+import app.gameport.core.designsystem.shell.HeaderButton
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -35,7 +38,6 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import app.gameport.core.designsystem.component.BellCard
-import app.gameport.core.designsystem.component.GlassIconButton
 import app.gameport.core.designsystem.theme.KindBlue
 import app.gameport.core.designsystem.theme.PerformanceGreen
 import app.gameport.core.designsystem.theme.PerformanceTeal
@@ -53,9 +55,7 @@ fun PerformanceShortcut(resolution: Int, sizes: Pair<Int, Int>?, refresh: Int, o
     // The cross of the card keeps it away until the pointer has left the button and come back.
     if (!hovered && closed) closed = false
     Box(modifier.hoverable(source)) {
-        GlassIconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(40.dp)) {
-            Icon(Icons.Filled.Speed, contentDescription = stringResource(R.string.gameperf_button), tint = PerformanceTeal)
-        }
+        HeaderButton(Icons.Outlined.Speed, stringResource(R.string.gameperf_button), { if (enabled) onClick() }, Modifier.alpha(if (enabled) 1f else 0.4f))
         if (hovered && !closed) {
             // The arrow stands on the straight part of the card's top edge, never on its rounded corner: 32 dp in from the right edge, so the card reaches that far, less the button's own
             // half, past the button's right edge.

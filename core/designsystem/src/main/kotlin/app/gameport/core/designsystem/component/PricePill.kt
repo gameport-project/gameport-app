@@ -36,8 +36,7 @@ fun PricePill(price: StorePrice, modifier: Modifier = Modifier, onLight: Boolean
     val style = if (compact) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelMedium
     val shape = RoundedCornerShape(50)
     val frame = modifier.clip(shape)
-        .background(if (onLight) InkLight.copy(alpha = 0.06f) else Color.Black.copy(alpha = 0.35f))
-        .background(if (onLight) Color.Transparent else Color.White.copy(alpha = 0.18f))
+        .background(if (onLight) InkLight.copy(alpha = 0.06f) else Color.White.copy(alpha = 0.24f))
         .border(1.dp, if (onLight) InkLight.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.45f), shape)
         .heightIn(min = if (compact) 22.dp else 28.dp)
     val ink = if (onLight) InkLight else Color.White

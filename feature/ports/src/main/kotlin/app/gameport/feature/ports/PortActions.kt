@@ -73,14 +73,14 @@ internal fun PortMainAction(ui: PortUi, entry: PortEntry, actions: PortPageActio
 /** Beside the main action: the other commands, and under them what the page has to say. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun PortBesideActions(ui: PortUi, entry: PortEntry, gameLanguage: String, actions: PortPageActions) {
+internal fun PortBesideActions(ui: PortUi, entry: PortEntry, gameLanguage: String, actions: PortPageActions, menuInHeader: Boolean) {
     val state = ui.install
     val manifest = entry.manifest
     // While an install runs or has failed, only what it offers is shown.
     val idle = state == null
-    val repo = manifest.links.repo.takeIf { idle }
+    val repo = manifest.links.repo.takeIf { idle && !menuInHeader }
     // The language of the voices and texts of the games downloaded from Steam: only where there is something to download.
-    val language = idle && manifest.data?.sources.orEmpty().any { it.type == "steam" }
+    val language = idle && !menuInHeader && manifest.data?.sources.orEmpty().any { it.type == "steam" }
     val installedCommands = idle && ui.canOpen
     val lines = buildList {
         if (state is PortInstallState.Failed) add(NoticeLine(portErrorText(state), dot = DangerRed))
@@ -88,7 +88,7 @@ internal fun PortBesideActions(ui: PortUi, entry: PortEntry, gameLanguage: Strin
         if (entry.withdrawn) add(NoticeLine(stringResource(R.string.port_withdrawn)))
     }
     Column(verticalArrangement = Arrangement.spacedBy(Dimens.BlockGap)) {
-        if (installedCommands || repo != null || language) {
+        if ((installedCommands && (ui.update.any || !menuInHeader)) || repo != null || language) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 // Says what it brings: the voices only, or a newer version.
                 if (installedCommands && ui.update.any) {
@@ -105,7 +105,7 @@ internal fun PortBesideActions(ui: PortUi, entry: PortEntry, gameLanguage: Strin
                     PillButton(stringResource(R.string.port_github), GithubIcon, { actions.onOpenRepository(repo) }, Modifier, height = SIDE_HEIGHT)
                 }
                 if (language) LanguageButton(gameLanguage, actions.onGameLanguage, SIDE_HEIGHT)
-                if (installedCommands) {
+                if (installedCommands && !menuInHeader) {
                     CircleButton(
                         Icons.Filled.Delete,
                         stringResource(R.string.port_uninstall),

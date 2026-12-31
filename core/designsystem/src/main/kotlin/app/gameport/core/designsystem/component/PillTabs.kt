@@ -21,9 +21,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
-import app.gameport.core.designsystem.theme.InkOnLight
+import app.gameport.core.designsystem.theme.inkOn
 import app.gameport.core.designsystem.theme.controlGlass
 
 /**
@@ -45,7 +44,7 @@ fun PillTabs(
     accent: Color? = null,
 ) {
     val chosen = accent ?: MaterialTheme.colorScheme.primary
-    val onChosen = if (chosen.luminance() > 0.5f) InkOnLight else Color.White
+    val onChosen = inkOn(chosen)
     val shape = RoundedCornerShape(50)
     BoxWithConstraints(
         modifier

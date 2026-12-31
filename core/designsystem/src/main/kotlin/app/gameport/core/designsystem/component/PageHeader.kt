@@ -1,5 +1,7 @@
 package app.gameport.core.designsystem.component
 
+import app.gameport.core.designsystem.shell.HeaderBack
+import app.gameport.core.designsystem.shell.LocalShellState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -45,7 +47,7 @@ fun MarkTitle(icon: ImageVector, title: String, modifier: Modifier = Modifier, t
 }
 
 /**
- * The header of a page: the back arrow, the mark, the title (which wraps rather than pushing the rest out), a line under it, the action of the page and its help.
+ * The header of a page: the back arrow (in the header of the app where there is one, in the place of the logo), the mark, the title (which wraps rather than pushing the rest out), a line under it, the action of the page and its help.
  * On a narrow window the mark is left out, and a page with an action puts it and the help on a line of their own.
  */
 @OptIn(ExperimentalLayoutApi::class)
@@ -59,11 +61,13 @@ fun PageHeader(
     action: (@Composable () -> Unit)? = null,
     mark: (@Composable () -> Unit)? = null,
 ) {
+    val shell = LocalShellState.current != null
+    if (shell) HeaderBack(onBack)
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val narrow = maxWidth < Dimens.CompactWidth
         Column(Modifier.padding(vertical = Dimens.PageTop), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                BackButton(onClick = onBack)
+                if (!shell) BackButton(onClick = onBack)
                 if (!narrow) mark?.invoke()
                 Column(Modifier.weight(1f)) {
                     Text(title, style = if (narrow) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineMedium)

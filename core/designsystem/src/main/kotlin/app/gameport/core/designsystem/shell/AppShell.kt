@@ -1,12 +1,24 @@
 package app.gameport.core.designsystem.shell
 
-import app.gameport.core.designsystem.component.BackButton
 import app.gameport.core.designsystem.component.focusRing
 import app.gameport.core.designsystem.icon.GamePortLogo
 import app.gameport.core.designsystem.theme.Dimens
 import app.gameport.core.designsystem.theme.Shapes
 import app.gameport.core.designsystem.theme.controlGlass
 import android.view.KeyEvent
+import androidx.compose.ui.graphics.Brush
+import app.gameport.core.designsystem.component.AppBackdrop
+import app.gameport.core.designsystem.theme.LocalBackdropColors
+import app.gameport.core.designsystem.theme.LocalBackdropHaze
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.layout.width
+import app.gameport.core.designsystem.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -56,11 +68,11 @@ data class ShellNavItem(val label: String, val icon: ImageVector, val selected: 
 private const val NAV_BOTTOM_BELOW_DP = 720
 
 /** Below this width the labels of the navigation go without their icons. */
-private const val NAV_ICONS_WIDTH_DP = 780
+private const val NAV_ICONS_WIDTH_DP = 900
 
 /**
- * The frame around every page: the header (logo or back arrow, navigation, [tools]) and, on a narrow window, the navigation at the bottom instead. With [visible] false it is nothing but its
- * [content]. The content is never composed anew when the frame comes or goes.
+ * The frame around every page: the picture behind the whole window, the header (logo or back arrow, navigation, [tools]) and, on a narrow window, the navigation at the bottom
+ * instead, then the window a page opened over all of it. With [visible] false it is nothing but its [content]. The content is never composed anew when the frame comes or goes.
  */
 @Composable
 fun AppShell(
@@ -74,39 +86,53 @@ fun AppShell(
     val compact = width < Dimens.CompactWidth.value
     val bottomNav = width < NAV_BOTTOM_BELOW_DP
     val insets = WindowInsets.systemBars.union(WindowInsets.displayCutout)
+    // Two layers of glass: cards and controls blur the picture, a window blurs the whole page.
+    val backdropHaze = rememberHazeState()
+    val pageHaze = rememberHazeState()
     CompositionLocalProvider(LocalShellState provides state) {
         Box(Modifier.fillMaxSize()) {
-        if (visible) state.backdrops.lastOrNull()?.value?.invoke()
-        Column(
-            Modifier.fillMaxSize().onPreviewKeyEvent { event ->
-                val keys = state.shoulders.lastOrNull()?.value
-                if (!visible || keys == null || event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                when (event.key.nativeKeyCode) {
-                    KeyEvent.KEYCODE_BUTTON_L1 -> keys.first().let { true }
-                    KeyEvent.KEYCODE_BUTTON_R1 -> keys.second().let { true }
-                    else -> false
+            Box(Modifier.fillMaxSize().hazeSource(pageHaze)) {
+                val colors = LocalBackdropColors.current.toList()
+                Box(Modifier.fillMaxSize().hazeSource(backdropHaze).background(Brush.linearGradient(colors))) {
+                    if (visible) {
+                        AppBackdrop(state.art)
+                        state.backdrops.lastOrNull()?.value?.invoke()
+                    }
                 }
-            },
-        ) {
-            if (visible) {
-                Box(Modifier.fillMaxWidth().windowInsetsPadding(insets.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
-                    HeaderBar(state, nav, tools, compact, bottomNav, showIcons = width >= NAV_ICONS_WIDTH_DP)
-                    Scrim(state, Modifier.matchParentSize())
+                CompositionLocalProvider(LocalBackdropHaze provides backdropHaze) {
+                    Column(
+                        Modifier.fillMaxSize().onPreviewKeyEvent { event ->
+                            val keys = state.shoulders.lastOrNull()?.value
+                            if (!visible || keys == null || event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                            when (event.key.nativeKeyCode) {
+                                KeyEvent.KEYCODE_BUTTON_L1 -> keys.first().let { true }
+                                KeyEvent.KEYCODE_BUTTON_R1 -> keys.second().let { true }
+                                else -> false
+                            }
+                        },
+                    ) {
+                        if (visible) {
+                            Box(Modifier.fillMaxWidth().windowInsetsPadding(insets.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
+                                HeaderBar(state, nav, tools, compact, bottomNav, showIcons = width >= NAV_ICONS_WIDTH_DP)
+                                Scrim(state, Modifier.matchParentSize())
+                            }
+                        }
+                        val consumed = when {
+                            !visible -> WindowInsets(0, 0, 0, 0)
+                            bottomNav -> insets.only(WindowInsetsSides.Vertical)
+                            else -> insets.only(WindowInsetsSides.Top)
+                        }
+                        Box(Modifier.weight(1f).fillMaxWidth().consumeWindowInsets(consumed)) { content() }
+                        if (visible && bottomNav) {
+                            Box(Modifier.fillMaxWidth().windowInsetsPadding(insets.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))) {
+                                BottomNav(nav)
+                                Scrim(state, Modifier.matchParentSize())
+                            }
+                        }
+                    }
                 }
             }
-            val consumed = when {
-                !visible -> WindowInsets(0, 0, 0, 0)
-                bottomNav -> insets.only(WindowInsetsSides.Vertical)
-                else -> insets.only(WindowInsetsSides.Top)
-            }
-            Box(Modifier.weight(1f).fillMaxWidth().consumeWindowInsets(consumed)) { content() }
-            if (visible && bottomNav) {
-                Box(Modifier.fillMaxWidth().windowInsetsPadding(insets.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))) {
-                    BottomNav(nav)
-                    Scrim(state, Modifier.matchParentSize())
-                }
-            }
-        }
+            ShellWindowHost(state, pageHaze)
         }
     }
 }
@@ -120,21 +146,30 @@ private fun Scrim(state: ShellState, modifier: Modifier) {
 @Composable
 private fun HeaderBar(state: ShellState, nav: List<ShellNavItem>, tools: @Composable RowScope.() -> Unit, compact: Boolean, bottomNav: Boolean, showIcons: Boolean) {
     Row(
-        Modifier.fillMaxWidth().height(if (compact) Dimens.HeaderCompact else Dimens.Header).padding(horizontal = if (compact) Dimens.PageSideCompact else Dimens.PageSide),
-        horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp),
+        Modifier.fillMaxWidth().height(if (compact) Dimens.HeaderCompact else Dimens.Header)
+            .padding(top = if (compact) 8.dp else Dimens.HeaderTop)
+            .padding(horizontal = if (compact) 8.dp else Dimens.HeaderSide),
+        horizontalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val back = state.backs.lastOrNull()
-        val size = if (compact) Dimens.HeaderButtonCompact else Dimens.HeaderButton
-        if (back != null) BackButton(onClick = { back.value() }, modifier = Modifier.size(size))
-        else GamePortLogo(Modifier.size(size))
-        if (!bottomNav) {
-            Row(Modifier.padding(start = 6.dp).controlGlass(Shapes.Pill).padding(3.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                nav.forEach { NavPill(it, showIcons) }
+        // The buttons stand closer together than the room Android keeps around each would let them.
+        CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
+            val back = state.backs.lastOrNull()
+            val size = headerButtonSize()
+            if (back != null) HeaderButton(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back), onClick = { back.value() })
+            else GamePortLogo(Modifier.size(size))
+            if (!bottomNav) {
+                Row(Modifier.padding(start = 10.dp).controlGlass(Shapes.Pill).padding(3.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    nav.forEach { NavPill(it, showIcons) }
+                }
             }
+            Spacer(Modifier.weight(1f))
+            state.leads.lastOrNull()?.let {
+                it.value.invoke(this)
+                Spacer(Modifier.width(if (compact) 1.dp else 3.dp))
+            }
+            tools()
         }
-        Spacer(Modifier.weight(1f))
-        tools()
     }
 }
 
@@ -143,23 +178,23 @@ private fun NavPill(item: ShellNavItem, showIcon: Boolean) {
     val content = if (item.selected) MaterialTheme.colorScheme.onPrimary else Color.White
     Row(
         item.modifier
-            .height(Dimens.ControlSmall + 2.dp)
+            .height(Dimens.ControlSmall)
             .focusRing(Shapes.Pill)
             .clip(Shapes.Pill)
             .background(if (item.selected) MaterialTheme.colorScheme.primary else Color.Transparent)
             .clickable(role = Role.Tab, onClick = item.onClick)
-            .padding(horizontal = 14.dp),
+            .padding(horizontal = 13.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (showIcon) Icon(item.icon, contentDescription = null, tint = content, modifier = Modifier.size(16.dp))
-        Text(item.label, color = content, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+        Text(item.label, color = content, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium), maxLines = 1)
     }
 }
 
 @Composable
 private fun BottomNav(nav: List<ShellNavItem>) {
-    Row(Modifier.padding(horizontal = Dimens.PageSideCompact, vertical = 4.dp).fillMaxWidth().height(Dimens.BottomBar - 8.dp).controlGlass(Shapes.Pill).padding(4.dp)) {
+    Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp).fillMaxWidth().height(Dimens.BottomBar - 4.dp).controlGlass(Shapes.Pill).padding(5.dp)) {
         nav.forEach { item ->
             val content = if (item.selected) MaterialTheme.colorScheme.onPrimary else Color.White
             Column(

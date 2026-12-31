@@ -79,7 +79,7 @@ internal fun PortPage(ui: PortUi, entry: PortEntry, gameLanguage: String, action
             }
         },
         action = if (inProgress) null else ({ PortMainAction(ui, entry, actions) }),
-        notices = { PortBesideActions(ui, entry, gameLanguage, actions) },
+        notices = { PortBesideActions(ui, entry, gameLanguage, actions, menuInHeader = signedIn) },
     ) {
         PortPlayersCard(installed = ui.installed, version = ui.version)
         ToProvideCard(ui, entry)

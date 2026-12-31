@@ -1,5 +1,8 @@
 package app.gameport.feature.library
 
+import app.gameport.core.designsystem.shell.HeaderLead
+import app.gameport.core.designsystem.shell.ShellArtwork
+import app.gameport.core.designsystem.theme.Dimens
 import androidx.compose.ui.focus.focusTarget
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -22,7 +25,6 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalContext
-import app.gameport.core.designsystem.shell.HeaderActions
 import app.gameport.core.designsystem.shell.HeaderDownloads
 import app.gameport.core.designsystem.shell.ShellShoulderKeys
 import app.gameport.core.designsystem.shell.TourIds
@@ -38,14 +40,13 @@ internal fun rememberPlay(viewModel: LibraryViewModel, onGameClick: (Int) -> Uni
 }
 
 /**
- * What the home and the library have in common: their share of the header (bell, installs, and on a wide home the tabs), the shoulder buttons, the artwork behind,
+ * What the home and the library have in common: their share of the header (installs, and on a wide home the tabs), the shoulder buttons, the artwork behind,
  * and the actions of a game, opened by staying pressed on its cover.
  */
 @Composable
 internal fun GamesPageFrame(
     state: LibraryUiState.Content,
     viewModel: LibraryViewModel,
-    alerts: AlertsViewModel,
     nav: LibraryNav,
     backdrop: Art?,
     tabsInHeader: Boolean = false,
@@ -59,11 +60,9 @@ internal fun GamesPageFrame(
     var onPageItself by remember { mutableStateOf(false) }
     val play = rememberPlay(viewModel, nav.onGameClick)
 
-    // The bell and the number of installs are in the header of the app.
-    HeaderActions {
-        if (tabsInHeader && state.showTabs) KindTabs(state.tab, viewModel::onTabSelected, Modifier.tourTarget(TourIds.HOME_TABS))
-        AlertBell(onOpenGame = nav.onOpenStoreGame, onOpenStorage = nav.onOpenSettings, viewModel = alerts)
-    }
+    // The number of installs and, on a wide home, the tabs are in the header of the app.
+    if (tabsInHeader && state.showTabs) HeaderLead { KindTabs(state.tab, viewModel::onTabSelected, Modifier.tourTarget(TourIds.HOME_TABS), height = Dimens.HeaderButton) }
+    ShellArtwork(backdrop)
     HeaderDownloads(state.installing)
     if (state.showTabs) ShellShoulderKeys(onPrevious = { viewModel.onTabSelected(LibraryTab.VR) }, onNext = { viewModel.onTabSelected(LibraryTab.FLAT) })
 
@@ -75,7 +74,6 @@ internal fun GamesPageFrame(
             .onKeyEvent { event -> onPageItself && event.type == KeyEventType.KeyDown && event.key in DIRECTIONS && focus.moveFocus(FocusDirection.Enter) }
             .focusTarget(),
     ) {
-        if (state.appearance.backdrop) Backdrop(backdrop, state.appearance.backdropStrength)
         content { menuGame = it }
         menuGame?.let { game ->
             GameMenu(

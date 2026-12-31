@@ -20,24 +20,37 @@ object Dimens {
     val BlockGap = 12.dp
 
     /** The height of a pill button, and of any button beside it. */
-    val Control = 40.dp
+    val Control = 44.dp
+    /** The one main action of a page: full width on a phone. */
+    val MainActionHeight = 64.dp
+    val MainActionWidth = 259.dp
     val ControlSmall = 32.dp
 
-    val Header = 56.dp
-    val HeaderCompact = 52.dp
+    val Header = 80.dp
+    val HeaderCompact = 60.dp
+    /** The header sits a little low in its height: this much room is above what it holds. */
+    val HeaderTop = 12.dp
+    val HeaderSide = 28.dp
     val HeaderButton = 40.dp
-    val HeaderButtonCompact = 36.dp
+    val HeaderButtonCompact = 34.dp
     val BottomBar = 64.dp
 
     /** Width of the panels that open from the header (notifications, filters, menu). */
     val PanelWidth = 400.dp
+
+    /** Where a window over the page hangs: its top, and its margin at the right. */
+    val WindowTop = 80.dp
+    val WindowSide = 28.dp
+    val WindowTopCompact = 70.dp
+    val WindowSideCompact = 10.dp
 }
 
 /** The corners of the interface: commands are pills, only cards keep a corner. */
 object Shapes {
     val Pill = RoundedCornerShape(50)
     val Card = RoundedCornerShape(20.dp)
+    val AlertRow = RoundedCornerShape(16.dp)
     val Window = RoundedCornerShape(22.dp)
     val Row = RoundedCornerShape(14.dp)
-    val Cover = RoundedCornerShape(10.dp)
+    val Cover = RoundedCornerShape(14.dp)
 }

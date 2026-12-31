@@ -1,5 +1,6 @@
 package app.gameport.feature.library
 
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -25,15 +26,15 @@ import app.gameport.core.model.AppKind
 /** The filters, in the panel that slides in over the library. The library behind already follows each choice. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun FilterPanel(open: Boolean, filters: LibraryFilters, onChange: (LibraryFilters) -> Unit, onClose: () -> Unit) {
+internal fun FilterPanel(open: Boolean, count: Int, filters: LibraryFilters, onChange: (LibraryFilters) -> Unit, onClose: () -> Unit) {
     SidePanel(
         open = open,
         title = stringResource(R.string.filter_title),
         closeLabel = stringResource(R.string.filter_close),
         onClose = onClose,
         buttons = {
-            PillButton(stringResource(R.string.filter_reset), Icons.Filled.Refresh, onClick = { onChange(LibraryFilters()) }, modifier = Modifier.weight(1f), enabled = !filters.isDefault)
-            PillButton(stringResource(R.string.filter_apply), Icons.Filled.Check, onClick = onClose, modifier = Modifier.weight(1f), kind = ButtonKind.PRIMARY)
+            PillButton(stringResource(R.string.filter_reset), Icons.Filled.Refresh, onClick = { onChange(LibraryFilters()) }, enabled = !filters.isDefault)
+            PillButton(pluralStringResource(R.plurals.filter_apply_count, count, count), Icons.Filled.Check, onClick = onClose, modifier = Modifier.weight(1f), kind = ButtonKind.PRIMARY)
         },
     ) {
         PanelChoices(stringResource(R.string.filter_type)) {

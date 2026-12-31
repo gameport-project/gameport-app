@@ -1,37 +1,40 @@
 package app.gameport
 
-import androidx.compose.foundation.layout.Box
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.Storefront
+import androidx.compose.material.icons.outlined.Power
+import androidx.compose.material.icons.outlined.FileDownload
+import androidx.compose.material.icons.outlined.Build
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import app.gameport.core.designsystem.shell.HeaderButton
+import app.gameport.core.designsystem.shell.headerButtonSize
+import app.gameport.feature.library.AlertBell
+import app.gameport.feature.settings.LookWindow
+import app.gameport.feature.settings.R as SettingsR
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Storefront
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
-import app.gameport.core.designsystem.component.CountBadge
 import app.gameport.core.designsystem.component.DiscordRoundButton
-import app.gameport.core.designsystem.component.GlassIconButton
-import app.gameport.core.designsystem.icon.CompatToolsIcon
 import app.gameport.core.designsystem.shell.ShellNavItem
 import app.gameport.core.designsystem.shell.ShellPageActions
 import app.gameport.core.designsystem.shell.TourIds
 import app.gameport.core.designsystem.shell.shellDownloads
 import app.gameport.core.designsystem.shell.tourTarget
-import app.gameport.core.designsystem.theme.Dimens
 import app.gameport.feature.auth.AuthRoute
 import app.gameport.feature.compat.CompatRoute
 import app.gameport.feature.downloads.DownloadsRoute
@@ -61,14 +64,14 @@ internal fun shellNav(navController: NavController, destination: NavDestination?
     // The page of a game lights the section it was opened from.
     val library = !store && !ports && !tool && runCatching { navController.getBackStackEntry<LibraryRoute>() }.isSuccess
     return listOfNotNull(
-        ShellNavItem(stringResource(DesignR.string.nav_home), Icons.Filled.Home, selected = !store && !ports && !tool && !library, onClick = { navController.popBackStack<HomeRoute>(inclusive = false) }),
-        ShellNavItem(stringResource(LibraryR.string.library_title), Icons.Filled.GridView, selected = library, onClick = { navController.openLibrary() }),
+        ShellNavItem(stringResource(DesignR.string.nav_home), Icons.Outlined.Home, selected = !store && !ports && !tool && !library, onClick = { navController.popBackStack<HomeRoute>(inclusive = false) }),
+        ShellNavItem(stringResource(LibraryR.string.library_title), Icons.Outlined.GridView, selected = library, onClick = { navController.openLibrary() }),
         ShellNavItem(
-            stringResource(DesignR.string.nav_store), Icons.Filled.Storefront, selected = store,
+            stringResource(DesignR.string.nav_store), Icons.Outlined.Storefront, selected = store,
             onClick = { navController.openSection(StoreRoute) }, modifier = Modifier.tourTarget(TourIds.HOME_STORE),
         ),
         // Only where there is a port to show: a device without VR has none as long as they all need it.
-        if (offerPorts) ShellNavItem(stringResource(DesignR.string.nav_ports), Icons.Filled.Extension, selected = ports, onClick = { navController.openSection(PortsRoute) }) else null,
+        if (offerPorts) ShellNavItem(stringResource(DesignR.string.nav_ports), Icons.Outlined.Power, selected = ports, onClick = { navController.openSection(PortsRoute) }) else null,
     )
 }
 
@@ -88,27 +91,44 @@ private inline fun <reified T : Any> NavController.openTool(destination: NavDest
     if (destination?.hasRoute<T>() != true && !popBackStack<T>(inclusive = false)) navigate(route)
 }
 
-/** The buttons at the right of the header: the downloads, the compatibility table, what the page adds (its bell), the settings and Discord. */
+/**
+ * The buttons at the right of the header, in this order: the downloads, the compatibility table, the bell, what the page adds (its menu), the settings, the quick
+ * personalisation and Discord. The page of a game has its own tools instead, followed by the personalisation.
+ */
 @Composable
 internal fun RowScope.ShellTools(navController: NavController, destination: NavDestination?) {
-    val compact = LocalConfiguration.current.screenWidthDp < Dimens.CompactWidth.value
-    val size = if (compact) Dimens.HeaderButtonCompact else Dimens.HeaderButton
-    Box(Modifier.tourTarget(TourIds.HOME_DOWNLOADS)) {
-        GlassIconButton(onClick = { navController.openTool<DownloadsRoute>(destination, DownloadsRoute) }, modifier = Modifier.size(size)) {
-            Icon(Icons.Filled.Download, contentDescription = stringResource(LibraryR.string.library_downloads), modifier = Modifier.size(20.dp))
-        }
-        // How many games are being installed sits on the button.
-        CountBadge(shellDownloads(), Modifier.align(Alignment.TopEnd).offset(2.dp, (-2).dp))
-    }
-    GlassIconButton(onClick = { navController.openTool<CompatRoute>(destination, CompatRoute) }, modifier = Modifier.size(size).tourTarget(TourIds.HOME_COMPAT)) {
-        CompatToolsIcon(size = 28.dp, contentDescription = stringResource(LibraryR.string.library_compat))
+    val game = destination?.hasRoute<GameRoute>() == true
+    var personalising by rememberSaveable { mutableStateOf(false) }
+    if (!game) {
+        val downloads = destination?.hasRoute<DownloadsRoute>() == true
+        HeaderButton(
+            Icons.Outlined.FileDownload, stringResource(LibraryR.string.library_downloads), { navController.openTool<DownloadsRoute>(destination, DownloadsRoute) },
+            Modifier.tourTarget(TourIds.HOME_DOWNLOADS), selected = downloads,
+            // How many games are being installed sits on the button.
+            count = shellDownloads(),
+        )
+        HeaderButton(
+            Icons.Outlined.Build, stringResource(LibraryR.string.library_compat), { navController.openTool<CompatRoute>(destination, CompatRoute) },
+            Modifier.tourTarget(TourIds.HOME_COMPAT), selected = destination?.hasRoute<CompatRoute>() == true,
+        )
+        AlertBell(
+            onOpenGame = { navController.navigate(StoreGameRoute(it)) },
+            onOpenStorage = { navController.navigate(SettingsRoute()) },
+        )
     }
     ShellPageActions()
     // The page of a game has the gear of its own settings: two gears side by side could not be told apart.
-    if (destination?.hasRoute<GameRoute>() != true) {
-        GlassIconButton(onClick = { navController.openTool<SettingsRoute>(destination, SettingsRoute()) }, modifier = Modifier.size(size).tourTarget(TourIds.HOME_SETTINGS)) {
-            Icon(Icons.Filled.Settings, contentDescription = stringResource(LibraryR.string.library_settings), tint = Color.White, modifier = Modifier.size(20.dp))
-        }
+    if (!game) {
+        HeaderButton(
+            Icons.Outlined.Settings, stringResource(LibraryR.string.library_settings), { navController.openTool<SettingsRoute>(destination, SettingsRoute()) },
+            Modifier.tourTarget(TourIds.HOME_SETTINGS), selected = destination?.hasRoute<SettingsRoute>() == true,
+        )
     }
-    DiscordRoundButton(size = size)
+    HeaderButton(Icons.Outlined.Palette, stringResource(SettingsR.string.look_title), { personalising = true }, selected = personalising)
+    LookWindow(
+        open = personalising,
+        onClose = { personalising = false },
+        onAllSettings = { personalising = false; navController.navigate(SettingsRoute(appearance = true)) },
+    )
+    if (!game) DiscordRoundButton(size = headerButtonSize())
 }

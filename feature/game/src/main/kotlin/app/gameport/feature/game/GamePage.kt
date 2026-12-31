@@ -1,5 +1,6 @@
 package app.gameport.feature.game
 
+import app.gameport.core.designsystem.shell.rememberWindowArrow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -66,7 +67,7 @@ internal fun GamePage(content: GameUiState.Content, side: GameSide, actions: Gam
     var actionsOpen by rememberSaveable { mutableStateOf(false) }
     // The card of the notifications: open when the page opens, closed from its cross or from the bell, opened again from the bell. Where the bell is says where its arrow points.
     var notesShown by rememberSaveable { mutableStateOf(true) }
-    var bellCenter by remember { mutableStateOf(0f) }
+    val bell = rememberWindowArrow()
     val compatOpen = rememberSaveable { mutableStateOf(false) }
     val dialogs = remember { GameDialogsState(compatOpen) }
     GameDialogs(dialogs, content, flags, side, actions)
@@ -88,10 +89,10 @@ internal fun GamePage(content: GameUiState.Content, side: GameSide, actions: Gam
                 coroutines.launch { scroll.animateScrollTo(0) }
             }
         },
-        bellPlaced = { bellCenter = it },
+        bellAnchor = bell.modifier,
         openMenu = { actionsOpen = true },
     )
-    val toolsInHeader = GameHeaderTools(content, flags, side, actions, tools)
+    GameHeaderTools(content, flags, side, actions, tools)
     val versionName = installedVersion(content.install)
     val messages = gameMessages(content, flags, side, actions, dialogs)
     val column = actionColumn(content, flags, side, actions, dialogs)
@@ -106,10 +107,7 @@ internal fun GamePage(content: GameUiState.Content, side: GameSide, actions: Gam
             aside = side.media?.takeIf { !it.isEmpty && window.width >= THUMBS_MIN_WIDTH }?.let { media -> { MediaThumbs(content.game.appId, media) } },
             artwork = content.game.heroArt,
             artworkPercent = side.artworkHeight,
-            top = {
-                if (!toolsInHeader) GameToolsRow(content, flags, side, actions, tools)
-                connection()
-            },
+            top = { connection() },
             pills = { GamePills(content, flags, actions.onFamilyChosen, onCompat = { dialogs.compat = true }) },
             facts = { GameFacts(content, flags, side.report.lastRun, versionName) },
             // With no main action, the steps of the tour about the buttons point at the card of the install or of its failure.
@@ -122,7 +120,7 @@ internal fun GamePage(content: GameUiState.Content, side: GameSide, actions: Gam
                 side.media?.takeIf { !it.isEmpty }?.let { MediaSection(content.game.appId, it) }
             },
         )
-        if (notes.isNotEmpty() && notesShown && atTop && !(window.compact && actionsOpen)) NotesOverlay(notes, bellCenter, belowTools = !toolsInHeader, onClose = { notesShown = false })
+        if (notes.isNotEmpty() && notesShown && atTop && !(window.compact && actionsOpen)) NotesWindow(notes, bell.fromEnd, onClose = { notesShown = false })
     }
     GameMenu(
         open = actionsOpen,
@@ -132,6 +130,7 @@ internal fun GamePage(content: GameUiState.Content, side: GameSide, actions: Gam
         actions = actions,
         dialogs = dialogs,
         onTroubleshoot = side.troubleshoot.onStart,
+        achievements = side.achievements?.takeIf { it.items.isNotEmpty() },
     )
 }
 

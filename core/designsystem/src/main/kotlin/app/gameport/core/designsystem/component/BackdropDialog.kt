@@ -49,6 +49,11 @@ fun BackdropDialog(
     wide: Boolean = false,
 ) {
     DialogFrame(onDismissRequest, modifier, wide) {
+        // A window of its own: nothing of the page under it can be blurred from here.
+        androidx.compose.runtime.CompositionLocalProvider(
+            app.gameport.core.designsystem.theme.LocalBackdropHaze provides null,
+            app.gameport.core.designsystem.theme.LocalWindowHaze provides null,
+        ) {
         val shape = Shapes.Window
         Surface(shape = shape, color = Color.Transparent, contentColor = MaterialTheme.colorScheme.onSurface) {
             Column(
@@ -75,6 +80,7 @@ fun BackdropDialog(
                     }
                 }
             }
+        }
         }
     }
 }

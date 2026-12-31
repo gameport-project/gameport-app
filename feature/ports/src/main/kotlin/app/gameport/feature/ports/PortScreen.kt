@@ -63,6 +63,7 @@ fun PortScreen(onBack: () -> Unit, viewModel: PortViewModel = hiltViewModel()) {
             if (entry == null) {
                 if (ui.loading) CircularProgressIndicator(Modifier.align(Alignment.Center))
             } else {
+                if (signedIn) PortHeaderMenu(ui, entry, gameLanguage, actions)
                 PortPage(ui, entry, gameLanguage, actions, signedIn)
             }
             // A guest has no header to go back with: the arrow is over the page, and stays there when the page scrolls.

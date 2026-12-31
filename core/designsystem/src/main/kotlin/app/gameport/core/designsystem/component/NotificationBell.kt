@@ -1,5 +1,7 @@
 package app.gameport.core.designsystem.component
 
+import app.gameport.core.designsystem.shell.HeaderButton
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -40,11 +42,11 @@ import kotlinx.coroutines.withContext
 
 
 /**
- * The bell of the app, the same on the game page and on the home: always white; still when it has nothing to tell, with a small shake (now and then again while it is not looked at) and the orange
- * number of what it tells when [count] is above zero.
+ * The bell of the app, the same on every page: still when it has nothing to tell, with a small shake (now and then again while it is not looked at) and the number of what it
+ * tells when [count] is above zero.
  */
 @Composable
-fun NotificationBell(count: Int, onClick: () -> Unit, contentDescription: String, modifier: Modifier = Modifier, buttonModifier: Modifier = Modifier, size: Dp = 40.dp) {
+fun NotificationBell(count: Int, onClick: () -> Unit, contentDescription: String, modifier: Modifier = Modifier, selected: Boolean = false) {
     val angle = remember { Animatable(0f) }
     LaunchedEffect(count > 0) {
         try {
@@ -57,27 +59,7 @@ fun NotificationBell(count: Int, onClick: () -> Unit, contentDescription: String
             withContext(NonCancellable) { angle.snapTo(0f) }
         }
     }
-    // 40 dp stays 40 dp: the 48 dp Android keeps for a finger would make the bell larger than the buttons beside it, and put its arrow off centre.
-    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
-    Box(modifier) {
-        GlassIconButton(onClick = onClick, modifier = buttonModifier.size(size)) {
-            Icon(
-                Icons.Filled.Notifications,
-                contentDescription = contentDescription,
-                tint = Color.White,
-                modifier = Modifier.rotate(angle.value),
-            )
-        }
-        if (count > 0) {
-            Text(
-                text = count.toString(),
-                style = MaterialTheme.typography.labelSmall,
-                color = Color(0xFF1B1B1B),
-                modifier = Modifier.align(Alignment.TopEnd).size(16.dp).background(NotificationOrange, CircleShape).wrapContentSize(Alignment.Center),
-            )
-        }
-    }
-    }
+    HeaderButton(Icons.Outlined.Notifications, contentDescription, onClick, modifier, selected = selected, count = count, iconModifier = Modifier.rotate(angle.value))
 }
 
 /** One line of a bell's card: a dot (orange while new), the words, a chevron when tapping leads somewhere, and a check that marks it as read. Same as the lines of the game page. */

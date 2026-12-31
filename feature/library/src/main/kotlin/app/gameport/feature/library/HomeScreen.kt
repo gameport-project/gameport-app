@@ -71,7 +71,7 @@ private fun HomeScreen(shown: LibraryUiState.Content, nav: LibraryNav, viewModel
     val tabsInHeader = LocalConfiguration.current.screenWidthDp >= TABS_IN_HEADER_WIDTH
     val backdrop = highlightedNew?.art(ArtSlot.BANNER, ArtSlot.HEADER, ArtSlot.COVER) ?: highlighted?.heroArt
 
-    GamesPageFrame(state, viewModel, alerts, nav, backdrop, tabsInHeader) { onMenu ->
+    GamesPageFrame(state, viewModel, nav, backdrop, tabsInHeader) { onMenu ->
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
@@ -172,7 +172,7 @@ private fun LibraryButton(onClick: () -> Unit) {
     PillButton(stringResource(R.string.library_title), Icons.Filled.GridView, onClick = onClick, height = Dimens.ControlSmall)
 }
 
-private const val TABS_IN_HEADER_WIDTH = 900
+private const val TABS_IN_HEADER_WIDTH = 720
 
 /** Under this height of the window the covers are the smallest. */
 private const val SHORT_HEIGHT = 480

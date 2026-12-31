@@ -37,8 +37,6 @@
     <string name="settings_disguise_confirm_kept">A game that is still open, or whose saves are not known to be on Steam, is left as it is.</string>
     <string name="settings_disguise_confirm_button">Install again</string>
     <string name="settings_category_appearance">Appearance</string>
-    <string name="settings_backdrop">Game artwork in the background</string>
-    <string name="settings_backdrop_description">Shows the artwork of the selected game behind the library.</string>
     <string name="settings_category_language">Language</string>
     <string name="settings_language_description">The language of the app. Automatic follows the language of this device.</string>
     <string name="settings_language_auto">Automatic</string>
@@ -68,7 +66,6 @@
     <string name="settings_home_ports_description">The ports installed from the ports store, next to the games.</string>
     <string name="settings_hide_uninstalled">Hide games that are not installed</string>
     <string name="settings_hide_uninstalled_description">Only the games ready to play are listed.</string>
-    <string name="settings_accent_description">The colour of buttons, switches and the ring around a highlighted cover. The rainbow circle picks any other colour.</string>
     <string name="settings_accent_picker_title">Pick a colour</string>
     <string name="settings_accent_hue">Hue</string>
     <string name="settings_accent_saturation">Saturation</string>
@@ -83,8 +80,6 @@
     <string name="settings_size_small">Small</string>
     <string name="settings_spacing_compact">Minimal</string>
     <string name="settings_spacing_tight">Tight</string>
-    <string name="settings_gradient">Page background</string>
-    <string name="settings_gradient_description">The gradient behind every page, also shown for games without artwork. Pick a pair, or each end with the circles.</string>
     <string name="settings_gradient_start">Start</string>
     <string name="settings_gradient_end">End</string>
     <string name="settings_reset_option">Back to the default</string>
@@ -105,8 +100,6 @@
     <string name="settings_free_memory_description">Before a game starts, the other apps running in the background are closed, so the game has more memory. What those apps had not saved is lost. GamePort and the system apps are left alone.</string>
     <string name="settings_playtime">Count play time on Steam</string>
     <string name="settings_playtime_description">While a game is on screen, Steam is told the account is playing it, so its time counts on the account. Steam allows one game at a time: starting a game here interrupts one running on another device. Time while the device is asleep or the game is not on screen is not counted. The account also shows as online on Steam while a game is on screen.</string>
-    <string name="settings_group_colors">Colours</string>
-    <string name="settings_group_backdrop">Library background</string>
     <string name="settings_group_covers">Covers</string>
     <string name="settings_group_rows">Rows to show</string>
     <string name="settings_group_cover_names">Names</string>
@@ -341,4 +334,18 @@
         <item quantity="one">The list is updated: %1$d port.</item>
         <item quantity="other">The list is updated: %1$d ports.</item>
     </plurals>
+    <string name="look_title">Quick personalisation</string>
+    <string name="look_close">Close</string>
+    <string name="look_profile">Profile</string>
+    <string name="look_profile_default">Default</string>
+    <string name="look_profile_clear">Clear glass</string>
+    <string name="look_profile_night">Night</string>
+    <string name="look_name">Profile name</string>
+    <string name="look_save">Save</string>
+    <string name="look_delete">Delete</string>
+    <string name="look_glass">Glass transparency</string>
+    <string name="look_background">Background</string>
+    <string name="look_transparent">Transparent</string>
+    <string name="look_custom_accent">Custom colour</string>
+    <string name="look_all">All appearance settings</string>
 </resources>

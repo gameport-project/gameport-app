@@ -43,21 +43,6 @@ internal fun pageSide(): Dp = app.gameport.core.designsystem.theme.pageSide(Loca
 @Composable
 internal fun isCompactWindow(): Boolean = LocalConfiguration.current.screenWidthDp < Dimens.CompactWidth.value
 
-/** The artwork behind a page: the weaker [strength] is, the darker and blurrier it gets. */
-@Composable
-internal fun Backdrop(art: Art?, strength: Int) {
-    // 50 is the look the library always had; below it the art is dimmed more and blurred, above it clearer.
-    val dim = ((100 - strength) / 50f).coerceAtLeast(0.1f)
-    val blur = (((50 - strength).coerceAtLeast(0)) * 0.4f).dp
-    Crossfade(targetState = art, label = "backdrop", modifier = Modifier.fillMaxSize()) { shown ->
-        if (shown != null) {
-            GameImage(art = shown, contentDescription = null, modifier = Modifier.fillMaxSize().blur(blur))
-        }
-    }
-    fun shade(alpha: Float) = Color(0xFF101418).copy(alpha = (alpha * dim).coerceIn(0f, 1f))
-    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to shade(0.8f), 0.45f to shade(0.4f), 1f to shade(0.95f))))
-}
-
 /** The VR / flat tabs, shared by the header of the home and the toolbar of the library. */
 @Composable
 internal fun KindTabs(tab: LibraryTab, onTabSelected: (LibraryTab) -> Unit, modifier: Modifier = Modifier, height: Dp = Dimens.Control) {

@@ -99,7 +99,10 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             val display by settings.get().display.collectAsState()
-            GamePortTheme(accent = Color(display.accent), gradientStart = Color(display.gradientStart), gradientEnd = Color(display.gradientEnd)) {
+            GamePortTheme(
+                accent = Color(display.accent), gradientStart = Color(display.gradientStart), gradientEnd = Color(display.gradientEnd),
+                glassTransparency = display.glassTransparency, artwork = display.backdrop, artworkStrength = display.backdropStrength,
+            ) {
                 GamePortApp(
                     openWorkshop = workshopRequest.value, onWorkshopOpened = { workshopRequest.value = null },
                     openMockup = mockupRequest.value, onMockupOpened = { mockupRequest.value = false },

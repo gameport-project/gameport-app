@@ -1,5 +1,8 @@
 package app.gameport.core.designsystem.component
 
+import androidx.compose.ui.graphics.ColorFilter
+import coil3.compose.LocalPlatformContext
+import coil3.request.ImageRequest
 import app.gameport.core.designsystem.theme.LocalBackdropColors
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -34,6 +37,9 @@ fun GameImage(
     contentDescription: String?,
     modifier: Modifier = Modifier,
     contentScale: ContentScale = ContentScale.Crop,
+    /** The longest side the picture is decoded at, for one that is only seen blurred. Null: as it is shown. */
+    decodeSize: Int? = null,
+    colorFilter: ColorFilter? = null,
 ) {
     val candidates = remember(art) { art.candidates }
     var index by remember(candidates) { mutableStateOf(0) }
@@ -43,7 +49,8 @@ fun GameImage(
             Placeholder()
         } else {
             AsyncImage(
-                model = candidates[index],
+                model = decodeSize?.let { ImageRequest.Builder(LocalPlatformContext.current).data(candidates[index]).size(it).build() } ?: candidates[index],
+                colorFilter = colorFilter,
                 contentDescription = contentDescription,
                 modifier = Modifier.fillMaxSize(),
                 contentScale = contentScale,

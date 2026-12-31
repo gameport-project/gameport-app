@@ -6,8 +6,8 @@ import androidx.compose.ui.graphics.Color
 
 /** The writing of the interface, and the dark writing on a light fill. */
 val Ink = Color(0xFFEEF1FA)
-val InkMuted = Color(0xFFC3CBD8)
-val InkOnLight = Color(0xFF14192A)
+val InkMuted = Color(0xFFC3CADD)
+val InkOnLight = Color(0xFF1B2030)
 
 /** A plain red for destructive actions; the theme's error colour turns pink in dark mode. */
 val DangerRed = Color(0xFFD32F2F)
@@ -39,8 +39,23 @@ val GlassBorder = Color.White.copy(alpha = 0.14f)
 
 val GlassBorderStrong = Color.White.copy(alpha = 0.22f)
 
+/** A divider, or the outline of a row inside a window. */
+val GlassLine = Color.White.copy(alpha = 0.18f)
+
 /** What went well: works, owned, installed. The same green on every screen. */
-val OkGreen = Color(0xFF66BB6A)
+val OkGreen = Color(0xFF3EE58F)
+
+/** Something to look at, then something wrong. */
+val WarnAmber = Color(0xFFFFB020)
+val BadRed = Color(0xFFFF5A66)
 
 /** The green of a saving: a price that is good. */
 val MintGreen = Color(0xFF7BD389)
+
+/** The dots of the message block of a page. */
+val MessageWarning = Color(0xFFFFC14D)
+val MessageInfo = Color(0xFF6CC0FF)
+val MessageBlocking = Color(0xFFFF6470)
+
+/** The mark of the controllers in a game's menu. */
+val MenuViolet = Color(0xFFB98CFF)

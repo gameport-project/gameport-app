@@ -172,4 +172,7 @@
     <string name="port_votes_phone">Phone</string>
     <string name="port_votes_tablet">Tablet</string>
     <string name="port_votes_other">Other device</string>
+    <string name="port_github_page">GitHub project page</string>
+    <string name="port_menu">Menu</string>
+    <string name="port_menu_close">Close</string>
 </resources>

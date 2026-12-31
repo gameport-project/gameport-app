@@ -37,8 +37,6 @@
     <string name="settings_disguise_confirm_kept">Un jeu encore ouvert, ou dont rien ne montre que Steam détient les sauvegardes, est laissé tel quel.</string>
     <string name="settings_disguise_confirm_button">Réinstaller</string>
     <string name="settings_category_appearance">Apparence</string>
-    <string name="settings_backdrop">Illustration du jeu en arrière-plan</string>
-    <string name="settings_backdrop_description">Affiche l\'illustration du jeu sélectionné derrière la bibliothèque.</string>
     <string name="settings_category_language">Langue</string>
     <string name="settings_language_description">La langue de l\'application. Automatique suit la langue de cet appareil.</string>
     <string name="settings_language_auto">Automatique</string>
@@ -68,7 +66,6 @@
     <string name="settings_home_ports_description">Les ports installés depuis le store des ports, à côté des jeux.</string>
     <string name="settings_hide_uninstalled">Masquer les jeux non installés</string>
     <string name="settings_hide_uninstalled_description">Seuls les jeux prêts à jouer sont listés.</string>
-    <string name="settings_accent_description">La couleur des boutons, des interrupteurs et de l\'anneau autour d\'une cover survolée. Le cercle arc-en-ciel permet de choisir n\'importe quelle autre couleur.</string>
     <string name="settings_accent_picker_title">Choisir une couleur</string>
     <string name="settings_accent_hue">Teinte</string>
     <string name="settings_accent_saturation">Saturation</string>
@@ -83,8 +80,6 @@
     <string name="settings_size_small">Petite</string>
     <string name="settings_spacing_compact">Minimal</string>
     <string name="settings_spacing_tight">Serré</string>
-    <string name="settings_gradient">Fond des pages</string>
-    <string name="settings_gradient_description">Le dégradé derrière chaque page, aussi affiché pour les jeux sans illustration. Une paire au choix, ou chaque extrémité avec les cercles.</string>
     <string name="settings_gradient_start">Départ</string>
     <string name="settings_gradient_end">Arrivée</string>
     <string name="settings_reset_option">Revenir à la valeur par défaut</string>
@@ -105,8 +100,6 @@
     <string name="settings_free_memory_description">Avant le démarrage d\'un jeu, les autres applications qui tournent en arrière-plan sont fermées, pour laisser plus de mémoire au jeu. Ce qu\'elles n\'avaient pas enregistré est perdu. GamePort et les applications du système ne sont pas touchés.</string>
     <string name="settings_playtime">Compter le temps de jeu sur Steam</string>
     <string name="settings_playtime_description">Tant qu\'un jeu est à l\'écran, Steam est prévenu que le compte y joue, et son temps est compté sur le compte. Steam n\'autorise qu\'un jeu à la fois : lancer un jeu ici interrompt celui d\'un autre appareil. Le temps passé en veille, ou quand le jeu n\'est pas à l\'écran, n\'est pas compté. Le compte apparaît aussi en ligne sur Steam tant qu\'un jeu est à l\'écran.</string>
-    <string name="settings_group_colors">Couleurs</string>
-    <string name="settings_group_backdrop">Fond de la bibliothèque</string>
     <string name="settings_group_covers">Covers</string>
     <string name="settings_group_rows">Rangées à afficher</string>
     <string name="settings_group_cover_names">Noms</string>
@@ -341,4 +334,18 @@
         <item quantity="one">La liste est mise à jour : %1$d port.</item>
         <item quantity="other">La liste est mise à jour : %1$d ports.</item>
     </plurals>
+    <string name="look_title">Personnalisation rapide</string>
+    <string name="look_close">Fermer</string>
+    <string name="look_profile">Profil</string>
+    <string name="look_profile_default">Par défaut</string>
+    <string name="look_profile_clear">Verre clair</string>
+    <string name="look_profile_night">Nuit</string>
+    <string name="look_name">Nom du profil</string>
+    <string name="look_save">Enregistrer</string>
+    <string name="look_delete">Supprimer</string>
+    <string name="look_glass">Transparence du verre</string>
+    <string name="look_background">Fond</string>
+    <string name="look_transparent">Transparent</string>
+    <string name="look_custom_accent">Couleur personnalisée</string>
+    <string name="look_all">Tous les réglages d\'apparence</string>
 </resources>

@@ -18,7 +18,7 @@ import kotlinx.coroutines.launch
 
 /** A full settings page: categories on the left, the selected one on the right. */
 @Composable
-fun SettingsScreen(onBack: () -> Unit, onOpenGame: (Int) -> Unit = {}, startOnUpdates: Boolean = false, viewModel: SettingsViewModel = hiltViewModel()) {
+fun SettingsScreen(onBack: () -> Unit, onOpenGame: (Int) -> Unit = {}, startOnUpdates: Boolean = false, startOnAppearance: Boolean = false, viewModel: SettingsViewModel = hiltViewModel()) {
     val speedUnit by viewModel.speedUnit.collectAsStateWithLifecycle()
     val accountName by viewModel.accountName.collectAsStateWithLifecycle()
     val playerDefaults by viewModel.playerDefaults.collectAsStateWithLifecycle()
@@ -39,7 +39,7 @@ fun SettingsScreen(onBack: () -> Unit, onOpenGame: (Int) -> Unit = {}, startOnUp
     // The window of "patch all", opened by its button; closing it stops nothing.
     var patchWindow by rememberSaveable { mutableStateOf(false) }
     // The settings open on their first category; the notice of a new version asks for the Updates category.
-    var category by rememberSaveable { mutableStateOf(if (startOnUpdates) Category.UPDATES else Category.ACCOUNT) }
+    var category by rememberSaveable { mutableStateOf(if (startOnUpdates) Category.UPDATES else if (startOnAppearance) Category.APPEARANCE else Category.ACCOUNT) }
     // The games are measured again each time their page opens.
     androidx.compose.runtime.LaunchedEffect(category) { if (category == Category.MANAGE) viewModel.refreshManage() }
     // The tour of the settings acts out two of the pages: it opens Appearance and tries a few colours, then puts back the ones the player had.

@@ -29,9 +29,9 @@ import app.gameport.core.ports.SteamLanguage
  * device; English is the base files, any other language is a download of its own that comes with the game.
  */
 @Composable
-internal fun LanguageButton(selected: String, onSelect: (String) -> Unit, height: Dp) {
+internal fun LanguageButton(selected: String, onSelect: (String) -> Unit, height: Dp, modifier: Modifier = Modifier) {
     var open by remember { mutableStateOf(false) }
-    PillButton(stringResource(R.string.port_language_title), Icons.Filled.Language, { open = true }, Modifier, height = height)
+    PillButton(stringResource(R.string.port_language_title), Icons.Filled.Language, { open = true }, modifier, height = height)
     if (open) {
         BackdropDialog(
             onDismissRequest = { open = false },

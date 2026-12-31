@@ -1,6 +1,8 @@
 package app.gameport.feature.library
 
-import app.gameport.core.designsystem.component.BellCard
+import app.gameport.core.designsystem.shell.ShellWindow
+import app.gameport.core.designsystem.shell.rememberWindowArrow
+import app.gameport.core.designsystem.component.WindowHeader
 import app.gameport.core.designsystem.component.CircleButton
 import app.gameport.core.designsystem.component.PillButton
 import app.gameport.core.designsystem.theme.Dimens
@@ -12,18 +14,8 @@ import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import app.gameport.core.designsystem.component.BellLine
 import app.gameport.core.designsystem.component.NotificationBell
 import app.gameport.core.designsystem.theme.NotificationOrange
-import androidx.compose.ui.window.PopupProperties
-import androidx.compose.ui.window.PopupPositionProvider
-import androidx.compose.ui.window.Popup
-import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.IntRect
-import androidx.compose.ui.unit.IntOffset
 import android.text.format.Formatter
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.unit.min
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.foundation.layout.height
@@ -32,7 +24,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -65,7 +56,6 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.gameport.core.designsystem.component.BackdropDialog
 import app.gameport.core.designsystem.component.GlassIconButton
-import app.gameport.core.designsystem.layout.dialogMaxHeight
 import app.gameport.core.designsystem.theme.glass
 import app.gameport.core.model.AlertDisplay
 import kotlinx.coroutines.delay
@@ -81,60 +71,33 @@ fun AlertBell(onOpenGame: (Int) -> Unit, onOpenStorage: () -> Unit, modifier: Mo
     // The alerts about games can be turned off; a device that is nearly full is told anyway, it is not about a game.
     if (ui.display == AlertDisplay.OFF && ui.lowStorageBytes == null) return
     var open by remember { mutableStateOf(false) }
-    val unread = ui.unread
-    Box(modifier) {
-        NotificationBell(count = unread, onClick = { open = true }, contentDescription = stringResource(R.string.alerts_bell), size = if (isCompactWindow()) Dimens.HeaderButtonCompact else BELL_SIZE)
-        if (open) AlertsCard(ui, onClose = { open = false }, onOpenStorage = { open = false; onOpenStorage() }, onOpenGame = { id -> viewModel.onRead(id); open = false; onOpenGame(id) }, onRead = viewModel::onRead, onReadAll = viewModel::onReadAll)
+    val anchor = rememberWindowArrow()
+    NotificationBell(count = ui.unread, onClick = { open = true }, contentDescription = stringResource(R.string.alerts_bell), modifier = modifier.then(anchor.modifier), selected = open)
+    ShellWindow(open, onDismiss = { open = false }, arrowFromEnd = anchor.fromEnd) {
+        AlertsContent(ui, onClose = { open = false }, onOpenStorage = { open = false; onOpenStorage() }, onOpenGame = { id -> viewModel.onRead(id); open = false; onOpenGame(id) }, onRead = viewModel::onRead, onReadAll = viewModel::onReadAll)
     }
 }
 
-/** The card under the bell, the same one as the game page's: a line for each game, tapping it opens the game; a button marks them all as read. */
+/** What the window of the bell holds: a line for each game, tapping it opens the game; a button marks them all as read. */
 @Composable
-private fun AlertsCard(ui: AlertsUi, onClose: () -> Unit, onOpenStorage: () -> Unit, onOpenGame: (Int) -> Unit, onRead: (Int) -> Unit, onReadAll: () -> Unit) {
-    // The bell stands at the right of the header: the card hangs towards the left, held inside the window, its arrow on the middle of the bell, whatever its size.
-    val minArrow = with(LocalDensity.current) { ARROW_FROM_EDGE.toPx() }
-    val gap = with(LocalDensity.current) { 6.dp.roundToPx() }
-    val margin = with(LocalDensity.current) { 8.dp.roundToPx() }
-    var arrow by remember { mutableStateOf(minArrow) }
-    val position = remember(minArrow, gap, margin) {
-        object : PopupPositionProvider {
-            override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize): IntOffset {
-                val bell = anchorBounds.center.x
-                val furthest = (windowSize.width - popupContentSize.width - margin).coerceAtLeast(margin)
-                val x = (bell + minArrow.toInt() - popupContentSize.width).coerceIn(margin, furthest)
-                arrow = (x + popupContentSize.width - bell).toFloat().coerceAtLeast(minArrow)
-                return IntOffset(x, anchorBounds.bottom + gap)
-            }
-        }
+private fun AlertsContent(ui: AlertsUi, onClose: () -> Unit, onOpenStorage: () -> Unit, onOpenGame: (Int) -> Unit, onRead: (Int) -> Unit, onReadAll: () -> Unit) {
+    WindowHeader(stringResource(R.string.alerts_title), stringResource(R.string.alerts_close), onClose)
+    val games = if (ui.display == AlertDisplay.OFF) emptyList() else ui.items
+    ui.lowStorageBytes?.let { free ->
+        BellLine(
+            text = stringResource(R.string.alerts_low_storage, Formatter.formatFileSize(LocalContext.current, free)),
+            new = true,
+            onClick = onOpenStorage,
+            readLabel = stringResource(R.string.alerts_read_all),
+            onRead = null,
+        )
     }
-    Popup(popupPositionProvider = position, onDismissRequest = onClose, properties = PopupProperties(focusable = true)) {
-        BellCard(
-            title = stringResource(R.string.alerts_title),
-            closeLabel = stringResource(R.string.alerts_close),
-            arrowOffsetPx = arrow,
-            onClose = onClose,
-            minWidth = 300.dp,
-            maxWidth = min(420.dp, LocalConfiguration.current.screenWidthDp.dp - 16.dp),
-            maxHeight = dialogMaxHeight(),
-        ) {
-            val games = if (ui.display == AlertDisplay.OFF) emptyList() else ui.items
-            ui.lowStorageBytes?.let { free ->
-                BellLine(
-                    text = stringResource(R.string.alerts_low_storage, Formatter.formatFileSize(LocalContext.current, free)),
-                    new = true,
-                    onClick = onOpenStorage,
-                    readLabel = stringResource(R.string.alerts_read_all),
-                    onRead = null,
-                )
-            }
-            if (games.isEmpty() && ui.lowStorageBytes == null) {
-                Text(stringResource(R.string.alerts_empty), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 6.dp, horizontal = 4.dp))
-            } else {
-                games.forEach { item -> AlertLine(item, onOpenGame, onRead) }
-                if (ui.unreadGames > 0) {
-                    PillButton(stringResource(R.string.alerts_read_all), Icons.Filled.DoneAll, onClick = onReadAll, modifier = Modifier.fillMaxWidth())
-                }
-            }
+    if (games.isEmpty() && ui.lowStorageBytes == null) {
+        Text(stringResource(R.string.alerts_empty), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 6.dp, horizontal = 4.dp))
+    } else {
+        games.forEach { item -> AlertLine(item, onOpenGame, onRead) }
+        if (ui.unreadGames > 0) {
+            PillButton(stringResource(R.string.alerts_read_all), Icons.Filled.DoneAll, onClick = onReadAll, modifier = Modifier.fillMaxWidth())
         }
     }
 }
@@ -187,6 +150,3 @@ fun AlertCard(onOpenGame: (Int) -> Unit, modifier: Modifier = Modifier, viewMode
 
 /** The card is there when the player chose "bell and card", has not folded it, and something is new. */
 internal val AlertsUi.cardShown: Boolean get() = display == AlertDisplay.BELL_AND_CARD && !folded && unreadGames > 0
-
-private val BELL_SIZE = 40.dp
-private val ARROW_FROM_EDGE = 32.dp

@@ -1,5 +1,15 @@
 package app.gameport.feature.game
 
+import app.gameport.core.designsystem.theme.BadRed
+import app.gameport.core.designsystem.theme.OkGreen
+import app.gameport.core.designsystem.theme.MenuViolet
+import app.gameport.core.designsystem.component.ButtonKind
+import app.gameport.core.designsystem.component.PillButton
+import app.gameport.core.designsystem.theme.AchievementGold
+import app.gameport.core.designsystem.theme.SharpnessPink
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.Build
@@ -54,6 +64,8 @@ internal fun GameMenu(
     actions: GameActions,
     dialogs: GameDialogsState,
     onTroubleshoot: () -> Unit,
+    /** Null when Steam has given none for this game. */
+    achievements: app.gameport.core.model.AchievementList?,
 ) {
     val game = content.game
     val usable = flags.installed && !flags.busy && !flags.gone
@@ -68,29 +80,31 @@ internal fun GameMenu(
     val tiles = buildList {
         if (gameEntries) {
             // The saves on this device and on Steam do not agree: the page of the saves says which.
-            add(tile(stringResource(R.string.saves_title), Icons.Filled.CloudSync, usable, badge = NotificationOrange.takeIf { content.savesNotSynced }, onClick = actions.onOpenSaves))
-            // A game that has a Workshop on Steam: its page opens here, with the account already signed in.
-            if (game.androidBuild?.hasWorkshop == true) add(tile(stringResource(R.string.workshop_button), Icons.Filled.Extension, usable, onClick = actions.onOpenWorkshop))
+            add(tile(stringResource(R.string.saves_title), Icons.Filled.CloudSync, usable, KindBlue, badge = NotificationOrange.takeIf { content.savesNotSynced }, onClick = actions.onOpenSaves))
             if (content.controllerProfile) {
                 val tint = when {
                     content.controllerFrame -> ControllerForcedColor
                     content.controllerAutomatic -> KindBlue
-                    else -> white
+                    else -> MenuViolet
                 }
                 add(tile(stringResource(R.string.controllers_title), Icons.Filled.SportsEsports, usable, tint, onClick = actions.onOpenControllers))
             }
-            // The options that make a game work: orange as the compatibility labels, with a small mark when GamePort adapted the game by itself.
-            if (content.vrDevice && vr) add(tile(stringResource(R.string.gamecompat_button), Icons.Filled.Build, usable, CompatOrange, CompatOrange.takeIf { content.compatNotice }) { actions.onCompatNoticeSeen(); actions.onOpenCompat() })
             // The image size, the frame rate and the levels, on a device that lets GamePort ask for them.
             if (content.performanceDevice && vr && flags.installed) add(tile(stringResource(R.string.gameperf_button), Icons.Filled.Speed, usable, PerformanceTeal, onClick = actions.onOpenPerformance))
+            // The options that make a game work: orange as the compatibility labels, with a small mark when GamePort adapted the game by itself.
+            if (content.vrDevice && vr) add(tile(stringResource(R.string.gamecompat_button), Icons.Filled.Build, usable, CompatOrange, CompatOrange.takeIf { content.compatNotice }) { actions.onCompatNoticeSeen(); actions.onOpenCompat() })
+            if (achievements != null) add(tile(stringResource(R.string.achievements_title), Icons.Filled.EmojiEvents, true, AchievementGold, onClick = actions.onOpenAchievements).let { MenuTile(it.label, it.icon, it.onClick, it.tint, it.enabled, detail = "${achievements.unlockedCount} / ${achievements.total}") })
+            // A game that has a Workshop on Steam: its page opens here, with the account already signed in.
+            if (game.androidBuild?.hasWorkshop == true) add(tile(stringResource(R.string.workshop_button), Icons.Filled.Extension, usable, OkGreen, onClick = actions.onOpenWorkshop))
+            add(tile(stringResource(R.string.game_menu_reviews), Icons.Filled.Groups, true, SharpnessPink, onClick = { dialogs.compat = true }))
+            add(tile(stringResource(R.string.report_open), Icons.Filled.BugReport, flags.installed && !flags.gone, BadRed, onClick = { dialogs.report = true }))
             // The seated option and the height, which sit in the settings of the game: opened straight on them.
             if (content.vrDevice && vr && flags.installed) add(tile(stringResource(R.string.game_settings_comfort), Icons.Filled.EventSeat, usable, onClick = actions.onOpenComfort))
             // A flat game has no VR patches to check, and a game that is not installed has no files.
             if (vr && flags.installed) add(tile(stringResource(R.string.troubleshoot_button), Icons.Filled.Healing, usable, onClick = onTroubleshoot))
-            add(tile(stringResource(R.string.report_open), Icons.Filled.BugReport, flags.installed && !flags.gone, onClick = { dialogs.report = true }))
         }
         // The page of the game in the shop of the application: for any game, installed or not.
-        add(tile(stringResource(R.string.game_open_store), Icons.Filled.Storefront, true, onClick = actions.onOpenStore))
+        add(tile(stringResource(R.string.game_open_store), Icons.Filled.Storefront, true, KindBlue, onClick = actions.onOpenStore))
     }
     SidePanel(
         open = open,
@@ -101,15 +115,18 @@ internal fun GameMenu(
             val half = Modifier.weight(1f).heightIn(min = 48.dp)
             val padding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
             GlassButton(onClick = actions.onToggleFavorite, modifier = half, contentPadding = padding) {
-                FooterLabel(Icons.Filled.Favorite, stringResource(if (content.favorite) R.string.game_unfavorite else R.string.game_favorite), if (content.favorite) DangerRed else white)
+                FooterLabel(Icons.Filled.Favorite, stringResource(R.string.game_menu_favorite), if (content.favorite) DangerRed else white)
             }
             // Hiding has the colour it has in the menu of a cover and asks first; showing again keeps the usual one.
             GlassButton(onClick = { onClose(); if (content.hidden) actions.onSetHidden(false) else dialogs.hide = true }, modifier = half, contentPadding = padding) {
                 FooterLabel(
                     if (content.hidden) Icons.Filled.Visibility else Icons.Filled.VisibilityOff,
-                    stringResource(if (content.hidden) R.string.game_show_again else R.string.game_hide),
+                    stringResource(if (content.hidden) R.string.game_show_again else R.string.game_menu_hide),
                     if (content.hidden) white else HideRed,
                 )
+            }
+            if (flags.installed && !flags.busy) {
+                PillButton(stringResource(R.string.game_settings_uninstall), Icons.Filled.Delete, { onClose(); dialogs.uninstall = true }, half, ButtonKind.DESTRUCTIVE)
             }
         },
     ) {

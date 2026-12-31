@@ -48,9 +48,9 @@ fun CoverCard(
     topEnd: @Composable ColumnScope.() -> Unit = {},
     price: (@Composable () -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
-    frame: Modifier = Modifier.focusRing(Shapes.Row).glass(Shapes.Row),
+    frame: Modifier = Modifier.focusRing(Shapes.Cover),
 ) {
-    Box(modifier.fillMaxWidth().aspectRatio(2f / 3f).then(frame).clip(Shapes.Row).combinedClickable(onClick = onClick, onLongClick = onLongClick)) {
+    Box(modifier.fillMaxWidth().aspectRatio(2f / 3f).then(frame).clip(Shapes.Cover).combinedClickable(onClick = onClick, onLongClick = onLongClick)) {
         GameImage(art = art, contentDescription = null, modifier = Modifier.fillMaxSize())
         val named = name.isNotBlank()
         if (named || price != null) {

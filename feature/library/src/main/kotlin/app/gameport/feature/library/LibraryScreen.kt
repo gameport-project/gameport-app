@@ -59,7 +59,7 @@ private fun LibraryScreen(state: LibraryUiState.Content, nav: LibraryNav, viewMo
     val side = pageSide()
     val gap = maxOf(display.coverSpacing.dp.dp, overshootOf(display.coverSize.dp))
 
-    GamesPageFrame(state, viewModel, alerts, nav, highlighted?.heroArt) { onMenu ->
+    GamesPageFrame(state, viewModel, nav, highlighted?.heroArt) { onMenu ->
         Box(Modifier.fillMaxSize().clipToBounds().tourTarget(TourIds.HOME_ALL).onGloballyPositioned { pill.origin = it.positionInRoot() }) {
             LazyVerticalGrid(
                 columns = GridCells.Adaptive(display.coverSize.dp.dp),
@@ -81,6 +81,6 @@ private fun LibraryScreen(state: LibraryUiState.Content, nav: LibraryNav, viewMo
             }
             CoverPillOverlay(pill, state.allGames, state, play, nav.onGameClick)
         }
-        FilterPanel(open = filtersOpen, filters = state.filters, onChange = viewModel::onFiltersChanged, onClose = { filtersOpen = false })
+        FilterPanel(open = filtersOpen, count = state.allGames.size, filters = state.filters, onChange = viewModel::onFiltersChanged, onClose = { filtersOpen = false })
     }
 }
