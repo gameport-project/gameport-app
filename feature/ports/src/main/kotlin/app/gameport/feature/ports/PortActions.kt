@@ -118,5 +118,6 @@ internal fun UninstallDialog(ui: PortUi, onDismiss: () -> Unit, onConfirm: () ->
         onConfirm = onConfirm,
         onDismiss = onDismiss,
         danger = true,
+        icon = Icons.Filled.Delete,
     )
 }

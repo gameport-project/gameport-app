@@ -23,14 +23,17 @@ import app.gameport.core.designsystem.theme.glassControlFill
 
 /** A choice of a filter or of a sort, as a pill: tinted with [accent] while it is on. */
 @Composable
-fun FilterPill(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, accent: Color = Color.Unspecified, leading: (@Composable () -> Unit)? = null, textColor: Color = Color.White) {
+fun FilterPill(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, accent: Color = Color.Unspecified, leading: (@Composable () -> Unit)? = null, textColor: Color = Color.White,
+    /** Fills the chosen pill solid, where the pills are the answers of a window. */
+    solid: Boolean = false,
+) {
     val colour = if (accent == Color.Unspecified) MaterialTheme.colorScheme.primary else accent
     Row(
         modifier
             .focusRing(Shapes.Pill)
             .heightIn(min = Dimens.ChoiceHeight)
             .clip(Shapes.Pill)
-            .background(if (selected) colour.copy(alpha = 0.22f) else glassControlFill(LocalGlassTransparency.current))
+            .background(if (selected && solid) colour else if (selected) colour.copy(alpha = 0.22f) else glassControlFill(LocalGlassTransparency.current))
             .border(1.dp, if (selected) colour.copy(alpha = 0.75f) else GlassBorderStrong, Shapes.Pill)
             .selectable(selected, onClick = onClick)
             .padding(horizontal = 16.dp),
@@ -38,6 +41,6 @@ fun FilterPill(label: String, selected: Boolean, onClick: () -> Unit, modifier: 
         verticalAlignment = Alignment.CenterVertically,
     ) {
         leading?.invoke()
-        Text(label, style = MaterialTheme.typography.labelMedium, color = textColor)
+        Text(label, style = MaterialTheme.typography.labelMedium, color = if (selected && solid) MaterialTheme.colorScheme.onPrimary else textColor)
     }
 }

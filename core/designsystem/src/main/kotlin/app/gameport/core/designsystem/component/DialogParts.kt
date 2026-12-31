@@ -1,5 +1,8 @@
 package app.gameport.core.designsystem.component
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -18,6 +21,18 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.gameport.core.designsystem.theme.Shapes
+
+/** The title of a window under its mark, set on a tile. */
+@Composable
+fun TiledDialogTitle(icon: ImageVector, text: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Box(Modifier.size(44.dp).clip(Shapes.Cover).background(Color.White.copy(alpha = 0.10f)), Alignment.Center) {
+            Icon(icon, contentDescription = null, modifier = Modifier.size(22.dp))
+        }
+        Text(text)
+    }
+}
 
 /** The title of a window behind its mark. */
 @Composable
