@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -18,14 +19,14 @@ import app.gameport.core.designsystem.shell.TourIds
 import app.gameport.core.designsystem.shell.tourTarget
 import app.gameport.core.designsystem.theme.Dimens
 
-/** Three switches on one low row: what can be installed, what the account has, and what works on this device. "All" is each one's first position, and it lists the games nobody rated too. */
+/** Three switches on one low row: what can be installed, what the account has, and what works on this device. "All" is each one's first position, and it lists the games nobody rated too. With [oneLine], inside a line that scrolls sideways. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun StateFilters(state: StoreUiState.Content, narrow: Boolean, onChosen: (Set<StoreFilter>, StoreFilter?) -> Unit) {
+internal fun StateFilters(state: StoreUiState.Content, narrow: Boolean, onChosen: (Set<StoreFilter>, StoreFilter?) -> Unit, oneLine: Boolean = false) {
     // The three switches have the width their labels need. When the window is too narrow for all of them on one line, the last goes to the next line, instead of being squeezed until
     // its labels are cut and run together.
     FlowRow(
-        Modifier.fillMaxWidth().padding(bottom = Dimens.BlockGap).tourTarget(TourIds.STORE_STATE),
+        (if (oneLine) Modifier else Modifier.fillMaxWidth().padding(bottom = Dimens.BlockGap)).tourTarget(TourIds.STORE_STATE),
         horizontalArrangement = Arrangement.spacedBy(Dimens.BlockGap),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -35,6 +36,7 @@ internal fun StateFilters(state: StoreUiState.Content, narrow: Boolean, onChosen
             310.dp,
             narrow,
             onChosen,
+            oneLine = oneLine,
         )
         StateSwitch(
             state.filters,
@@ -42,6 +44,7 @@ internal fun StateFilters(state: StoreUiState.Content, narrow: Boolean, onChosen
             310.dp,
             narrow,
             onChosen,
+            oneLine = oneLine,
         )
         StateSwitch(
             state.filters,
@@ -53,6 +56,7 @@ internal fun StateFilters(state: StoreUiState.Content, narrow: Boolean, onChosen
             narrow,
             onChosen,
             unreported = state.withoutReports,
+            oneLine = oneLine,
         )
     }
 }
@@ -70,6 +74,7 @@ private fun StateSwitch(
     narrow: Boolean,
     onChosen: (Set<StoreFilter>, StoreFilter?) -> Unit,
     unreported: Int? = null,
+    oneLine: Boolean = false,
 ) {
     val labels = choices.map { (label, filter) -> if (filter == StoreFilter.UNREPORTED) stringResource(label, unreported ?: 0) else stringResource(label) }
     val selected = choices.indexOfFirst { (_, filter) -> filter != null && filter in filters.quick }.coerceAtLeast(0)
@@ -85,7 +90,7 @@ private fun StateSwitch(
             labels = labels,
             selectedIndex = selected,
             onSelect = choose,
-            modifier = Modifier.widthIn(max = width).fillMaxWidth(),
+            modifier = if (oneLine) Modifier.width(width) else Modifier.widthIn(max = width).fillMaxWidth(),
             height = Dimens.ControlSmall + 2.dp,
             textStyle = MaterialTheme.typography.labelMedium,
             fitLabels = unreported != null,

@@ -1,6 +1,7 @@
 package app.gameport.feature.store
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -39,6 +40,7 @@ import app.gameport.core.designsystem.component.BackdropMenuItem
 import app.gameport.core.designsystem.component.CountBadge
 import app.gameport.core.designsystem.component.PillButton
 import app.gameport.core.designsystem.component.SearchToolbar
+import app.gameport.core.designsystem.component.focusRing
 import app.gameport.core.designsystem.layout.dialogMaxHeight
 import app.gameport.core.designsystem.shell.TourDemo
 import app.gameport.core.designsystem.shell.TourIds
@@ -51,10 +53,10 @@ import app.gameport.core.designsystem.theme.controlGlass
 /** As tall as the search field, so what stands beside it has its height. */
 private val TOOL_HEIGHT = 44.dp
 
-/** The search with what narrows, orders and shows the list: on one line, or under the search, on as many lines as they need. */
+/** The search with what narrows, orders and shows the list: on one line, or under the search, on as many lines as they need (one that scrolls sideways on a [short] window). */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun StoreToolbar(state: StoreUiState.Content, actions: StoreActions, wrapped: Boolean, onFilters: () -> Unit) {
+internal fun StoreToolbar(state: StoreUiState.Content, actions: StoreActions, wrapped: Boolean, short: Boolean, onFilters: () -> Unit) {
     val tools: @Composable () -> Unit = {
         // The number of things narrowing the list sits on the button, as on the home, so a filter left on is never a mystery.
         Box(Modifier.tourTarget(TourIds.STORE_FILTERS)) {
@@ -69,10 +71,14 @@ internal fun StoreToolbar(state: StoreUiState.Content, actions: StoreActions, wr
     val search: @Composable (@Composable RowScope.() -> Unit) -> Unit = { beside ->
         SearchToolbar(state.query, actions.onQueryChanged, stringResource(R.string.store_search_hint), searchModifier = Modifier.tourTarget(TourIds.STORE_SEARCH), tools = beside)
     }
-    Column(Modifier.padding(bottom = Dimens.BlockGap), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.padding(bottom = if (short) 8.dp else Dimens.BlockGap), verticalArrangement = Arrangement.spacedBy(if (short) 8.dp else 10.dp)) {
         if (wrapped) {
             search {}
-            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { tools() }
+            if (short) {
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) { tools() }
+            } else {
+                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { tools() }
+            }
         } else {
             search { tools() }
         }
@@ -137,7 +143,7 @@ private fun ViewModeButtons(mode: StoreViewMode, columns: Int, onChosen: (StoreV
             Box(Modifier.tourTarget(if (value == StoreViewMode.LIST) TourIds.STORE_VIEW_LIST else TourIds.STORE_VIEW_COVERS)) {
                 IconButton(
                     onClick = { if (value == StoreViewMode.LIST && mode == StoreViewMode.LIST) onColumns() else onChosen(value) },
-                    modifier = Modifier.size(TOOL_HEIGHT - 4.dp).clip(CircleShape).background(if (chosen) MaterialTheme.colorScheme.primary else Color.Transparent),
+                    modifier = Modifier.size(TOOL_HEIGHT - 4.dp).focusRing(CircleShape).clip(CircleShape).background(if (chosen) MaterialTheme.colorScheme.primary else Color.Transparent),
                 ) {
                     Icon(icon, contentDescription = stringResource(label), tint = if (chosen) MaterialTheme.colorScheme.onPrimary else Ink, modifier = Modifier.size(20.dp))
                 }

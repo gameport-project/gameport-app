@@ -16,11 +16,6 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -29,6 +24,7 @@ import app.gameport.core.designsystem.component.AlertNote
 import app.gameport.core.designsystem.component.EmptyState
 import app.gameport.core.designsystem.component.PillButton
 import app.gameport.core.designsystem.component.SectionHeader
+import app.gameport.core.designsystem.layout.ResetOnChange
 import app.gameport.core.designsystem.shell.TourIds
 import app.gameport.core.designsystem.shell.tourTarget
 import app.gameport.core.designsystem.theme.Dimens
@@ -43,24 +39,18 @@ private val CARD_MIN_WIDTH = 160.dp
 /** A stacked card narrower than this says less: no price before the sale, no count of reviews. */
 private val NARROW_CARD_WIDTH = 230.dp
 
-/** The games, or what says why there is none, with [header] scrolling above them when it is given. */
+/** The games, or what says why there is none. */
 @Composable
 internal fun StoreResults(
     state: StoreUiState.Content,
     actions: StoreActions,
     gridState: LazyGridState,
     onPointed: (AndroidApp, Boolean) -> Unit,
-    header: (@Composable () -> Unit)?,
 ) {
     val compatOn = state.filters.quick.any { it in COMPAT_FILTERS && it != StoreFilter.UNREPORTED }
-    // Whatever narrows or orders the list, quick filter, panel, sort or search, sends it back to its top. The first composition, and the return from a
-    // game page, keep the place the list was at.
+    // Whatever narrows or orders the list, quick filter, panel, sort or search, sends it back to its top.
     val shape = state.filters.encode() + "|" + state.sort.name + "|" + state.query
-    var seenShape by rememberSaveable { mutableStateOf<String?>(null) }
-    LaunchedEffect(shape) {
-        if (seenShape != null && seenShape != shape) gridState.scrollToItem(0)
-        seenShape = shape
-    }
+    ResetOnChange(shape) { gridState.scrollToItem(0) }
     val covers = state.viewMode == StoreViewMode.COVERS
     val gap = if (covers) Dimens.BlockGap else 10.dp
     BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -75,7 +65,6 @@ internal fun StoreResults(
             horizontalArrangement = Arrangement.spacedBy(gap),
             verticalArrangement = Arrangement.spacedBy(gap),
         ) {
-            header?.let { fullRow("header") { it() } }
             if (state.apps.isEmpty()) {
                 fullRow("empty") {
                     if (compatOn) {

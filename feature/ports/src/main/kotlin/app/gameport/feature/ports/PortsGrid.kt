@@ -25,18 +25,18 @@ import app.gameport.core.designsystem.component.EmptyState
 import app.gameport.core.designsystem.layout.windowSize
 import app.gameport.core.designsystem.theme.Dimens
 
-/** From this height of the window, the search and the platforms stay in place above the covers. */
-private val PINNED_HEADER_MIN_HEIGHT = 700.dp
+/** Under this height of the window, what stands above the covers is drawn closer to them. */
+private val SHORT_WINDOW_HEIGHT = 700.dp
 
-/** The covers, or what says why there is none. On a short window [header] scrolls with them, which would otherwise have no room left. */
+/** The covers, or what says why there is none, under [header], which stays in place. */
 @Composable
 internal fun PortsGrid(ui: PortsUi, onOpenPort: (String, String?) -> Unit, padding: PaddingValues, header: @Composable () -> Unit) {
-    val pinned = windowSize().height >= PINNED_HEADER_MIN_HEIGHT
+    val short = windowSize().height < SHORT_WINDOW_HEIGHT
     BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
         val compact = maxWidth < Dimens.CompactWidth
         val side = if (compact) Dimens.PageSideCompact else Dimens.PageSide
         Column(Modifier.fillMaxSize().padding(start = side, end = side, top = Dimens.PageTop)) {
-            if (pinned) Box(Modifier.padding(bottom = Dimens.BlockGap)) { header() }
+            Box(Modifier.padding(bottom = if (short) 8.dp else Dimens.BlockGap)) { header() }
             LazyVerticalGrid(
                 columns = GridCells.Adaptive(if (compact) 150.dp else 160.dp),
                 // The same margin under the covers as above the page.
@@ -44,7 +44,6 @@ internal fun PortsGrid(ui: PortsUi, onOpenPort: (String, String?) -> Unit, paddi
                 horizontalArrangement = Arrangement.spacedBy(Dimens.BlockGap),
                 verticalArrangement = Arrangement.spacedBy(Dimens.BlockGap),
             ) {
-                if (!pinned) fullRow("header") { header() }
                 when {
                     ui.loading -> fullRow("loading") {
                         Box(Modifier.fillMaxWidth().padding(48.dp), Alignment.Center) { CircularProgressIndicator() }

@@ -1,13 +1,17 @@
 package app.gameport.feature.store
 
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -34,8 +38,8 @@ import app.gameport.core.designsystem.theme.Dimens
 import app.gameport.core.model.AndroidApp
 import app.gameport.core.model.TourKind
 
-/** From this height of the window, the search and the switches stay in place above the games. */
-private const val PINNED_HEADER_MIN_HEIGHT = 700
+/** Under this height of the window, what stands above the games takes as few lines as it can, to leave them room. */
+private const val SHORT_WINDOW_HEIGHT = 700
 
 /** Under this width of the window, the tools of the search go under it. */
 private const val TOOLBAR_ONE_LINE_WIDTH = 700
@@ -95,16 +99,12 @@ internal fun StoreContent(state: StoreUiState, actions: StoreActions) {
                         StoreUiState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                         StoreUiState.Unavailable -> EmptyState(stringResource(R.string.store_unavailable))
                         is StoreUiState.Content -> {
-                            // On a short window the search and the switches scroll with the games, which would otherwise have no room left.
-                            val pinned = LocalConfiguration.current.screenHeightDp >= PINNED_HEADER_MIN_HEIGHT
-                            val header: @Composable () -> Unit = { ListHeader(state, actions, onFilters = { panelOpen = true }) }
-                            if (pinned) header()
+                            ListHeader(state, actions, onFilters = { panelOpen = true })
                             StoreResults(
                                 state, actions, gridState,
                                 onPointed = { app, on -> if (on) pointed = app else if (pointed?.appid == app.appid) pointed = null },
-                                header = header.takeIf { !pinned },
                             )
-                            // Outside the header, so the tour still finds them once the header has scrolled away.
+                            // Outside the header: they act on the page, not on a place in it.
                             StoreTourDemos(state.viewMode, state.listColumns, actions)
                         }
                     }
@@ -115,23 +115,45 @@ internal fun StoreContent(state: StoreUiState, actions: StoreActions) {
     }
 }
 
-/** What stands above the games: the VR switch, the search and its tools, the three switches and the count. */
+/**
+ * What stands above the games, and stays there: the VR switch, the search and its tools, the three switches and the count. On a short window the switches and the count
+ * share one line, which scrolls sideways.
+ */
 @Composable
 private fun ListHeader(state: StoreUiState.Content, actions: StoreActions, onFilters: () -> Unit) {
-    val width = LocalConfiguration.current.screenWidthDp
+    val configuration = LocalConfiguration.current
+    val width = configuration.screenWidthDp
+    val short = configuration.screenHeightDp < SHORT_WINDOW_HEIGHT
     val tab = tabOf(state)
-    Column {
-        if (state.vrDevice) DisplayTabs(tab, actions, Modifier.padding(bottom = Dimens.BlockGap))
-        StoreToolbar(state, actions, wrapped = width < TOOLBAR_ONE_LINE_WIDTH, onFilters)
-        StateFilters(state, narrow = width < Dimens.CompactWidth.value, actions.onGroupChosen)
-        val count = countText(state)
+    val count = countText(state)
+    val counted: @Composable (Modifier) -> Unit = { modifier ->
         if (count.isNotEmpty()) {
             Text(
                 if (state.vrDevice) tabName(tab) + " \u00b7 " + count else count,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(bottom = 8.dp),
+                modifier = modifier,
             )
+        }
+    }
+    val toolbar: @Composable () -> Unit = { StoreToolbar(state, actions, wrapped = width < TOOLBAR_ONE_LINE_WIDTH, short, onFilters) }
+    Column {
+        if (short) {
+            toolbar()
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(Dimens.BlockGap),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (state.vrDevice) DisplayTabs(tab, actions, Modifier)
+                StateFilters(state, narrow = width < Dimens.CompactWidth.value, actions.onGroupChosen, oneLine = true)
+                counted(Modifier)
+            }
+        } else {
+            if (state.vrDevice) DisplayTabs(tab, actions, Modifier.padding(bottom = Dimens.BlockGap))
+            toolbar()
+            StateFilters(state, narrow = width < Dimens.CompactWidth.value, actions.onGroupChosen)
+            counted(Modifier.padding(bottom = 8.dp))
         }
     }
 }

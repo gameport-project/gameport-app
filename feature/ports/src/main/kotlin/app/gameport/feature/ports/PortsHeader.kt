@@ -19,6 +19,7 @@ import app.gameport.core.designsystem.component.CountBadge
 import app.gameport.core.designsystem.component.FilterPill
 import app.gameport.core.designsystem.component.PillButton
 import app.gameport.core.designsystem.component.SearchToolbar
+import app.gameport.core.designsystem.layout.windowSize
 import app.gameport.core.designsystem.theme.Dimens
 import app.gameport.core.designsystem.theme.Shapes
 
@@ -32,7 +33,8 @@ internal fun PortsHeader(
     onFilters: () -> Unit,
     title: (@Composable () -> Unit)?,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(Dimens.BlockGap)) {
+    val gap = if (windowSize().height < 700.dp) 8.dp else Dimens.BlockGap
+    Column(verticalArrangement = Arrangement.spacedBy(gap)) {
         title?.invoke()
         SearchToolbar(ui.filters.query, onQuery, stringResource(R.string.ports_search_hint)) {
             // The number of filters on the button, so a filter left on is never a mystery.
