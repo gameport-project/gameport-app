@@ -1,6 +1,7 @@
 package app.gameport.core.designsystem.shell
 
 import app.gameport.core.designsystem.component.BackButton
+import app.gameport.core.designsystem.component.focusRing
 import app.gameport.core.designsystem.icon.GamePortLogo
 import app.gameport.core.designsystem.theme.Dimens
 import app.gameport.core.designsystem.theme.Shapes
@@ -143,6 +144,7 @@ private fun NavPill(item: ShellNavItem, showIcon: Boolean) {
     Row(
         item.modifier
             .height(Dimens.ControlSmall + 2.dp)
+            .focusRing(Shapes.Pill)
             .clip(Shapes.Pill)
             .background(if (item.selected) MaterialTheme.colorScheme.primary else Color.Transparent)
             .clickable(role = Role.Tab, onClick = item.onClick)
@@ -164,6 +166,7 @@ private fun BottomNav(nav: List<ShellNavItem>) {
                 item.modifier
                     .weight(1f)
                     .fillMaxSize()
+                    .focusRing(Shapes.Pill)
                     .clip(Shapes.Pill)
                     .background(if (item.selected) MaterialTheme.colorScheme.primary else Color.Transparent)
                     .clickable(role = Role.Tab, onClick = item.onClick),
