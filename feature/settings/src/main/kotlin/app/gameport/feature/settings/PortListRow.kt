@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.outlined.Power
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -25,16 +26,18 @@ data class PortListUi(val running: Boolean = false, val result: PortListRefresh?
 /** Asks for the list of community ports right now, and says what came of it. */
 @Composable
 internal fun PortListRow(state: PortListUi, onRefresh: () -> Unit) {
-    SettingCard(stringResource(R.string.settings_port_list), text = stringResource(R.string.settings_port_list_description)) {
-        val failed = state.result is PortListRefresh.Failed
-        portListText(state)?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary) }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            PillButton(
-                stringResource(R.string.settings_port_list_button), Icons.Filled.Refresh, onRefresh,
-                Modifier, enabled = !state.running,
-            )
-            if (state.running) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-        }
+    val failed = state.result is PortListRefresh.Failed
+    val answer = portListText(state)
+    SettingCard(
+        stringResource(R.string.settings_port_list), text = stringResource(R.string.settings_port_list_description), icon = Icons.Outlined.Power, controlWidth = 190.dp,
+        control = {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (state.running) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                PillButton(stringResource(R.string.settings_port_list_button), Icons.Filled.Refresh, onRefresh, Modifier, enabled = !state.running)
+            }
+        },
+    ) {
+        answer?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary) }
     }
 }
 

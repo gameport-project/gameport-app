@@ -12,7 +12,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -41,9 +40,9 @@ fun SettingRow(
 
 /** A setting that is on or off: the whole card is pressed. */
 @Composable
-fun SwitchRow(title: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: Modifier = Modifier, text: String? = null, icon: ImageVector? = null, enabled: Boolean = true) {
-    SettingRow(title, modifier, text, icon, onClick = if (enabled) ({ onCheckedChange(!checked) }) else null) {
-        Switch(checked = checked, onCheckedChange = null, enabled = enabled)
+fun SwitchRow(title: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: Modifier = Modifier, text: String? = null, icon: ImageVector? = null, enabled: Boolean = true, tint: Color = Color.Unspecified) {
+    SettingRow(title, modifier, text, icon, tint, onClick = if (enabled) ({ onCheckedChange(!checked) }) else null) {
+        GlassSwitch(checked = checked, onCheckedChange = null, enabled = enabled)
     }
 }
 

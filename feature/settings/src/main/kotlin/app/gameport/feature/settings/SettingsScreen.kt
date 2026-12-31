@@ -75,7 +75,7 @@ fun SettingsScreen(onBack: () -> Unit, onOpenGame: (Int) -> Unit = {}, startOnUp
     SettingsLayout(entries, category, { category = it }, onBack, pageScroll) {
         val patchAll = viewModel.patchAll.collectAsStateWithLifecycle().value
         when (category) {
-            Category.ACCOUNT -> AccountSection(accountName, offline, viewModel::onOfflineModeChanged, countPlaytime, viewModel::onCountPlaytimeOnSteamChanged, sendAchievements, viewModel::onSendAchievementsToSteamChanged, shareVerdicts, viewModel::onShareVerdictsChanged, returnMode, viewModel::onReturnModeChanged, viewModel::onRefreshLibrary, viewModel::onSignOut)
+            Category.ACCOUNT -> AccountSection(accountName, offline, viewModel::onOfflineModeChanged, countPlaytime, viewModel::onCountPlaytimeOnSteamChanged, sendAchievements, viewModel::onSendAchievementsToSteamChanged, shareVerdicts, viewModel::onShareVerdictsChanged, returnMode, viewModel::onReturnModeChanged, viewModel::onRefreshLibrary, viewModel::onSignOut, viewModel.isHeadset)
             Category.DOWNLOADS -> DownloadsSection(speedUnit, viewModel::onSpeedUnitSelected, viewModel.downloadRegionId.collectAsStateWithLifecycle().value, viewModel::onDownloadRegionSelected, viewModel.downloadsAtOnce.collectAsStateWithLifecycle().value, viewModel::onDownloadsAtOnceChanged)
             Category.APPEARANCE -> AppearanceSection(display, viewModel::onDisplayChanged)
             Category.HOME -> HomeSection(display, viewModel.isHeadset, hasPorts, viewModel::onDisplayChanged)
@@ -106,6 +106,7 @@ fun SettingsScreen(onBack: () -> Unit, onOpenGame: (Int) -> Unit = {}, startOnUp
             )
             Category.GAMES -> {
                 GamesSection(playerDefaults.heightCm, viewModel::onDefaultHeightChanged)
+                ReturnSetting(returnMode, viewModel::onReturnModeChanged)
                 if (viewModel.showDisguise) DisguiseSection(
                     always = viewModel.alwaysDisguise.collectAsStateWithLifecycle().value,
                     onAlwaysChanged = viewModel::onAlwaysDisguiseChanged,

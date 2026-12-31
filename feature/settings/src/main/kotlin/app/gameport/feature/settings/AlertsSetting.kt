@@ -1,13 +1,13 @@
 package app.gameport.feature.settings
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.gameport.core.designsystem.component.AdaptiveSettingRow
-import app.gameport.core.designsystem.component.GlassDropdown
 import app.gameport.core.model.AlertDisplay
 import app.gameport.core.settings.AndroidAlertStore
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -35,7 +35,8 @@ private fun label(value: AlertDisplay): Int = when (value) {
 @Composable
 fun AlertsSettingRow(viewModel: AlertsSettingViewModel = hiltViewModel()) {
     val display by viewModel.display.collectAsStateWithLifecycle()
-    AdaptiveSettingRow(stringResource(R.string.settings_alerts), text = stringResource(R.string.settings_alerts_description)) {
-        GlassDropdown(AlertDisplay.entries, display, { stringResource(label(it)) }, viewModel::onDisplay)
-    }
+    SegmentedSetting(
+        R.string.settings_alerts, Icons.Outlined.Notifications, AlertDisplay.entries.toList(), display, { stringResource(label(it)) }, viewModel::onDisplay,
+        text = stringResource(R.string.settings_alerts_description),
+    )
 }

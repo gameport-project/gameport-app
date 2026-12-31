@@ -17,19 +17,19 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import app.gameport.core.designsystem.theme.Shapes
 
-/** A thin slider with a round white knob, from 0 to 100. */
+/** A thin slider with a round knob, over [range] (a percentage by default). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun GlassSlider(value: Int, onValueChange: (Int) -> Unit, modifier: Modifier = Modifier) {
+fun GlassSlider(value: Int, onValueChange: (Int) -> Unit, modifier: Modifier = Modifier, range: IntRange = 0..100, color: Color = Color.White) {
     Slider(
         value = value.toFloat(),
         onValueChange = { onValueChange(it.toInt()) },
         modifier = modifier.focusRing(Shapes.Pill),
-        valueRange = 0f..100f,
-        thumb = { Box(Modifier.size(16.dp).background(Color.White, CircleShape)) },
+        valueRange = range.first.toFloat()..range.last.toFloat(),
+        thumb = { Box(Modifier.size(16.dp).background(color, CircleShape)) },
         track = { state ->
             Box(Modifier.fillMaxWidth().height(6.dp).clip(Shapes.Pill).background(Color.White.copy(alpha = 0.22f)), Alignment.CenterStart) {
-                Box(Modifier.fillMaxWidth(state.value / 100f).fillMaxHeight().background(Color.White))
+                Box(Modifier.fillMaxWidth(((state.value - range.first) / (range.last - range.first)).coerceIn(0f, 1f)).fillMaxHeight().background(color))
             }
         },
     )

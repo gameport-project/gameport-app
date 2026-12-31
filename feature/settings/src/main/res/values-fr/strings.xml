@@ -340,7 +340,7 @@
     <string name="look_profile_default">Par défaut</string>
     <string name="look_profile_clear">Verre clair</string>
     <string name="look_profile_night">Nuit</string>
-    <string name="look_name">Nom du profil</string>
+    <string name="look_name">Nom d’un nouveau profil</string>
     <string name="look_save">Enregistrer</string>
     <string name="look_delete">Supprimer</string>
     <string name="look_glass">Transparence du verre</string>
@@ -348,4 +348,17 @@
     <string name="look_transparent">Transparent</string>
     <string name="look_custom_accent">Couleur personnalisée</string>
     <string name="look_all">Tous les réglages d\'apparence</string>
+    <string name="settings_unit_megabytes_short">Mo/s</string>
+    <string name="settings_unit_megabits_short">Mb/s</string>
+    <string name="settings_language_title">Langue de l’application</string>
+    <string name="settings_language_hint">Automatique suit la langue de cet appareil.</string>
+    <string name="settings_cm">%1$d cm</string>
+    <string name="settings_percent">%1$d %%</string>
+    <string name="settings_hours_short">%1$d h</string>
+    <string name="settings_updates_badge">À jour</string>
+    <string name="help_tour_start">Démarrer</string>
+    <string name="settings_group_library_background">Arrière-plan de la bibliothèque</string>
+    <string name="settings_backdrop_switch">Illustration du jeu en arrière-plan</string>
+    <string name="settings_backdrop_switch_description">Affiche l’illustration du jeu sélectionné.</string>
+    <string name="manage_select">Sélectionner</string>
 </resources>

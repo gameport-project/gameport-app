@@ -340,7 +340,7 @@
     <string name="look_profile_default">Default</string>
     <string name="look_profile_clear">Clear glass</string>
     <string name="look_profile_night">Night</string>
-    <string name="look_name">Profile name</string>
+    <string name="look_name">Name of a new profile</string>
     <string name="look_save">Save</string>
     <string name="look_delete">Delete</string>
     <string name="look_glass">Glass transparency</string>
@@ -348,4 +348,17 @@
     <string name="look_transparent">Transparent</string>
     <string name="look_custom_accent">Custom colour</string>
     <string name="look_all">All appearance settings</string>
+    <string name="settings_unit_megabytes_short">MB/s</string>
+    <string name="settings_unit_megabits_short">Mb/s</string>
+    <string name="settings_language_title">Language of the app</string>
+    <string name="settings_language_hint">Automatic follows the language of this device.</string>
+    <string name="settings_cm">%1$d cm</string>
+    <string name="settings_percent">%1$d %%</string>
+    <string name="settings_hours_short">%1$d h</string>
+    <string name="settings_updates_badge">Up to date</string>
+    <string name="help_tour_start">Start</string>
+    <string name="settings_group_library_background">Library background</string>
+    <string name="settings_backdrop_switch">Game artwork in the background</string>
+    <string name="settings_backdrop_switch_description">Shows the artwork of the selected game.</string>
+    <string name="manage_select">Select</string>
 </resources>

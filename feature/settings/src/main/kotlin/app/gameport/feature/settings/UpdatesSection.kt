@@ -15,6 +15,10 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Power
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -36,11 +40,11 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import app.gameport.core.designsystem.component.AdaptiveSettingRow
 import app.gameport.core.designsystem.component.ButtonKind
-import app.gameport.core.designsystem.component.GlassCard
-import app.gameport.core.designsystem.component.GlassDropdown
+import app.gameport.core.designsystem.component.SettingCard
+import app.gameport.core.designsystem.theme.OkGreen
 import app.gameport.core.designsystem.component.NoteImage
 import app.gameport.core.designsystem.component.PillButton
 import app.gameport.core.designsystem.component.focusRing
@@ -70,9 +74,7 @@ internal fun UpdatesSection(
 ) {
     val french = LocalConfiguration.current.locales[0].language == "fr"
     val busy = state is AppUpdateState.Checking || state is AppUpdateState.Downloading || state is AppUpdateState.Installing
-    SectionText(stringResource(R.string.settings_updates_description))
-
-    val statusColor = if (state is AppUpdateState.Failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+    val statusColor = MaterialTheme.colorScheme.error
     val status = when (state) {
         AppUpdateState.Idle -> stringResource(R.string.settings_updates_never)
         AppUpdateState.Checking -> stringResource(R.string.settings_updates_checking)
@@ -91,9 +93,12 @@ internal fun UpdatesSection(
             },
         )
     }
-    GlassCard(Modifier.fillMaxWidth()) {
-        Text(stringResource(R.string.settings_updates_installed, installedVersion), style = MaterialTheme.typography.titleMedium)
-        Text(status, color = statusColor)
+    val upToDate = state is AppUpdateState.UpToDate
+    SettingCard(
+        stringResource(R.string.settings_updates_installed, installedVersion), text = status.takeIf { state !is AppUpdateState.Failed }, icon = if (upToDate) Icons.Outlined.Check else Icons.Outlined.Sync,
+        control = if (upToDate) ({ Text(stringResource(R.string.settings_updates_badge), style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = OkGreen) }) else null,
+    ) {
+        if (state is AppUpdateState.Failed) Text(status, style = MaterialTheme.typography.bodySmall, color = statusColor)
         if (state is AppUpdateState.Downloading) {
             LinearProgressIndicator(progress = { state.progress }, modifier = Modifier.fillMaxWidth())
         }
@@ -120,26 +125,28 @@ internal fun UpdatesSection(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (offered && canUpdateInPlace) {
-            val version = release?.version.orEmpty()
-            PillButton(
-                stringResource(R.string.settings_updates_update, version), Icons.Filled.Download, onUpdate,
-                Modifier, ButtonKind.PRIMARY, enabled = !busy && blocker == null,
-            )
+    SettingCard(stringResource(R.string.settings_updates_check), icon = Icons.Outlined.Sync, controlWidth = if (offered) 340.dp else 200.dp, control = {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            val install = offered && canUpdateInPlace
+            if (install) {
+                val version = release?.version.orEmpty()
+                PillButton(
+                    stringResource(R.string.settings_updates_update, version), Icons.Filled.Download, onUpdate,
+                    Modifier, ButtonKind.PRIMARY, enabled = !busy && blocker == null,
+                )
+            }
+            PillButton(stringResource(R.string.settings_updates_check), Icons.Filled.Refresh, onCheck, Modifier, if (install) ButtonKind.SECONDARY else ButtonKind.PRIMARY, enabled = !busy)
         }
-        PillButton(stringResource(R.string.settings_updates_check), Icons.Filled.Refresh, onCheck, Modifier, enabled = !busy)
-    }
+    })
 
-    IntervalRow(R.string.settings_updates_auto, R.string.settings_updates_auto_description, checkHours, CHECK_HOURS, onCheckHoursChanged)
-    if (hasPorts) IntervalRow(R.string.settings_updates_ports, R.string.settings_updates_ports_description, portCheckHours, PORT_CHECK_HOURS, onPortCheckHoursChanged)
-}
-
-@Composable
-private fun IntervalRow(title: Int, description: Int, hours: Int, choices: List<Int>, onChange: (Int) -> Unit) {
-    AdaptiveSettingRow(stringResource(title), text = stringResource(description)) {
-        GlassDropdown(choices, hours, { intervalLabel(it) }, onChange)
-    }
+    SegmentedSetting(
+        R.string.settings_updates_auto, Icons.Outlined.Schedule, CHECK_HOURS, checkHours, { intervalLabel(it) }, onCheckHoursChanged,
+        text = stringResource(R.string.settings_updates_auto_description),
+    )
+    if (hasPorts) SegmentedSetting(
+        R.string.settings_updates_ports, Icons.Outlined.Power, PORT_CHECK_HOURS, portCheckHours, { intervalLabel(it) }, onPortCheckHoursChanged,
+        text = stringResource(R.string.settings_updates_ports_description),
+    )
 }
 
 /** The choices for the look at the installed ports; 12 hours is the default. */
@@ -150,7 +157,7 @@ private val CHECK_HOURS = listOf(2, 4, 6, 8, 12, 0)
 
 @Composable
 private fun intervalLabel(hours: Int): String =
-    if (hours <= 0) stringResource(R.string.settings_updates_never_check) else stringResource(R.string.settings_updates_every, hours)
+    if (hours <= 0) stringResource(R.string.settings_updates_never_check) else stringResource(R.string.settings_hours_short, hours)
 
 @Composable
 private fun ago(millis: Long): String =

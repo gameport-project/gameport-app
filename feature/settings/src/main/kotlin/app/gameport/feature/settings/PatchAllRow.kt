@@ -2,6 +2,7 @@ package app.gameport.feature.settings
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.outlined.Build
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -21,6 +22,7 @@ internal fun PatchAllRow(info: PatchAllInfo, onPatchAll: () -> Unit) {
             info.behind == 0 -> stringResource(R.string.settings_patch_all_none)
             else -> stringResource(R.string.settings_patch_all_description, info.behind)
         },
+        icon = Icons.Outlined.Build,
     ) {
         PillButton(
             stringResource(if (info.running) R.string.settings_patch_all_show else R.string.settings_patch_all_button), Icons.Filled.Build,

@@ -1,24 +1,21 @@
 package app.gameport.feature.settings
 
-import android.text.format.DateUtils
 import android.text.format.Formatter
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.FileDownload
+import androidx.compose.material.icons.automirrored.outlined.Sort
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -30,27 +27,18 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.gameport.core.designsystem.component.AdaptiveSettingRow
 import app.gameport.core.designsystem.component.ButtonKind
-import app.gameport.core.designsystem.component.CircleButton
 import app.gameport.core.designsystem.component.ConfirmDialog
-import app.gameport.core.designsystem.component.CoverThumb
-import app.gameport.core.designsystem.component.FilterPill
 import app.gameport.core.designsystem.component.GlassCard
-import app.gameport.core.designsystem.component.GlassChip
 import app.gameport.core.designsystem.component.PillButton
-import app.gameport.core.designsystem.component.focusRing
 import app.gameport.core.designsystem.theme.CompatOrange
-import app.gameport.core.designsystem.theme.OkGreen
 import app.gameport.core.designsystem.theme.Shapes
-import app.gameport.core.designsystem.theme.glass
 
 private enum class ManageSort(val label: Int) {
     SIZE(R.string.manage_sort_size),
@@ -90,26 +78,12 @@ internal fun ManageGamesSection(
     val shown = state.games.map { it.appId }.toSet()
     val chosen = selected.intersect(shown)
 
-    val total = state.total
-    GlassCard(Modifier.fillMaxWidth()) {
-        Text(pluralStringResource(R.plurals.manage_summary_games, state.games.size, state.games.size, size(total.bytes)), style = MaterialTheme.typography.titleMedium)
-        Text(stringResource(R.string.manage_free, size(state.freeBytes)))
-        if (state.unfinished.isNotEmpty()) Text(stringResource(R.string.manage_summary_unfinished, size(state.unfinishedBytes)), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (total.withUnknownExpansion > 0) {
-            Text(pluralStringResource(R.plurals.manage_unknown_expansion, total.withUnknownExpansion, total.withUnknownExpansion), color = CompatOrange, style = MaterialTheme.typography.bodySmall)
-        }
-        Text(stringResource(R.string.manage_counted), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-    }
+    StorageSummary(state, size)
 
     if (state.games.isEmpty()) {
         Text(stringResource(R.string.manage_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
     } else {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.manage_sort), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            ManageSort.entries.forEach { option ->
-                FilterPill(stringResource(option.label), sort == option, { sort = option })
-            }
-        }
+        SegmentedSetting(R.string.manage_sort, Icons.AutoMirrored.Outlined.Sort, ManageSort.entries.toList(), sort, { stringResource(it.label) }, { sort = it })
         if (chosen.isNotEmpty()) {
             val byId = state.games.associateBy { it.appId }
             val toUpdate = chosen.filter { byId[it]?.updateAvailable == true }
@@ -145,10 +119,10 @@ internal fun ManageGamesSection(
     }
 
     if (state.unfinished.isNotEmpty()) {
-        Text(stringResource(R.string.manage_unfinished_title), style = MaterialTheme.typography.titleMedium)
-        Text(stringResource(R.string.manage_unfinished_text), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        GroupLabel(R.string.manage_unfinished_title)
+        SectionText(stringResource(R.string.manage_unfinished_text))
         state.unfinished.forEach { (name, download) ->
-            AdaptiveSettingRow(name, text = size(download.bytes), icon = Icons.Filled.Download) {
+            AdaptiveSettingRow(name, text = size(download.bytes), icon = Icons.Outlined.FileDownload) {
                 ManageAction(stringResource(R.string.manage_discard), Icons.Filled.Delete, { discarding = name to download.appId }, ButtonKind.DESTRUCTIVE)
             }
         }
@@ -186,69 +160,3 @@ internal fun ManageGamesSection(
 @Composable
 private fun ManageAction(label: String, icon: ImageVector, onClick: () -> Unit, kind: ButtonKind = ButtonKind.SECONDARY, enabled: Boolean = true) =
     PillButton(label, icon, onClick, Modifier, kind, enabled)
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun ManagedRow(
-    game: SettingsViewModel.ManagedGame,
-    checked: Boolean,
-    size: (Long) -> String,
-    onChecked: (Boolean) -> Unit,
-    onOpen: () -> Unit,
-    onUpdate: () -> Unit,
-    onPatch: () -> Unit,
-    onUninstall: () -> Unit,
-) {
-    val footprint = game.footprint
-    val info: @Composable (Modifier) -> Unit = { modifier ->
-        Column(modifier.focusRing(Shapes.Row).clip(Shapes.Row).clickable(onClick = onOpen).padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(game.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(size(footprint.knownBytes), style = MaterialTheme.typography.titleSmall)
-            Text(
-                text = buildString {
-                    append(
-                        if (footprint.expansionBytes == null) stringResource(R.string.manage_parts_unknown, size(footprint.appBytes))
-                        else stringResource(if (footprint.expansionRecorded) R.string.manage_parts_recorded else R.string.manage_parts, size(footprint.appBytes), size(footprint.expansionBytes!!)),
-                    )
-                    if (footprint.keptBytes > 0) append(" · ").append(stringResource(R.string.manage_kept, size(footprint.keptBytes)))
-                },
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodySmall,
-            )
-            Text(
-                text = game.lastPlayedMillis?.let { stringResource(R.string.manage_played, DateUtils.getRelativeTimeSpanString(it, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString()) }
-                    ?: stringResource(R.string.manage_never_played),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodySmall,
-            )
-            if (game.updateAvailable || game.patchBehind) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    if (game.updateAvailable) GlassChip(stringResource(R.string.manage_update_available), accent = OkGreen, textStyle = MaterialTheme.typography.labelSmall, verticalPadding = 2.dp)
-                    if (game.patchBehind) GlassChip(stringResource(R.string.manage_patch_behind), accent = CompatOrange, textStyle = MaterialTheme.typography.labelSmall, verticalPadding = 2.dp)
-                }
-            }
-        }
-    }
-    val actions: @Composable () -> Unit = {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (game.updateAvailable) CircleButton(Icons.Filled.Download, stringResource(R.string.manage_update), onUpdate, Modifier)
-            if (game.patchBehind) CircleButton(Icons.Filled.Build, stringResource(R.string.manage_patch), onPatch, Modifier)
-            CircleButton(Icons.Filled.Delete, stringResource(R.string.manage_uninstall), onUninstall, Modifier, ButtonKind.DESTRUCTIVE)
-        }
-    }
-    // On a narrow card the buttons go under the words, which would otherwise be squeezed.
-    BoxWithConstraints(Modifier.fillMaxWidth().glass(Shapes.Card).padding(8.dp)) {
-        val narrow = maxWidth < NARROW_ROW
-        Column(horizontalAlignment = Alignment.End) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(checked = checked, onCheckedChange = onChecked)
-                CoverThumb(game.art, width = 40.dp)
-                info(Modifier.weight(1f))
-                if (!narrow) actions()
-            }
-            if (narrow) actions()
-        }
-    }
-}
-
-private val NARROW_ROW = 440.dp

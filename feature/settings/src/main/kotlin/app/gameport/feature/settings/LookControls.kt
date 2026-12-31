@@ -8,7 +8,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import app.gameport.core.designsystem.component.GlassSlider
-import app.gameport.core.designsystem.theme.Dimens
 import app.gameport.core.designsystem.theme.GlassBorderStrong
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -36,12 +35,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.gameport.core.designsystem.component.ButtonKind
 import app.gameport.core.designsystem.component.GlassDropdown
@@ -57,11 +58,14 @@ internal typealias Change = ((DisplaySettings) -> DisplaySettings) -> Unit
 
 /** The look, the same block in the quick personalisation and in the settings: the profile, the glass, the accent colour and the background. Each change shows at once. */
 @Composable
-internal fun LookControls(display: DisplaySettings, onChange: Change) {
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+internal fun LookControls(display: DisplaySettings, onChange: Change, modifier: Modifier = Modifier) {
+    Column(modifier.fillMaxWidth().padding(vertical = 2.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         ProfileControls(display, onChange)
-        LookLabel(stringResource(R.string.look_glass), "${display.glassTransparency} %")
-        GlassSlider(display.glassTransparency, { value -> onChange { it.copy(glassTransparency = value) } })
+        LookLabel(stringResource(R.string.look_glass))
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            GlassSlider(display.glassTransparency, { value -> onChange { it.copy(glassTransparency = value) } }, Modifier.weight(1f).height(26.dp))
+            Text(stringResource(R.string.settings_percent, display.glassTransparency), style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
+        }
         LookLabel(stringResource(R.string.settings_accent))
         AccentChoices(display, onChange)
         LookLabel(stringResource(R.string.look_background))
@@ -94,7 +98,7 @@ private fun ProfileControls(display: DisplaySettings, onChange: Change) {
         selected = current.name,
         optionLabel = { profileName(it) },
         onSelect = { picked -> all.firstOrNull { it.name == picked }?.let { profile -> onChange(profile::applyTo) } },
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().height(LOOK_PICK),
         fill = true,
     )
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -106,7 +110,7 @@ private fun ProfileControls(display: DisplaySettings, onChange: Change) {
                 settings.copy(profile = saved.name, profiles = kept)
             }
             name = ""
-        }, enabled = savable)
+        }, enabled = savable, height = LOOK_FIELD)
     }
     if (own) {
         PillButton(stringResource(R.string.look_delete), Icons.Outlined.Delete, {
@@ -121,7 +125,7 @@ private fun NameField(value: String, onValueChange: (String) -> Unit, placeholde
     BasicTextField(
         value = value,
         onValueChange = onValueChange,
-        modifier = modifier.height(Dimens.Control).clip(Shapes.Pill).background(Color.White.copy(alpha = 0.06f)).border(1.dp, GlassBorderStrong, Shapes.Pill),
+        modifier = modifier.height(LOOK_FIELD).clip(Shapes.Pill).background(Color.White.copy(alpha = 0.06f)).border(1.dp, GlassBorderStrong, Shapes.Pill),
         singleLine = true,
         textStyle = MaterialTheme.typography.bodyMedium.copy(color = Color.White),
         cursorBrush = SolidColor(Color.White),
@@ -135,12 +139,7 @@ private fun NameField(value: String, onValueChange: (String) -> Unit, placeholde
 }
 
 @Composable
-private fun LookLabel(label: String, value: String? = null) {
-    Row(Modifier.fillMaxWidth()) {
-        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
-        if (value != null) Text(value, style = MaterialTheme.typography.labelLarge)
-    }
-}
+private fun LookLabel(label: String) = Text(label, style = MaterialTheme.typography.labelMedium)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -172,7 +171,7 @@ private fun BackgroundChoices(display: DisplaySettings, onChange: Change) {
         START -> AccentPickerDialog(display.gradientStart, R.string.settings_gradient_start, minBrightness = 0f, onDismiss = { picking = null }) { picked -> picking = null; onChange { it.copy(gradientStart = picked) } }
         END -> AccentPickerDialog(display.gradientEnd, R.string.settings_gradient_end, minBrightness = 0f, onDismiss = { picking = null }) { picked -> picking = null; onChange { it.copy(gradientEnd = picked) } }
     }
-    PillButton(stringResource(R.string.look_transparent), null, { onChange { it.copy(backdrop = true) } }, kind = if (display.backdrop) ButtonKind.PRIMARY else ButtonKind.SECONDARY)
+    PillButton(stringResource(R.string.look_transparent), null, { onChange { it.copy(backdrop = true) } }, kind = if (display.backdrop) ButtonKind.PRIMARY else ButtonKind.SECONDARY, height = LOOK_FIELD)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         BackdropPresets.pairs.forEach { (start, end) ->
             val selected = !display.backdrop && start == display.gradientStart && end == display.gradientEnd
@@ -194,6 +193,8 @@ private fun Swatch(fill: Brush, selected: Boolean, label: String? = null, ring: 
     Box(
         Modifier
             .size(34.dp)
+            // The chosen one stands out by its size as well as its ring, which a white swatch would hide.
+            .scale(if (selected) 1.14f else 1f)
             .focusRing(CircleShape)
             .clip(CircleShape)
             .background(fill)
@@ -208,5 +209,7 @@ private fun Swatch(fill: Brush, selected: Boolean, label: String? = null, ring: 
 }
 
 private val RAINBOW = listOf(Color.Red, Color.Yellow, Color.Green, Color.Cyan, Color.Blue, Color.Magenta, Color.Red)
+private val LOOK_PICK = 40.dp
+private val LOOK_FIELD = 36.dp
 private const val START = 0
 private const val END = 1

@@ -13,18 +13,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
+import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.CloudSync
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.SportsEsports
-import androidx.compose.material.icons.filled.Storefront
-import androidx.compose.material.icons.filled.VideogameAsset
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -49,7 +45,7 @@ import app.gameport.core.designsystem.component.GlassChip
 import app.gameport.core.designsystem.component.PatchBadge
 import app.gameport.core.designsystem.component.PillButton
 import app.gameport.core.designsystem.component.QuestionBadge
-import app.gameport.core.designsystem.component.SectionHeader
+import app.gameport.core.designsystem.component.SettingRow
 import app.gameport.core.designsystem.component.UpdateBadge
 import app.gameport.core.designsystem.icon.CompatGlyph
 import app.gameport.core.designsystem.icon.Glyph
@@ -68,19 +64,13 @@ import app.gameport.core.settings.FeaturePage
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 internal fun HelpSection(onStartComplete: () -> Unit, onStartTour: (TourKind) -> Unit, onShowFeatures: (FeaturePage) -> Unit) {
-    Text(stringResource(R.string.help_description), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.readable())
-
-    HelpBlock(R.string.help_tours_title) {
-        Text(stringResource(R.string.help_tours_text), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.readable())
-        PillButton(stringResource(R.string.help_tour_complete), Icons.Filled.PlayArrow, onStartComplete, Modifier, ButtonKind.PRIMARY)
-        Text(stringResource(R.string.help_tour_pages), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            tours.forEach { (kind, icon, label) ->
-                PillButton(stringResource(label), icon, { onStartTour(kind) }, Modifier)
-            }
-        }
-        Text(stringResource(R.string.help_tours_page_hint), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+    GroupLabel(R.string.help_tours_title)
+    SectionText(stringResource(R.string.help_tours_text))
+    tours.forEach { (kind, label) ->
+        TourRow(label) { if (kind == null) onStartComplete() else onStartTour(kind) }
     }
+    SectionText(stringResource(R.string.help_tour_pages))
+    SectionText(stringResource(R.string.help_tours_page_hint))
 
     // The pictured window of the new pages, found again here after it was shown with the news.
     HelpBlock(R.string.help_features_title) {
@@ -181,27 +171,33 @@ internal fun HelpSection(onStartComplete: () -> Unit, onStartTour: (TourKind) ->
     }
 }
 
-/** The tours of single pages that Settings > Help starts, with the icon of each. */
-private val tours = listOf(
-    Triple(TourKind.HOME, Icons.Filled.Home, R.string.help_tour_home),
-    Triple(TourKind.STORE, Icons.Filled.Storefront, R.string.help_tour_store),
-    Triple(TourKind.COMPAT_TABLE, Icons.AutoMirrored.Filled.List, R.string.help_tour_table),
-    Triple(TourKind.DOWNLOADS, Icons.Filled.Download, R.string.help_tour_downloads),
-    Triple(TourKind.GAME, Icons.Filled.VideogameAsset, R.string.help_tour_game),
-    Triple(TourKind.GAME_COMPAT, Icons.Filled.Build, R.string.help_tour_game_compat),
-    Triple(TourKind.GAME_CONTROLLERS, Icons.Filled.SportsEsports, R.string.help_tour_controllers),
-    Triple(TourKind.GAME_SAVES, Icons.Filled.CloudSync, R.string.help_tour_saves),
-    Triple(TourKind.SETTINGS, Icons.Filled.Settings, R.string.help_tour_settings),
+/** The tours that Settings > Help starts, in their order; the one without a kind is the complete one. */
+private val tours: List<Pair<TourKind?, Int>> = listOf(
+    TourKind.HOME to R.string.help_tour_home,
+    null to R.string.help_tour_complete,
+    TourKind.GAME to R.string.help_tour_game,
+    TourKind.STORE to R.string.help_tour_store,
+    TourKind.COMPAT_TABLE to R.string.help_tour_table,
+    TourKind.DOWNLOADS to R.string.help_tour_downloads,
+    TourKind.GAME_COMPAT to R.string.help_tour_game_compat,
+    TourKind.GAME_CONTROLLERS to R.string.help_tour_controllers,
+    TourKind.GAME_SAVES to R.string.help_tour_saves,
+    TourKind.SETTINGS to R.string.help_tour_settings,
 )
+
+@Composable
+private fun TourRow(label: Int, onStart: () -> Unit) {
+    SettingRow(stringResource(label), icon = Icons.AutoMirrored.Outlined.HelpOutline) {
+        PillButton(stringResource(R.string.help_tour_start), Icons.Outlined.PlayArrow, onStart, Modifier)
+    }
+}
 
 private data class Legend(val label: Int, val colour: Color, val glyph: Glyph, val meaning: Int)
 
 @Composable
 private fun HelpBlock(title: Int, content: @Composable () -> Unit) {
-    GlassCard(Modifier.fillMaxWidth()) {
-        SectionHeader(stringResource(title))
-        content()
-    }
+    GroupLabel(title)
+    GlassCard(Modifier.fillMaxWidth()) { content() }
 }
 
 /** A label as a game's page shows it, with what it says. */

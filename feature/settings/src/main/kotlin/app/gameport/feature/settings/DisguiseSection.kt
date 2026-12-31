@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,13 +33,14 @@ import app.gameport.core.model.PatchAllInfo
 @Composable
 internal fun DisguiseSection(always: Boolean, onAlwaysChanged: (Boolean) -> Unit, games: List<Pair<Int, String>>, run: PatchAllInfo, onMove: (List<Int>) -> Unit, onShowRun: () -> Unit) {
     var confirming by rememberSaveable { mutableStateOf(false) }
-    PlainSwitch(R.string.settings_disguise, R.string.settings_disguise_description, always, onAlwaysChanged)
+    PlainSwitch(R.string.settings_disguise, R.string.settings_disguise_description, always, Icons.Outlined.Shield, onAlwaysChanged)
     val moving = run.running && run.progress?.disguise == true
     if (!moving && (!always || games.isEmpty())) return
     AdaptiveSettingRow(
         stringResource(R.string.settings_disguise_installed),
         text = if (games.isEmpty()) stringResource(R.string.settings_disguise_installed_running)
         else pluralStringResource(R.plurals.settings_disguise_installed_description, games.size, games.size),
+        icon = Icons.Outlined.Refresh,
     ) {
         // One run at a time: while the games are being patched for another reason, the button waits.
         PillButton(
