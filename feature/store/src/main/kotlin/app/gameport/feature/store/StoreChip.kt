@@ -1,8 +1,6 @@
 package app.gameport.feature.store
 
 import androidx.compose.foundation.background
-import androidx.compose.ui.draw.clip
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.VideogameAsset
@@ -29,19 +27,4 @@ internal fun OwnedMark(modifier: Modifier = Modifier) {
     ) {
         Icon(Icons.Filled.VideogameAsset, contentDescription = androidx.compose.ui.res.stringResource(R.string.store_owned), tint = app.gameport.core.designsystem.theme.KindBlue, modifier = Modifier.size(13.dp))
     }
-}
-
-/**
- * A card of frosted glass: the page's own colours nearly opaque under the same pale veil as the tabs, so what is behind can only be guessed, with a light that
- * pools at its upper left and a faint edge, the way a drop of water shows what is behind it. Its texts are light ([CardInk]).
- */
-@androidx.compose.runtime.Composable
-internal fun Modifier.frosted(shape: androidx.compose.ui.graphics.Shape): Modifier {
-    val colours = app.gameport.core.designsystem.theme.LocalBackdropColors.current
-    return this
-        .clip(shape)
-        .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(colours.first, colours.second)), alpha = 0.92f)
-        .background(Color.White.copy(alpha = 0.10f))
-        .background(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color.White.copy(alpha = 0.16f), Color.Transparent), center = androidx.compose.ui.geometry.Offset(60f, 40f), radius = 420f))
-        .border(1.dp, androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.30f), Color.White.copy(alpha = 0.06f))), shape)
 }

@@ -74,7 +74,7 @@ private fun StoreGameDemoScreen(onBack: () -> Unit) {
     }
     Box {
         StoreGameContent(state, onBack, onGameClick = {}, onAddToLibrary = {})
-        GlassChip(stringResource(R.string.demo_notice), modifier = Modifier.align(Alignment.TopEnd).padding(top = 16.dp, end = 96.dp))
+        GlassChip(stringResource(R.string.demo_notice), modifier = Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 12.dp))
     }
 }
 
