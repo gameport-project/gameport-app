@@ -43,6 +43,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -128,7 +129,7 @@ private fun Banner(app: AndroidApp, price: StorePrice?, width: Dp, height: Dp, s
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.Bottom,
         ) {
-            Text(app.name, Modifier.weight(1f), style = if (wide) MaterialTheme.typography.titleLarge else MaterialTheme.typography.labelLarge, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(app.name, Modifier.weight(1f), style = if (wide) MaterialTheme.typography.titleLarge else MaterialTheme.typography.labelLarge, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (!onTop) price?.let { PricePill(it, showInitial = true) }
         }
         if (onTop) price?.let { PricePill(it, modifier = Modifier.align(Alignment.TopStart).padding(8.dp), compact = !wide) }
