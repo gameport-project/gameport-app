@@ -8,10 +8,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import app.gameport.core.designsystem.component.CoverRail
+import app.gameport.core.designsystem.component.RailLead
 import app.gameport.core.designsystem.component.SectionHeader
 import app.gameport.core.model.Game
 
-/** A titled row of covers. [leading] comes before them, such as the large card of the game played last. */
+/** A titled row of covers. [lead] comes before them, such as the large card of the game played last. */
 @Composable
 internal fun CoverRow(
     title: String,
@@ -21,7 +22,7 @@ internal fun CoverRow(
     actions: CoverActions,
     modifier: Modifier = Modifier,
     trailing: (@Composable () -> Unit)? = null,
-    leading: (@Composable () -> Unit)? = null,
+    lead: RailLead? = null,
 ) {
     val display = state.appearance
     val side = pageSide()
@@ -29,9 +30,9 @@ internal fun CoverRow(
     CoverRail(
         display, games, key = { it.appId }, side = side, width = width,
         header = { SectionHeader(title, it.padding(horizontal = side).padding(bottom = TITLE_GAP), icon = icon, trailing = trailing, caps = false) },
-        cell = { game -> CoverCell(game, state.cell(game.appId), actions, Modifier.width(width)) },
+        cell = { game, fitted -> CoverCell(game, state.cell(game.appId), actions, Modifier.width(fitted)) },
         modifier = modifier,
-        leading = leading,
+        lead = lead,
     )
 }
 

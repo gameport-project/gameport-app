@@ -1,12 +1,7 @@
 package app.gameport.feature.library
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.VisibilityOff
@@ -17,12 +12,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.gameport.core.designsystem.component.CoverRail
 import app.gameport.core.designsystem.component.PillButton
 import app.gameport.core.designsystem.component.SectionHeader
 import app.gameport.core.designsystem.component.card.PortCard
 import app.gameport.core.designsystem.component.card.PortCardActions
 import app.gameport.core.designsystem.component.card.PortCardModel
-import app.gameport.core.designsystem.component.overshootOf
 import app.gameport.core.designsystem.layout.coverWidthFor
 import app.gameport.core.designsystem.theme.Dimens
 import app.gameport.core.model.Art
@@ -50,39 +45,35 @@ internal fun PortsRail(
 ) {
     val side = pageSide()
     val width = coverWidthFor(display.coverSize.dp)
-    val overshoot = overshootOf(width.value.toInt())
     val reports by details.portReports.collectAsStateWithLifecycle()
-    Column {
-        SectionHeader(stringResource(R.string.library_row_ports), Modifier.padding(horizontal = side), icon = Icons.Filled.Extension, caps = false, trailing = {
-            PillButton(stringResource(R.string.library_ports_hide), Icons.Filled.VisibilityOff, onClick = onHide, height = Dimens.ControlSmall)
-        })
-        LazyRow(
-            contentPadding = PaddingValues(start = side, end = side, top = overshoot, bottom = overshoot),
-            horizontalArrangement = Arrangement.spacedBy(display.coverSpacing.dp.dp),
-        ) {
-            items(ports, key = { it.key }) { port ->
-                val standing = when {
-                    !port.ready -> PortStanding.FILES_MISSING
-                    port.hasUpdate -> PortStanding.UPDATE
-                    else -> PortStanding.READY
-                }
-                PortCard(
-                    model = PortCardModel(
-                        Art(port.coverUrl.orEmpty(), listOfNotNull(port.fallbackUrl)), port.name, port.platform, standing, port.verified, reports[port.id], installs[port.id], details.deviceKind,
-                        // The cover the catalog gives a port carries its name, the capsule of a game on Steam gets it from the card.
-                    ),
-                    actions = PortCardActions(
-                        onOpen = { actions.onOpen(port.id, port.game) },
-                        onPlay = { actions.onPlay(port.id) },
-                        onInstall = { actions.onOpen(port.id, port.game) },
-                        onUpdate = { actions.onUpdate(port.id) },
-                        onCancel = { actions.onCancel(port.id) },
-                    ),
-                    hoverFace = display.heroBanner,
-                    onDwell = { details.loadPortReports(port.id) },
-                    modifier = Modifier.width(width),
-                )
+    CoverRail(
+        display, ports, key = { it.key }, side = side, width = width,
+        header = {
+            SectionHeader(stringResource(R.string.library_row_ports), it.padding(horizontal = side), icon = Icons.Filled.Extension, caps = false, trailing = {
+                PillButton(stringResource(R.string.library_ports_hide), Icons.Filled.VisibilityOff, onClick = onHide, height = Dimens.ControlSmall)
+            })
+        },
+        cell = { port, fitted ->
+            val standing = when {
+                !port.ready -> PortStanding.FILES_MISSING
+                port.hasUpdate -> PortStanding.UPDATE
+                else -> PortStanding.READY
             }
-        }
-    }
+            PortCard(
+                model = PortCardModel(
+                    Art(port.coverUrl.orEmpty(), listOfNotNull(port.fallbackUrl)), port.name, port.platform, standing, port.verified, reports[port.id], installs[port.id], details.deviceKind,
+                ),
+                actions = PortCardActions(
+                    onOpen = { actions.onOpen(port.id, port.game) },
+                    onPlay = { actions.onPlay(port.id) },
+                    onInstall = { actions.onOpen(port.id, port.game) },
+                    onUpdate = { actions.onUpdate(port.id) },
+                    onCancel = { actions.onCancel(port.id) },
+                ),
+                hoverFace = display.heroBanner,
+                onDwell = { details.loadPortReports(port.id) },
+                modifier = Modifier.width(fitted),
+            )
+        },
+    )
 }

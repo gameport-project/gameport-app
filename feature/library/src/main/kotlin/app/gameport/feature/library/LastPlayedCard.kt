@@ -1,6 +1,5 @@
 package app.gameport.feature.library
 
-import app.gameport.core.designsystem.layout.coverWidthFor
 import app.gameport.core.designsystem.component.coverRing
 import app.gameport.core.designsystem.component.COVER_CORNER
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -60,7 +59,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.min
 import app.gameport.core.designsystem.component.ButtonKind
 import app.gameport.core.designsystem.component.CircleButton
 import app.gameport.core.designsystem.component.CoverState
@@ -83,16 +81,15 @@ internal fun LastPlayedCard(
     state: LibraryUiState.Content,
     playedAt: Long?,
     info: ResumeInfo,
-    maxWidth: Dp,
+    coverWidth: Dp,
+    width: Dp,
     onOpen: () -> Unit,
     onPlay: () -> Unit,
     onMenu: () -> Unit,
     onHighlight: () -> Unit,
 ) {
-    val display = state.appearance
     // As tall as a cover even where the window is too narrow for the whole header picture, which then loses its sides.
-    val height = coverWidthFor(display.coverSize.dp) * COVER_HEIGHT_PER_WIDTH
-    val width = min(height * HEADER_RATIO, maxWidth)
+    val height = coverWidth * COVER_HEIGHT_PER_WIDTH
     val shape = RoundedCornerShape(COVER_CORNER)
     val source = remember { MutableInteractionSource() }
     val hovered by source.collectIsHoveredAsState()
@@ -228,4 +225,7 @@ private const val COVER_HEIGHT_PER_WIDTH = 1.5f
 
 /** The proportions of the header picture Steam publishes (460 by 215). */
 private const val HEADER_RATIO = 460f / 215f
+
+/** The width the card asks for, in covers: the header picture as tall as they are. */
+internal const val LAST_PLAYED_SHARE = COVER_HEIGHT_PER_WIDTH * HEADER_RATIO
 private val PLAY_SIZE = 54.dp

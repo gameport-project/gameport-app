@@ -68,7 +68,7 @@ internal fun PortsRows(
                             trailing = { SectionLink(stringResource(R.string.ports_see_all), { onSeeAll(row.id) }, color = colour) },
                         )
                     },
-                    cell = { item -> PortCell(item, ui, onOpenPort, onHighlight, onPlay, Modifier.width(width)) },
+                    cell = { item, fitted -> PortCell(item, ui, onOpenPort, onHighlight, onPlay, Modifier.width(fitted)) },
                 )
             }
             if (ui.leftOut > 0) item("left-out") {

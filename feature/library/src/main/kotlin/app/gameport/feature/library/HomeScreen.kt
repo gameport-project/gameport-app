@@ -1,6 +1,7 @@
 package app.gameport.feature.library
 
 import androidx.compose.ui.platform.LocalContext
+import app.gameport.core.designsystem.component.RailLead
 import app.gameport.core.designsystem.layout.coverWidthFor
 import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.layout.width
@@ -96,7 +97,7 @@ private fun HomeScreen(shown: LibraryUiState.Content, nav: LibraryNav, viewModel
             // The card that tells it in words, when the player chose it and has not folded it.
             if (alertUi.cardShown) item(key = "alert-card") { AlertCard(onOpenGame = nav.onOpenStoreGame, viewModel = alerts) }
             if (state.continueGames.isNotEmpty()) {
-                item(key = "continue") { ContinueRow(state, nav, coverActions(viewModel, nav.onGameClick, play, onMenu) { highlightedId = it; highlightedNew = null }, window - panel) }
+                item(key = "continue") { ContinueRow(state, nav, coverActions(viewModel, nav.onGameClick, play, onMenu) { highlightedId = it; highlightedNew = null }) }
             }
             if (state.newAndroid.isNotEmpty() && !onSide) {
                 item(key = "android-new") {
@@ -140,7 +141,7 @@ private fun HomeScreen(shown: LibraryUiState.Content, nav: LibraryNav, viewModel
 
 /** The games to resume: the first one large, the others as covers. */
 @Composable
-private fun ContinueRow(state: LibraryUiState.Content, nav: LibraryNav, actions: CoverActions, room: Dp) {
+private fun ContinueRow(state: LibraryUiState.Content, nav: LibraryNav, actions: CoverActions) {
     val display = state.appearance
     // With the two tabs, a row that follows the tab says which one it lists.
     val title = stringResource(
@@ -154,14 +155,12 @@ private fun ContinueRow(state: LibraryUiState.Content, nav: LibraryNav, actions:
     val first = state.continueGames.first()
     val resume = hiltViewModel<ResumeViewModel>()
     val info by remember(first.appId) { resume.observe(first.appId) }.collectAsStateWithLifecycle(ResumeInfo())
-    // Room is left for the next cover to show beside the card, which says the row goes on.
-    val maxWidth = room - pageSide() * 2 - if (isCompactWindow()) NEXT_COVER_PEEK else 0.dp
     CoverRow(
         title, Icons.Outlined.PlayArrow, state.continueGames.drop(1), state, actions,
         trailing = { SectionLink(stringResource(R.string.library_title), nav.onOpenLibrary) },
-        leading = {
+        lead = RailLead(LAST_PLAYED_SHARE) { cover, width ->
             LastPlayedCard(
-                first, state, state.playedAt[first.appId], info, maxWidth,
+                first, state, state.playedAt[first.appId], info, cover, width,
                 onOpen = { nav.onGameClick(first.appId) },
                 onPlay = { actions.onPlay(first) },
                 onMenu = { actions.onMenu(first) },
@@ -181,6 +180,3 @@ private val SECTION_GAP = 18.dp
 
 /** Under this height of the window the covers are the smallest. */
 private const val SHORT_HEIGHT = 480
-
-/** How much of the cover after the card to resume stays in sight on a narrow window. */
-private val NEXT_COVER_PEEK = 56.dp
