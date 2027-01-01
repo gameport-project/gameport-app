@@ -18,10 +18,7 @@ internal fun CoverRow(
     icon: ImageVector,
     games: List<Game>,
     state: LibraryUiState.Content,
-    onGameClick: (Int) -> Unit,
-    onPlay: (Game) -> Unit,
-    onMenu: (Game) -> Unit,
-    onHighlight: (Int) -> Unit,
+    actions: CoverActions,
     modifier: Modifier = Modifier,
     trailing: (@Composable () -> Unit)? = null,
     leading: (@Composable () -> Unit)? = null,
@@ -32,7 +29,7 @@ internal fun CoverRow(
     CoverRail(
         display, games, key = { it.appId }, side = side, width = width,
         header = { SectionHeader(title, it.padding(horizontal = side).padding(bottom = TITLE_GAP), icon = icon, trailing = trailing, caps = false) },
-        cell = { game -> CoverCell(game, state, onGameClick, onMenu, onPlay, onHighlight, Modifier.width(width)) },
+        cell = { game -> CoverCell(game, state, actions, Modifier.width(width)) },
         modifier = modifier,
         leading = leading,
     )

@@ -1,5 +1,8 @@
 package app.gameport.feature.store
 
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalContext
+import android.widget.Toast
 import app.gameport.core.designsystem.shell.HeaderHelp
 import app.gameport.core.designsystem.component.RING_ROOM
 import androidx.compose.foundation.layout.Box
@@ -71,7 +74,14 @@ internal class StoreActions(
     val onKeepToggled: () -> Unit,
     val onGameClick: (Int) -> Unit,
     val onStoreGame: (Int) -> Unit,
+    /** Puts a game on the wishlist of the account, or takes it off. */
+    val onToggleWish: (Int) -> Unit = {},
+    /** A card is pointed at: what its lines need and the list does not hold is read. */
+    val onHighlight: (Int) -> Unit = {},
 )
+
+/** What the cards show that the list itself does not hold: the wishlist and the lowest prices read so far. */
+internal class StoreCardExtras(val wished: Set<Int> = emptySet(), val lowest: Map<Int, String> = emptyMap())
 
 /**
  * The Steam games that have an Android version. A game of the library opens its own page; any other opens the page of the store, which sends to Steam. The section is
@@ -85,14 +95,20 @@ fun StoreScreen(@Suppress("UNUSED_PARAMETER") onBack: () -> Unit, onGameClick: (
             viewModel::onQueryChanged, { viewModel.onSortChosen(it) }, viewModel::onViewModeChosen, { viewModel.onListColumnsToggled() }, viewModel::onListColumnsChosen,
             { group, chosen -> viewModel.onGroupChosen(group, chosen) }, { viewModel.onCompatFilterRemoved() }, { viewModel.onLanguageKindChosen(it) },
             { viewModel.onLanguageToggled(it) }, { viewModel.onTagToggled(it) }, { viewModel.onTypeToggled(it) }, { viewModel.onReset() }, viewModel::onKeepToggled,
-            onGameClick, onStoreGame,
+            onGameClick, onStoreGame, viewModel::onToggleWish, viewModel::onCardHighlighted,
         )
     }
-    StoreContent(state, actions)
+    val wished by viewModel.wished.collectAsStateWithLifecycle()
+    val lowest by viewModel.lowest.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    LaunchedEffect(viewModel) {
+        viewModel.wishFailures.collect { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
+    }
+    StoreContent(state, actions, StoreCardExtras(wished, lowest))
 }
 
 @Composable
-internal fun StoreContent(state: StoreUiState, actions: StoreActions) {
+internal fun StoreContent(state: StoreUiState, actions: StoreActions, extras: StoreCardExtras = StoreCardExtras()) {
     var panelOpen by rememberSaveable { mutableStateOf(false) }
     var pointed by remember { mutableStateOf<AndroidApp?>(null) }
     val gridState = rememberLazyGridState()
@@ -113,6 +129,7 @@ internal fun StoreContent(state: StoreUiState, actions: StoreActions) {
                             StoreResults(
                                 state, actions, gridState,
                                 onPointed = { app, on -> if (on) pointed = app else if (pointed?.appid == app.appid) pointed = null },
+                                extras = extras,
                             )
                             // Outside the header: they act on the page, not on a place in it.
                             StoreTourDemos(state.viewMode, state.listColumns, actions)

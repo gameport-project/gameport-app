@@ -67,7 +67,7 @@ internal fun PortsGrid(
 @Composable
 internal fun PortCell(item: StoreItem, ui: PortsUi, onOpenPort: (String, String?) -> Unit, onHighlight: (String) -> Unit, onPlay: (StoreItem) -> Unit, modifier: Modifier = Modifier) {
     Box(modifier) {
-        PortCover(item, ui.display, installed = ui.isHere(item), onHighlight = { onHighlight(item.key) }, onPlay = { onPlay(item) }) { onOpenPort(item.entry.manifest.id, item.game?.sourceId) }
+        PortCover(item, ui, onHighlight = { onHighlight(item.key) }, onPlay = { onPlay(item) }, onOpen = { onOpenPort(item.entry.manifest.id, item.game?.sourceId) })
     }
 }
 

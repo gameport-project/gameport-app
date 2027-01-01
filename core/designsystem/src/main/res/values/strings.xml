@@ -224,4 +224,34 @@
     <string name="install_failed_patch">The patch failed</string>
     <string name="install_failed_install">The install failed</string>
     <string name="install_failed_finish">The last step failed</string>
+
+    <!-- game cards -->
+    <string name="card_no_reports">No reports yet</string>
+    <string name="card_works_on">Works on %1$s</string>
+    <string name="card_works_here">Works on this device</string>
+    <string name="card_offline">Offline only</string>
+    <string name="card_mixed_reports">Mixed reports</string>
+    <string name="card_does_not_work">Does not work</string>
+    <string name="card_install">Install</string>
+    <string name="card_cancel">Cancel</string>
+    <string name="card_update">Update</string>
+    <string name="card_patch">Apply the patch</string>
+    <string name="card_add_files">Add game files</string>
+    <string name="card_update_ready">Update ready</string>
+    <string name="card_installing">Installing</string>
+    <string name="card_installing_percent">Installing %1$d %%</string>
+    <string name="card_updating">Updating</string>
+    <string name="card_updating_percent">Updating %1$d %%</string>
+    <string name="card_patch_needed">Patch needed</string>
+    <string name="card_problem">Problem found</string>
+    <string name="card_question">Did it work?</string>
+    <string name="card_incompatible">Incompatible</string>
+    <string name="card_port_ready">Ready to play</string>
+    <string name="card_port_files_missing">Game files missing</string>
+    <string name="card_port_needs_steam">Needs Steam game</string>
+    <string name="card_port_needs_files">Needs your files</string>
+    <string name="card_port_nothing">Nothing to provide</string>
+    <string name="card_port_game">%1$s game</string>
+    <string name="card_in_library">In library</string>
+    <string name="card_coming_soon">Coming soon</string>
 </resources>

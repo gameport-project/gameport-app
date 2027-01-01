@@ -96,7 +96,7 @@ private fun HomeScreen(shown: LibraryUiState.Content, nav: LibraryNav, viewModel
             // The card that tells it in words, when the player chose it and has not folded it.
             if (alertUi.cardShown) item(key = "alert-card") { AlertCard(onOpenGame = nav.onOpenStoreGame, viewModel = alerts) }
             if (state.continueGames.isNotEmpty()) {
-                item(key = "continue") { ContinueRow(state, nav, play, onMenu, window - panel) { highlightedId = it; highlightedNew = null } }
+                item(key = "continue") { ContinueRow(state, nav, coverActions(viewModel, nav.onGameClick, play, onMenu) { highlightedId = it; highlightedNew = null }, window - panel) }
             }
             if (state.newAndroid.isNotEmpty() && !onSide) {
                 item(key = "android-new") {
@@ -112,12 +112,12 @@ private fun HomeScreen(shown: LibraryUiState.Content, nav: LibraryNav, viewModel
                 item(key = "favorites") {
                     CoverRow(
                         stringResource(R.string.library_row_favorites), Icons.Outlined.FavoriteBorder, state.favoriteGames, state,
-                        nav.onGameClick, play, onMenu, onHighlight = { highlightedId = it; highlightedNew = null },
+                        coverActions(viewModel, nav.onGameClick, play, onMenu) { highlightedId = it; highlightedNew = null },
                     )
                 }
             }
             if (state.ports.isNotEmpty()) {
-                item(key = "ports") { PortsRail(state.ports, state.appearance, nav.onOpenPort, playPort, viewModel::onHidePorts) }
+                item(key = "ports") { PortsRail(state.ports, state.portInstalls, state.appearance, PortRailActions(nav.onOpenPort, playPort, viewModel::onUpdatePort, viewModel::onCancelPort), viewModel::onHidePorts) }
             }
             val nothingToShow = state.continueGames.isEmpty() && state.favoriteGames.isEmpty() && state.newAndroid.isEmpty() && state.ports.isEmpty()
             if (state.homeGames.isEmpty()) {
@@ -140,7 +140,7 @@ private fun HomeScreen(shown: LibraryUiState.Content, nav: LibraryNav, viewModel
 
 /** The games to resume: the first one large, the others as covers. */
 @Composable
-private fun ContinueRow(state: LibraryUiState.Content, nav: LibraryNav, onPlay: (Game) -> Unit, onMenu: (Game) -> Unit, room: Dp, onHighlight: (Int) -> Unit) {
+private fun ContinueRow(state: LibraryUiState.Content, nav: LibraryNav, actions: CoverActions, room: Dp) {
     val display = state.appearance
     // With the two tabs, a row that follows the tab says which one it lists.
     val title = stringResource(
@@ -157,15 +157,15 @@ private fun ContinueRow(state: LibraryUiState.Content, nav: LibraryNav, onPlay: 
     // Room is left for the next cover to show beside the card, which says the row goes on.
     val maxWidth = room - pageSide() * 2 - if (isCompactWindow()) NEXT_COVER_PEEK else 0.dp
     CoverRow(
-        title, Icons.Outlined.PlayArrow, state.continueGames.drop(1), state, nav.onGameClick, onPlay, onMenu, onHighlight,
+        title, Icons.Outlined.PlayArrow, state.continueGames.drop(1), state, actions,
         trailing = { SectionLink(stringResource(R.string.library_title), nav.onOpenLibrary) },
         leading = {
             LastPlayedCard(
                 first, state, state.playedAt[first.appId], info, maxWidth,
                 onOpen = { nav.onGameClick(first.appId) },
-                onPlay = { onPlay(first) },
-                onMenu = { onMenu(first) },
-                onHighlight = { onHighlight(first.appId) },
+                onPlay = { actions.onPlay(first) },
+                onMenu = { actions.onMenu(first) },
+                onHighlight = { actions.onHighlight(first.appId) },
             )
         },
     )

@@ -1,70 +1,87 @@
 package app.gameport.feature.library
 
-import app.gameport.core.designsystem.component.HighlightedCover
-import app.gameport.core.designsystem.component.CoverPanel
-import app.gameport.core.designsystem.component.CoverAction
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.foundation.layout.fillMaxWidth
-import app.gameport.core.designsystem.layout.coverWidthFor
-import app.gameport.core.designsystem.component.COVER_CORNER
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import app.gameport.core.designsystem.component.GameImage
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.gameport.core.designsystem.component.PillButton
 import app.gameport.core.designsystem.component.SectionHeader
-import app.gameport.core.designsystem.component.UpdateBadge
+import app.gameport.core.designsystem.component.card.PortCard
+import app.gameport.core.designsystem.component.card.PortCardActions
+import app.gameport.core.designsystem.component.card.PortCardModel
+import app.gameport.core.designsystem.component.overshootOf
+import app.gameport.core.designsystem.layout.coverWidthFor
 import app.gameport.core.designsystem.theme.Dimens
-import app.gameport.core.designsystem.theme.glass
 import app.gameport.core.model.Art
 import app.gameport.core.model.DisplaySettings
+import app.gameport.core.ports.PortInstallState
+import app.gameport.core.ports.PortStanding
+
+/** What a port of the home can ask for. */
+internal class PortRailActions(
+    val onOpen: (String, String?) -> Unit,
+    val onPlay: (String) -> Unit,
+    val onUpdate: (String) -> Unit,
+    val onCancel: (String) -> Unit,
+)
 
 /** The ports installed from the store, as a row of covers. Hidden from the button on its title, and from the home settings. */
 @Composable
-internal fun PortsRail(ports: List<InstalledPort>, display: DisplaySettings, onOpen: (String, String?) -> Unit, onPlay: (String) -> Unit, onHide: () -> Unit) {
+internal fun PortsRail(
+    ports: List<InstalledPort>,
+    installs: Map<String, PortInstallState>,
+    display: DisplaySettings,
+    actions: PortRailActions,
+    onHide: () -> Unit,
+    details: ResumeViewModel = hiltViewModel(),
+) {
     val side = pageSide()
+    val width = coverWidthFor(display.coverSize.dp)
+    val overshoot = overshootOf(width.value.toInt())
+    val reports by details.portReports.collectAsStateWithLifecycle()
     Column {
-        SectionHeader(stringResource(R.string.library_row_ports), Modifier.padding(horizontal = side).padding(bottom = 8.dp), icon = Icons.Filled.Extension, caps = false, trailing = {
+        SectionHeader(stringResource(R.string.library_row_ports), Modifier.padding(horizontal = side), icon = Icons.Filled.Extension, caps = false, trailing = {
             PillButton(stringResource(R.string.library_ports_hide), Icons.Filled.VisibilityOff, onClick = onHide, height = Dimens.ControlSmall)
         })
         LazyRow(
-            contentPadding = PaddingValues(start = side, end = side, top = 4.dp, bottom = 4.dp),
+            contentPadding = PaddingValues(start = side, end = side, top = overshoot, bottom = overshoot),
             horizontalArrangement = Arrangement.spacedBy(display.coverSpacing.dp.dp),
         ) {
             items(ports, key = { it.key }) { port ->
-                val shape = RoundedCornerShape(COVER_CORNER)
-                val panel: (@Composable () -> Unit)? = if (!display.heroBanner) null else ({
-                    // Started from here when its games are on the device; its page says what is missing otherwise.
-                    val action = if (port.ready) CoverAction(stringResource(R.string.library_play), Icons.Filled.PlayArrow) { onPlay(port.id) }
-                    else CoverAction(stringResource(R.string.library_see), Icons.Outlined.Info) { onOpen(port.id, port.game) }
-                    CoverPanel(port.name, action, display.pillSize)
-                })
-                HighlightedCover(display.hoverAnimation, Modifier.width(coverWidthFor(display.coverSize.dp)), panel) { frame, _ ->
-                    Box(frame.fillMaxWidth().aspectRatio(2f / 3f).clip(shape).glass(shape).clickable { onOpen(port.id, port.game) }) {
-                        port.coverUrl?.let { GameImage(art = Art(it, listOfNotNull(port.fallbackUrl)), contentDescription = port.name, modifier = Modifier.fillMaxSize()) }
-                        // Everything here is installed: no installed or ready mark, only the update, as on the games.
-                        if (port.hasUpdate) UpdateBadge(Modifier.align(Alignment.TopStart).padding(8.dp), size = 18.dp)
-                    }
+                val standing = when {
+                    !port.ready -> PortStanding.FILES_MISSING
+                    port.hasUpdate -> PortStanding.UPDATE
+                    else -> PortStanding.READY
                 }
+                PortCard(
+                    model = PortCardModel(
+                        Art(port.coverUrl.orEmpty(), listOfNotNull(port.fallbackUrl)), port.name, port.platform, standing, port.verified, reports[port.id], installs[port.id], details.deviceKind,
+                    ),
+                    actions = PortCardActions(
+                        onOpen = { actions.onOpen(port.id, port.game) },
+                        onPlay = { actions.onPlay(port.id) },
+                        onInstall = { actions.onOpen(port.id, port.game) },
+                        onUpdate = { actions.onUpdate(port.id) },
+                        onCancel = { actions.onCancel(port.id) },
+                    ),
+                    showName = display.coverTitles,
+                    hoverFace = display.heroBanner,
+                    onHighlightChanged = { active -> if (active) details.loadPortReports(port.id) },
+                    modifier = Modifier.width(width),
+                )
             }
         }
     }

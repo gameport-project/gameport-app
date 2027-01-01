@@ -47,6 +47,7 @@ internal fun StoreResults(
     actions: StoreActions,
     gridState: LazyGridState,
     onPointed: (AndroidApp, Boolean) -> Unit,
+    extras: StoreCardExtras = StoreCardExtras(),
 ) {
     val compatOn = state.filters.quick.any { it in COMPAT_FILTERS && it != StoreFilter.UNREPORTED }
     // Whatever narrows or orders the list, quick filter, panel, sort or search, sends it back to its top.
@@ -93,11 +94,19 @@ internal fun StoreResults(
                     price = state.prices[app.appid],
                     sortValue = sortValueOf(app, state.sort),
                     deviceKind = state.deviceKind,
+                    genres = app.tags.mapNotNull { tagNames[it] }.take(2),
+                    wished = app.appid in extras.wished,
+                    lowest = extras.lowest[app.appid],
+                    onToggleWish = { actions.onToggleWish(app.appid) },
                 )
                 val open = { if (app.appid in state.libraryIds) actions.onGameClick(app.appid) else actions.onStoreGame(app.appid) }
-                Pointable({ on -> onPointed(app, on) }) { pointed ->
+                val point = { on: Boolean ->
+                    if (on) actions.onHighlight(app.appid)
+                    onPointed(app, on)
+                }
+                Pointable(point) { pointed ->
                     when (mode) {
-                        StoreViewMode.BANNERS -> BannerCard(card, card.app.tags.mapNotNull { tagNames[it] }.take(2), open)
+                        StoreViewMode.BANNERS -> BannerCard(card, open)
                         StoreViewMode.COVERS -> GameCover(card, open)
                         StoreViewMode.LIST -> GameRow(card, pointed, open)
                     }

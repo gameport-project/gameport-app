@@ -46,13 +46,6 @@ object AccentPresets {
 /** How big the carousel of new Android versions is: as low as the covers, about half the width, or nearly the whole width with the next one in sight. */
 enum class NewRailSize { COMPACT, MEDIUM, WIDE }
 
-/** The size of the name pill above a highlighted cover: [slotDp] is the room kept for it above the covers. */
-enum class PillSize(val textSp: Int, val iconDp: Int, val slotDp: Int) {
-    SMALL(11, 14, 28),
-    MEDIUM(12, 18, 34),
-    LARGE(15, 22, 42),
-}
-
 /** The two colours of the gradient behind every page, which games without artwork also show. */
 object BackdropPresets {
     const val DEFAULT_START: Long = 0xFF222932
@@ -81,15 +74,14 @@ data class DisplaySettings(
     /** ARGB of the two ends of the gradient behind the pages. */
     val gradientStart: Long = BackdropPresets.DEFAULT_START,
     val gradientEnd: Long = BackdropPresets.DEFAULT_END,
-    val coverTitles: Boolean = false,
+    val coverTitles: Boolean = true,
     val coverSize: CoverSize = CoverSize.SMALL,
     val coverSpacing: CoverSpacing = CoverSpacing.TIGHT,
     val hoverAnimation: HoverAnimation = HoverAnimation.FULL,
     /** ARGB of the accent colour. */
     val accent: Long = AccentPresets.DEFAULT,
-    /** The pill above the highlighted cover: the game's name and a play icon. */
+    /** What a highlighted card shows over its picture: a rolling line about the game and its buttons. */
     val heroBanner: Boolean = true,
-    val pillSize: PillSize = PillSize.MEDIUM,
     val newRailSize: NewRailSize = NewRailSize.MEDIUM,
     /** The new Android versions in a column at the right of the home, where the window is wide enough, instead of a row. */
     val newOnSide: Boolean = false,
@@ -115,7 +107,7 @@ data class DisplaySettings(
             backdrop = d.backdrop, backdropStrength = d.backdropStrength, gradientStart = d.gradientStart, gradientEnd = d.gradientEnd,
             coverSize = d.coverSize, coverSpacing = d.coverSpacing, hoverAnimation = d.hoverAnimation, accent = d.accent,
             gameArtworkHeight = d.gameArtworkHeight, glassTransparency = d.glassTransparency, profile = d.profile,
-            coverTitles = d.coverTitles, heroBanner = d.heroBanner, pillSize = d.pillSize,
+            coverTitles = d.coverTitles, heroBanner = d.heroBanner,
         )
     }
 

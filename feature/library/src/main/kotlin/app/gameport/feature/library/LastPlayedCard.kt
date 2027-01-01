@@ -13,10 +13,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.ui.graphics.vector.ImageVector
 import app.gameport.core.designsystem.component.durationText
 import app.gameport.core.designsystem.theme.AchievementGold
-import android.icu.text.RelativeDateTimeFormatter
-import android.icu.text.RelativeDateTimeFormatter.Direction
-import android.icu.text.RelativeDateTimeFormatter.RelativeUnit
 import android.icu.util.ULocale
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material3.CircularProgressIndicator
+import app.gameport.core.designsystem.component.AttentionBadge
+import app.gameport.core.designsystem.component.CompatMark
+import app.gameport.core.designsystem.component.QuestionBadge
+import app.gameport.core.designsystem.component.timeAgo
+import app.gameport.core.model.CompatLevel
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -110,9 +114,7 @@ internal fun LastPlayedCard(
                 Row(Modifier.align(Alignment.TopEnd).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     StatusMarks(
                         needsAttention = game.appId in state.attention && game.appId !in state.patchToApply,
-                        needsPatch = false,
                         hasQuestion = game.appId in state.questions,
-                        hasUpdate = false,
                         isUpdating = game.appId in state.updating,
                     )
                     // What keeps it from playing well, in the same words as on the covers; installed is what the card is for.
@@ -180,16 +182,46 @@ private fun ResumeFact(icon: ImageVector, text: String, tint: Color = Color.Whit
     }
 }
 
-/** "2 hours ago", in the language of the app. */
-private fun timeAgo(then: Long, now: Long, locale: ULocale): String {
-    val minutes = ((now - then) / 60_000L).coerceAtLeast(0)
-    val (amount, unit) = when {
-        minutes < 60 -> minutes to RelativeUnit.MINUTES
-        minutes < 24 * 60 -> minutes / 60 to RelativeUnit.HOURS
-        else -> minutes / (24 * 60) to RelativeUnit.DAYS
+/** The heart of a favourite and what the players say of the game. */
+@Composable
+private fun LikingMarks(favorite: Boolean, compat: CompatLevel?, modifier: Modifier = Modifier) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        compat?.let { CompatMark(it, size = 18.dp, words = stringResource(cardWords(it))) }
+        if (favorite) Icon(Icons.Filled.Favorite, contentDescription = null, tint = FavoriteRed, modifier = Modifier.size(18.dp))
     }
-    return RelativeDateTimeFormatter.getInstance(locale).format(amount.toDouble(), Direction.LAST, unit)
 }
+
+/** Small, so they do not hide the artwork: orange "!" for what needs attention, blue "?" for a question, green for an update going on. */
+@Composable
+private fun StatusMarks(needsAttention: Boolean, hasQuestion: Boolean, isUpdating: Boolean, modifier: Modifier = Modifier) {
+    if (!needsAttention && !hasQuestion && !isUpdating) return
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (needsAttention) AttentionBadge(size = 18.dp)
+        if (hasQuestion) QuestionBadge(size = 18.dp)
+        if (isUpdating) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = OkGreen)
+    }
+}
+
+/** What the mark of a verdict says to who cannot see it: the verdict, on this device. */
+private fun cardWords(level: CompatLevel): Int = when (level) {
+    CompatLevel.WORKS -> R.string.card_works
+    CompatLevel.OFFLINE_ONLY -> R.string.card_offline_only
+    CompatLevel.MIXED -> R.string.card_mixed
+    CompatLevel.FAILS -> R.string.card_fails
+}
+
+/** The one thing the card says of where the game stands: a download first, then what keeps it from playing well, then whether it is here. */
+private fun coverState(appId: Int, state: LibraryUiState.Content): CoverState = when {
+    appId in state.incompatibleIds -> CoverState.Incompatible
+    state.downloading[appId] != null -> CoverState.Downloading(state.downloading.getValue(appId))
+    appId in state.patchToApply -> CoverState.Patch
+    appId in state.updatable -> CoverState.Update
+    appId in state.installedIds -> CoverState.Installed
+    else -> CoverState.NotInstalled
+}
+
+/** The red of a starred game's heart. */
+private val FavoriteRed = Color(0xFFE53935)
 
 private const val COVER_HEIGHT_PER_WIDTH = 1.5f
 

@@ -224,4 +224,34 @@
     <string name="install_failed_patch">Le patch a échoué</string>
     <string name="install_failed_install">L’installation a échoué</string>
     <string name="install_failed_finish">La dernière étape a échoué</string>
+
+    <!-- game cards -->
+    <string name="card_no_reports">Aucun avis</string>
+    <string name="card_works_on">Fonctionne sur %1$s</string>
+    <string name="card_works_here">Fonctionne sur cet appareil</string>
+    <string name="card_offline">Hors ligne seulement</string>
+    <string name="card_mixed_reports">Avis mitigés</string>
+    <string name="card_does_not_work">Ne fonctionne pas</string>
+    <string name="card_install">Installer</string>
+    <string name="card_cancel">Annuler</string>
+    <string name="card_update">Mettre à jour</string>
+    <string name="card_patch">Appliquer le patch</string>
+    <string name="card_add_files">Ajouter les fichiers</string>
+    <string name="card_update_ready">Mise à jour prête</string>
+    <string name="card_installing">Installation</string>
+    <string name="card_installing_percent">Installation %1$d %%</string>
+    <string name="card_updating">Mise à jour</string>
+    <string name="card_updating_percent">Mise à jour %1$d %%</string>
+    <string name="card_patch_needed">Patch nécessaire</string>
+    <string name="card_problem">Problème détecté</string>
+    <string name="card_question">Ça a marché ?</string>
+    <string name="card_incompatible">Incompatible</string>
+    <string name="card_port_ready">Prêt à jouer</string>
+    <string name="card_port_files_missing">Fichiers du jeu manquants</string>
+    <string name="card_port_needs_steam">Jeu Steam nécessaire</string>
+    <string name="card_port_needs_files">Fichiers personnels nécessaires</string>
+    <string name="card_port_nothing">Rien à fournir</string>
+    <string name="card_port_game">Jeu %1$s</string>
+    <string name="card_in_library">Dans la bibliothèque</string>
+    <string name="card_coming_soon">Bientôt</string>
 </resources>

@@ -99,5 +99,6 @@
     <string name="library_see_all">Tout voir</string>
     <string name="library_resume_played">%1$s de jeu</string>
     <string name="library_resume_saved">Sauvegardé %1$s</string>
-    <string name="library_see">Voir</string>
+    <string name="library_card_achievements">%1$d / %2$d succès</string>
+    <string name="library_card_never_played">Jamais joué</string>
 </resources>

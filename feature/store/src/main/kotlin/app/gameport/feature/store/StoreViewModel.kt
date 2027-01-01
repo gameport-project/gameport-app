@@ -1,5 +1,13 @@
 package app.gameport.feature.store
 
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.Dispatchers
+import app.gameport.core.steam.WishlistRepository
+import app.gameport.core.steam.WishlistOutcome
+import app.gameport.core.model.PriceStory
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.gameport.core.device.DeviceProfile
@@ -97,6 +105,7 @@ class StoreViewModel @Inject constructor(
     library: SteamLibraryRepository,
     device: DeviceProfile,
     private val age: app.gameport.core.settings.AgeStore,
+    private val wishlist: WishlistRepository,
     savedStateHandle: androidx.lifecycle.SavedStateHandle,
 ) : ViewModel() {
     // Asked for from the home: the new Android versions, whatever filters are kept. Read by name: the route is not rebuilt for tests.
@@ -183,6 +192,60 @@ class StoreViewModel @Inject constructor(
         }
         viewModelScope.launch { runCatching { texts.refreshIfStale(language) } }
         if (language != ENGLISH) viewModelScope.launch { runCatching { texts.refreshIfStale(ENGLISH) } }
+    }
+
+    private val _wished = MutableStateFlow<Set<Int>>(emptySet())
+
+    /** The games on the wishlist of the account, read once: nothing is asked of Steam for one card. */
+    val wished: StateFlow<Set<Int>> = _wished.asStateFlow()
+
+    private val _wishFailures = Channel<Int>(Channel.BUFFERED)
+
+    /** The message for a change of the wishlist Steam did not take. */
+    val wishFailures: Flow<Int> = _wishFailures.receiveAsFlow()
+
+    private val wishing = mutableSetOf<Int>()
+
+    init {
+        viewModelScope.launch { runCatching { wishlist.all() }.getOrNull()?.let { read -> _wished.update { it + read } } }
+    }
+
+    /** As on the page of the game: one request at a time for a game, and the heart only changes once Steam took it. */
+    fun onToggleWish(appId: Int) {
+        if (!wishing.add(appId)) return
+        val removing = appId in _wished.value
+        viewModelScope.launch {
+            try {
+                when (if (removing) wishlist.remove(appId) else wishlist.add(appId)) {
+                    WishlistOutcome.Added -> _wished.update { it + appId }
+                    WishlistOutcome.Removed -> _wished.update { it - appId }
+                    WishlistOutcome.NotConnected -> _wishFailures.trySend(R.string.storegame_add_not_connected)
+                    WishlistOutcome.Failed -> _wishFailures.trySend(if (removing) R.string.storegame_unwish_failed else R.string.storegame_wish_failed)
+                }
+            } finally {
+                wishing -= appId
+            }
+        }
+    }
+
+    private val _lowest = MutableStateFlow<Map<Int, String>>(emptyMap())
+
+    /** The lowest price seen of the games whose card was highlighted. */
+    val lowest: StateFlow<Map<Int, String>> = _lowest.asStateFlow()
+
+    private val lowestAsked = mutableSetOf<Int>()
+
+    /** The history of a price comes from the catalog, as on the page of the game: what is on the device, or what the catalog answers. */
+    fun onCardHighlighted(appId: Int) {
+        if (!lowestAsked.add(appId)) return
+        viewModelScope.launch {
+            val index = priceRepository.observeIndex().first()
+            val country = index?.countryFor(accountRegion.country.value ?: Locale.getDefault().country, accountRegion.currency.value) ?: return@launch
+            val currency = index.currencies[country] ?: return@launch
+            val lines = withContext(Dispatchers.IO) { runCatching { priceRepository.refreshHistory(appId) ?: priceRepository.historyOnDevice(appId) }.getOrNull() }
+            val story = PriceStory.of(lines?.get(country).orEmpty(), currency) ?: return@launch
+            _lowest.update { it + (appId to story.amount(story.lowestCents)) }
+        }
     }
 
     fun onQueryChanged(text: String) = query.update { text }

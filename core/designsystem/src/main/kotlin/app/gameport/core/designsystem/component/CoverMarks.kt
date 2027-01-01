@@ -16,7 +16,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material3.Icon
@@ -51,7 +50,6 @@ sealed interface CoverState {
 }
 
 private val MarkFill = Color(0xC7101018)
-private val HeartPink = Color(0xFFFF6FB5)
 private val MarkShape = RoundedCornerShape(7.dp)
 
 /** A small dark square that holds one mark over a picture. */
@@ -61,10 +59,6 @@ private fun SquareMark(icon: ImageVector, label: String, tint: Color, modifier: 
         Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(14.dp))
     }
 }
-
-/** The heart of a starred game, at the upper left of its cover. */
-@Composable
-fun HeartMark(modifier: Modifier = Modifier) = SquareMark(Icons.Filled.Favorite, stringResource(R.string.cover_favorite), HeartPink, modifier)
 
 /** A word with its icon, on a filled pill. */
 @Composable

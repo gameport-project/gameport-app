@@ -1,23 +1,20 @@
 package app.gameport.feature.ports
 
-import app.gameport.core.designsystem.component.CoverPanel
-import app.gameport.core.designsystem.component.CoverAction
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.Icons
-import androidx.compose.ui.graphics.Color
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.runtime.getValue
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.gameport.core.catalog.Compatibility
 import app.gameport.core.catalog.StoreItem
-import app.gameport.core.designsystem.component.CoverCard
-import app.gameport.core.designsystem.component.CoverChip
-import app.gameport.core.designsystem.component.HighlightedCover
+import app.gameport.core.designsystem.component.card.PortCard
+import app.gameport.core.designsystem.component.card.PortCardActions
+import app.gameport.core.designsystem.component.card.PortCardModel
 import app.gameport.core.model.Art
-import app.gameport.core.model.DisplaySettings
 import app.gameport.core.model.SteamImages
+import app.gameport.core.ports.PortInstallState
+import app.gameport.core.ports.cardPlatform
+import app.gameport.core.ports.portStanding
 import java.util.Locale
 
 /** The cover of one game on Steam, with the header of the game where it has no portrait. */
@@ -27,63 +24,50 @@ internal fun steamCover(appId: Int): Art = Art(SteamImages.asset(appId, "library
 internal fun backdropArt(item: StoreItem): Art? = item.game?.let { Art(SteamImages.asset(it.appId, "library_hero.jpg"), listOf(SteamImages.asset(it.appId, "header.jpg"))) }
     ?: item.entry.manifest.media.cover?.let { Art(it.url) }
 
-/**
- * A port in the store: its cover alone, with one mark at the upper right saying where it stands.
- * The pictures the catalog carries already have the name on them; the capsule of one game of a port with several gets it from the card.
- */
+/** A port in the store, as its card: what players say, what it is a game of, where it stands, and what can be done with it. */
 @Composable
 internal fun PortCover(
     item: StoreItem,
-    display: DisplaySettings,
-    installed: Boolean,
+    ui: PortsUi,
     onHighlight: () -> Unit,
     onPlay: () -> Unit,
     onOpen: () -> Unit,
+    viewModel: PortsViewModel = hiltViewModel(),
+    players: PortReportsViewModel = hiltViewModel(),
 ) {
     val manifest = item.entry.manifest
     val game = item.game
-    val cover = manifest.media.cover
-    val name = coverName(item, Locale.getDefault().language)
-    val written = game == null && cover != null
-    val panel: (@Composable () -> Unit)? = if (!display.heroBanner) null else ({
-        val action = if (installed) CoverAction(stringResource(R.string.port_play), Icons.Filled.PlayArrow, onPlay)
-        else CoverAction(stringResource(R.string.port_see), Icons.Outlined.Info, onOpen)
-        CoverPanel(name, action, display.pillSize)
-    })
-    HighlightedCover(
-        hover = display.hoverAnimation,
-        panel = panel,
-        onHighlightChanged = { active -> if (active) onHighlight() },
-    ) { frame, highlighted ->
-        val titled = !written && display.coverTitles && !(panel != null && highlighted)
-        CoverCard(
-            art = if (game != null) steamCover(game.appId) else Art(cover?.url.orEmpty()),
-            name = if (titled) name else "",
-            onClick = onOpen,
-            // A card that does not draw its name says it to who cannot see its picture.
-            modifier = if (titled) Modifier else Modifier.semantics { contentDescription = name },
-            topEnd = { PortMark(manifest.status, installed) },
-            frame = frame,
-        )
-    }
+    val reports by players.known.collectAsStateWithLifecycle()
+    val install = ui.installs[manifest.id]
+    PortCard(
+        model = PortCardModel(
+            art = if (game != null) steamCover(game.appId) else Art(manifest.media.cover?.url.orEmpty()),
+            name = coverName(item, Locale.getDefault().language),
+            platform = manifest.cardPlatform(),
+            standing = portStanding(manifest, game?.sourceId, manifest.id in ui.installed, item.key in ui.ready, manifest.id in ui.updated),
+            verified = item.entry.compatibility == Compatibility.VERIFIED,
+            reports = reports[manifest.id],
+            install = install,
+            deviceKind = players.deviceKind,
+        ),
+        actions = PortCardActions(
+            onOpen = onOpen,
+            onPlay = onPlay,
+            // After a failure, and for a port that cannot be installed from here, the page says why.
+            onInstall = { if (install is PortInstallState.Failed || !item.entry.installable) onOpen() else viewModel.onInstall(item) },
+            onUpdate = { viewModel.onUpdate(item) },
+            onCancel = { viewModel.onCancel(item) },
+        ),
+        showName = ui.display.coverTitles,
+        hoverFace = ui.display.heroBanner,
+        onHighlightChanged = { active ->
+            if (active) {
+                players.load(manifest.id)
+                onHighlight()
+            }
+        },
+    )
 }
-
-/** Installed, else how finished the port is when it is not yet. */
-@Composable
-private fun PortMark(status: String, installed: Boolean) {
-    val (label, colour) = when {
-        installed -> R.string.port_state_installed to InstalledInk
-        status == BETA -> R.string.port_status_beta to BetaInk
-        status != RELEASED -> R.string.port_status_experimental to ExperimentalInk
-        else -> return
-    }
-    CoverChip(stringResource(label), accent = colour)
-}
-
-private const val BETA = "beta"
-private val InstalledInk = Color(0xFF8DF0A0)
-private val BetaInk = Color(0xFFFFC14D)
-private val ExperimentalInk = Color(0xFF6CC0FF)
 
 internal const val RELEASED = "released"
 

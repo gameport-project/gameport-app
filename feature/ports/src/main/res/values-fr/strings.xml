@@ -231,6 +231,5 @@
     <string name="ports_filter_update">Mise à jour disponible</string>
     <string name="ports_filter_version">Version</string>
     <string name="ports_filter_stable">Stables uniquement</string>
-    <string name="port_see">Voir</string>
     <string name="ports_filter_for_device">Annoncés pour cet appareil</string>
 </resources>

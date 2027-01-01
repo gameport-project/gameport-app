@@ -2,15 +2,6 @@ package app.gameport.core.designsystem.component
 
 import app.gameport.core.designsystem.theme.Shapes
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.Alignment
-import androidx.compose.foundation.layout.Box
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
@@ -20,7 +11,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,49 +29,11 @@ import androidx.compose.ui.unit.dp
 import app.gameport.core.model.HoverAnimation
 
 /**
- * A cover of a list and how it stands out while it is pointed at or focused: the zoom and the ring the player chose ([hover]), and [panel], which rises over its foot.
- * [cover] draws the card with the `frame` it is given; `highlighted` says whether the card stands out.
- */
-@Composable
-fun HighlightedCover(
-    hover: HoverAnimation,
-    modifier: Modifier = Modifier,
-    panel: (@Composable () -> Unit)? = null,
-    onHighlightChanged: (Boolean) -> Unit = {},
-    cover: @Composable (frame: Modifier, highlighted: Boolean) -> Unit,
-) {
-    var focused by remember { mutableStateOf(false) }
-    // A VR controller ray or a mouse "hovers" without focusing, so both count as highlighting.
-    val hoverSource = remember { MutableInteractionSource() }
-    val hovered by hoverSource.collectIsHoveredAsState()
-    val highlighted = focused || hovered
-    LaunchedEffect(highlighted) { onHighlightChanged(highlighted) }
-
-    // The ring and the zoom are of the whole, so the panel goes with the card.
-    Box(modifier.hoverable(hoverSource).onFocusChanged { focused = it.hasFocus }.ringFrame(highlighted, hover)) {
-        cover(Modifier, highlighted)
-        if (panel != null) {
-            Box(Modifier.matchParentSize().clip(Shapes.Cover), contentAlignment = Alignment.BottomCenter) {
-                AnimatedVisibility(
-                    highlighted,
-                    enter = when (hover) {
-                        HoverAnimation.FULL -> slideInVertically { it } + fadeIn()
-                        HoverAnimation.REDUCED -> fadeIn()
-                        HoverAnimation.NONE -> EnterTransition.None
-                    },
-                    exit = if (hover == HoverAnimation.NONE) ExitTransition.None else fadeOut(),
-                ) { panel() }
-            }
-        }
-    }
-}
-
-/**
  * The ring and the zoom of a card that stands out, the same for every card with a picture. Full: the card zooms and the ring drifts out around it. Reduced: no zoom, no drift,
  * the ring only fades in. None: the ring just appears.
  */
 @Composable
-private fun Modifier.ringFrame(highlighted: Boolean, hover: HoverAnimation, zoom: Float = FOCUS_SCALE): Modifier {
+internal fun Modifier.ringFrame(highlighted: Boolean, hover: HoverAnimation, zoom: Float = FOCUS_SCALE): Modifier {
     val scale by animateFloatAsState(if (highlighted && hover == HoverAnimation.FULL) zoom else 1f, label = "cover focus")
     val ring by animateFloatAsState(
         if (highlighted) 1f else 0f,

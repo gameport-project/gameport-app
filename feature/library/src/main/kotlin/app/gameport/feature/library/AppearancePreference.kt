@@ -58,6 +58,15 @@ interface LibraryActions {
 
     fun repatch(appId: Int)
 
+    /** Installs [game] as its page does when it has nothing to ask first. */
+    fun install(game: Game) {}
+
+    /** Gives up what is being installed. */
+    fun cancel(appId: Int) {}
+
+    /** The game has a choice to make before it is installed: extra content, or a channel of its own. */
+    fun installNeedsPage(game: Game): Boolean = false
+
     /** Shows or hides the row of installed ports. */
     fun setShowPorts(show: Boolean) {}
 }
@@ -100,6 +109,13 @@ internal class InstallerLibraryActions @Inject constructor(
     override fun update(game: Game) = installer.update(game)
 
     override fun repatch(appId: Int) = installer.repatch(appId)
+
+    override fun install(game: Game) = installer.install(game, null)
+
+    override fun cancel(appId: Int) = installer.cancel(appId)
+
+    override fun installNeedsPage(game: Game): Boolean =
+        game.androidBuild.let { build -> build == null || build.onlyOnOtherChannels || build.dlc.any { it.owned } }
 
     override fun setSort(sort: LibrarySort) = settings.updateDisplay { it.copy(sort = sort) }
 

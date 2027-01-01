@@ -71,10 +71,8 @@
     <string name="settings_accent_saturation">Saturation</string>
     <string name="settings_accent_brightness">Luminosité</string>
     <string name="settings_accent_use">Utiliser cette couleur</string>
-    <string name="settings_hero_title">Volet sur la cover survolée</string>
-    <string name="settings_hero_title_description">Un volet monte sur la cover pointée, avec le nom, le temps de jeu et un bouton qui lance le jeu. Désactivé : les covers sont seulement mises en avant.</string>
-    <string name="settings_pill_size">Taille du volet</string>
-    <string name="settings_pill_size_description">La taille du nom et du bouton du volet.</string>
+    <string name="settings_hero_title">Détails sur la jaquette survolée</string>
+    <string name="settings_hero_title_description">La jaquette pointée affiche une ligne sur le jeu et ses boutons. Désactivé : les jaquettes sont seulement mises en avant.</string>
     <string name="settings_accent_preview">Aperçu</string>
     <string name="settings_size_mini">Mini</string>
     <string name="settings_size_small">Petite</string>

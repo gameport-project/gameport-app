@@ -1,5 +1,10 @@
 package app.gameport.feature.library
 
+import app.gameport.core.catalog.Compatibility
+import app.gameport.core.catalog.forDevice
+import app.gameport.core.ports.bringNewer
+import app.gameport.core.ports.cardPlatform
+
 import app.gameport.core.install.AppUpdater
 import kotlinx.coroutines.flow.distinctUntilChanged
 import app.gameport.core.model.inProgress
@@ -35,6 +40,10 @@ data class InstalledPort(
     val fallbackUrl: String? = null,
     /** Installed with the games it needs: it can be played. Otherwise a game is missing. */
     val ready: Boolean = true,
+    /** The console its files come from, "pc" for any computer. */
+    val platform: String? = null,
+    /** The catalog lists it as tried on this device. */
+    val verified: Boolean = false,
 ) {
     val key: String get() = id + "/" + game.orEmpty()
 }
@@ -51,6 +60,17 @@ interface UpdatesSource {
 
     /** How far each download has come, in percent. */
     fun observeProgress(): Flow<Map<Int, Int>> = flowOf(emptyMap())
+
+    /** The games being downloaded or installed, and those whose install failed. */
+    fun observeRunning(): Flow<Map<Int, app.gameport.core.model.InstallState>> = flowOf(emptyMap())
+
+    /** What the installer is doing with the ports. */
+    fun observePortInstalls(): Flow<Map<String, app.gameport.core.ports.PortInstallState>> = flowOf(emptyMap())
+
+    /** Brings what is newer for the installed port [id]. */
+    fun updatePort(id: String) {}
+
+    fun cancelPort(id: String) {}
 
     /** The version of GamePort itself that can be installed, if a newer one exists. */
     fun observeApp(): Flow<String?> = flowOf(null)
@@ -111,6 +131,19 @@ internal class InstalledGamesUpdatesSource @Inject constructor(
         games.mapNotNull { (appId, state) -> (state as? app.gameport.core.model.InstallState.Downloading)?.let { appId to (it.progress * 100).toInt() } }.toMap()
     }.distinctUntilChanged()
 
+    override fun observeRunning(): Flow<Map<Int, app.gameport.core.model.InstallState>> = installer.observeAll().map { games ->
+        games.filterValues { it.inProgress || it is app.gameport.core.model.InstallState.Failed }
+    }.distinctUntilChanged()
+
+    override fun observePortInstalls(): Flow<Map<String, app.gameport.core.ports.PortInstallState>> = ports.states
+
+    override fun updatePort(id: String) {
+        val manifest = installedManifests[id] ?: return
+        portUpdates.updates.value[id]?.let { ports.bringNewer(manifest, device.vrPlatform?.id, it) }
+    }
+
+    override fun cancelPort(id: String) = ports.cancel(id)
+
     override fun observeConnection(): Flow<SteamConnection> = auth.connection
 
     override fun observePatchAll(): Flow<PatchAllInfo> = patching.observe()
@@ -125,7 +158,8 @@ internal class InstalledGamesUpdatesSource @Inject constructor(
 
     override fun portLaunchIntent(id: String): android.content.Intent? = installedManifests[id]?.let { ports.launchIntent(it, device.isHeadset) }
 
-    override fun observePorts(): Flow<List<InstalledPort>> = portLibrary.observe().map { items ->
+    override fun observePorts(): Flow<List<InstalledPort>> = kotlinx.coroutines.flow.combine(portLibrary.observe(), portCatalog.observe()) { items, load ->
+        val verified = load.forDevice(device.vrPlatform?.id, device.countedModel).filter { it.compatibility == Compatibility.VERIFIED }.map { it.manifest.id }.toSet()
         items.map { item ->
             val manifest = item.manifest
             val game = item.game
@@ -135,6 +169,7 @@ internal class InstalledGamesUpdatesSource @Inject constructor(
                 coverUrl = if (game != null) SteamImages.asset(game.appId, "library_600x900.jpg") else manifest.media.cover?.url,
                 vr = "vr" in manifest.formFactors, flat = "flat" in manifest.formFactors, hasUpdate = item.hasUpdate,
                 game = game?.sourceId, fallbackUrl = game?.let { SteamImages.asset(it.appId, "header.jpg") }, ready = item.ready,
+                platform = manifest.cardPlatform(), verified = manifest.id in verified,
             )
         }
     }

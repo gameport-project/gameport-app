@@ -78,10 +78,14 @@ sealed interface LibraryUiState {
         val homeLastPlayed: Game? = null,
         /** When each game was last started here. */
         val playedAt: Map<Int, Long> = emptyMap(),
+        /** The games being downloaded or installed, and those whose install failed. */
+        val running: Map<Int, app.gameport.core.model.InstallState> = emptyMap(),
+        /** What the installer is doing with the installed ports, by port id. */
+        val portInstalls: Map<String, app.gameport.core.ports.PortInstallState> = emptyMap(),
     ) : LibraryUiState
 }
 
-private class CoverWork(val ids: Set<Int>, val updating: Set<Int>, val installing: Int, val progress: Map<Int, Int>)
+private class CoverWork(val ids: Set<Int>, val updating: Set<Int>, val installing: Int, val progress: Map<Int, Int>, val running: Map<Int, app.gameport.core.model.InstallState>)
 
 @HiltViewModel
 class LibraryViewModel @Inject constructor(
@@ -116,9 +120,9 @@ class LibraryViewModel @Inject constructor(
                 playedAt = played.lastPlayed,
             )
         },
-        combine(updates.observeIds(), updates.observeUpdating(), updates.observeInstalling(), updates.observeProgress()) { ids, updating, installing, progress -> CoverWork(ids, updating, installing, progress) },
-        updates.observePorts(),
-    ) { state, info, installedPorts ->
+        combine(updates.observeIds(), updates.observeUpdating(), updates.observeInstalling(), updates.observeProgress(), updates.observeRunning()) { ids, updating, installing, progress, running -> CoverWork(ids, updating, installing, progress, running) },
+        combine(updates.observePorts(), updates.observePortInstalls()) { ports, installs -> ports to installs },
+    ) { state, info, (installedPorts, portInstalls) ->
         // A headset splits the ports in the tabs as the games, a device without VR shows the flat ones.
         val shown = if (!state.appearance.showPorts) emptyList()
         else installedPorts.filter {
@@ -129,7 +133,7 @@ class LibraryViewModel @Inject constructor(
                 else -> it.flat
             }
         }
-        state.copy(ports = shown, updatable = info.ids, updating = info.updating, installing = info.installing, downloading = info.progress) }
+        state.copy(ports = shown, updatable = info.ids, updating = info.updating, installing = info.installing, downloading = info.progress, running = info.running, portInstalls = portInstalls) }
 
     val uiState: StateFlow<LibraryUiState> = combine(shelf, catalog.observe(), tab, catalog.observePrices()) { state, android, shownTab, prices ->
         // A device without VR is shown flat games only.
@@ -169,6 +173,16 @@ class LibraryViewModel @Inject constructor(
     fun onUpdate(game: Game) = actions.update(game)
 
     fun onRepatch(appId: Int) = actions.repatch(appId)
+
+    fun onInstall(game: Game) = actions.install(game)
+
+    fun onCancel(appId: Int) = actions.cancel(appId)
+
+    fun installNeedsPage(game: Game): Boolean = actions.installNeedsPage(game)
+
+    fun onUpdatePort(id: String) = updates.updatePort(id)
+
+    fun onCancelPort(id: String) = updates.cancelPort(id)
 
     private companion object {
         const val STOP_TIMEOUT_MS = 5_000L

@@ -61,7 +61,7 @@ private fun LibraryScreen(state: LibraryUiState.Content, nav: LibraryNav, viewMo
                 }
             }
             items(state.allGames, key = { it.appId }) { game ->
-                CoverCell(game, state, nav.onGameClick, onMenu, play, onHighlight = { highlightedId = it })
+                CoverCell(game, state, coverActions(viewModel, nav.onGameClick, play, onMenu) { highlightedId = it })
             }
         }
         FilterPanel(open = filtersOpen, count = state.allGames.size, filters = state.filters, onChange = viewModel::onFiltersChanged, onClose = { filtersOpen = false })

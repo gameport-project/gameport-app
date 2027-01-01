@@ -190,4 +190,7 @@
     <string name="storegame_add_free">Add free</string>
     <string name="storegame_tab_overview">Overview</string>
     <string name="storegame_language">Language</string>
+    <string name="store_card_positive">%1$d %% positive</string>
+    <string name="store_card_lowest">Lowest seen %1$s</string>
+    <string name="store_card_not_out">Not out yet</string>
 </resources>

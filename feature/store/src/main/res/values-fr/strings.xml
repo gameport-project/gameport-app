@@ -190,4 +190,7 @@
     <string name="storegame_add_free">Ajouter gratuitement</string>
     <string name="storegame_tab_overview">Aperçu</string>
     <string name="storegame_language">Langue</string>
+    <string name="store_card_positive">%1$d %% positifs</string>
+    <string name="store_card_lowest">Plus bas vu %1$s</string>
+    <string name="store_card_not_out">Pas encore sorti</string>
 </resources>

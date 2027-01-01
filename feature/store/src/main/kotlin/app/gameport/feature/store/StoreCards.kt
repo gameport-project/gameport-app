@@ -1,8 +1,5 @@
 package app.gameport.feature.store
 
-import app.gameport.core.designsystem.component.coverRing
-import androidx.compose.foundation.clickable
-import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -11,13 +8,15 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import androidx.compose.foundation.background
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.TrendingDown
+import androidx.compose.material.icons.filled.LocalOffer
+import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -28,24 +27,25 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import app.gameport.core.designsystem.component.BannerPicture
-import app.gameport.core.designsystem.component.CompatBadge
-import app.gameport.core.designsystem.component.CompatMark
-import app.gameport.core.designsystem.component.CoverCard
-import app.gameport.core.designsystem.component.CoverChip
-import app.gameport.core.designsystem.component.PricePill
-import app.gameport.core.designsystem.theme.CompatOrange
-import app.gameport.core.designsystem.theme.KindBlue
-import app.gameport.core.designsystem.theme.Shapes
-import app.gameport.core.designsystem.theme.glass
+import app.gameport.core.designsystem.component.card.CardColors
+import app.gameport.core.designsystem.component.card.CardLine
+import app.gameport.core.designsystem.component.card.CardName
+import app.gameport.core.designsystem.component.card.CardPrice
+import app.gameport.core.designsystem.component.card.CardShades
+import app.gameport.core.designsystem.component.card.CardTag
+import app.gameport.core.designsystem.component.card.COMPACT_COVER
+import app.gameport.core.designsystem.component.card.GameCardFrame
+import app.gameport.core.designsystem.component.card.HeartButton
+import app.gameport.core.designsystem.component.card.LineIcon
+import app.gameport.core.designsystem.component.card.RollingLine
+import app.gameport.core.designsystem.component.card.VerdictMark
+import app.gameport.core.designsystem.component.card.rise
+import app.gameport.core.designsystem.component.card.verdictLine
 import app.gameport.core.model.AndroidApp
 import app.gameport.core.model.ArtSlot
 import app.gameport.core.model.CompatLevel
 import app.gameport.core.model.StorePrice
-
-private val LIST_ROW_HEIGHT = 96.dp
 
 /** Steam's header picture, 460 by 215. */
 internal const val HEADER_RATIO = 460f / 215f
@@ -59,7 +59,14 @@ internal class StoreCard(
     val price: StorePrice?,
     val sortValue: String?,
     val deviceKind: String,
-)
+    val genres: List<String> = emptyList(),
+    val wished: Boolean = false,
+    /** The lowest price seen, written, once the card was highlighted and the history of the price says one. */
+    val lowest: String? = null,
+    val onToggleWish: () -> Unit = {},
+) {
+    val coming: Boolean get() = app.isComing && app.withdrawal == null
+}
 
 /** Tells [onChange] when the pointer is over the content or it has the focus, so the page can show the game's picture behind. */
 @Composable
@@ -72,53 +79,70 @@ internal fun Pointable(onChange: (Boolean) -> Unit, content: @Composable (pointe
     Box(Modifier.hoverable(source).onFocusChanged { focused = it.hasFocus }) { content(on) }
 }
 
-/** The labels of a game at the upper left of its picture: VR, new. */
+/** What people think of a game, as a line. */
 @Composable
-private fun KindChips(vr: Boolean, isNew: Boolean) {
-    if (vr) CoverChip(stringResource(R.string.store_filter_vr))
-    if (isNew) CoverChip(stringResource(R.string.store_chip_new), accent = KindBlue)
+internal fun reviewWords(app: AndroidApp): String =
+    app.reviewPercent?.let { stringResource(R.string.store_card_positive, it) } ?: stringResource(R.string.store_no_reviews)
+
+@Composable
+internal fun reviewLine(app: AndroidApp): CardLine = CardLine(reviewWords(app), LineIcon.Vector(Icons.Filled.Star), CardColors.Gold)
+
+@Composable
+internal fun lowestLine(card: StoreCard): CardLine? =
+    card.lowest?.takeIf { card.price is StorePrice.Paid }?.let { CardLine(stringResource(R.string.store_card_lowest, it), LineIcon.Vector(Icons.AutoMirrored.Filled.TrendingDown), CardColors.Ready) }
+
+/** The lines of a cover and of a banner. A game still to come says so instead of what players say of it. */
+@Composable
+internal fun storeLines(card: StoreCard): List<CardLine> {
+    val first = if (card.coming) CardLine(stringResource(R.string.store_card_not_out), LineIcon.Vector(Icons.Filled.Schedule), CardColors.Info) else verdictLine(card.level, card.deviceKind)
+    val genres = card.genres.takeIf { it.isNotEmpty() }?.let { CardLine(it.joinToString(" \u00b7 "), LineIcon.Vector(Icons.Filled.LocalOffer), CardColors.Neutral) }
+    return listOfNotNull(first, reviewLine(card.app), lowestLine(card), genres)
+}
+
+/** The tags of a card besides "New": what the list is ordered by, and what is gone of a game that was withdrawn. */
+@Composable
+internal fun StoreTags(card: StoreCard, scale: Float, height: androidx.compose.ui.unit.Dp) {
+    card.sortValue?.let { CardTag(it, fill = CardColors.TagFill, height = height, scale = scale) }
+    if (card.app.withdrawal != null) card.app.unavailableChip()?.let { CardTag(stringResource(it), height = height, scale = scale) }
+}
+
+@Composable
+internal fun NewTag(height: androidx.compose.ui.unit.Dp, scale: Float, modifier: Modifier = Modifier) {
+    CardTag(stringResource(R.string.store_chip_new), modifier, fill = CardColors.NewFill, height = height, scale = scale)
+}
+
+/** The wishlist heart of a card: none for a game already in the library. */
+@Composable
+internal fun WishHeart(card: StoreCard, modifier: Modifier = Modifier, size: androidx.compose.ui.unit.Dp = 30.dp) {
+    HeartButton(card.wished, stringResource(if (card.wished) R.string.storegame_unwish else R.string.storegame_wish), card.onToggleWish, modifier, size)
 }
 
 @Composable
 internal fun GameCover(card: StoreCard, onClick: () -> Unit) {
     val app = card.app
-    CoverCard(
+    GameCardFrame(
         art = app.art(ArtSlot.COVER, ArtSlot.HEADER, ArtSlot.BANNER, ArtSlot.CAPSULE),
-        name = app.name,
+        description = app.name,
         onClick = onClick,
-        topStart = {
-            KindChips(app.vr, card.isNew)
-            app.unavailableChip()?.let { CoverChip(stringResource(it), accent = CompatOrange) }
-            card.sortValue?.let { CoverChip(it, accent = KindBlue) }
-        },
-        topEnd = {
-            if (card.owned) OwnedMark()
-            card.level?.let { CompatMark(it, size = 20.dp) }
-        },
-        price = card.price?.let { price -> { PricePill(price, compact = true) } },
-    )
-}
-
-/** A wide card: the picture at the left and the text at its right. */
-@Composable
-internal fun GameRow(card: StoreCard, pointed: Boolean, onClick: () -> Unit) {
-    val app = card.app
-    Row(Modifier.fillMaxWidth().height(LIST_ROW_HEIGHT).coverRing().clip(Shapes.Cover).glass(Shapes.Cover).clickable(onClick = onClick)) {
-        BannerPicture(
-            art = app.art(ArtSlot.HEADER, ArtSlot.CAPSULE, ArtSlot.COVER),
-            modifier = Modifier.width(LIST_ROW_HEIGHT * HEADER_RATIO).fillMaxHeight(),
-            topStart = { KindChips(app.vr, card.isNew) },
-            topEnd = { if (card.owned) OwnedMark() },
-            bottomStart = { card.sortValue?.let { CoverChip(it, accent = KindBlue) } },
-            bottomEnd = { card.level?.let { CompatBadge(it, card.deviceKind, pointed) } },
-        )
-        Column(Modifier.weight(1f).fillMaxHeight().padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.SpaceEvenly) {
-            Text(app.name, style = MaterialTheme.typography.labelLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                app.unavailableChip()?.let { Text(stringResource(it), style = MaterialTheme.typography.labelSmall, color = CompatOrange, modifier = Modifier.padding(end = 8.dp)) }
-                Rating(app, small = true)
-                Spacer(Modifier.weight(1f))
-                card.price?.let { PricePill(it) }
+        hasButtons = !card.owned,
+    ) { frame ->
+        val scale = frame.scale
+        val compact = frame.width < COMPACT_COVER
+        Box(Modifier.fillMaxSize().background(CardShades.store))
+        card.level?.let { VerdictMark(it, Modifier.align(Alignment.TopStart).padding(8.dp * scale), size = 26.dp * scale) }
+        Column(Modifier.align(Alignment.TopEnd).padding(8.dp * scale), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (card.isNew) NewTag(26.dp * scale, scale)
+            StoreTags(card, scale, 26.dp * scale)
+        }
+        Column(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 6.dp * scale, end = 6.dp * scale, bottom = 8.dp * scale),
+            verticalArrangement = Arrangement.spacedBy(4.dp * scale),
+        ) {
+            CardName(app.name, scale, Modifier.padding(horizontal = 2.dp).rise(frame.open))
+            if (frame.open && !compact) RollingLine(storeLines(card), rolling = true, modifier = Modifier.padding(horizontal = 2.dp).rise(true, delayMillis = 50), scale = scale)
+            Row(Modifier.fillMaxWidth().padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) { CardPrice(card.price, card.owned, card.coming, showDiscount = !compact) }
+                if (!card.owned && frame.open) WishHeart(card, frame.firstButton.rise(true, delayMillis = 120, from = 0.dp, fromScale = 0.4f, damping = 0.5f), 30.dp * scale)
             }
         }
     }

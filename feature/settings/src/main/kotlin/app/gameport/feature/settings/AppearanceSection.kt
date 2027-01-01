@@ -20,7 +20,6 @@ import app.gameport.core.model.CoverSize
 import app.gameport.core.model.CoverSpacing
 import app.gameport.core.model.DisplaySettings
 import app.gameport.core.model.HoverAnimation
-import app.gameport.core.model.PillSize
 
 /** How the app looks: the look itself, then the artwork behind the pages, the covers and the page of a game. A changed value has a button that puts it back to the default. */
 @Composable
@@ -58,13 +57,6 @@ internal fun AppearanceSection(display: DisplaySettings, onChange: Change) {
         display.hoverAnimation.ordinal, defaults.hoverAnimation.ordinal, description = R.string.settings_hover_description,
     ) { index -> onChange { it.copy(hoverAnimation = HoverAnimation.entries[index]) } }
     ResettableSwitch(R.string.settings_hero_title, R.string.settings_hero_title_description, display.heroBanner, defaults.heroBanner, Icons.Outlined.Label) { value -> onChange { it.copy(heroBanner = value) } }
-    if (display.heroBanner) {
-        SizeSetting(
-            R.string.settings_pill_size, Icons.Outlined.Label,
-            listOf(R.string.settings_size_small, R.string.settings_size_medium, R.string.settings_size_large),
-            display.pillSize.ordinal, defaults.pillSize.ordinal, description = R.string.settings_pill_size_description,
-        ) { index -> onChange { it.copy(pillSize = PillSize.entries[index]) } }
-    }
 
     GroupLabel(R.string.settings_group_game_page)
     SliderSetting(

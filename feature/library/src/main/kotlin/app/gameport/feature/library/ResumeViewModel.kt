@@ -1,6 +1,12 @@
 package app.gameport.feature.library
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import app.gameport.core.device.DeviceProfile
+import app.gameport.core.model.PortReports
+import app.gameport.core.sync.PortReportsCache
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
 import app.gameport.core.settings.PlaytimeStore
 import app.gameport.core.steam.AchievementsRepository
 import app.gameport.core.sync.SaveStateRepository
@@ -18,7 +24,18 @@ class ResumeViewModel @Inject constructor(
     private val playtime: PlaytimeStore,
     private val saves: SaveStateRepository,
     private val achievementsRepository: AchievementsRepository,
+    private val reportsCache: PortReportsCache,
+    device: DeviceProfile,
 ) : ViewModel() {
+    val deviceKind: String = device.kind
+
+    /** What players said of the ports whose card was highlighted. */
+    val portReports: StateFlow<Map<String, PortReports>> = reportsCache.known
+
+    fun loadPortReports(port: String) {
+        viewModelScope.launch { runCatching { reportsCache.load(port) } }
+    }
+
     fun observe(appId: Int): Flow<ResumeInfo> = combine(
         playtime.observe(appId),
         saves.observe(appId),

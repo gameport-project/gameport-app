@@ -5,6 +5,7 @@ import app.gameport.core.catalog.announcedHere
 import app.gameport.core.ports.PortFileSizes
 import app.gameport.core.catalog.assetPatternFor
 import android.content.Intent
+import app.gameport.core.ports.bringNewer
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -69,6 +70,10 @@ data class PortsUi(
     val present: Map<String, Set<String>> = emptyMap(),
     /** How the player wants the covers: their size, spacing, names, pill and highlight, as in the library. */
     val display: DisplaySettings = DisplaySettings(),
+    /** The installed ports with something newer to bring, by port id. */
+    val updated: Set<String> = emptySet(),
+    /** What the installer is doing with the ports, by port id. */
+    val installs: Map<String, PortInstallState> = emptyMap(),
 )
 
 private class Loaded(val entries: List<PortEntry>, val leftOut: Int)
@@ -81,7 +86,7 @@ class PortsViewModel @Inject constructor(
     private val installer: PortInstaller,
     private val ownership: PortOwnership,
     private val settings: UserSettings,
-    portUpdates: PortUpdates,
+    private val portUpdates: PortUpdates,
 ) : ViewModel() {
     private val loaded = MutableStateFlow<Loaded?>(null)
     private val filters = MutableStateFlow(PortFilters())
@@ -149,8 +154,9 @@ class PortsViewModel @Inject constructor(
             ready = shown.filter(isReady).map { it.key }.toSet(),
             leftOut = all.leftOut,
             present = present,
+            updated = updated,
         )
-    }.combine(settings.display) { ui, display -> ui.copy(display = display) }
+    }.combine(installer.states) { ui, installs -> ui.copy(installs = installs) }.combine(settings.display) { ui, display -> ui.copy(display = display) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), PortsUi(display = settings.display.value))
 
     fun onQuery(value: String) = filters.update { it.copy(query = value) }
@@ -158,6 +164,19 @@ class PortsViewModel @Inject constructor(
     fun onFilters(value: PortFilters) = filters.update { value.copy(query = it.query) }
 
     fun launchIntent(item: StoreItem): Intent? = installer.launchIntent(item.entry.manifest, device.isHeadset)
+
+    /** The one tap of the port's page: the games it needs for this cover, then the port. */
+    fun onInstall(item: StoreItem) {
+        val manifest = item.entry.manifest
+        installer.install(manifest, device.vrPlatform?.id, manifest.neededSteam(item.game?.sourceId))
+    }
+
+    fun onCancel(item: StoreItem) = installer.cancel(item.entry.manifest.id)
+
+    fun onUpdate(item: StoreItem) {
+        val manifest = item.entry.manifest
+        portUpdates.updates.value[manifest.id]?.let { installer.bringNewer(manifest, device.vrPlatform?.id, it) }
+    }
 
     private companion object {
         const val STOP_TIMEOUT_MS = 5_000L
