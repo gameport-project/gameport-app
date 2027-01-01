@@ -60,18 +60,10 @@ fun BackdropDialog(
         androidx.compose.runtime.CompositionLocalProvider(
             app.gameport.core.designsystem.theme.LocalWindowHaze provides null,
         ) {
-        val shape = Shapes.Window
-        // The picture of the page, blurred, stands for the page seen through the glass; without one, the colours of the player.
-        val art = if (LocalBackdropArtwork.current.shown) LocalShellState.current?.art?.takeIf { it.candidates.isNotEmpty() } else null
-        val colors = LocalBackdropColors.current
-        Surface(shape = shape, color = Color.Transparent, contentColor = MaterialTheme.colorScheme.onSurface) {
-            Box(Modifier.clip(shape)) {
-            if (art != null) AppBackdrop(art, Modifier.matchParentSize())
+        WindowSurface {
             Column(
                 Modifier
                     .widthIn(min = minWidth, max = maxWidth)
-                    .then(if (art == null) Modifier.background(Brush.linearGradient(colors.toList())) else Modifier)
-                    .windowVeil(shape)
                     .then(if (maxHeight != Dp.Unspecified) Modifier.heightIn(max = maxHeight) else Modifier)
                     .padding(padding),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -90,8 +82,24 @@ fun BackdropDialog(
                     SharedDialogButtons(listOfNotNull(dismissButton, confirmButton).map { button -> { share: Modifier -> Box(share, propagateMinConstraints = true) { button() } } })
                 }
             }
-            }
         }
+        }
+    }
+}
+
+/**
+ * What every window over a page is made of: the blurred picture of the page, or the colours of the player without one, under the veil of the glass.
+ * Also for what is drawn over a page without being a dialog, such as the card of the tour.
+ */
+@Composable
+internal fun WindowSurface(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val shape = Shapes.Window
+    val art = if (LocalBackdropArtwork.current.shown) LocalShellState.current?.art?.takeIf { it.candidates.isNotEmpty() } else null
+    val colors = LocalBackdropColors.current
+    Surface(modifier, shape = shape, color = Color.Transparent, contentColor = MaterialTheme.colorScheme.onSurface) {
+        Box(Modifier.clip(shape)) {
+            if (art != null) AppBackdrop(art, Modifier.matchParentSize())
+            Box(Modifier.then(if (art == null) Modifier.background(Brush.linearGradient(colors.toList())) else Modifier).windowVeil(shape)) { content() }
         }
     }
 }

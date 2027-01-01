@@ -1,5 +1,6 @@
 package app.gameport.feature.settings
 
+import app.gameport.core.designsystem.shell.PlainBackdrop
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -67,6 +68,7 @@ internal fun SettingsLayout(
     // The back arrow takes the place of the logo; without the header of the app (nothing registers it) the page has none to lose.
     val shell = LocalShellHeader.current
     if (shell) HeaderBack(onBack)
+    PlainBackdrop()
     val content: @Composable (Modifier) -> Unit = { modifier ->
         Column(
             modifier.fillMaxHeight().tourTarget(TourIds.SETTINGS_PAGE).verticalScroll(pageScroll).padding(bottom = Dimens.PageBottom),

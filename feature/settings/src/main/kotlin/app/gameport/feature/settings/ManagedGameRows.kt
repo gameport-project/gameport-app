@@ -1,5 +1,6 @@
 package app.gameport.feature.settings
 
+import androidx.compose.foundation.layout.padding
 import android.text.format.DateUtils
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -73,7 +74,7 @@ internal fun ManagedRow(
     WorkCard(
         cover = { CoverThumb(game.art, width = 44.dp) },
         info = {
-            Column(Modifier.fillMaxWidth().focusRing(Shapes.Row).clip(Shapes.Row).clickable(onClick = onOpen), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(Modifier.fillMaxWidth().focusRing(Shapes.Row).clip(Shapes.Row).clickable(onClick = onOpen).padding(horizontal = 8.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 GameName(game.name)
                 val parts = if (footprint.expansionBytes == null) stringResource(R.string.manage_parts_unknown, size(footprint.appBytes))
                 else stringResource(if (footprint.expansionRecorded) R.string.manage_parts_recorded else R.string.manage_parts, size(footprint.appBytes), size(footprint.expansionBytes!!))

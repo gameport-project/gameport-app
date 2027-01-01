@@ -112,6 +112,10 @@ fun HeaderLead(content: @Composable RowScope.() -> Unit) = Register(content) { i
 @Composable
 fun ShellArtwork(art: Art?) = Register(art) { it.arts }
 
+/** The colours alone behind a page that is there to be read, such as the settings: no picture left by the page before. */
+@Composable
+fun PlainBackdrop() = ShellArtwork(Art(""))
+
 internal class ShellWindowEntry(
     val onDismiss: () -> Unit,
     val arrowFromEnd: Dp?,

@@ -1,5 +1,6 @@
 package app.gameport.feature.ports
 
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -167,16 +168,19 @@ private fun FileCardFrame(
     actions: (@Composable RowScope.() -> Unit)? = null,
 ) {
     GlassCard(modifier, padding = PaddingValues(14.dp)) {
-        Row(Modifier, horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(54.dp).clip(Shapes.Cover).background(tint.copy(alpha = 0.18f)), Alignment.Center) {
-                Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(54.dp).clip(Shapes.Cover).background(tint.copy(alpha = 0.18f)), Alignment.Center) {
+                    Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(name, style = MaterialTheme.typography.titleSmall)
+                    Small(meta)
+                    words()
+                }
             }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(name, style = MaterialTheme.typography.titleSmall)
-                Small(meta)
-                words()
-            }
-            if (actions != null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically, content = actions)
+            // Under the words, never beside them: a long label such as "install with..." would squeeze them into a column.
+            if (actions != null) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically, content = actions)
         }
     }
 }

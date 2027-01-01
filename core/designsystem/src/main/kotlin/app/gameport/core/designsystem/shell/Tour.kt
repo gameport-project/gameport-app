@@ -1,5 +1,6 @@
 package app.gameport.core.designsystem.shell
 
+import app.gameport.core.designsystem.component.WindowSurface
 import app.gameport.core.designsystem.component.TiledDialogTitle
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
@@ -15,7 +16,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
@@ -23,11 +23,9 @@ import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -48,7 +46,6 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -71,7 +68,6 @@ import app.gameport.core.designsystem.component.BackdropDialog
 import app.gameport.core.designsystem.component.ButtonKind
 import app.gameport.core.designsystem.component.GlassIconButton
 import app.gameport.core.designsystem.component.PillButton
-import app.gameport.core.designsystem.theme.LocalBackdropColors
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 
@@ -240,21 +236,15 @@ fun TourOverlay(steps: List<TourStep>, lastStepLabel: String? = null, onFinish: 
             }
             IntOffset(x.roundToInt(), y.roundToInt())
         }
-        val shape = RoundedCornerShape(24.dp)
-        // The card is not on a surface, so the color of its text is set: black would be left on the dark background.
-        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
-        Column(
+        // The card is a window like the others, not a surface of its own.
+        WindowSurface(
             Modifier
                 .offset { offset }
                 .onSizeChanged { card = it }
                 // The card is as wide as its text asks, up to the screen, so a long button label never wraps: the card grows with it.
-                .widthIn(max = with(density) { (window.width - 2 * margin).coerceAtLeast(0f).toDp() })
-                .clip(shape)
-                .background(Brush.linearGradient(LocalBackdropColors.current.toList()))
-                .border(1.dp, Color.White.copy(alpha = 0.25f), shape)
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+                .widthIn(max = with(density) { (window.width - 2 * margin).coerceAtLeast(0f).toDp() }),
         ) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(stringResource(R.string.tour_progress, index + 1, list.size), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(stringResource(step.title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.widthIn(max = TEXT_WIDTH))
             Text(stringResource(step.text), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.widthIn(max = TEXT_WIDTH))
