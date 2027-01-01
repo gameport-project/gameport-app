@@ -91,6 +91,8 @@ data class DisplaySettings(
     val heroBanner: Boolean = true,
     val pillSize: PillSize = PillSize.MEDIUM,
     val newRailSize: NewRailSize = NewRailSize.MEDIUM,
+    /** The new Android versions in a column at the right of the home, where the window is wide enough, instead of a row. */
+    val newOnSide: Boolean = false,
     val continueScope: ContinueScope = ContinueScope.ALL,
     val showContinue: Boolean = true,
     val showFavorites: Boolean = true,
@@ -121,7 +123,7 @@ data class DisplaySettings(
     fun withDefaultHome(): DisplaySettings {
         val d = DisplaySettings()
         return copy(
-            newRailSize = d.newRailSize, continueScope = d.continueScope,
+            newRailSize = d.newRailSize, newOnSide = d.newOnSide, continueScope = d.continueScope,
             showContinue = d.showContinue, showFavorites = d.showFavorites, showPorts = d.showPorts, hideUninstalled = d.hideUninstalled, sort = d.sort,
         )
     }

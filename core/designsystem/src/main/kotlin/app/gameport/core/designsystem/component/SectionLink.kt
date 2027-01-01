@@ -31,7 +31,7 @@ import app.gameport.core.designsystem.theme.glassControlFill
 
 /** The way from a section to all of it, at the end of its title: a small pill edged in the section's [color], with its chevron on a disc of that colour. */
 @Composable
-fun SectionLink(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, color: Color = Color.White) {
+fun SectionLink(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, color: Color = Color.White, iconOnly: Boolean = false) {
     Row(
         modifier
             .minimumInteractiveComponentSize()
@@ -41,13 +41,13 @@ fun SectionLink(label: String, onClick: () -> Unit, modifier: Modifier = Modifie
             .border(1.dp, color.copy(alpha = 0.55f), Shapes.Pill)
             .clickable(role = Role.Button, onClick = onClick)
             .heightIn(min = 34.dp)
-            .padding(start = 16.dp, top = 4.dp, end = 5.dp, bottom = 4.dp),
+            .padding(start = if (iconOnly) 5.dp else 16.dp, top = 4.dp, end = 5.dp, bottom = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, style = MaterialTheme.typography.labelLarge, color = Color.White, maxLines = 1)
+        if (!iconOnly) Text(label, style = MaterialTheme.typography.labelLarge, color = Color.White, maxLines = 1)
         Box(Modifier.size(24.dp).clip(CircleShape).background(color), contentAlignment = Alignment.Center) {
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = InkOnLight, modifier = Modifier.size(18.dp))
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = label.takeIf { iconOnly }, tint = InkOnLight, modifier = Modifier.size(18.dp))
         }
     }
 }

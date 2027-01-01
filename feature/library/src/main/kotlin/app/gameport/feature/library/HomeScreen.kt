@@ -1,5 +1,9 @@
 package app.gameport.feature.library
 
+import androidx.compose.ui.unit.Dp
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -67,10 +71,17 @@ private fun HomeScreen(shown: LibraryUiState.Content, nav: LibraryNav, viewModel
     val play = rememberPlay(viewModel, nav.onGameClick)
     val backdrop = highlightedNew?.art(ArtSlot.BANNER, ArtSlot.HEADER, ArtSlot.COVER) ?: highlighted?.heroArt
 
+    val window = LocalConfiguration.current.screenWidthDp.dp
+    val onSide = state.appearance.newOnSide && state.newAndroid.isNotEmpty() && window >= SIDE_PANEL_FROM
+    val panel = if (onSide) sidePanelWidth(window) + pageSide() else 0.dp
+    val seeAllNew = { nav.onSeeAllNew(if (state.showTabs) state.tab.vrOnly else null) }
+    val openNew = { id: Int -> if (state.anyKind.any { it.appId == id }) nav.onGameClick(id) else nav.onOpenStoreGame(id) }
+
     GamesPageFrame(state, viewModel, nav, backdrop, tabsInHeader = true) { onMenu ->
+        Row(Modifier.fillMaxSize()) {
         LazyColumn(
             state = listState,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.weight(1f).fillMaxHeight(),
             contentPadding = PaddingValues(top = Dimens.PageTop, bottom = Dimens.PageBottom),
             verticalArrangement = Arrangement.spacedBy(SECTION_GAP),
         ) {
@@ -79,18 +90,15 @@ private fun HomeScreen(shown: LibraryUiState.Content, nav: LibraryNav, viewModel
             // The card that tells it in words, when the player chose it and has not folded it.
             if (alertUi.cardShown) item(key = "alert-card") { AlertCard(onOpenGame = nav.onOpenStoreGame, viewModel = alerts) }
             if (state.continueGames.isNotEmpty()) {
-                item(key = "continue") { ContinueRow(state, nav, play, onMenu) { highlightedId = it; highlightedNew = null } }
+                item(key = "continue") { ContinueRow(state, nav, play, onMenu, window - panel) { highlightedId = it; highlightedNew = null } }
             }
-            if (state.newAndroid.isNotEmpty()) {
+            if (state.newAndroid.isNotEmpty() && !onSide) {
                 item(key = "android-new") {
                     Box(Modifier.tourTarget(TourIds.HOME_NEW)) {
                         NewAndroidRail(
                             state.newAndroid, state.newPrices, state.appearance.coverSize.dp.dp, state.appearance.newRailSize,
-                            onHighlight = { highlightedNew = it },
-                            onSeeAll = { nav.onSeeAllNew(if (state.showTabs) state.tab.vrOnly else null) },
-                        ) { id ->
-                            if (state.anyKind.any { it.appId == id }) nav.onGameClick(id) else nav.onOpenStoreGame(id)
-                        }
+                            onHighlight = { highlightedNew = it }, onSeeAll = seeAllNew, onClick = openNew,
+                        )
                     }
                 }
             }
@@ -114,12 +122,19 @@ private fun HomeScreen(shown: LibraryUiState.Content, nav: LibraryNav, viewModel
                 }
             }
         }
+        if (onSide) {
+            NewAndroidPanel(
+                state.newAndroid, state.newPrices, { highlightedNew = it }, seeAllNew, openNew,
+                Modifier.width(panel).fillMaxHeight().padding(end = pageSide(), top = Dimens.PageTop, bottom = Dimens.PageBottom).tourTarget(TourIds.HOME_NEW),
+            )
+        }
+        }
     }
 }
 
 /** The games to resume: the first one large, the others as covers. */
 @Composable
-private fun ContinueRow(state: LibraryUiState.Content, nav: LibraryNav, onPlay: (Game) -> Unit, onMenu: (Game) -> Unit, onHighlight: (Int) -> Unit) {
+private fun ContinueRow(state: LibraryUiState.Content, nav: LibraryNav, onPlay: (Game) -> Unit, onMenu: (Game) -> Unit, room: Dp, onHighlight: (Int) -> Unit) {
     val display = state.appearance
     // With the two tabs, a row that follows the tab says which one it lists.
     val title = stringResource(
@@ -134,7 +149,7 @@ private fun ContinueRow(state: LibraryUiState.Content, nav: LibraryNav, onPlay: 
     val resume = hiltViewModel<ResumeViewModel>()
     val info by remember(first.appId) { resume.observe(first.appId) }.collectAsStateWithLifecycle(ResumeInfo())
     // Room is left for the next cover to show beside the card, which says the row goes on.
-    val maxWidth = LocalConfiguration.current.screenWidthDp.dp - pageSide() * 2 - if (isCompactWindow()) NEXT_COVER_PEEK else 0.dp
+    val maxWidth = room - pageSide() * 2 - if (isCompactWindow()) NEXT_COVER_PEEK else 0.dp
     CoverRow(
         title, Icons.Outlined.PlayArrow, state.continueGames.drop(1), state, nav.onGameClick, onPlay, onMenu, onHighlight,
         trailing = { SectionLink(stringResource(R.string.library_title), nav.onOpenLibrary) },

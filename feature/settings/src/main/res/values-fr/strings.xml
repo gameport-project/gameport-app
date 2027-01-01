@@ -159,6 +159,8 @@
     <string name="settings_download_region">Serveur de téléchargement</string>
     <string name="settings_download_region_description">La région de Steam d\'où les jeux sont téléchargés. Automatique suit la position de la connexion. Une autre région peut être plus rapide sur un réseau dont la route vers le serveur le plus proche est mauvaise. Un changement reconnecte à Steam tout de suite, et un téléchargement en cours s\'arrête et peut être repris.</string>
     <string name="settings_download_region_auto">Automatique</string>
+    <string name="settings_home_new_side">Nouveautés Android sur le côté</string>
+    <string name="settings_home_new_side_description">Dans une colonne à droite de l\'accueil quand la fenêtre est assez large, en rangée sinon.</string>
     <string name="settings_new_rail_size">Taille des nouveautés Android</string>
     <string name="settings_new_rail_size_description">Le carrousel des jeux dont la version Android vient d\'arriver.</string>
     <string name="settings_new_rail_compact">Compact</string>

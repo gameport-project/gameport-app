@@ -1,5 +1,6 @@
 package app.gameport.feature.settings
 
+import androidx.compose.material.icons.outlined.ViewSidebar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.ui.res.stringResource
@@ -33,6 +34,7 @@ internal fun HomeSection(display: DisplaySettings, isHeadset: Boolean, hasPorts:
     ResettableSwitch(R.string.settings_home_favorites, R.string.settings_home_favorites_description, display.showFavorites, defaults.showFavorites, Icons.Outlined.FavoriteBorder) { value -> onChange { it.copy(showFavorites = value) } }
     if (hasPorts) ResettableSwitch(R.string.settings_home_ports, R.string.settings_home_ports_description, display.showPorts, defaults.showPorts, Icons.Outlined.Power) { value -> onChange { it.copy(showPorts = value) } }
     ResettableSwitch(R.string.settings_hide_uninstalled, R.string.settings_hide_uninstalled_description, display.hideUninstalled, defaults.hideUninstalled, Icons.Outlined.VisibilityOff) { value -> onChange { it.copy(hideUninstalled = value) } }
+    ResettableSwitch(R.string.settings_home_new_side, R.string.settings_home_new_side_description, display.newOnSide, defaults.newOnSide, Icons.Outlined.ViewSidebar) { value -> onChange { it.copy(newOnSide = value) } }
     SizeSetting(
         R.string.settings_new_rail_size, Icons.Outlined.ViewCarousel,
         listOf(R.string.settings_new_rail_compact, R.string.settings_new_rail_medium, R.string.settings_new_rail_wide),

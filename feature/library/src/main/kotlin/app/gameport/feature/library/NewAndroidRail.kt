@@ -101,7 +101,7 @@ internal fun NewAndroidRail(apps: List<AndroidApp>, prices: Map<Int, StorePrice>
 }
 
 @Composable
-private fun Banner(app: AndroidApp, price: StorePrice?, width: Dp, height: Dp, size: NewRailSize, onHighlight: (AndroidApp?) -> Unit, onClick: (Int) -> Unit) {
+internal fun Banner(app: AndroidApp, price: StorePrice?, width: Dp, height: Dp, size: NewRailSize, onHighlight: (AndroidApp?) -> Unit, onClick: (Int) -> Unit) {
     val shape = RoundedCornerShape(14.dp)
     val source = remember { MutableInteractionSource() }
     val hovered by source.collectIsHoveredAsState()

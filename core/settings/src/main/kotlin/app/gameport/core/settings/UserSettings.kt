@@ -222,6 +222,7 @@ class UserSettings @Inject constructor(
             .putBoolean(KEY_CONTINUE, updated.showContinue)
             .putBoolean(KEY_FAVORITES, updated.showFavorites)
             .putBoolean(KEY_PORTS, updated.showPorts)
+            .putBoolean(KEY_NEW_ON_SIDE, updated.newOnSide)
             .putBoolean(KEY_HIDE_UNINSTALLED, updated.hideUninstalled)
             .putString(KEY_SORT, updated.sort.name)
             .apply()
@@ -262,6 +263,7 @@ class UserSettings @Inject constructor(
             showContinue = prefs.getBoolean(KEY_CONTINUE, defaults.showContinue),
             showFavorites = prefs.getBoolean(KEY_FAVORITES, defaults.showFavorites),
             showPorts = prefs.getBoolean(KEY_PORTS, defaults.showPorts),
+            newOnSide = prefs.getBoolean(KEY_NEW_ON_SIDE, defaults.newOnSide),
             hideUninstalled = prefs.getBoolean(KEY_HIDE_UNINSTALLED, defaults.hideUninstalled),
             sort = enumOf(KEY_SORT, defaults.sort),
         )
@@ -316,6 +318,7 @@ class UserSettings @Inject constructor(
         const val KEY_CONTINUE = "home_continue"
         const val KEY_FAVORITES = "home_favorites"
         const val KEY_PORTS = "home_ports"
+        const val KEY_NEW_ON_SIDE = "home_new_on_side"
         const val KEY_HIDE_UNINSTALLED = "hide_uninstalled"
         const val KEY_SORT = "library_sort"
         const val KEY_TOUR_DECIDED = "tour_decided"
