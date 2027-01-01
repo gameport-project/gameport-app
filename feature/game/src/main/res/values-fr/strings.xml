@@ -764,7 +764,7 @@
     <string name="gameperf_foveation_medium">Moyen</string>
     <string name="gameperf_foveation_high">Fort</string>
     <string name="gameperf_framegen">Génération de trames</string>
-    <string name="gameperf_framegen_legend">Essai. Désactivée, les images intermédiaires entre celles du jeu ne sont plus demandées. Pris en compte au prochain démarrage.</string>
+    <string name="gameperf_framegen_legend">Désactivée, les images intermédiaires entre celles du jeu ne sont plus demandées. Pris en compte au prochain démarrage.</string>
     <string name="game_run_generation_off">Génération de trames : désactivée</string>
     <string name="game_menu_reviews">Avis des joueurs</string>
     <string name="game_menu_favorite">Favori</string>

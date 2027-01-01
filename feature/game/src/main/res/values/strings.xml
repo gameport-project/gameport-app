@@ -765,7 +765,7 @@
     <string name="gameperf_foveation_medium">Medium</string>
     <string name="gameperf_foveation_high">High</string>
     <string name="gameperf_framegen">Frame generation</string>
-    <string name="gameperf_framegen_legend">Trial. Off, the images made between those of the game are no longer asked for. Applies at the next start.</string>
+    <string name="gameperf_framegen_legend">Off, the images made between those of the game are no longer asked for. Applies at the next start.</string>
     <string name="game_run_generation_off">Frame generation: turned off</string>
     <string name="game_menu_reviews">Player reviews</string>
     <string name="game_menu_favorite">Favorite</string>
