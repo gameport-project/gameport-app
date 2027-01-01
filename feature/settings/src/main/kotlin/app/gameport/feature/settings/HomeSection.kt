@@ -1,5 +1,9 @@
 package app.gameport.feature.settings
 
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.PlayArrow
@@ -16,6 +20,7 @@ import app.gameport.core.model.NewRailSize
 @Composable
 internal fun HomeSection(display: DisplaySettings, isHeadset: Boolean, hasPorts: Boolean, onChange: Change) {
     val defaults = DisplaySettings()
+    Text(stringResource(R.string.settings_group_rows), style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold), color = MaterialTheme.colorScheme.onSurfaceVariant)
     ResettableSwitch(R.string.settings_home_continue, R.string.settings_home_continue_description, display.showContinue, defaults.showContinue, Icons.Outlined.PlayArrow) { value -> onChange { it.copy(showContinue = value) } }
     // Only a device with VR has two tabs, so only there is there a choice to make.
     if (isHeadset && display.showContinue) {

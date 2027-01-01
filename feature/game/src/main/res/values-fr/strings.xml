@@ -828,4 +828,5 @@
     <string name="game_menu_report_detail">Un problème</string>
     <string name="controllers_preset_title">Préréglage</string>
     <string name="controllers_preset_text">Une disposition toute prête.</string>
+    <string name="game_menu_report">Signaler</string>
 </resources>

@@ -118,7 +118,7 @@ internal fun GameMenu(
             // A game that has a Workshop on Steam: its page opens here, with the account already signed in.
             if (game.androidBuild?.hasWorkshop == true) add(tile(stringResource(R.string.workshop_button), Icons.Filled.Hardware, usable, OkGreen, detail = items, onClick = actions.onOpenWorkshop))
             add(tile(stringResource(R.string.game_menu_reviews), Icons.Filled.Groups, true, SharpnessPink, onClick = { dialogs.compat = true }))
-            add(tile(stringResource(R.string.report_open), Icons.Filled.BugReport, flags.installed && !flags.gone, BadRed, detail = reportDetail, onClick = { dialogs.report = true }))
+            add(tile(stringResource(R.string.game_menu_report), Icons.Filled.BugReport, flags.installed && !flags.gone, BadRed, detail = reportDetail, onClick = { dialogs.report = true }))
             // The seated option and the height, which sit in the settings of the game: opened straight on them.
             if (content.vrDevice && vr && flags.installed) add(tile(stringResource(R.string.game_settings_comfort), Icons.Filled.EventSeat, usable, onClick = actions.onOpenComfort))
             // A flat game has no VR patches to check, and a game that is not installed has no files.

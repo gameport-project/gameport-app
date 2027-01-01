@@ -351,7 +351,6 @@
     <string name="settings_unit_megabytes_short">MB/s</string>
     <string name="settings_unit_megabits_short">Mb/s</string>
     <string name="settings_language_title">Language of the app</string>
-    <string name="settings_language_hint">Automatic follows the language of this device.</string>
     <string name="settings_cm">%1$d cm</string>
     <string name="settings_percent">%1$d %%</string>
     <string name="settings_hours_short">%1$d h</string>

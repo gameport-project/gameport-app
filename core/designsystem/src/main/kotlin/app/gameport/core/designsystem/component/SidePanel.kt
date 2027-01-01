@@ -1,5 +1,7 @@
 package app.gameport.core.designsystem.component
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.material3.HorizontalDivider
 import app.gameport.core.designsystem.shell.ShellWindow
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
@@ -35,7 +37,12 @@ fun SidePanel(
         open,
         onClose,
         header = { WindowHeader(title, closeLabel, onClose) },
-        footer = { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically, content = buttons) },
+        footer = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                HorizontalDivider(color = Color.White.copy(alpha = 0.12f))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically, content = buttons)
+            }
+        },
         content = content,
     )
 }

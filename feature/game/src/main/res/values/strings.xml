@@ -829,4 +829,5 @@
     <string name="game_menu_report_detail">A problem</string>
     <string name="controllers_preset_title">Preset</string>
     <string name="controllers_preset_text">A ready-made mapping.</string>
+    <string name="game_menu_report">Report</string>
 </resources>

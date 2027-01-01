@@ -18,6 +18,7 @@ internal fun DownloadsSection(speedUnit: SpeedUnit, onSelect: (SpeedUnit) -> Uni
     SegmentedSetting(
         R.string.settings_speed_unit, Icons.Outlined.Speed, SpeedUnit.entries.toList(), speedUnit,
         { stringResource(if (it == SpeedUnit.MEGABYTES_PER_SECOND) R.string.settings_unit_megabytes_short else R.string.settings_unit_megabits_short) }, onSelect,
+        text = stringResource(R.string.settings_unit_megabytes) + ", " + stringResource(R.string.settings_unit_megabits) + ".",
     )
     // How many games download at once, from 1 to 10; the installs that follow always go one after the other.
     SegmentedSetting(
@@ -43,6 +44,6 @@ internal fun LanguageSection(selected: AppLanguage, onSelect: (AppLanguage) -> U
     val automatic = stringResource(R.string.settings_language_auto)
     SegmentedSetting(
         R.string.settings_language_title, Icons.Outlined.Language, AppLanguage.entries.toList(), selected,
-        { it.nativeName ?: automatic }, { if (it != selected) onSelect(it) }, text = stringResource(R.string.settings_language_hint),
+        { it.nativeName ?: automatic }, { if (it != selected) onSelect(it) }, text = stringResource(R.string.settings_language_description),
     )
 }
