@@ -38,7 +38,14 @@ import app.gameport.core.designsystem.shell.tourTarget
 import app.gameport.feature.auth.AuthRoute
 import app.gameport.feature.compat.CompatRoute
 import app.gameport.feature.downloads.DownloadsRoute
+import app.gameport.feature.game.GameAchievementsRoute
+import app.gameport.feature.game.GameCompatRoute
+import app.gameport.feature.game.GameControllersRoute
+import app.gameport.feature.game.GamePerformanceRoute
 import app.gameport.feature.game.GameRoute
+import app.gameport.feature.game.GameSavesRoute
+import app.gameport.feature.game.GameSettingsRoute
+import app.gameport.feature.game.GameWorkshopRoute
 import app.gameport.feature.game.SteamPageRoute
 import app.gameport.feature.library.HomeRoute
 import app.gameport.feature.library.LibraryRoute
@@ -91,15 +98,22 @@ private inline fun <reified T : Any> NavController.openTool(destination: NavDest
     if (destination?.hasRoute<T>() != true && !popBackStack<T>(inclusive = false)) navigate(route)
 }
 
+/** The page of a game or of a port, or a page under it. */
+private fun NavDestination?.isInsideAGame(): Boolean = this != null && (
+    hasRoute<GameRoute>() || hasRoute<GameSettingsRoute>() || hasRoute<GameSavesRoute>() || hasRoute<GameControllersRoute>() || hasRoute<GameAchievementsRoute>() ||
+        hasRoute<GameCompatRoute>() || hasRoute<GamePerformanceRoute>() || hasRoute<GameWorkshopRoute>() || hasRoute<PortRoute>() || hasRoute<StoreGameRoute>()
+    )
+
 /**
  * The buttons at the right of the header, in this order: the downloads, the compatibility table, the bell, what the page adds (its menu), the settings, the quick
- * personalisation and Discord. The page of a game has its own tools instead, followed by the personalisation.
+ * personalisation and Discord. Once inside a game or a port (its page and every page under it), the general tools leave: only the ones of the page stay, with the
+ * personalisation and Discord.
  */
 @Composable
 internal fun RowScope.ShellTools(navController: NavController, destination: NavDestination?) {
-    val game = destination?.hasRoute<GameRoute>() == true
+    val inGame = destination.isInsideAGame()
     var personalising by rememberSaveable { mutableStateOf(false) }
-    if (!game) {
+    if (!inGame) {
         val downloads = destination?.hasRoute<DownloadsRoute>() == true
         HeaderButton(
             Icons.Outlined.FileDownload, stringResource(LibraryR.string.library_downloads), { navController.openTool<DownloadsRoute>(destination, DownloadsRoute) },
@@ -120,8 +134,7 @@ internal fun RowScope.ShellTools(navController: NavController, destination: NavD
         )
     }
     ShellPageActions()
-    // The page of a game has the gear of its own settings: two gears side by side could not be told apart.
-    if (!game) {
+    if (!inGame) {
         HeaderButton(
             Icons.Outlined.Settings, stringResource(LibraryR.string.library_settings), { navController.openTool<SettingsRoute>(destination, SettingsRoute()) },
             Modifier.tourTarget(TourIds.HOME_SETTINGS), selected = destination?.hasRoute<SettingsRoute>() == true,
@@ -133,5 +146,5 @@ internal fun RowScope.ShellTools(navController: NavController, destination: NavD
         onClose = { personalising = false },
         onAllSettings = { personalising = false; navController.navigate(SettingsRoute(appearance = true)) },
     )
-    if (!game) DiscordRoundButton(size = headerButtonSize())
+    DiscordRoundButton(size = headerButtonSize())
 }
