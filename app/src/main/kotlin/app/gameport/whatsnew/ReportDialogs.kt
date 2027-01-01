@@ -1,5 +1,11 @@
 package app.gameport.whatsnew
 
+import androidx.compose.material.icons.filled.BugReport
+import app.gameport.core.designsystem.component.WindowButtonHeight
+import app.gameport.core.designsystem.component.WindowPadding
+import app.gameport.core.designsystem.component.WindowWidth
+import app.gameport.core.designsystem.component.SymptomChips
+import app.gameport.core.designsystem.component.TiledDialogTitle
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material.icons.filled.Refresh
 import app.gameport.core.designsystem.theme.CompatOrange
@@ -16,7 +22,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -32,14 +37,11 @@ import androidx.compose.ui.unit.dp
 import app.gameport.R
 import app.gameport.core.designsystem.component.BackdropDialog
 import app.gameport.core.designsystem.component.ButtonKind
-import app.gameport.core.designsystem.component.DialogTitle
 import app.gameport.core.designsystem.component.PillButton
 import app.gameport.core.designsystem.component.ReachedPicker
 import app.gameport.core.designsystem.component.SharedDialogButtons
-import app.gameport.core.designsystem.component.SymptomPicker
 import app.gameport.core.designsystem.layout.dialogMaxHeight
 import app.gameport.core.designsystem.theme.HideRed
-import app.gameport.core.designsystem.theme.KindBlue
 import app.gameport.core.designsystem.theme.OkGreen
 import app.gameport.core.designsystem.theme.Shapes
 import app.gameport.core.model.Reached
@@ -60,7 +62,10 @@ private fun AutomaticReportDialog(state: ReportFollowUp, step: ReportStep?, onCl
     }
     BackdropDialog(
         onDismissRequest = {},
-        title = { DialogTitle(Icons.Filled.Info, stringResource(R.string.report_title), KindBlue) },
+        title = { TiledDialogTitle(Icons.Filled.BugReport, stringResource(R.string.report_title)) },
+        minWidth = WindowWidth,
+        maxWidth = WindowWidth,
+        padding = WindowPadding,
         text = {
             if (state.status == ReportStatus.SENT) app.gameport.core.designsystem.component.ReportSentMark()
             else if (state.status == null) ReportStepBar(step, sending = true)
@@ -131,7 +136,10 @@ internal fun ReportFollowUpDialog(state: ReportFollowUp, step: ReportStep?, onRe
         // A tap outside the window, or "back", is the way out for a player who wants neither: what was due goes, as it did with the Close button.
         onDismissRequest = { onClose(description, symptoms, reached) },
         maxHeight = dialogMaxHeight(),
-        title = { DialogTitle(Icons.Filled.Info, stringResource(R.string.report_title), KindBlue) },
+        title = { TiledDialogTitle(Icons.Filled.BugReport, stringResource(R.string.report_title)) },
+        minWidth = WindowWidth,
+        maxWidth = WindowWidth,
+        padding = WindowPadding,
         text = {
             if (sentNow) app.gameport.core.designsystem.component.ReportSentMark() else Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(stringResource(if (state.offlineOnly) R.string.report_intro_offline else R.string.report_intro))
@@ -154,7 +162,7 @@ internal fun ReportFollowUpDialog(state: ReportFollowUp, step: ReportStep?, onRe
                     color = if (state.failure != null) HideRed else color,
                 )
                 if (!state.offlineOnly) ReachedPicker(selected = reached, onSelect = { reachedCode = it.code })
-                SymptomPicker(selected = symptoms, onToggle = { symptom -> codes = Symptom.toggled(symptoms, symptom).map { it.code } })
+                SymptomChips(selected = symptoms, onToggle = { symptom -> codes = Symptom.toggled(symptoms, symptom).map { it.code } })
                 OutlinedTextField(
                     value = description,
                     onValueChange = { description = it.take(ReportDescription.MAX) },
@@ -192,19 +200,19 @@ internal fun ReportFollowUpDialog(state: ReportFollowUp, step: ReportStep?, onRe
                     listOfNotNull<@Composable (Modifier) -> Unit>(
                         // A report that could not be made is tried again; else it is sent, unless the relay has it with all that was written.
                         if (state.failure != null && !state.ready) {
-                            { modifier -> PillButton(stringResource(R.string.report_retry), Icons.Filled.Refresh, onRetry, modifier, ButtonKind.PRIMARY, enabled = !state.busy) }
+                            { modifier -> PillButton(stringResource(R.string.report_retry), Icons.Filled.Refresh, onRetry, modifier, ButtonKind.PRIMARY, enabled = !state.busy, height = WindowButtonHeight) }
                         } else if (state.status != ReportStatus.SENT || (written && !state.describedAndSent)) {
                             { modifier ->
                                 PillButton(
                                     stringResource(R.string.report_send), Icons.AutoMirrored.Filled.Send, { sentByHand = true; onSend(description, symptoms, reached) },
-                                    modifier, ButtonKind.PRIMARY, enabled = ready && !state.busy && !nameMissing && !reachedMissing,
+                                    modifier, ButtonKind.PRIMARY, enabled = ready && !state.busy && !nameMissing && !reachedMissing, height = WindowButtonHeight,
                                 )
                             }
                         } else null,
                         { modifier ->
                             PillButton(
                                 stringResource(R.string.report_download), Icons.Filled.Download, { onDownload(description, symptoms, reached) },
-                                modifier, enabled = ready && !state.busy && !reachedMissing,
+                                modifier, enabled = ready && !state.busy && !reachedMissing, height = WindowButtonHeight,
                             )
                         },
                     ),
