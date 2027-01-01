@@ -1,5 +1,6 @@
 package app.gameport.feature.game
 
+import androidx.compose.runtime.LaunchedEffect
 import app.gameport.core.designsystem.shell.rememberWindowArrow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -62,7 +63,7 @@ internal class GameFlags(content: GameUiState.Content, channelInUse: String) {
 }
 
 @Composable
-internal fun GamePage(content: GameUiState.Content, side: GameSide, actions: GameActions, connection: @Composable () -> Unit) {
+internal fun GamePage(content: GameUiState.Content, side: GameSide, actions: GameActions, connection: @Composable () -> Unit, header: GameHeaderLink = GameHeaderLink()) {
     val flags = GameFlags(content, side.channelInUse)
     val scroll = rememberScrollState()
     var actionsOpen by rememberSaveable { mutableStateOf(false) }
@@ -81,6 +82,14 @@ internal fun GamePage(content: GameUiState.Content, side: GameSide, actions: Gam
     val window = windowSize()
     val hasThumbs = side.media?.isEmpty == false
     val notesRoom = window.notesRoom
+    // What the pages under this one need of it: how many messages it has, and its menu when one of them asks for it.
+    LaunchedEffect(notes.size) { header.onNoteCount(notes.size) }
+    LaunchedEffect(header.menuRequested) {
+        if (header.menuRequested) {
+            actionsOpen = true
+            header.onMenuOpened()
+        }
+    }
     val tools = GameToolsState(
         noteCount = notes.size,
         bellClick = {

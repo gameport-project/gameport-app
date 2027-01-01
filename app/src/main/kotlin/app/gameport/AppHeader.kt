@@ -1,5 +1,11 @@
 package app.gameport
 
+import androidx.compose.material.icons.outlined.Menu
+import app.gameport.core.designsystem.shell.HeaderPill
+import app.gameport.core.designsystem.component.NotificationBell
+import app.gameport.feature.game.gameNoteCount
+import app.gameport.feature.game.backToGame
+import app.gameport.feature.game.R as GameR
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Storefront
@@ -98,6 +104,26 @@ private inline fun <reified T : Any> NavController.openTool(destination: NavDest
     if (destination?.hasRoute<T>() != true && !popBackStack<T>(inclusive = false)) navigate(route)
 }
 
+/** A page under the page of a game: its settings, its saves, its controls and the like. */
+private fun NavDestination?.isUnderAGame(): Boolean = this != null && (
+    hasRoute<GameSettingsRoute>() || hasRoute<GameSavesRoute>() || hasRoute<GameControllersRoute>() || hasRoute<GameAchievementsRoute>() ||
+        hasRoute<GameCompatRoute>() || hasRoute<GamePerformanceRoute>() || hasRoute<GameWorkshopRoute>()
+    )
+
+/** The tools of the game on the pages under it, as on its page: its messages, its menu and its settings. The messages and the menu are on the page of the game. */
+@Composable
+private fun UnderGameTools(navController: NavController, destination: NavDestination?) {
+    val appId = navController.currentBackStackEntry?.arguments?.getInt("appId") ?: return
+    val notes = navController.gameNoteCount()
+    if (notes > 0) NotificationBell(count = notes, onClick = { navController.backToGame(appId, openMenu = false) }, contentDescription = stringResource(GameR.string.game_notifications_title))
+    HeaderPill(Icons.Outlined.Menu, stringResource(GameR.string.game_actions), { navController.backToGame(appId, openMenu = true) })
+    val settings = destination?.hasRoute<GameSettingsRoute>() == true
+    HeaderButton(
+        Icons.Outlined.Settings, stringResource(GameR.string.game_settings_title), { if (!settings) navController.navigate(GameSettingsRoute(appId)) },
+        selected = settings,
+    )
+}
+
 /** The page of a game or of a port, or a page under it. */
 private fun NavDestination?.isInsideAGame(): Boolean = this != null && (
     hasRoute<GameRoute>() || hasRoute<GameSettingsRoute>() || hasRoute<GameSavesRoute>() || hasRoute<GameControllersRoute>() || hasRoute<GameAchievementsRoute>() ||
@@ -134,6 +160,7 @@ internal fun RowScope.ShellTools(navController: NavController, destination: NavD
         )
     }
     ShellPageActions()
+    if (destination.isUnderAGame()) UnderGameTools(navController, destination)
     if (!inGame) {
         HeaderButton(
             Icons.Outlined.Settings, stringResource(LibraryR.string.library_settings), { navController.openTool<SettingsRoute>(destination, SettingsRoute()) },

@@ -1,5 +1,8 @@
 package app.gameport.feature.game
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.Composable
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
@@ -8,6 +11,30 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class GameRoute(val appId: Int)
+
+/** What ties the header of the pages under a game to its own page. */
+data class GameHeaderLink(
+    /** A page under the game asked for the menu of the game. */
+    val menuRequested: Boolean = false,
+    val onMenuOpened: () -> Unit = {},
+    val onNoteCount: (Int) -> Unit = {},
+)
+
+private const val MENU_REQUESTED = "menuRequested"
+private const val NOTE_COUNT = "noteCount"
+
+/** How many messages the page of the game under the one on screen has, zero when it is not there. */
+@Composable
+fun NavController.gameNoteCount(): Int {
+    val game = runCatching { getBackStackEntry<GameRoute>() }.getOrNull() ?: return 0
+    return game.savedStateHandle.getStateFlow(NOTE_COUNT, 0).collectAsStateWithLifecycle().value
+}
+
+/** Goes back to the page of the game, or opens it when the page on screen was reached without it; [openMenu] opens its menu there. */
+fun NavController.backToGame(appId: Int, openMenu: Boolean) {
+    if (!popBackStack<GameRoute>(inclusive = false)) navigate(GameRoute(appId))
+    if (openMenu) currentBackStackEntry?.savedStateHandle?.set(MENU_REQUESTED, true)
+}
 
 @Serializable
 data class GameSettingsRoute(val appId: Int, val comfort: Boolean = false)
@@ -57,7 +84,9 @@ fun NavGraphBuilder.gameMockupScreen(onBack: () -> Unit) {
 fun NavGraphBuilder.gameScreen(onBack: () -> Unit, onOpenSettings: (Int) -> Unit, onOpenSaves: (Int) -> Unit, onOpenControllers: (Int) -> Unit, onOpenCompat: (Int) -> Unit, onOpenPerformance: (Int) -> Unit, onOpenComfort: (Int) -> Unit, onOpenAchievements: (Int) -> Unit, onOpenSteamSettings: () -> Unit, onOpenWorkshop: (Int) -> Unit, onOpenStore: (Int) -> Unit, onOpenSteamPage: (String, String) -> Unit) {
     composable<GameRoute> { entry ->
         val appId = entry.toRoute<GameRoute>().appId
-        GameScreen(onBack = onBack, onOpenSteamPage = onOpenSteamPage, onOpenSettings = { onOpenSettings(appId) }, onOpenSaves = { onOpenSaves(appId) }, onOpenControllers = { onOpenControllers(appId) }, onOpenCompat = { onOpenCompat(appId) }, onOpenPerformance = { onOpenPerformance(appId) }, onOpenComfort = { onOpenComfort(appId) }, onOpenAchievements = { onOpenAchievements(appId) }, onOpenSteamSettings = onOpenSteamSettings, onOpenWorkshop = { onOpenWorkshop(appId) }, onOpenStore = { onOpenStore(appId) })
+        val menuRequested by entry.savedStateHandle.getStateFlow(MENU_REQUESTED, false).collectAsStateWithLifecycle()
+        val header = GameHeaderLink(menuRequested, onMenuOpened = { entry.savedStateHandle[MENU_REQUESTED] = false }, onNoteCount = { entry.savedStateHandle[NOTE_COUNT] = it })
+        GameScreen(header = header, onBack = onBack, onOpenSteamPage = onOpenSteamPage, onOpenSettings = { onOpenSettings(appId) }, onOpenSaves = { onOpenSaves(appId) }, onOpenControllers = { onOpenControllers(appId) }, onOpenCompat = { onOpenCompat(appId) }, onOpenPerformance = { onOpenPerformance(appId) }, onOpenComfort = { onOpenComfort(appId) }, onOpenAchievements = { onOpenAchievements(appId) }, onOpenSteamSettings = onOpenSteamSettings, onOpenWorkshop = { onOpenWorkshop(appId) }, onOpenStore = { onOpenStore(appId) })
     }
 }
 

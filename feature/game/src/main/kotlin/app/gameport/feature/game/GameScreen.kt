@@ -25,7 +25,7 @@ import app.gameport.core.designsystem.shell.HeaderBack
 import app.gameport.core.designsystem.theme.Dimens
 
 @Composable
-fun GameScreen(onBack: () -> Unit, onOpenSteamPage: (String, String) -> Unit, onOpenSettings: () -> Unit, onOpenSaves: () -> Unit, onOpenControllers: () -> Unit, onOpenCompat: () -> Unit, onOpenPerformance: () -> Unit, onOpenComfort: () -> Unit, onOpenAchievements: () -> Unit, onOpenSteamSettings: () -> Unit, onOpenWorkshop: () -> Unit = {}, onOpenStore: () -> Unit = {}, viewModel: GameViewModel = hiltViewModel()) {
+fun GameScreen(onBack: () -> Unit, onOpenSteamPage: (String, String) -> Unit, onOpenSettings: () -> Unit, onOpenSaves: () -> Unit, onOpenControllers: () -> Unit, onOpenCompat: () -> Unit, onOpenPerformance: () -> Unit, onOpenComfort: () -> Unit, onOpenAchievements: () -> Unit, onOpenSteamSettings: () -> Unit, onOpenWorkshop: () -> Unit = {}, onOpenStore: () -> Unit = {}, header: GameHeaderLink = GameHeaderLink(), viewModel: GameViewModel = hiltViewModel()) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val pageViewModel: GamePageExtrasViewModel = hiltViewModel()
     val page by pageViewModel.extras.collectAsStateWithLifecycle()
@@ -153,17 +153,17 @@ fun GameScreen(onBack: () -> Unit, onOpenSteamPage: (String, String) -> Unit, on
         onRequestUnderstood = viewModel::onRequestUnderstood,
         onRequestCannotTest = viewModel::onRequestCannotTest,
     )
-    GameContent(uiState, side, actions)
+    GameContent(uiState, side, actions, header)
 }
 
 @Composable
-internal fun GameContent(uiState: GameUiState, side: GameSide, actions: GameActions) {
+internal fun GameContent(uiState: GameUiState, side: GameSide, actions: GameActions, header: GameHeaderLink = GameHeaderLink()) {
     HeaderBack(actions.onBack)
     val connection: @Composable () -> Unit = { ConnectionNotice(side.connection, onClick = actions.onOpenSteamSettings) }
     Scaffold { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
             when (uiState) {
-                is GameUiState.Content -> GamePage(uiState, side, actions, connection)
+                is GameUiState.Content -> GamePage(uiState, side, actions, connection, header)
                 else -> {
                     if (uiState == GameUiState.Loading) CircularProgressIndicator(Modifier.align(Alignment.Center))
                     else Text(stringResource(R.string.game_not_found), Modifier.align(Alignment.Center))
