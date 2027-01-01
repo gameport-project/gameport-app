@@ -97,7 +97,7 @@ private fun CompatList(state: CompatUiState.Content, onQueryChanged: (String) ->
         // Two columns where the screen is wide, one where it is not. Cards are laid in rows of one height, so that a card unfolded
         // stretches its neighbour; the bottom margin matches the top one.
         BoxWithConstraints(Modifier.fillMaxSize()) {
-            val columns = maxOf(1, ((maxWidth + CARD_GAP) / (CARD_MIN_WIDTH + CARD_GAP)).toInt())
+            val columns = ((maxWidth + CARD_GAP) / (CARD_MIN_WIDTH + CARD_GAP)).toInt().coerceIn(1, 2)
             LazyColumn(contentPadding = PaddingValues(bottom = Dimens.PageBottom), verticalArrangement = Arrangement.spacedBy(CARD_GAP)) {
                 items(state.entries.chunked(columns), key = { row -> row.first().counts.appId }) { row ->
                     val firstRow = row.first().counts.appId == state.entries.first().counts.appId
@@ -121,5 +121,5 @@ private fun VerdictFilter(filter: CompatFilter, chosen: CompatFilter, label: Int
     FilterPill(stringResource(label), chosen == filter, { onChosen(filter) }, accent = colour, leading = { CompatGlyph(glyph, colour, capitals) })
 }
 
-private val CARD_MIN_WIDTH = 480.dp
+private val CARD_MIN_WIDTH = 360.dp
 private val CARD_GAP = 12.dp
