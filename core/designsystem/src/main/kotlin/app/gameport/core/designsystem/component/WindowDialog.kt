@@ -45,7 +45,7 @@ fun WindowDialog(
         minWidth = WindowWidth,
         maxWidth = WindowWidth,
         padding = WindowPadding,
-        maxHeight = maxHeight,
+        maxHeight = if (maxHeight != Dp.Unspecified) maxHeight else app.gameport.core.designsystem.layout.dialogMaxHeight(0.85f),
     )
 }
 

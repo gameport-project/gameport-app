@@ -29,13 +29,27 @@ import app.gameport.core.designsystem.theme.Shapes
 /** The title of a window under its mark, set on a tile. */
 @Composable
 fun TiledDialogTitle(icon: ImageVector, text: String) {
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    val tile: @Composable () -> Unit = {
         Box(Modifier.size(44.dp).clip(Shapes.Cover).background(Color.White.copy(alpha = 0.10f)), Alignment.Center) {
             Icon(icon, contentDescription = null, modifier = Modifier.size(22.dp))
         }
-        Text(text, style = MaterialTheme.typography.titleLarge.copy(fontSize = 19.sp, fontWeight = FontWeight.Bold))
+    }
+    val title: @Composable () -> Unit = { Text(text, style = MaterialTheme.typography.titleLarge.copy(fontSize = 19.sp, fontWeight = FontWeight.Bold)) }
+    // In a short window the mark goes beside the title, to leave the height to what the window holds.
+    if (isShortWindow()) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) { tile(); title() }
+    } else {
+        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) { tile(); title() }
     }
 }
+
+@Composable
+private fun isShortWindow(): Boolean {
+    val height = app.gameport.core.designsystem.layout.LocalAppWindowHeightPx.current
+    return height > 0 && with(androidx.compose.ui.platform.LocalDensity.current) { height.toDp() } < SHORT_BELOW
+}
+
+private val SHORT_BELOW = 600.dp
 
 /** The title of a window behind its mark. */
 @Composable

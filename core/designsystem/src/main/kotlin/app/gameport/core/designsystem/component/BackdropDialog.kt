@@ -48,7 +48,8 @@ fun BackdropDialog(
     /** Lets [maxWidth] go past the 560 dp the system's dialogs stop at, for a window its pictures carry; a margin is kept on a small screen. */
     wide: Boolean = false,
 ) {
-    DialogFrame(onDismissRequest, modifier, wide) {
+    // The windows of the app keep their width where the system's dialogs would be narrower (a short screen).
+    DialogFrame(onDismissRequest, modifier, wide || minWidth >= WindowWidth) {
         // A window of its own: nothing of the page under it can be blurred from here.
         androidx.compose.runtime.CompositionLocalProvider(
             app.gameport.core.designsystem.theme.LocalBackdropHaze provides null,
