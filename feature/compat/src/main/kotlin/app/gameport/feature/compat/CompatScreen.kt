@@ -3,7 +3,6 @@ package app.gameport.feature.compat
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -14,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.GridView
@@ -56,55 +56,59 @@ private fun CompatContent(state: CompatUiState, onBack: () -> Unit, onQueryChang
     Scaffold { padding ->
         BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
             val side = pageSide(maxWidth)
-            Column(Modifier.fillMaxSize().padding(horizontal = side), verticalArrangement = Arrangement.spacedBy(Dimens.BlockGap)) {
-                CompatHeader(onBack, stringResource(R.string.compat_subtitle))
+            // Two columns where the screen is wide, one where it is not.
+            val columns = ((maxWidth - side * 2 + CARD_GAP) / (CARD_MIN_WIDTH + CARD_GAP)).toInt().coerceIn(1, 2)
+            // The title, the search and the filters scroll away with the cards, which then have the whole height. The bottom margin matches the top one.
+            LazyColumn(
+                Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = side, end = side, bottom = Dimens.PageBottom),
+                verticalArrangement = Arrangement.spacedBy(CARD_GAP),
+            ) {
+                item("header") { CompatHeader(onBack, stringResource(R.string.compat_subtitle)) }
                 when (state) {
-                    CompatUiState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-                    CompatUiState.Unavailable -> EmptyState(stringResource(R.string.compat_unavailable))
-                    is CompatUiState.Content -> CompatList(state, onQueryChanged, onFilterChosen, onEntry)
+                    CompatUiState.Loading -> item("loading") { Box(Modifier.fillParentMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
+                    CompatUiState.Unavailable -> item("unavailable") { EmptyState(stringResource(R.string.compat_unavailable)) }
+                    is CompatUiState.Content -> compatList(state, columns, onQueryChanged, onFilterChosen, onEntry)
                 }
             }
         }
     }
 }
 
-@Composable
-private fun CompatList(state: CompatUiState.Content, onQueryChanged: (String) -> Unit, onFilterChosen: (CompatFilter) -> Unit, onEntry: (CompatEntry) -> Unit) {
-    GlassSearchField(
-        value = state.query,
-        onValueChange = onQueryChanged,
-        placeholder = stringResource(R.string.compat_search_hint),
-        modifier = Modifier.fillMaxWidth().tourTarget(TourIds.TABLE_SEARCH),
-    )
-    val filters = listOf(CompatFilter.ALL, CompatFilter.WORKS, CompatFilter.FAILS)
-    SectionTabs(
-        listOf(
-            SectionTab(stringResource(R.string.compat_filter_all), Icons.Filled.GridView),
-            SectionTab(stringResource(R.string.compat_filter_works), Icons.Filled.Check),
-            SectionTab(stringResource(R.string.compat_filter_fails), Icons.Filled.Close),
-        ),
-        filters.indexOf(state.filter),
-        { onFilterChosen(filters[it]) },
-        Modifier.tourTarget(TourIds.TABLE_FILTERS),
-    )
+private fun LazyListScope.compatList(state: CompatUiState.Content, columns: Int, onQueryChanged: (String) -> Unit, onFilterChosen: (CompatFilter) -> Unit, onEntry: (CompatEntry) -> Unit) {
+    item("search") {
+        GlassSearchField(
+            value = state.query,
+            onValueChange = onQueryChanged,
+            placeholder = stringResource(R.string.compat_search_hint),
+            modifier = Modifier.fillMaxWidth().tourTarget(TourIds.TABLE_SEARCH),
+        )
+    }
+    item("filters") {
+        val filters = listOf(CompatFilter.ALL, CompatFilter.WORKS, CompatFilter.FAILS)
+        SectionTabs(
+            listOf(
+                SectionTab(stringResource(R.string.compat_filter_all), Icons.Filled.GridView),
+                SectionTab(stringResource(R.string.compat_filter_works), Icons.Filled.Check),
+                SectionTab(stringResource(R.string.compat_filter_fails), Icons.Filled.Close),
+            ),
+            filters.indexOf(state.filter),
+            { onFilterChosen(filters[it]) },
+            Modifier.tourTarget(TourIds.TABLE_FILTERS),
+        )
+    }
     if (state.entries.isEmpty()) {
-        EmptyState(stringResource(if (state.query.isBlank()) R.string.compat_empty else R.string.compat_no_match))
+        item("empty") { EmptyState(stringResource(if (state.query.isBlank()) R.string.compat_empty else R.string.compat_no_match)) }
     } else {
-        // Two columns where the screen is wide, one where it is not. Cards are laid in rows of one height, so that a card unfolded
-        // stretches its neighbour; the bottom margin matches the top one.
-        BoxWithConstraints(Modifier.fillMaxSize()) {
-            val columns = ((maxWidth + CARD_GAP) / (CARD_MIN_WIDTH + CARD_GAP)).toInt().coerceIn(1, 2)
-            LazyColumn(contentPadding = PaddingValues(bottom = Dimens.PageBottom), verticalArrangement = Arrangement.spacedBy(CARD_GAP)) {
-                items(state.entries.chunked(columns), key = { row -> row.first().counts.appId }) { row ->
-                    val firstRow = row.first().counts.appId == state.entries.first().counts.appId
-                    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(CARD_GAP)) {
-                        row.forEach { entry ->
-                            CompatCard(entry, state.deviceKind, Modifier.weight(1f).fillMaxHeight(), first = firstRow && entry === row.first()) { onEntry(entry) }
-                        }
-                        // The last row keeps the width of its cards.
-                        repeat(columns - row.size) { Box(Modifier.weight(1f)) }
-                    }
+        // Cards are laid in rows of one height, so that a card unfolded stretches its neighbour.
+        items(state.entries.chunked(columns), key = { row -> row.first().counts.appId }) { row ->
+            val firstRow = row.first().counts.appId == state.entries.first().counts.appId
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(CARD_GAP)) {
+                row.forEach { entry ->
+                    CompatCard(entry, state.deviceKind, Modifier.weight(1f).fillMaxHeight(), first = firstRow && entry === row.first()) { onEntry(entry) }
                 }
+                // The last row keeps the width of its cards.
+                repeat(columns - row.size) { Box(Modifier.weight(1f)) }
             }
         }
     }
