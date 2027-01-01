@@ -20,6 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.gameport.core.designsystem.component.PageHeader
 import app.gameport.core.designsystem.shell.TourHelpButton
@@ -52,10 +53,10 @@ fun SubPage(
 
 /** What scrolls under the header of a [SubPage], with a bottom margin like the top one. */
 @Composable
-fun ColumnScope.PageColumn(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+fun ColumnScope.PageColumn(modifier: Modifier = Modifier, gap: Dp = Dimens.BlockGap, content: @Composable ColumnScope.() -> Unit) {
     Column(
         modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = Dimens.PageBottom),
-        verticalArrangement = Arrangement.spacedBy(Dimens.BlockGap),
+        verticalArrangement = Arrangement.spacedBy(gap),
         content = content,
     )
 }

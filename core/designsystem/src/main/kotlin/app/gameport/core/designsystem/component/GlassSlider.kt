@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Slider
@@ -17,10 +18,20 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import app.gameport.core.designsystem.theme.Shapes
 
+private val SliderMark = Color(0xFFFFC107)
+
 /** A thin slider with a round knob, over [range] (a percentage by default). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun GlassSlider(value: Int, onValueChange: (Int) -> Unit, modifier: Modifier = Modifier, range: IntRange = 0..100, color: Color = Color.White) {
+fun GlassSlider(
+    value: Int,
+    onValueChange: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    range: IntRange = 0..100,
+    color: Color = Color.White,
+    /** A value marked in amber on the track. */
+    mark: Int? = null,
+) {
     Slider(
         value = value.toFloat(),
         onValueChange = { onValueChange(it.toInt()) },
@@ -28,8 +39,15 @@ fun GlassSlider(value: Int, onValueChange: (Int) -> Unit, modifier: Modifier = M
         valueRange = range.first.toFloat()..range.last.toFloat(),
         thumb = { Box(Modifier.size(16.dp).background(color, CircleShape)) },
         track = { state ->
-            Box(Modifier.fillMaxWidth().height(6.dp).clip(Shapes.Pill).background(Color.White.copy(alpha = 0.22f)), Alignment.CenterStart) {
-                Box(Modifier.fillMaxWidth(((state.value - range.first) / (range.last - range.first)).coerceIn(0f, 1f)).fillMaxHeight().background(color))
+            Box(Modifier.fillMaxWidth().height(32.dp), Alignment.CenterStart) {
+                Box(Modifier.fillMaxWidth().height(6.dp).clip(Shapes.Pill).background(Color.White.copy(alpha = 0.22f)), Alignment.CenterStart) {
+                    Box(Modifier.fillMaxWidth(((state.value - range.first) / (range.last - range.first)).coerceIn(0f, 1f)).fillMaxHeight().background(color))
+                }
+                if (mark != null && mark in range) {
+                    Box(Modifier.fillMaxWidth((mark - range.first).toFloat() / (range.last - range.first)).height(32.dp), Alignment.CenterEnd) {
+                        Box(Modifier.width(3.dp).height(32.dp).background(SliderMark))
+                    }
+                }
             }
         },
     )

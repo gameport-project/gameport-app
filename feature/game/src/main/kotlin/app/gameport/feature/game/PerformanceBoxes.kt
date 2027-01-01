@@ -140,8 +140,6 @@ internal fun SharpnessChoice(
         selected = levels.indexOf(chosen?.let { sharpening.shown(it, platformId) } ?: general),
         onSelect = { onChosen(levels[it].takeIf { level -> level != general }) },
         extra = extra,
-        // The levels stand next to the name: the card stays short.
-        inline = true,
         accent = PerformanceTeal,
         icon = Icons.Filled.Deblur,
         tint = SharpnessPink,

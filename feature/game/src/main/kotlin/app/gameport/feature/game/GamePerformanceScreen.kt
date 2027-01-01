@@ -1,5 +1,6 @@
 package app.gameport.feature.game
 
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Animation
@@ -17,6 +18,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.gameport.core.designsystem.component.ChoiceCard
@@ -118,9 +120,53 @@ internal fun GamePerformanceContent(
     }
     val levelLabels = listOf(R.string.gamecompat_mode_auto, R.string.gameperf_level_saving, R.string.gameperf_level_low, R.string.gameperf_level_high, R.string.gameperf_level_boost).map { stringResource(it) }
     SubPage(stringResource(R.string.gameperf_title), gameName, onBack, mark = { MarkTile(Icons.Filled.Speed, tint = KindBlue) }) {
-        PageColumn {
+        PageColumn(gap = 8.dp) {
                 // What the last run of the game made of these choices comes first.
                 lastRun?.let { LastRunPerformanceRow(it, Modifier.fillMaxWidth()) }
+                if (optimizerState != OptimizerState.NONE) {
+                    // Something else sets the graphics of this game: its choices are the ones that count, and these would only be a second setting.
+                    OptimizerNotice(optimizerState)
+                } else {
+                    // At a rate that only comes with a smaller picture, the slider stops at the largest image that picture can show.
+                    val resolutionCap = settings.refreshRate.takeIf { it != 0 }?.let { displayRates.lowerResolutionAt(it) }?.let { PerformanceTuning.capForMode(it, eyeSides.screen) }
+                    if (resolutionNotice && settings.resolutionPercent != PerformanceTuning.DEFAULT_RESOLUTION) ResolutionChangedNotice(resolutionCarried, onResolutionNoticeSeen)
+                    ResolutionBox(settings.resolutionPercent, eyeSides, onResolutionChosen, resolutionCap, settings.refreshRate, lastRun)
+                    Spacer(Modifier) // The picture size stands a little apart from the rest.
+                    ChoiceCard(
+                        title = stringResource(R.string.gameperf_refresh),
+                        text = stringResource(R.string.gameperf_refresh_legend),
+                        labels = refreshRates.map { if (it == 0) stringResource(R.string.gameperf_refresh_game) else "$it Hz" },
+                        selected = refreshRates.indexOf(settings.refreshRate).coerceAtLeast(0),
+                        onSelect = {
+                            // A rate that only comes with a smaller picture than the screen's own is confirmed first.
+                            val rate = refreshRates[it]
+                            if (rate != 0 && displayRates.lowerResolutionAt(rate) != null) pendingRate = rate else onRefreshRateChosen(rate, null)
+                        },
+                        accent = PerformanceTeal,
+                        icon = Icons.Filled.Speed,
+                        tint = PerformanceGreen,
+                    )
+                    refreshOutcome?.let { RefreshOutcomeNotice(it) }
+                    if (refreshNeedsPatch) PatchAgainRow(onPatchAgain)
+                    ChoiceCard(
+                        title = stringResource(R.string.gameperf_cpu_level),
+                        text = stringResource(R.string.gameperf_cpu_level_legend),
+                        labels = levelLabels,
+                        selected = performance.LEVELS.indexOf(settings.cpuLevel).coerceAtLeast(0),
+                        onSelect = { onCpuLevelChosen(performance.LEVELS[it]) },
+                        accent = PerformanceTeal,
+                        icon = Icons.Filled.Memory,
+                    )
+                    ChoiceCard(
+                        title = stringResource(R.string.gameperf_gpu_level),
+                        text = stringResource(R.string.gameperf_gpu_level_legend),
+                        labels = levelLabels,
+                        selected = performance.LEVELS.indexOf(settings.gpuLevel).coerceAtLeast(0),
+                        onSelect = { onGpuLevelChosen(performance.LEVELS[it]) },
+                        accent = PerformanceTeal,
+                        icon = Icons.Filled.GraphicEq,
+                    )
+                }
                 // The sharpening is not something an optimizer sets: it stays whatever sets the rest.
                 if (app.gameport.core.model.Sharpening.offeredOn(platformId)) {
                     val asked = (settings.sharpening ?: defaults.sharpening) != app.gameport.core.model.Sharpness.OFF
@@ -163,49 +209,6 @@ internal fun GamePerformanceContent(
                         tint = PerformanceViolet,
                     )
                 }
-                if (optimizerState != OptimizerState.NONE) {
-                    // Something else sets the graphics of this game: its choices are the ones that count, and these would only be a second setting.
-                    OptimizerNotice(optimizerState)
-                    return@PageColumn
-                }
-                // At a rate that only comes with a smaller picture, the slider stops at the largest image that picture can show.
-                val resolutionCap = settings.refreshRate.takeIf { it != 0 }?.let { displayRates.lowerResolutionAt(it) }?.let { PerformanceTuning.capForMode(it, eyeSides.screen) }
-                if (resolutionNotice && settings.resolutionPercent != PerformanceTuning.DEFAULT_RESOLUTION) ResolutionChangedNotice(resolutionCarried, onResolutionNoticeSeen)
-                ResolutionBox(settings.resolutionPercent, eyeSides, onResolutionChosen, resolutionCap, settings.refreshRate, lastRun)
-                ChoiceCard(
-                    title = stringResource(R.string.gameperf_refresh),
-                    text = stringResource(R.string.gameperf_refresh_legend),
-                    labels = refreshRates.map { if (it == 0) stringResource(R.string.gameperf_refresh_game) else "$it Hz" },
-                    selected = refreshRates.indexOf(settings.refreshRate).coerceAtLeast(0),
-                    onSelect = {
-                        // A rate that only comes with a smaller picture than the screen's own is confirmed first.
-                        val rate = refreshRates[it]
-                        if (rate != 0 && displayRates.lowerResolutionAt(rate) != null) pendingRate = rate else onRefreshRateChosen(rate, null)
-                    },
-                    accent = PerformanceTeal,
-                    icon = Icons.Filled.Speed,
-                    tint = PerformanceGreen,
-                )
-                refreshOutcome?.let { RefreshOutcomeNotice(it) }
-                if (refreshNeedsPatch) PatchAgainRow(onPatchAgain)
-                ChoiceCard(
-                    title = stringResource(R.string.gameperf_cpu_level),
-                    text = stringResource(R.string.gameperf_cpu_level_legend),
-                    labels = levelLabels,
-                    selected = performance.LEVELS.indexOf(settings.cpuLevel).coerceAtLeast(0),
-                    onSelect = { onCpuLevelChosen(performance.LEVELS[it]) },
-                    accent = PerformanceTeal,
-                    icon = Icons.Filled.Memory,
-                )
-                ChoiceCard(
-                    title = stringResource(R.string.gameperf_gpu_level),
-                    text = stringResource(R.string.gameperf_gpu_level_legend),
-                    labels = levelLabels,
-                    selected = performance.LEVELS.indexOf(settings.gpuLevel).coerceAtLeast(0),
-                    onSelect = { onGpuLevelChosen(performance.LEVELS[it]) },
-                    accent = PerformanceTeal,
-                    icon = Icons.Filled.GraphicEq,
-                )
         }
     }
 }

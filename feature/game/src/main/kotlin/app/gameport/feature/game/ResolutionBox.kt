@@ -11,8 +11,17 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.AspectRatio
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.Monitor
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import app.gameport.core.designsystem.component.GlassSlider
+import app.gameport.core.designsystem.component.SegmentedPills
+import app.gameport.core.designsystem.theme.Shapes
+import app.gameport.core.designsystem.theme.glass
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -25,9 +34,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import app.gameport.core.designsystem.component.AccentSlider
-import app.gameport.core.designsystem.component.PillTabs
-import app.gameport.core.designsystem.component.SettingCard
 import app.gameport.core.designsystem.theme.CompatOrange
 import app.gameport.core.designsystem.theme.KindBlue
 import app.gameport.core.settings.EyeSides
@@ -48,33 +54,40 @@ internal fun ResolutionBox(percent: Int, eyeSides: EyeSides, onChosen: (Int) -> 
     val min = PerformanceTuning.MIN_RESOLUTION.toFloat()
     val maxStep = minOf(cap ?: PerformanceTuning.MAX_RESOLUTION, PerformanceTuning.maxPercent(screen))
     val max = maxStep.toFloat()
-    SettingCard(
-        stringResource(R.string.gameperf_resolution),
-        text = if (screen != null) stringResource(R.string.gameperf_resolution_legend, PerformanceTuning.CUSTOM_START, screen.first, screen.second)
-        else stringResource(R.string.gameperf_resolution_legend_no_screen, PerformanceTuning.CUSTOM_START),
-        icon = Icons.Filled.AspectRatio,
-        tint = KindBlue,
-    ) {
-        PillTabs(
-            listOf(stringResource(R.string.gameperf_resolution_default), stringResource(R.string.gameperf_resolution_custom)),
-            if (custom) 1 else 0,
-            { index ->
-                if (index == 0 && custom) onChosen(PerformanceTuning.DEFAULT_RESOLUTION)
-                if (index == 1 && !custom) onChosen(minOf(PerformanceTuning.CUSTOM_START, maxStep))
-            },
-            Modifier.fillMaxWidth().widthIn(max = 360.dp),
-            height = 48.dp,
+    Column(Modifier.fillMaxWidth().glass(Shapes.Card).padding(17.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        // The title, and the two modes at the far end.
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Filled.AspectRatio, contentDescription = null, tint = KindBlue, modifier = Modifier.size(16.dp))
+            Text(stringResource(R.string.gameperf_resolution), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
+            SegmentedPills(
+                listOf(false, true),
+                custom,
+                { stringResource(if (it) R.string.gameperf_resolution_custom else R.string.gameperf_resolution_default) },
+                { chosen ->
+                    if (!chosen && custom) onChosen(PerformanceTuning.DEFAULT_RESOLUTION)
+                    if (chosen && !custom) onChosen(minOf(PerformanceTuning.CUSTOM_START, maxStep))
+                },
+            )
+        }
+        Text(
+            if (screen != null) stringResource(R.string.gameperf_resolution_legend, PerformanceTuning.CUSTOM_START, screen.first, screen.second)
+            else stringResource(R.string.gameperf_resolution_legend_no_screen, PerformanceTuning.CUSTOM_START),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodySmall,
         )
         if (custom) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                AccentSlider(
-                    value = percent.toFloat().coerceIn(min, max),
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                GlassSlider(
+                    value = percent.coerceIn(PerformanceTuning.MIN_RESOLUTION, maxStep),
                     // The value goes to the nearest step of 5 %.
-                    onValueChange = { onChosen(PerformanceTuning.sliderChoice(it, max.toInt())) },
-                    valueRange = min..max,
+                    onValueChange = { onChosen(PerformanceTuning.sliderChoice(it.toFloat(), max.toInt())) },
                     modifier = Modifier.weight(1f),
+                    range = PerformanceTuning.MIN_RESOLUTION..maxStep,
+                    color = KindBlue,
+                    // Where the size of the screen itself stands.
+                    mark = 100,
                 )
-                Text("$percent %", style = MaterialTheme.typography.titleMedium, modifier = Modifier.widthIn(min = 72.dp))
+                Text("$percent %", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), modifier = Modifier.widthIn(min = 48.dp))
             }
         } else {
             Text(stringResource(R.string.gameperf_resolution_default_note), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
@@ -82,9 +95,9 @@ internal fun ResolutionBox(percent: Int, eyeSides: EyeSides, onChosen: (Int) -> 
         // Sizes are only shown for a size chosen: with the default none is asked, and none is told.
         if (custom) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                SizeTile(Modifier.weight(1f), stringResource(R.string.gameperf_resolution_screen), screen, emphasised = false)
-                Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
-                SizeTile(Modifier.weight(1f), stringResource(R.string.gameperf_resolution_shown), shown, emphasised = true)
+                SizeTile(Icons.Filled.Monitor, stringResource(R.string.gameperf_resolution_screen), screen, emphasised = false)
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+                SizeTile(Icons.Filled.Image, stringResource(R.string.gameperf_resolution_shown), shown, emphasised = true)
             }
             Text(stringResource(R.string.gameperf_resolution_per_eye), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
         }
@@ -109,15 +122,20 @@ internal fun currentPercent(percent: Int, eyeSides: EyeSides, own: Pair<Int, Int
 
 /** A size in pixels under its name: the screen's quiet, the image drawn lit with the amber; [missing] in place of a size that is not known. */
 @Composable
-private fun SizeTile(modifier: Modifier, label: String, size: Pair<Int, Int>?, emphasised: Boolean, missing: String = "—") {
-    val shape = RoundedCornerShape(12.dp)
-    Column(
-        modifier.clip(shape)
+private fun SizeTile(icon: ImageVector, label: String, size: Pair<Int, Int>?, emphasised: Boolean, missing: String = "—") {
+    val shape = RoundedCornerShape(10.dp)
+    Row(
+        Modifier.clip(shape)
             .background(if (emphasised) DefaultMark.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.06f))
             .border(1.dp, if (emphasised) DefaultMark.copy(alpha = 0.6f) else Color.White.copy(alpha = 0.16f), shape)
-            .padding(horizontal = 12.dp, vertical = 3.dp),
+            .heightIn(min = 60.dp).padding(horizontal = 13.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
-        Text(size?.let { "${it.first} × ${it.second}" } ?: missing, color = if (emphasised) DefaultMark else MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleSmall)
+        Icon(icon, contentDescription = null, tint = if (emphasised) DefaultMark else MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(16.dp))
+        Column {
+            Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+            Text(size?.let { "${it.first} × ${it.second}" } ?: missing, color = if (emphasised) DefaultMark else MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
+        }
     }
 }
