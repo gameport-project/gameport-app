@@ -101,4 +101,5 @@
     <string name="library_see_all">See all</string>
     <string name="library_resume_played">%1$s played</string>
     <string name="library_resume_saved">Saved %1$s</string>
+    <string name="library_see">View</string>
 </resources>

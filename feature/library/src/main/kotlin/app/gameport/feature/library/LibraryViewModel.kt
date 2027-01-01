@@ -94,6 +94,8 @@ class LibraryViewModel @Inject constructor(
     private val updates: UpdatesSource,
     private val catalog: AndroidCatalogSource,
 ) : ViewModel() {
+    fun portLaunchIntent(id: String): android.content.Intent? = updates.portLaunchIntent(id)
+
     private val query = MutableStateFlow("")
     private val tab = MutableStateFlow(LibraryTab.ALL)
     private val filters = MutableStateFlow(LibraryFilters())

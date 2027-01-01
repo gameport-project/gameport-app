@@ -1,7 +1,12 @@
 package app.gameport.feature.library
 
+import app.gameport.core.designsystem.component.HighlightedCover
+import app.gameport.core.designsystem.component.CoverPanel
+import app.gameport.core.designsystem.component.CoverAction
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.foundation.layout.fillMaxWidth
 import app.gameport.core.designsystem.layout.coverWidthFor
-import app.gameport.core.designsystem.component.coverRing
 import app.gameport.core.designsystem.component.COVER_CORNER
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -35,7 +40,7 @@ import app.gameport.core.model.DisplaySettings
 
 /** The ports installed from the store, as a row of covers. Hidden from the button on its title, and from the home settings. */
 @Composable
-internal fun PortsRail(ports: List<InstalledPort>, display: DisplaySettings, onOpen: (String, String?) -> Unit, onHide: () -> Unit) {
+internal fun PortsRail(ports: List<InstalledPort>, display: DisplaySettings, onOpen: (String, String?) -> Unit, onPlay: (String) -> Unit, onHide: () -> Unit) {
     val side = pageSide()
     Column {
         SectionHeader(stringResource(R.string.library_row_ports), Modifier.padding(horizontal = side).padding(bottom = 8.dp), icon = Icons.Filled.Extension, caps = false, trailing = {
@@ -47,10 +52,18 @@ internal fun PortsRail(ports: List<InstalledPort>, display: DisplaySettings, onO
         ) {
             items(ports, key = { it.key }) { port ->
                 val shape = RoundedCornerShape(COVER_CORNER)
-                Box(Modifier.width(coverWidthFor(display.coverSize.dp)).aspectRatio(2f / 3f).coverRing().clip(shape).glass(shape).clickable { onOpen(port.id, port.game) }) {
-                    port.coverUrl?.let { GameImage(art = Art(it, listOfNotNull(port.fallbackUrl)), contentDescription = port.name, modifier = Modifier.fillMaxSize()) }
-                    // Everything here is installed: no installed or ready mark, only the update, as on the games.
-                    if (port.hasUpdate) UpdateBadge(Modifier.align(Alignment.TopStart).padding(8.dp), size = 18.dp)
+                val panel: (@Composable () -> Unit)? = if (!display.heroBanner) null else ({
+                    // Started from here when its games are on the device; its page says what is missing otherwise.
+                    val action = if (port.ready) CoverAction(stringResource(R.string.library_play), Icons.Filled.PlayArrow) { onPlay(port.id) }
+                    else CoverAction(stringResource(R.string.library_see), Icons.Outlined.Info) { onOpen(port.id, port.game) }
+                    CoverPanel(port.name, action, display.pillSize)
+                })
+                HighlightedCover(display.hoverAnimation, Modifier.width(coverWidthFor(display.coverSize.dp)), panel) { frame, _ ->
+                    Box(frame.fillMaxWidth().aspectRatio(2f / 3f).clip(shape).glass(shape).clickable { onOpen(port.id, port.game) }) {
+                        port.coverUrl?.let { GameImage(art = Art(it, listOfNotNull(port.fallbackUrl)), contentDescription = port.name, modifier = Modifier.fillMaxSize()) }
+                        // Everything here is installed: no installed or ready mark, only the update, as on the games.
+                        if (port.hasUpdate) UpdateBadge(Modifier.align(Alignment.TopStart).padding(8.dp), size = 18.dp)
+                    }
                 }
             }
         }

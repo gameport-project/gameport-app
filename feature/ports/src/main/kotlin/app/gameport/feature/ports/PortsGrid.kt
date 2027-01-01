@@ -22,11 +22,8 @@ import androidx.compose.ui.unit.dp
 import app.gameport.core.catalog.StoreItem
 import app.gameport.core.catalog.inLanguage
 import app.gameport.core.designsystem.component.CoverGrid
-import app.gameport.core.designsystem.component.CoverPillState
 import app.gameport.core.designsystem.component.EmptyState
-import app.gameport.core.designsystem.component.Overlay
 import app.gameport.core.designsystem.component.fullRow
-import app.gameport.core.designsystem.component.rememberCoverPill
 import java.util.Locale
 
 /** The covers of one tab, or what says why there is none, under [toolbar], which scrolls with them as in the library. */
@@ -37,12 +34,12 @@ internal fun PortsGrid(
     state: LazyGridState,
     onOpenPort: (String, String?) -> Unit,
     onHighlight: (String) -> Unit,
+    onPlay: (StoreItem) -> Unit,
     modifier: Modifier = Modifier,
     toolbar: @Composable () -> Unit,
 ) {
-    val pill = rememberCoverPill()
     val columns = PHONE_COLUMNS.takeIf { LocalConfiguration.current.screenWidthDp < Dimens.CompactWidth.value }
-    CoverGrid(ui.display, pill, state, modifier, overlay = { PortPill(pill, ui, items, onOpenPort) }, columns = columns) {
+    CoverGrid(ui.display, state, modifier, columns = columns) {
         fullRow("toolbar") { toolbar() }
         when {
             ui.loading -> fullRow("loading") {
@@ -55,7 +52,7 @@ internal fun PortsGrid(
             }
             else -> {
                 fullRow("count") { Text(pluralStringResource(R.plurals.ports_count, items.size, items.size), style = MaterialTheme.typography.bodySmall) }
-                items(items, key = { it.key }) { item -> PortCell(item, ui, pill, onOpenPort, onHighlight) }
+                items(items, key = { it.key }) { item -> PortCell(item, ui, onOpenPort, onHighlight, onPlay) }
                 if (ui.leftOut > 0) {
                     fullRow("left-out") {
                         Text(stringResource(R.string.ports_left_out, ui.leftOut), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -68,18 +65,10 @@ internal fun PortsGrid(
 
 /** The cover of [item], as the grid and the rows both draw it. */
 @Composable
-internal fun PortCell(item: StoreItem, ui: PortsUi, pill: CoverPillState, onOpenPort: (String, String?) -> Unit, onHighlight: (String) -> Unit, modifier: Modifier = Modifier) {
+internal fun PortCell(item: StoreItem, ui: PortsUi, onOpenPort: (String, String?) -> Unit, onHighlight: (String) -> Unit, onPlay: (StoreItem) -> Unit, modifier: Modifier = Modifier) {
     Box(modifier) {
-        PortCover(item, ui.display, pill, installed = ui.isHere(item), onHighlight = { onHighlight(item.key) }) { onOpenPort(item.entry.manifest.id, item.game?.sourceId) }
+        PortCover(item, ui.display, installed = ui.isHere(item), onHighlight = { onHighlight(item.key) }, onPlay = { onPlay(item) }) { onOpenPort(item.entry.manifest.id, item.game?.sourceId) }
     }
-}
-
-/** The pill naming the highlighted cover among [items]. A port is started from its page, so the pill only opens it. */
-@Composable
-internal fun PortPill(pill: CoverPillState, ui: PortsUi, items: List<StoreItem>, onOpenPort: (String, String?) -> Unit) {
-    if (!ui.display.heroBanner) return
-    val item = items.firstOrNull { it.key == pill.activeId } ?: return
-    pill.Overlay(item.key, coverName(item, Locale.getDefault().language), ui.display.pillSize, canPlay = false, onPlay = { onOpenPort(item.entry.manifest.id, item.game?.sourceId) })
 }
 
 internal fun coverName(item: StoreItem, language: String): String = item.game?.name?.inLanguage(language) ?: item.entry.manifest.name

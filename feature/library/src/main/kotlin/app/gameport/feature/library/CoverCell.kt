@@ -1,27 +1,47 @@
 package app.gameport.feature.library
 
+import app.gameport.core.model.PillSize
+import app.gameport.core.designsystem.component.CoverPanel
+import app.gameport.core.designsystem.component.CoverAction
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.Alignment
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.material3.Text
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.Icons
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.material.icons.outlined.EmojiEvents
+import androidx.compose.material.icons.outlined.Schedule
+import app.gameport.core.designsystem.component.durationText
+import app.gameport.core.designsystem.theme.AchievementGold
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import app.gameport.core.designsystem.component.CoverPillState
 import app.gameport.core.designsystem.component.CoverState
-import app.gameport.core.designsystem.component.Overlay
-import app.gameport.core.designsystem.component.Track
-import app.gameport.core.designsystem.component.highlight
 import app.gameport.core.model.Game
 
-/** A cover of [game] with every mark the state gives it, tied to the pill of its list. */
+/** A cover of [game] with every mark the state gives it, with the panel that starts it or opens its page. */
 @Composable
 internal fun CoverCell(
     game: Game,
     state: LibraryUiState.Content,
-    pill: CoverPillState,
     onGameClick: (Int) -> Unit,
     onMenu: (Game) -> Unit,
+    onPlay: (Game) -> Unit,
     onHighlight: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val display = state.appearance
-    pill.Track(game.appId)
     LibraryCoverCard(
         game = game,
         onClick = { onGameClick(game.appId) },
@@ -36,14 +56,8 @@ internal fun CoverCell(
         showTitle = display.coverTitles,
         favorite = game.appId in state.favoriteIds,
         hover = display.hoverAnimation,
-        showPill = display.heroBanner,
-        pillSize = display.pillSize,
-        keepHighlighted = pill.held && pill.activeId == game.appId,
-        onPositioned = { pill.positions[game.appId] = it },
-        onHighlightChanged = { active ->
-            pill.highlight(game.appId, active)
-            if (active) onHighlight(game.appId)
-        },
+        panel = if (display.heroBanner) ({ GamePanel(game, game.appId in state.installedIds, display.pillSize, onPlay, onGameClick) }) else null,
+        onHighlightChanged = { active -> if (active) onHighlight(game.appId) },
         modifier = modifier,
     )
 }
@@ -58,13 +72,23 @@ internal fun coverState(appId: Int, state: LibraryUiState.Content): CoverState =
     else -> CoverState.NotInstalled
 }
 
-/** The pill over the highlighted cover, placed in the box whose origin [pill] knows. */
+/** The name of a game, the time played and its achievements, over a button that starts it, or opens its page when it is not on the device. */
 @Composable
-internal fun CoverPillOverlay(pill: CoverPillState, games: List<Game>, state: LibraryUiState.Content, onPlay: (Game) -> Unit, onGameClick: (Int) -> Unit) {
-    val display = state.appearance
-    if (!display.heroBanner) return
-    val shown = games.firstOrNull { it.appId == pill.activeId } ?: return
-    val installed = shown.appId in state.installedIds
-    // Starting the game from the list, or its page when it is not installed.
-    pill.Overlay(shown.appId, shown.name, display.pillSize, canPlay = installed, onPlay = { if (installed) onPlay(shown) else onGameClick(shown.appId) })
+private fun GamePanel(game: Game, installed: Boolean, size: PillSize, onPlay: (Game) -> Unit, onGameClick: (Int) -> Unit, resume: ResumeViewModel = hiltViewModel()) {
+    // Asked only while the panel is shown.
+    val info by remember(game.appId) { resume.observe(game.appId) }.collectAsStateWithLifecycle(ResumeInfo())
+    val action = if (installed) CoverAction(stringResource(R.string.library_play), Icons.Filled.PlayArrow) { onPlay(game) }
+    else CoverAction(stringResource(R.string.library_see), Icons.Outlined.Info) { onGameClick(game.appId) }
+    CoverPanel(game.name, action, size) {
+        if (info.playedMinutes > 0) PanelFact(Icons.Outlined.Schedule, durationText(info.playedMinutes))
+        if (info.achievements > 0) PanelFact(Icons.Outlined.EmojiEvents, "${info.unlocked} / ${info.achievements}", AchievementGold)
+    }
+}
+
+@Composable
+private fun PanelFact(icon: ImageVector, text: String, tint: Color = Color.White) {
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(12.dp))
+        Text(text, style = MaterialTheme.typography.labelSmall, color = tint, maxLines = 1)
+    }
 }

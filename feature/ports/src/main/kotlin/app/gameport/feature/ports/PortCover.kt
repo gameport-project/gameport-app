@@ -1,5 +1,10 @@
 package app.gameport.feature.ports
 
+import app.gameport.core.designsystem.component.CoverPanel
+import app.gameport.core.designsystem.component.CoverAction
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.Icons
 import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -9,10 +14,7 @@ import androidx.compose.ui.semantics.semantics
 import app.gameport.core.catalog.StoreItem
 import app.gameport.core.designsystem.component.CoverCard
 import app.gameport.core.designsystem.component.CoverChip
-import app.gameport.core.designsystem.component.CoverPillState
 import app.gameport.core.designsystem.component.HighlightedCover
-import app.gameport.core.designsystem.component.Track
-import app.gameport.core.designsystem.component.highlight
 import app.gameport.core.model.Art
 import app.gameport.core.model.DisplaySettings
 import app.gameport.core.model.SteamImages
@@ -33,9 +35,9 @@ internal fun backdropArt(item: StoreItem): Art? = item.game?.let { Art(SteamImag
 internal fun PortCover(
     item: StoreItem,
     display: DisplaySettings,
-    pill: CoverPillState,
     installed: Boolean,
     onHighlight: () -> Unit,
+    onPlay: () -> Unit,
     onOpen: () -> Unit,
 ) {
     val manifest = item.entry.manifest
@@ -43,19 +45,17 @@ internal fun PortCover(
     val cover = manifest.media.cover
     val name = coverName(item, Locale.getDefault().language)
     val written = game == null && cover != null
-    pill.Track(item.key)
+    val panel: (@Composable () -> Unit)? = if (!display.heroBanner) null else ({
+        val action = if (installed) CoverAction(stringResource(R.string.port_play), Icons.Filled.PlayArrow, onPlay)
+        else CoverAction(stringResource(R.string.port_see), Icons.Outlined.Info, onOpen)
+        CoverPanel(name, action, display.pillSize)
+    })
     HighlightedCover(
         hover = display.hoverAnimation,
-        showPill = display.heroBanner,
-        pillSize = display.pillSize,
-        keepHighlighted = pill.held && pill.activeId == item.key,
-        onPositioned = { pill.positions[item.key] = it },
-        onHighlightChanged = { active ->
-            pill.highlight(item.key, active)
-            if (active) onHighlight()
-        },
+        panel = panel,
+        onHighlightChanged = { active -> if (active) onHighlight() },
     ) { frame, highlighted ->
-        val titled = !written && display.coverTitles && !(display.heroBanner && highlighted)
+        val titled = !written && display.coverTitles && !(panel != null && highlighted)
         CoverCard(
             art = if (game != null) steamCover(game.appId) else Art(cover?.url.orEmpty()),
             name = if (titled) name else "",

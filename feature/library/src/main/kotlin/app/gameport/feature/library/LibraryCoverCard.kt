@@ -11,7 +11,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -31,7 +30,6 @@ import app.gameport.core.model.AppKind
 import app.gameport.core.model.Game
 import app.gameport.core.model.HoverAnimation
 import app.gameport.core.model.Ownership
-import app.gameport.core.model.PillSize
 
 /** The red of a starred game's heart. */
 internal val FavoriteRed = Color(0xFFE53935)
@@ -39,10 +37,7 @@ internal val FavoriteRed = Color(0xFFE53935)
 /** The green of the update mark, which the spinner of an update that is going on shares. */
 private val UpdateGreen = androidx.compose.ui.graphics.Color(0xFF66BB6A)
 
-/**
- * Portrait capsule with the title on a gradient, so games without artwork stay readable. When
- * [showPill] is on, room is kept above the cover for the pill that names the game while it is highlighted.
- */
+/** Portrait capsule with the title on a gradient, so games without artwork stay readable. [panel] rises over it while it is highlighted. */
 @Composable
 internal fun LibraryCoverCard(
     game: Game,
@@ -63,19 +58,14 @@ internal fun LibraryCoverCard(
     showTitle: Boolean = true,
     favorite: Boolean = false,
     hover: HoverAnimation = HoverAnimation.FULL,
-    showPill: Boolean = false,
-    pillSize: PillSize = PillSize.MEDIUM,
-    /** The pill above this cover is being pointed at: the cover stays highlighted with it. */
-    keepHighlighted: Boolean = false,
-    /** Where the card is on screen, so the row can draw the pill above it ([onPositioned] gets the card's top-left corner). */
-    onPositioned: (Offset) -> Unit = {},
+    panel: (@Composable () -> Unit)? = null,
     onHighlightChanged: (Boolean) -> Unit = {},
 ) {
-    HighlightedCover(hover, showPill, pillSize, modifier, keepHighlighted, onPositioned, onHighlightChanged) { frame, highlighted ->
+    HighlightedCover(hover, modifier, panel, onHighlightChanged) { frame, highlighted ->
         CoverCard(
             art = game.capsuleArt,
-            // The name moves to the pill while it is shown.
-            name = if (showTitle && !(showPill && highlighted)) game.name else "",
+            // The name moves to the panel while it is shown.
+            name = if (showTitle && !(panel != null && highlighted)) game.name else "",
             onClick = onClick,
             onLongClick = onLongClick,
             frame = frame,

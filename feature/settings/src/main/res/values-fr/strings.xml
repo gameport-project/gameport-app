@@ -71,10 +71,10 @@
     <string name="settings_accent_saturation">Saturation</string>
     <string name="settings_accent_brightness">Luminosité</string>
     <string name="settings_accent_use">Utiliser cette couleur</string>
-    <string name="settings_hero_title">Pastille du nom sur la cover survolée</string>
-    <string name="settings_hero_title_description">Une pastille avec le nom du jeu et une icône de lecture apparaît au-dessus de la cover pointée ; un appui sur elle lance le jeu. Désactivée : la place réservée au-dessus des covers disparaît.</string>
-    <string name="settings_pill_size">Taille de la pastille</string>
-    <string name="settings_pill_size_description">La taille du nom au-dessus de la cover survolée, et la place qui lui est réservée.</string>
+    <string name="settings_hero_title">Volet sur la cover survolée</string>
+    <string name="settings_hero_title_description">Un volet monte sur la cover pointée, avec le nom, le temps de jeu et un bouton qui lance le jeu. Désactivé : les covers sont seulement mises en avant.</string>
+    <string name="settings_pill_size">Taille du volet</string>
+    <string name="settings_pill_size_description">La taille du nom et du bouton du volet.</string>
     <string name="settings_accent_preview">Aperçu</string>
     <string name="settings_size_mini">Mini</string>
     <string name="settings_size_small">Petite</string>

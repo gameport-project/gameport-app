@@ -67,6 +67,9 @@ interface UpdatesSource {
     /** The ports installed from the store: they are on the home next to the games. */
     fun observePorts(): Flow<List<InstalledPort>> = flowOf(emptyList())
 
+    /** What starts the installed port [id], or null. */
+    fun portLaunchIntent(id: String): android.content.Intent? = null
+
     /** Patches the games that are behind. */
     fun patchAll() {}
 
@@ -118,10 +121,15 @@ internal class InstalledGamesUpdatesSource @Inject constructor(
     }.distinctUntilChanged()
 
     // The same list as the downloads page: installed is the app of the port, ready is the app with the games the cover needs.
+    private val installedManifests = java.util.concurrent.ConcurrentHashMap<String, app.gameport.core.catalog.PortManifest>()
+
+    override fun portLaunchIntent(id: String): android.content.Intent? = installedManifests[id]?.let { ports.launchIntent(it, device.isHeadset) }
+
     override fun observePorts(): Flow<List<InstalledPort>> = portLibrary.observe().map { items ->
         items.map { item ->
             val manifest = item.manifest
             val game = item.game
+            installedManifests[manifest.id] = manifest
             InstalledPort(
                 id = manifest.id, name = game?.name?.inLanguage(java.util.Locale.getDefault().language) ?: manifest.name,
                 coverUrl = if (game != null) SteamImages.asset(game.appId, "library_600x900.jpg") else manifest.media.cover?.url,

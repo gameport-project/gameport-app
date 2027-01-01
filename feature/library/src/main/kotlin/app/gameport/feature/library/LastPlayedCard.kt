@@ -94,8 +94,6 @@ internal fun LastPlayedCard(
     val hovered by source.collectIsHoveredAsState()
     LaunchedEffect(hovered) { if (hovered) onHighlight() }
     Column(Modifier.width(width).onFocusChanged { if (it.hasFocus) onHighlight() }) {
-        // The covers beside keep this room for their pill: the card lines up with them.
-        if (display.heroBanner) Spacer(Modifier.height(display.pillSize.slotDp.dp))
         Box(Modifier.fillMaxWidth().height(height)) {
             Box(
                 Modifier

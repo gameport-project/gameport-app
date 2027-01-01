@@ -231,4 +231,5 @@
     <string name="ports_filter_update">Update available</string>
     <string name="ports_filter_version">Version</string>
     <string name="ports_filter_stable">Stable only</string>
+    <string name="port_see">View</string>
 </resources>

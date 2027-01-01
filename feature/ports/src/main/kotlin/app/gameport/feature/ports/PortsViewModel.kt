@@ -154,6 +154,8 @@ class PortsViewModel @Inject constructor(
 
     fun onFilters(value: PortFilters) = filters.update { value.copy(query = it.query) }
 
+    fun launchIntent(item: StoreItem): Intent? = installer.launchIntent(item.entry.manifest, device.isHeadset)
+
     private companion object {
         const val STOP_TIMEOUT_MS = 5_000L
     }

@@ -25,7 +25,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.gameport.core.designsystem.component.CoverGrid
 import app.gameport.core.designsystem.component.EmptyState
 import app.gameport.core.designsystem.component.fullRow
-import app.gameport.core.designsystem.component.rememberCoverPill
 import app.gameport.core.designsystem.layout.ResetOnChange
 import app.gameport.core.designsystem.shell.TourIds
 import app.gameport.core.designsystem.shell.tourTarget
@@ -50,10 +49,9 @@ private fun LibraryScreen(state: LibraryUiState.Content, nav: LibraryNav, viewMo
     ResetOnChange("${state.tab}|${state.query}") { gridState.scrollToItem(0) }
     val play = rememberPlay(viewModel, nav.onGameClick)
     val display = state.appearance
-    val pill = rememberCoverPill()
 
     GamesPageFrame(state, viewModel, nav, highlighted?.heroArt) { onMenu ->
-        CoverGrid(display, pill, gridState, Modifier.tourTarget(TourIds.HOME_ALL), overlay = { CoverPillOverlay(pill, state.allGames, state, play, nav.onGameClick) }) {
+        CoverGrid(display, gridState, Modifier.tourTarget(TourIds.HOME_ALL)) {
             fullRow("toolbar") { LibraryToolbar(state, viewModel::onQueryChanged, viewModel::onTabSelected, viewModel::onSortSelected) { filtersOpen = true } }
             if (state.allGames.isEmpty()) {
                 fullRow("empty") {
@@ -63,7 +61,7 @@ private fun LibraryScreen(state: LibraryUiState.Content, nav: LibraryNav, viewMo
                 }
             }
             items(state.allGames, key = { it.appId }) { game ->
-                CoverCell(game, state, pill, nav.onGameClick, onMenu, onHighlight = { highlightedId = it })
+                CoverCell(game, state, nav.onGameClick, onMenu, play, onHighlight = { highlightedId = it })
             }
         }
         FilterPanel(open = filtersOpen, count = state.allGames.size, filters = state.filters, onChange = viewModel::onFiltersChanged, onClose = { filtersOpen = false })

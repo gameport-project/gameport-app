@@ -1,6 +1,5 @@
 package app.gameport.core.designsystem.component
 
-import app.gameport.core.model.PillSize
 import app.gameport.core.designsystem.theme.LocalHoverAnimation
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -51,13 +50,13 @@ fun CoverCard(
     topEnd: @Composable ColumnScope.() -> Unit = {},
     price: (@Composable () -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
-    /** Null for a cover in a list with no pill above it: it then stands out as the others do, by the player's choice. */
+    /** Null for a cover on its own: it then stands out as the others do, by the player's choice. */
     frame: Modifier? = null,
     /** A band under the picture, on the same card: the state of what the cover stands for. */
     footer: (@Composable () -> Unit)? = null,
 ) {
     if (frame == null) {
-        HighlightedCover(LocalHoverAnimation.current, showPill = false, pillSize = PillSize.MEDIUM, modifier = modifier) { ring, _ ->
+        HighlightedCover(LocalHoverAnimation.current, modifier = modifier) { ring, _ ->
             CoverCard(art, name, onClick, Modifier, topStart, topEnd, price, onLongClick, ring, footer)
         }
         return

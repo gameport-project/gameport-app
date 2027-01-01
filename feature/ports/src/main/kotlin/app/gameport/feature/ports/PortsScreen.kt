@@ -1,5 +1,7 @@
 package app.gameport.feature.ports
 
+import app.gameport.core.catalog.StoreItem
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
@@ -57,6 +59,11 @@ fun GuestHomeScreen(onOpenPort: (String, String?) -> Unit, onOpenSettings: () ->
 @Composable
 private fun PortsContent(viewModel: PortsViewModel, onOpenPort: (String, String?) -> Unit, title: (@Composable () -> Unit)? = null) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    // A port that nothing can start (removed meanwhile) opens its page instead.
+    val play: (StoreItem) -> Unit = { item ->
+        viewModel.launchIntent(item)?.let { runCatching { context.startActivity(it) } } ?: onOpenPort(item.entry.manifest.id, item.game?.sourceId)
+    }
     var filtersOpen by rememberSaveable { mutableStateOf(false) }
     var chosen by rememberSaveable { mutableStateOf(PortTab.ALL) }
     // The list of the ports that ask for nothing is a view of the "all" tab, not a tab.
@@ -79,9 +86,9 @@ private fun PortsContent(viewModel: PortsViewModel, onOpenPort: (String, String?
     Scaffold { padding ->
         GamepadPage(Modifier.padding(padding)) {
             if (rows) {
-                PortsRows(ui, rowsState, onOpenPort, onSeeAll = { if (it == PortTab.FREE) free = true else select(it) }, onHighlight = { highlightedKey = it }, toolbar = toolbar)
+                PortsRows(ui, rowsState, onOpenPort, onSeeAll = { if (it == PortTab.FREE) free = true else select(it) }, onHighlight = { highlightedKey = it }, onPlay = play, toolbar = toolbar)
             } else {
-                PortsGrid(ui, items, gridState, onOpenPort, onHighlight = { highlightedKey = it }, toolbar = toolbar)
+                PortsGrid(ui, items, gridState, onOpenPort, onHighlight = { highlightedKey = it }, onPlay = play, toolbar = toolbar)
             }
             FiltersPanel(filtersOpen, ui, onChange = viewModel::onFilters, onClose = { filtersOpen = false })
         }

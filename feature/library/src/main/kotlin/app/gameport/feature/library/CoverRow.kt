@@ -32,8 +32,7 @@ internal fun CoverRow(
     CoverRail(
         display, games, key = { it.appId }, side = side, width = width,
         header = { SectionHeader(title, it.padding(horizontal = side).padding(bottom = TITLE_GAP), icon = icon, trailing = trailing, caps = false) },
-        cell = { game, pill, _ -> CoverCell(game, state, pill, onGameClick, onMenu, onHighlight, Modifier.width(width)) },
-        overlay = { pill -> CoverPillOverlay(pill, games, state, onPlay, onGameClick) },
+        cell = { game -> CoverCell(game, state, onGameClick, onMenu, onPlay, onHighlight, Modifier.width(width)) },
         modifier = modifier,
         leading = leading,
     )

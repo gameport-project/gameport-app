@@ -71,10 +71,10 @@
     <string name="settings_accent_saturation">Saturation</string>
     <string name="settings_accent_brightness">Brightness</string>
     <string name="settings_accent_use">Use this colour</string>
-    <string name="settings_hero_title">Name pill on the highlighted cover</string>
-    <string name="settings_hero_title_description">A pill with the name of the game and a play icon appears above the cover being pointed at; pressing it starts the game. Off: the room kept for it above the covers is removed.</string>
-    <string name="settings_pill_size">Pill size</string>
-    <string name="settings_pill_size_description">The size of the name above the highlighted cover, and the room kept for it.</string>
+    <string name="settings_hero_title">Panel on the highlighted cover</string>
+    <string name="settings_hero_title_description">A panel rises over the cover being pointed at, with the name, the time played and a button that starts the game. Off: covers only stand out.</string>
+    <string name="settings_pill_size">Panel size</string>
+    <string name="settings_pill_size_description">The size of the name and of the button of the panel.</string>
     <string name="settings_accent_preview">Preview</string>
     <string name="settings_size_mini">Mini</string>
     <string name="settings_size_small">Small</string>

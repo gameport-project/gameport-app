@@ -1,5 +1,6 @@
 package app.gameport.feature.library
 
+import androidx.compose.ui.platform.LocalContext
 import app.gameport.core.designsystem.layout.coverWidthFor
 import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.layout.width
@@ -70,6 +71,9 @@ private fun HomeScreen(shown: LibraryUiState.Content, nav: LibraryNav, viewModel
     // The list changes with the tab: it starts again from its top.
     ResetOnChange(state.tab.toString()) { listState.scrollToItem(0) }
     val play = rememberPlay(viewModel, nav.onGameClick)
+    val context = LocalContext.current
+    // A port that nothing can start (removed meanwhile) opens its page instead.
+    val playPort: (String) -> Unit = { id -> viewModel.portLaunchIntent(id)?.let { runCatching { context.startActivity(it) } } ?: nav.onOpenPort(id, null) }
     val backdrop = highlightedNew?.art(ArtSlot.BANNER, ArtSlot.HEADER, ArtSlot.COVER) ?: highlighted?.heroArt
 
     val window = LocalConfiguration.current.screenWidthDp.dp
@@ -113,7 +117,7 @@ private fun HomeScreen(shown: LibraryUiState.Content, nav: LibraryNav, viewModel
                 }
             }
             if (state.ports.isNotEmpty()) {
-                item(key = "ports") { PortsRail(state.ports, state.appearance, nav.onOpenPort, viewModel::onHidePorts) }
+                item(key = "ports") { PortsRail(state.ports, state.appearance, nav.onOpenPort, playPort, viewModel::onHidePorts) }
             }
             val nothingToShow = state.continueGames.isEmpty() && state.favoriteGames.isEmpty() && state.newAndroid.isEmpty() && state.ports.isEmpty()
             if (state.homeGames.isEmpty()) {

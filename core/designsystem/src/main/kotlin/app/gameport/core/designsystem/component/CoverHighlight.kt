@@ -1,5 +1,16 @@
 package app.gameport.core.designsystem.component
 
+import app.gameport.core.designsystem.theme.Shapes
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.Box
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
@@ -7,10 +18,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -28,48 +35,44 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.unit.dp
 import app.gameport.core.model.HoverAnimation
-import app.gameport.core.model.PillSize
 
 /**
- * A cover of a list and how it stands out while it is pointed at or focused: the zoom and the ring the player chose ([hover]), and, when [showPill] is on, the room kept
- * above it for the pill that names it. [cover] draws the card with the `frame` it is given; `highlighted` says whether the name has moved to the pill.
+ * A cover of a list and how it stands out while it is pointed at or focused: the zoom and the ring the player chose ([hover]), and [panel], which rises over its foot.
+ * [cover] draws the card with the `frame` it is given; `highlighted` says whether the card stands out.
  */
 @Composable
 fun HighlightedCover(
     hover: HoverAnimation,
-    showPill: Boolean,
-    pillSize: PillSize,
     modifier: Modifier = Modifier,
-    /** The pill above this cover is being pointed at: the cover stays highlighted with it. */
-    keepHighlighted: Boolean = false,
-    /** Where the card is on screen, so the list can draw the pill above it ([onPositioned] gets the card's top-left corner). */
-    onPositioned: (Offset) -> Unit = {},
+    panel: (@Composable () -> Unit)? = null,
     onHighlightChanged: (Boolean) -> Unit = {},
     cover: @Composable (frame: Modifier, highlighted: Boolean) -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
-    // A VR controller ray or a mouse "hovers" without focusing, so both count as highlighting. The hover
-    // area includes the pill above the cover, so pointing at the pill keeps it there.
+    // A VR controller ray or a mouse "hovers" without focusing, so both count as highlighting.
     val hoverSource = remember { MutableInteractionSource() }
     val hovered by hoverSource.collectIsHoveredAsState()
-    val pointedOrFocused = focused || hovered
-    val highlighted = pointedOrFocused || keepHighlighted
-    LaunchedEffect(pointedOrFocused) { onHighlightChanged(pointedOrFocused) }
-    val frame = Modifier.ringFrame(highlighted, hover)
+    val highlighted = focused || hovered
+    LaunchedEffect(highlighted) { onHighlightChanged(highlighted) }
 
-    Column(
-        modifier
-            .hoverable(hoverSource)
-            .onFocusChanged { focused = it.hasFocus }
-            .onGloballyPositioned { onPositioned(it.positionInRoot()) },
-    ) {
-        // The room above the cover is kept for the pill, which the list draws there (see CoverPillOverlay), free of this card's bounds.
-        if (showPill) Spacer(Modifier.fillMaxWidth().height(pillSize.slotDp.dp))
-        cover(frame, highlighted)
+    // The ring and the zoom are of the whole, so the panel goes with the card.
+    Box(modifier.hoverable(hoverSource).onFocusChanged { focused = it.hasFocus }.ringFrame(highlighted, hover)) {
+        cover(Modifier, highlighted)
+        if (panel != null) {
+            Box(Modifier.matchParentSize().clip(Shapes.Cover), contentAlignment = Alignment.BottomCenter) {
+                AnimatedVisibility(
+                    highlighted,
+                    enter = when (hover) {
+                        HoverAnimation.FULL -> slideInVertically { it } + fadeIn()
+                        HoverAnimation.REDUCED -> fadeIn()
+                        HoverAnimation.NONE -> EnterTransition.None
+                    },
+                    exit = if (hover == HoverAnimation.NONE) ExitTransition.None else fadeOut(),
+                ) { panel() }
+            }
+        }
     }
 }
 
@@ -122,6 +125,13 @@ fun Modifier.coverRing(zoom: Float = FOCUS_SCALE): Modifier = composed {
 
 /** The room a list that clips its content keeps around cards wider than a cover, so that their ring and their zoom are not cut. */
 val RING_ROOM = 10.dp
+
+/** The room the zoom and the ring of a highlighted cover take past its edges, so nothing is cut or covers a title. */
+fun overshootOf(coverWidth: Int): Dp = (coverWidth * 1.5f * ZOOM_OVERSHOOT + RING_ROOM_DP).dp
+
+/** How much of its height a highlighted cover grows by, per side, and the room for the ring around it. */
+private const val ZOOM_OVERSHOOT = 0.016f
+private const val RING_ROOM_DP = 8f
 
 private const val FOCUS_SCALE = 1.03f
 val COVER_CORNER = 14.dp

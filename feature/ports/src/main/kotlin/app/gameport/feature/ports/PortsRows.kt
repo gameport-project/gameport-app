@@ -39,6 +39,7 @@ internal fun PortsRows(
     onOpenPort: (String, String?) -> Unit,
     onSeeAll: (String) -> Unit,
     onHighlight: (String) -> Unit,
+    onPlay: (StoreItem) -> Unit,
     modifier: Modifier = Modifier,
     toolbar: @Composable () -> Unit,
 ) {
@@ -66,8 +67,7 @@ internal fun PortsRows(
                             trailing = { SectionLink(stringResource(R.string.ports_see_all), { onSeeAll(row.id) }, color = colour) },
                         )
                     },
-                    cell = { item, pill, _ -> PortCell(item, ui, pill, onOpenPort, onHighlight, Modifier.width(width)) },
-                    overlay = { pill -> PortPill(pill, ui, row.items, onOpenPort) },
+                    cell = { item -> PortCell(item, ui, onOpenPort, onHighlight, onPlay, Modifier.width(width)) },
                 )
             }
             if (ui.leftOut > 0) item("left-out") {
