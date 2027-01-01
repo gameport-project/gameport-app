@@ -38,13 +38,33 @@ internal fun FiltersPanel(open: Boolean, ui: PortsUi, onChange: (PortFilters) ->
         PanelChoices(stringResource(R.string.ports_filter_here)) {
             FilterPill(stringResource(R.string.ports_filter_ready), filters.onlyReady, { onChange(filters.copy(onlyReady = !filters.onlyReady)) })
             if (ui.hasUpdates || filters.onlyUpdates) FilterPill(stringResource(R.string.ports_filter_update), filters.onlyUpdates, { onChange(filters.copy(onlyUpdates = !filters.onlyUpdates)) })
-            if (ui.hasElsewhere || filters.onlyForDevice) FilterPill(stringResource(R.string.ports_filter_for_device), filters.onlyForDevice, { onChange(filters.copy(onlyForDevice = !filters.onlyForDevice)) })
             if (ui.hasVerified || filters.onlyVerified) FilterPill(stringResource(R.string.ports_filter_verified), filters.onlyVerified, { onChange(filters.copy(onlyVerified = !filters.onlyVerified)) })
+        }
+        if (ui.families.isNotEmpty()) PanelChoices(stringResource(R.string.ports_filter_devices)) {
+            if (ui.hasElsewhere || filters.onlyForDevice) FilterPill(stringResource(R.string.ports_filter_this_device), filters.onlyForDevice, { onChange(filters.copy(onlyForDevice = !filters.onlyForDevice)) })
+            ui.families.forEach { family ->
+                val on = family in filters.families
+                FilterPill(familyName(family), on, { onChange(filters.copy(families = if (on) filters.families - family else filters.families + family)) })
+            }
+        }
+        if (ui.hasFlat || filters.forms.isNotEmpty()) PanelChoices(stringResource(R.string.ports_filter_display)) {
+            listOf("vr" to R.string.ports_filter_vr, "flat" to R.string.ports_filter_flat).forEach { (form, name) ->
+                val on = form in filters.forms
+                FilterPill(stringResource(name), on, { onChange(filters.copy(forms = if (on) filters.forms - form else filters.forms + form)) })
+            }
         }
         PanelChoices(stringResource(R.string.ports_filter_version)) {
             FilterPill(stringResource(R.string.ports_filter_stable), filters.onlyStable, { onChange(filters.copy(onlyStable = !filters.onlyStable)) })
         }
     }
+}
+
+/** A maker's name, the same in every language. */
+private fun familyName(family: String) = when (family) {
+    "meta" -> "Meta Quest"
+    "pico" -> "Pico"
+    "samsung" -> "Samsung"
+    else -> family.replaceFirstChar { it.uppercase() }
 }
 
 private fun needName(need: PortNeed) = when (need) {

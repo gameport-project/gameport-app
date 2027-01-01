@@ -19,12 +19,16 @@ data class PortFilters(
     val onlyUpdates: Boolean = false,
     /** Only the ports announced for this device, verified ones included. */
     val onlyForDevice: Boolean = false,
+    /** Keeps the ports announced for one of these families of headsets ("meta", "pico"). */
+    val families: Set<String> = emptySet(),
+    /** Keeps the ports played one of these ways ("vr", "flat"). */
+    val forms: Set<String> = emptySet(),
     /** Only the ports tried on this kind of device. */
     val onlyVerified: Boolean = false,
     /** Only the ports released as finished: no beta, nothing experimental. */
     val onlyStable: Boolean = false,
 ) {
-    val activeCount: Int get() = needs.size + listOf(onlyReady, onlyUpdates, onlyForDevice, onlyVerified, onlyStable).count { it }
+    val activeCount: Int get() = needs.size + families.size + forms.size + listOf(onlyReady, onlyUpdates, onlyForDevice, onlyVerified, onlyStable).count { it }
 }
 
 /** Nothing to bring: no source the port cannot do without, and no choice to make between sources. */
@@ -45,6 +49,17 @@ private fun String.plain(): String = Normalizer.normalize(lowercase(), Normalize
 /** The port names this device, or its family without naming models. */
 val Compatibility.announcedHere: Boolean get() = this == Compatibility.VERIFIED || this == Compatibility.ANNOUNCED
 
+/** The family of an entry that is meant for every headset. */
+private const val ANY_HEADSET = "openxr"
+
+/** The families of headsets the ports name, in a set order: those worth a filter. */
+fun List<PortEntry>.announcedFamilies(): List<String> = flatMap { entry -> entry.manifest.compat.map { it.family } }.distinct().filter { it != ANY_HEADSET }.sorted()
+
+/** A flat port exists, so telling VR from flat means something. */
+fun List<PortEntry>.hasFlatPorts(): Boolean = any { "flat" in it.manifest.formFactors }
+
+private fun PortManifest.announcedFor(families: Set<String>): Boolean = compat.any { it.family in families || it.family == ANY_HEADSET }
+
 /** The words a search looks into: the name, what the port says about itself, its author and where its files come from (the category has its own filter). */
 private fun PortManifest.searchText(): String = buildList {
     add(name)
@@ -63,6 +78,8 @@ fun List<PortEntry>.filtered(filters: PortFilters, updated: Set<String> = emptyS
             (filters.needs.isEmpty() || manifest.need in filters.needs) &&
             (!filters.onlyUpdates || manifest.id in updated) &&
             (!filters.onlyForDevice || entry.compatibility.announcedHere) &&
+            (filters.families.isEmpty() || manifest.announcedFor(filters.families)) &&
+            (filters.forms.isEmpty() || manifest.formFactors.any { it in filters.forms }) &&
             (!filters.onlyVerified || entry.compatibility == Compatibility.VERIFIED) &&
             (!filters.onlyStable || manifest.status == "released")
     }

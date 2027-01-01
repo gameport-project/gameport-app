@@ -81,4 +81,18 @@ class PortFiltersTest {
         assertEquals(0, PortFilters(query = "x").activeCount)
         assertEquals(4, PortFilters(needs = PortNeed.entries.toSet(), onlyStable = true).activeCount)
     }
+
+    private fun announced(id: String, form: String, vararg families: String) = entry(id, id).let { base ->
+        base.copy(manifest = base.manifest.copy(formFactors = listOf(form), compat = families.map { DeviceCompat(it, level = "announced") }))
+    }
+
+    @Test
+    fun `a family keeps the ports naming it or every headset, and the way of playing is told apart`() {
+        val all = listOf(announced("meta-only", "vr", "meta"), announced("both", "vr", "meta", "pico"), announced("any", "vr", "openxr"), announced("flat", "flat"))
+        fun kept(filters: PortFilters) = all.filtered(filters).map { it.manifest.id }
+        assertEquals(listOf("both", "any"), kept(PortFilters(families = setOf("pico"))))
+        assertEquals(listOf("flat"), kept(PortFilters(forms = setOf("flat"))))
+        assertEquals(listOf("meta", "pico"), all.announcedFamilies())
+        assertEquals(true, all.hasFlatPorts())
+    }
 }

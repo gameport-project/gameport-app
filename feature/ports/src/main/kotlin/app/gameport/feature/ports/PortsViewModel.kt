@@ -2,7 +2,9 @@ package app.gameport.feature.ports
 
 import app.gameport.core.ports.forCard
 import app.gameport.core.catalog.Compatibility
+import app.gameport.core.catalog.announcedFamilies
 import app.gameport.core.catalog.announcedHere
+import app.gameport.core.catalog.hasFlatPorts
 import app.gameport.core.ports.PortFileSizes
 import app.gameport.core.catalog.assetPatternFor
 import android.content.Intent
@@ -63,6 +65,9 @@ data class PortsUi(
     val hasVerified: Boolean = false,
     val hasElsewhere: Boolean = false,
     val hasUpdates: Boolean = false,
+    /** The families of headsets some port names. */
+    val families: List<String> = emptyList(),
+    val hasFlat: Boolean = false,
     val installed: Set<String> = emptySet(),
     /** The covers of the store that can be played now, by key of the item. */
     val ready: Set<String> = emptySet(),
@@ -151,6 +156,8 @@ class PortsViewModel @Inject constructor(
             hasVerified = all.entries.any { it.compatibility == Compatibility.VERIFIED },
             hasElsewhere = all.entries.any { !it.compatibility.announcedHere },
             hasUpdates = updated.isNotEmpty(),
+            families = all.entries.announcedFamilies(),
+            hasFlat = all.entries.hasFlatPorts(),
             installed = installed,
             ready = shown.filter(isReady).map { it.key }.toSet(),
             leftOut = all.leftOut,

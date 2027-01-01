@@ -212,5 +212,9 @@
     <string name="ports_filter_update">Update available</string>
     <string name="ports_filter_version">Version</string>
     <string name="ports_filter_stable">Stable only</string>
-    <string name="ports_filter_for_device">Announced for this device</string>
+    <string name="ports_filter_devices">Devices</string>
+    <string name="ports_filter_this_device">This device</string>
+    <string name="ports_filter_display">Display</string>
+    <string name="ports_filter_vr">VR</string>
+    <string name="ports_filter_flat">Flat</string>
 </resources>
