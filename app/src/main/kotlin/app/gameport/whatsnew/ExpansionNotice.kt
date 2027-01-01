@@ -1,5 +1,7 @@
 package app.gameport.whatsnew
 
+import app.gameport.core.designsystem.component.TiledDialogTitle
+import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Text
@@ -53,7 +55,7 @@ fun ExpansionNoticeHost(viewModel: ExpansionNoticeViewModel = hiltViewModel()) {
     if (games.isEmpty()) return
     BackdropDialog(
         onDismissRequest = {},
-        title = { Text(stringResource(R.string.expansion_notice_title)) },
+        title = { TiledDialogTitle(Icons.Filled.Extension, stringResource(R.string.expansion_notice_title)) },
         text = { Text(stringResource(R.string.expansion_notice_text, games.joinToString("\n") { "• $it" })) },
         confirmButton = { PillButton(stringResource(R.string.expansion_notice_ok), Icons.Filled.Check, viewModel::onUnderstood, Modifier, ButtonKind.PRIMARY) },
     )

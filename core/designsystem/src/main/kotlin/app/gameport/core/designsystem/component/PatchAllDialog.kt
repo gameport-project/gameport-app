@@ -1,5 +1,6 @@
 package app.gameport.core.designsystem.component
 
+import androidx.compose.material.icons.filled.Build
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -37,7 +38,7 @@ fun PatchAllDialog(state: PatchAllState, names: Map<Int, String>, onClose: () ->
         // A press outside only hides the window.
         onDismissRequest = onClose,
         maxHeight = dialogMaxHeight(),
-        title = { Text(stringResource(if (state.disguise) R.string.disguise_all_title else R.string.patch_all_title)) },
+        title = { TiledDialogTitle(Icons.Filled.Build, stringResource(if (state.disguise) R.string.disguise_all_title else R.string.patch_all_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (running) {
@@ -75,11 +76,9 @@ fun PatchAllDialog(state: PatchAllState, names: Map<Int, String>, onClose: () ->
         confirmButton = {
             PillButton(stringResource(R.string.patch_all_close), Icons.Filled.Close, onClose)
         },
-        dismissButton = {
-            if (running) {
-                PillButton(stringResource(R.string.patch_all_stop), Icons.Filled.Close, onStop, kind = ButtonKind.DESTRUCTIVE)
-            }
-        },
+        dismissButton = if (running) {
+            { PillButton(stringResource(R.string.patch_all_stop), Icons.Filled.Close, onStop, kind = ButtonKind.DESTRUCTIVE) }
+        } else null,
     )
 }
 

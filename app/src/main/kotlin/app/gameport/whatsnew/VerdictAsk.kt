@@ -1,5 +1,9 @@
 package app.gameport.whatsnew
 
+import app.gameport.core.designsystem.component.WindowButtonHeight
+import app.gameport.core.designsystem.component.ButtonKind
+import app.gameport.core.designsystem.component.PillButton
+import app.gameport.core.designsystem.component.TiledDialogTitle
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -34,7 +38,6 @@ import app.gameport.R
 import app.gameport.core.designsystem.component.BackdropDialog
 import app.gameport.core.designsystem.component.CoverThumb
 import app.gameport.core.designsystem.component.DialogButtonColumn
-import app.gameport.core.designsystem.component.DialogTitle
 import app.gameport.core.designsystem.component.GlassButton
 import app.gameport.core.designsystem.component.focusRing
 import app.gameport.core.designsystem.icon.CompatGlyph
@@ -78,7 +81,7 @@ fun VerdictAskHost(viewModel: VerdictAskViewModel = hiltViewModel()) {
     BackdropDialog(
         onDismissRequest = {},
         maxHeight = dialogMaxHeight(),
-        title = { DialogTitle(Icons.Filled.Info, stringResource(R.string.verdict_title, question.name), KindBlue) },
+        title = { TiledDialogTitle(Icons.Filled.Info, stringResource(R.string.verdict_title, question.name), KindBlue) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -116,12 +119,7 @@ private fun StaleNoticeDialog(notice: StaleNotice, onUpdate: () -> Unit, onPatch
     BackdropDialog(
         onDismissRequest = {},
         maxHeight = dialogMaxHeight(),
-        title = {
-            DialogTitle(
-                Icons.Filled.Warning, stringResource(if (notice.kind == StaleKind.UPDATE_APP) R.string.stale_update_title else R.string.stale_patch_title, notice.name), CompatOrange,
-                textColor = CompatOrange, iconSize = 36.dp,
-            )
-        },
+        title = { TiledDialogTitle(Icons.Filled.Warning, stringResource(if (notice.kind == StaleKind.UPDATE_APP) R.string.stale_update_title else R.string.stale_patch_title, notice.name), CompatOrange) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
@@ -144,18 +142,7 @@ private fun StaleNoticeDialog(notice: StaleNotice, onUpdate: () -> Unit, onPatch
                     StaleKind.PATCH_LATER -> Triple(R.string.stale_patch_action, Icons.Filled.Build, { onPatch(notice.appId) })
                     StaleKind.PATCHING -> Triple(R.string.stale_progress_action, Icons.Filled.Build, { onProgress(notice.appId) })
                 }
-                action?.let { (label, icon, click) ->
-                    Button(
-                        onClick = click,
-                        modifier = Modifier.fillMaxWidth().focusRing(Shapes.Pill),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = CompatOrange, contentColor = Color.Black),
-                    ) {
-                        Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(label), style = MaterialTheme.typography.titleMedium)
-                    }
-                }
+                action?.let { (label, icon, click) -> PillButton(stringResource(label), icon, click, Modifier.fillMaxWidth(), ButtonKind.ATTENTION, height = WindowButtonHeight) }
                 NotNow(onClose, R.string.verdict_close, Icons.Filled.Close)
             }
         },
@@ -171,7 +158,7 @@ private fun IncompatibleAskDialog(question: VerdictQuestion, onWorked: () -> Uni
     BackdropDialog(
         onDismissRequest = {},
         maxHeight = dialogMaxHeight(),
-        title = { DialogTitle(Icons.Filled.Info, stringResource(R.string.verdict_incompatible_title, question.name), KindBlue) },
+        title = { TiledDialogTitle(Icons.Filled.Info, stringResource(R.string.verdict_incompatible_title, question.name), KindBlue) },
         text = {
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
                 CoverThumb(question.cover, width = 64.dp)
@@ -204,17 +191,8 @@ private fun Answer(text: Int, glyph: Glyph, tint: Color, onClick: () -> Unit) {
     }
 }
 
-/** The way out, in white: a plain filled button, so it stands apart from the three answers. */
+/** The way out, filled, so it stands apart from the answers. */
 @Composable
 private fun NotNow(onClick: () -> Unit, label: Int = R.string.verdict_later, icon: androidx.compose.ui.graphics.vector.ImageVector = Icons.Filled.Schedule) {
-    Button(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth().focusRing(Shapes.Pill),
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
-    ) {
-        Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
-        Spacer(Modifier.width(8.dp))
-        Text(stringResource(label))
-    }
+    PillButton(stringResource(label), icon, onClick, Modifier.fillMaxWidth(), ButtonKind.PRIMARY, height = WindowButtonHeight)
 }

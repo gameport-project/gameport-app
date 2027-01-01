@@ -1,5 +1,6 @@
 package app.gameport.core.designsystem.shell
 
+import app.gameport.core.designsystem.component.TiledDialogTitle
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
@@ -275,7 +276,7 @@ fun TourOverlay(steps: List<TourStep>, lastStepLabel: String? = null, onFinish: 
         if (leaving) {
             BackdropDialog(
                 onDismissRequest = { leaving = false },
-                title = { Text(stringResource(R.string.tour_leave_title)) },
+                title = { TiledDialogTitle(Icons.Filled.Close, stringResource(R.string.tour_leave_title)) },
                 text = { Text(stringResource(R.string.tour_leave_text)) },
                 confirmButton = { PillButton(stringResource(R.string.tour_leave), Icons.Filled.Close, { onFinish(false) }, kind = ButtonKind.PRIMARY) },
                 dismissButton = { PillButton(stringResource(R.string.tour_continue), Icons.AutoMirrored.Filled.ArrowForward, { leaving = false }) },

@@ -1,5 +1,8 @@
 package app.gameport.feature.game
 
+import androidx.compose.foundation.layout.Box
+import app.gameport.core.designsystem.component.TiledDialogTitle
+import androidx.compose.material.icons.filled.Build
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -53,7 +56,7 @@ fun TroubleshootDialog(actions: TroubleshootActions, onPlay: () -> Unit, onAskRe
         TroubleshootUi.Closed -> Unit
         TroubleshootUi.Checking -> BackdropDialog(
             onDismissRequest = {},
-            title = { Text(stringResource(R.string.troubleshoot_title)) },
+            title = { TiledDialogTitle(Icons.Filled.Build, stringResource(R.string.troubleshoot_title)) },
             text = {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
@@ -67,8 +70,8 @@ fun TroubleshootDialog(actions: TroubleshootActions, onPlay: () -> Unit, onAskRe
                 onDismissRequest = actions.onClose,
                 // The way out is a cross at the top right, beside the title: the one button of the bottom is the action the checks came to, alone.
                 title = {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(stringResource(R.string.troubleshoot_title), modifier = Modifier.weight(1f))
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Box(Modifier.weight(1f)) { TiledDialogTitle(Icons.Filled.Build, stringResource(R.string.troubleshoot_title)) }
                         CircleButton(Icons.Filled.Close, stringResource(R.string.troubleshoot_close), actions.onClose)
                     }
                 },

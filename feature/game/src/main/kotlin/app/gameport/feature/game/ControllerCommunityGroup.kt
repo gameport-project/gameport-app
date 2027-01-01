@@ -1,5 +1,7 @@
 package app.gameport.feature.game
 
+import app.gameport.core.designsystem.component.TiledDialogTitle
+import androidx.compose.material.icons.filled.SportsEsports
 import app.gameport.core.designsystem.component.ButtonKind
 import app.gameport.core.designsystem.component.PillButton
 import app.gameport.core.designsystem.theme.Shapes
@@ -41,7 +43,7 @@ import app.gameport.core.model.ControllerMapping
 private fun VoteDialog(page: ControllerFeedbackPage, enabled: Boolean, onDismiss: () -> Unit) {
     BackdropDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.controllers_vote_question)) },
+        title = { TiledDialogTitle(Icons.Filled.SportsEsports, stringResource(R.string.controllers_vote_question)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(stringResource(R.string.controllers_vote_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -50,7 +52,6 @@ private fun VoteDialog(page: ControllerFeedbackPage, enabled: Boolean, onDismiss
                 }
             }
         },
-        confirmButton = {},
         dismissButton = { PillButton(stringResource(R.string.game_settings_cancel), Icons.Filled.Close, onDismiss) },
     )
 }

@@ -1,5 +1,7 @@
 package app.gameport
 
+import app.gameport.core.designsystem.component.TiledDialogTitle
+import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Close
@@ -67,7 +69,7 @@ fun AppCrashWindow(viewModel: AppCrashViewModel = hiltViewModel()) {
     val result = viewModel.result
     BackdropDialog(
         onDismissRequest = viewModel::close,
-        title = { Text(stringResource(R.string.crash_title)) },
+        title = { TiledDialogTitle(Icons.Filled.BugReport, stringResource(R.string.crash_title)) },
         text = {
             Text(stringResource(when {
                 viewModel.sending -> R.string.crash_sending

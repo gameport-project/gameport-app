@@ -1,5 +1,7 @@
 package app.gameport.feature.game
 
+import app.gameport.core.designsystem.component.DangerTextButton
+import app.gameport.core.designsystem.component.TiledDialogTitle
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -181,16 +183,11 @@ private fun CompatDetails(content: GameUiState.Content, side: GameSide, onOpened
 private fun HideDialog(onHide: () -> Unit, onDismiss: () -> Unit) {
     BackdropDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.game_hide_title)) },
+        title = { TiledDialogTitle(Icons.Filled.VisibilityOff, stringResource(R.string.game_hide_title)) },
         text = { Text(stringResource(R.string.game_hide_text)) },
         // Hiding only takes the game out of view: red, but softer than what removes something.
         confirmButton = {
-            OutlinedButton(
-                onClick = onHide,
-                modifier = Modifier.focusRing(Shapes.Pill),
-                colors = ButtonDefaults.outlinedButtonColors(containerColor = HideRed.copy(alpha = 0.14f), contentColor = HideRed),
-                border = BorderStroke(1.dp, HideRed.copy(alpha = 0.7f)),
-            ) {
+            DangerTextButton(onHide) {
                 Icon(Icons.Filled.VisibilityOff, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.game_hide))
@@ -207,7 +204,7 @@ private fun PlayPendingDialog(flags: GameFlags, actions: GameActions, onDismiss:
         onDismissRequest = onDismiss,
         minWidth = 260.dp,
         maxWidth = 280.dp,
-        title = { Text(stringResource(R.string.game_play_pending_title)) },
+        title = { TiledDialogTitle(Icons.Filled.PlayArrow, stringResource(R.string.game_play_pending_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

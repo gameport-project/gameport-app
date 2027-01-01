@@ -1,5 +1,8 @@
 package app.gameport.feature.game
 
+import app.gameport.core.designsystem.component.TiledDialogTitle
+import androidx.compose.material.icons.filled.Extension
+import androidx.compose.material.icons.filled.Warning
 import android.text.format.Formatter
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -40,7 +43,7 @@ import app.gameport.core.model.VersionOption
 internal fun VersionDialog(options: List<VersionOption>, onChosen: (String?) -> Unit) {
     BackdropDialog(
         onDismissRequest = {},
-        title = { Text(stringResource(R.string.game_choose_version_title)) },
+        title = { TiledDialogTitle(Icons.Filled.Download, stringResource(R.string.game_choose_version_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.game_choose_version_message))
@@ -50,7 +53,6 @@ internal fun VersionDialog(options: List<VersionOption>, onChosen: (String?) -> 
                 }
             }
         },
-        confirmButton = {},
         dismissButton = { CancelInstallButton { onChosen(null) } },
     )
 }
@@ -60,7 +62,7 @@ internal fun VersionDialog(options: List<VersionOption>, onChosen: (String?) -> 
 internal fun DuplicateDialog(otherGamePort: String?, onChosen: (Boolean) -> Unit) {
     BackdropDialog(
         onDismissRequest = {},
-        title = { Text(stringResource(R.string.game_duplicate_title)) },
+        title = { TiledDialogTitle(Icons.Filled.Warning, stringResource(R.string.game_duplicate_title)) },
         text = { Text(if (otherGamePort != null) stringResource(R.string.game_duplicate_other_gameport, otherGamePort) else stringResource(R.string.game_duplicate_message)) },
         confirmButton = { PillButton(stringResource(R.string.game_duplicate_replace), Icons.Filled.Delete, { onChosen(true) }, kind = ButtonKind.DESTRUCTIVE) },
         dismissButton = { PillButton(stringResource(R.string.game_duplicate_keep), Icons.Filled.Check, { onChosen(false) }) },
@@ -77,7 +79,7 @@ internal fun DlcDialog(game: Game, dlc: List<DlcContent>, onDismiss: () -> Unit,
     val installed = (build?.installBytes ?: 0L) + dlc.filter { it.appId in selected }.sumOf { it.installBytes }
     BackdropDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.game_dlc_title)) },
+        title = { TiledDialogTitle(Icons.Filled.Extension, stringResource(R.string.game_dlc_title)) },
         text = {
             Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
                 dlc.forEach { item ->

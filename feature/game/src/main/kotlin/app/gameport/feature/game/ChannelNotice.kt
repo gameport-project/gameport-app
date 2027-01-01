@@ -1,5 +1,6 @@
 package app.gameport.feature.game
 
+import app.gameport.core.designsystem.component.TiledDialogTitle
 import android.text.format.DateFormat
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -35,7 +36,7 @@ internal fun ChannelChoiceDialog(channels: List<UpdateChannel>, onDismiss: () ->
     var picked by rememberSaveable { mutableStateOf(channels.maxByOrNull { it.updatedSeconds }?.name) }
     BackdropDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.game_channel_dialog_title)) },
+        title = { TiledDialogTitle(Icons.Filled.Download, stringResource(R.string.game_channel_dialog_title)) },
         text = {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Text(stringResource(R.string.game_channel_dialog_text))

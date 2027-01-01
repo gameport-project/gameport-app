@@ -1,5 +1,7 @@
 package app.gameport.feature.ports
 
+import app.gameport.core.designsystem.component.TiledDialogTitle
+import androidx.compose.material.icons.filled.Groups
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -85,7 +87,7 @@ internal fun PortPlayersDialog(installed: Boolean, version: String?, onClose: ()
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     BackdropDialog(
         onDismissRequest = onClose,
-        title = { Text(stringResource(R.string.port_votes_title)) },
+        title = { TiledDialogTitle(Icons.Filled.Groups, stringResource(R.string.port_votes_title)) },
         confirmButton = { PillButton(stringResource(R.string.port_menu_close), Icons.Filled.Close, onClose) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

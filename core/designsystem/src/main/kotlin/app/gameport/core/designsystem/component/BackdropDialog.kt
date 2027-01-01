@@ -44,9 +44,9 @@ fun BackdropDialog(
     text: (@Composable () -> Unit)? = null,
     confirmButton: (@Composable () -> Unit)? = null,
     dismissButton: (@Composable () -> Unit)? = null,
-    minWidth: Dp = 280.dp,
-    maxWidth: Dp = 560.dp,
-    padding: Dp = 24.dp,
+    minWidth: Dp = WindowWidth,
+    maxWidth: Dp = WindowWidth,
+    padding: Dp = WindowPadding,
     maxTextHeight: Dp = 480.dp,
     maxHeight: Dp = Dp.Unspecified,
     /** Shown between the text and the buttons, always in view: it does not scroll with the text. */
@@ -86,10 +86,8 @@ fun BackdropDialog(
                 }
                 pinned?.invoke()
                 if (confirmButton != null || dismissButton != null) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
-                        dismissButton?.invoke()
-                        confirmButton?.invoke()
-                    }
+                    // The way out first, the action last, each taking its share of the width.
+                    SharedDialogButtons(listOfNotNull(dismissButton, confirmButton).map { button -> { share: Modifier -> Box(share, propagateMinConstraints = true) { button() } } })
                 }
             }
             }

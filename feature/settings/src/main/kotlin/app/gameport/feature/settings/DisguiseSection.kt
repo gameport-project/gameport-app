@@ -1,5 +1,6 @@
 package app.gameport.feature.settings
 
+import app.gameport.core.designsystem.component.TiledDialogTitle
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material.icons.Icons
@@ -52,7 +53,7 @@ internal fun DisguiseSection(always: Boolean, onAlwaysChanged: (Boolean) -> Unit
         BackdropDialog(
             onDismissRequest = { confirming = false },
             maxHeight = dialogMaxHeight(),
-            title = { Text(pluralStringResource(R.plurals.settings_disguise_confirm_title, games.size, games.size)) },
+            title = { TiledDialogTitle(Icons.Filled.Build, pluralStringResource(R.plurals.settings_disguise_confirm_title, games.size, games.size)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(stringResource(R.string.settings_disguise_confirm_text))

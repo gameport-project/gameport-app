@@ -1,5 +1,7 @@
 package app.gameport.feature.ports
 
+import app.gameport.core.designsystem.component.TiledDialogTitle
+import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.FolderOpen
@@ -24,7 +26,7 @@ internal fun OwnCopyDialog(ui: PortUi, games: List<DataSource>, onDismiss: () ->
     val language = Locale.getDefault().language
     BackdropDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.port_manual_title)) },
+        title = { TiledDialogTitle(Icons.Filled.Folder, stringResource(R.string.port_manual_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.port_manual_text, ui.dropFolder), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

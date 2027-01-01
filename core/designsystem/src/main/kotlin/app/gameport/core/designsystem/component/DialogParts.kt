@@ -28,10 +28,10 @@ import app.gameport.core.designsystem.theme.Shapes
 
 /** The title of a window under its mark, set on a tile. */
 @Composable
-fun TiledDialogTitle(icon: ImageVector, text: String) {
+fun TiledDialogTitle(icon: ImageVector, text: String, tint: Color = Color.White) {
     val tile: @Composable () -> Unit = {
         Box(Modifier.size(44.dp).clip(Shapes.Cover).background(Color.White.copy(alpha = 0.10f)), Alignment.Center) {
-            Icon(icon, contentDescription = null, modifier = Modifier.size(22.dp))
+            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
         }
     }
     val title: @Composable () -> Unit = { Text(text, style = MaterialTheme.typography.titleLarge.copy(fontSize = 19.sp, fontWeight = FontWeight.Bold)) }
@@ -50,15 +50,6 @@ private fun isShortWindow(): Boolean {
 }
 
 private val SHORT_BELOW = 600.dp
-
-/** The title of a window behind its mark. */
-@Composable
-fun DialogTitle(icon: ImageVector, text: String, tint: Color, textColor: Color = Color.Unspecified, iconSize: Dp = 24.dp) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(iconSize))
-        Text(text, color = textColor)
-    }
-}
 
 /**
  * The answers of a window, stacked, each as wide as the window, so no label is cut. A button reserves an invisible margin to reach 48 dp of touch area, which adds to the space

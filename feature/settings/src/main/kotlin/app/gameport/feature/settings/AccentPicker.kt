@@ -1,5 +1,7 @@
 package app.gameport.feature.settings
 
+import app.gameport.core.designsystem.component.TiledDialogTitle
+import androidx.compose.material.icons.filled.Palette
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
@@ -61,7 +63,7 @@ internal fun AccentPickerDialog(initial: Long, title: Int, minBrightness: Float 
     val picked = Color(AndroidColor.HSVToColor(floatArrayOf(hue, saturation, brightness)))
     BackdropDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(title)) },
+        title = { TiledDialogTitle(Icons.Filled.Palette, stringResource(title)) },
         text = {
             Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp)) {
                 Bar(stringResource(R.string.settings_accent_hue), hue / 360f, hueBrush(), picked) { hue = it * 360f }

@@ -1,5 +1,6 @@
 package app.gameport.feature.game
 
+import app.gameport.core.designsystem.component.TiledDialogTitle
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -40,7 +41,7 @@ internal fun ProfileNameDialog(count: Int, onSave: (String) -> Unit, onDismiss: 
     var name by remember { mutableStateOf(suggestion) }
     BackdropDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.controllers_profiles_save_title)) },
+        title = { TiledDialogTitle(Icons.Filled.Save, stringResource(R.string.controllers_profiles_save_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(

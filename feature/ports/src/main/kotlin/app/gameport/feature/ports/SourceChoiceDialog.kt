@@ -1,5 +1,8 @@
 package app.gameport.feature.ports
 
+import app.gameport.core.designsystem.component.TiledDialogTitle
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -43,7 +46,7 @@ internal fun SourceChoiceDialog(manifest: PortManifest, data: DataSpec, onDismis
     val others = data.sources.filter { it.type == "user-file" && it.required && it.id !in data.anyOf }
     BackdropDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.choose_games_title)) },
+        title = { TiledDialogTitle(Icons.Filled.SportsEsports, stringResource(R.string.choose_games_title)) },
         text = {
             Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(stringResource(R.string.choose_games_text, manifest.name), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

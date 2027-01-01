@@ -1,5 +1,6 @@
 package app.gameport.feature.game
 
+import app.gameport.core.designsystem.component.TiledDialogTitle
 import app.gameport.core.designsystem.component.ButtonKind
 import app.gameport.core.designsystem.component.ChoiceCard
 import app.gameport.core.designsystem.component.PillButton
@@ -68,14 +69,7 @@ fun NewFeaturesDialog(start: FeaturePage = FeaturePage.PERFORMANCE, onClose: () 
         onDismissRequest = onClose,
         maxHeight = dialogMaxHeight(),
         maxWidth = 620.dp,
-        title = {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Box(Modifier.size(40.dp).clip(CircleShape).background(page.accent().copy(alpha = 0.2f)), contentAlignment = Alignment.Center) {
-                    Icon(page.icon(), contentDescription = null, tint = page.accent(), modifier = Modifier.size(24.dp))
-                }
-                Text(stringResource(page.title()))
-            }
-        },
+        title = { TiledDialogTitle(page.icon(), stringResource(page.title()), page.accent()) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Text(stringResource(page.subtitle()), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)

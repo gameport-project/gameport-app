@@ -1,5 +1,7 @@
 package app.gameport.feature.settings
 
+import app.gameport.core.designsystem.component.TiledDialogTitle
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
@@ -37,7 +39,7 @@ fun AgeAsk(viewModel: AgeViewModel = hiltViewModel()) {
     BackdropDialog(
         // The question is answered, not closed.
         onDismissRequest = {},
-        title = { Text(stringResource(R.string.age_title)) },
+        title = { TiledDialogTitle(Icons.Filled.Person, stringResource(R.string.age_title)) },
         text = { Text(stringResource(R.string.age_text, AgePolicy.ADULT_AGE)) },
         confirmButton = { PillButton(stringResource(R.string.age_yes, AgePolicy.ADULT_AGE), Icons.Filled.Check, { viewModel.onAnswer(true) }, Modifier, ButtonKind.PRIMARY) },
         dismissButton = { PillButton(stringResource(R.string.age_no), Icons.Filled.Close, { viewModel.onAnswer(false) }, Modifier) },

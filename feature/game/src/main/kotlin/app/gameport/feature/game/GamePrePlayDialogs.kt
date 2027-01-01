@@ -1,5 +1,10 @@
 package app.gameport.feature.game
 
+import app.gameport.core.designsystem.component.ButtonKind
+import androidx.compose.foundation.layout.fillMaxWidth
+import app.gameport.core.designsystem.component.DialogButtonColumn
+import app.gameport.core.designsystem.component.TiledDialogTitle
+import androidx.compose.material.icons.filled.Folder
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -63,31 +68,17 @@ internal fun NoticesDialog(notices: List<GameNotice>, onUnderstood: () -> Unit, 
         confirmButton = {
             // Orange as soon as one of the messages is a warning, the accent of the app when they are all information.
             val allInfo = notices.all { it.isInfo }
-            Button(
-                onClick = onUnderstood,
-                modifier = Modifier.focusRing(Shapes.Pill),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = if (allInfo) MaterialTheme.colorScheme.primary else CompatOrange,
-                    contentColor = if (allInfo) MaterialTheme.colorScheme.onPrimary else InkOnLight,
-                ),
-            ) {
-                Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(stringResource(R.string.game_warning_understood))
-            }
+            PillButton(stringResource(R.string.game_warning_understood), Icons.Filled.Check, onUnderstood, kind = if (allInfo) ButtonKind.PRIMARY else ButtonKind.ATTENTION)
         },
         dismissButton = { PillButton(stringResource(R.string.game_settings_cancel), Icons.Filled.Close, onDismiss) },
     )
 }
 
-/** The title of a message in its colour: orange with a warning sign, the accent of the app with an information sign. */
+/** The title of a message: orange with a warning sign, the accent of the app with an information sign. */
 @Composable
 private fun NoticeHeader(notice: GameNotice, language: String) {
     val tint: Color = if (notice.isInfo) MaterialTheme.colorScheme.primary else CompatOrange
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Icon(if (notice.isInfo) Icons.Filled.Info else Icons.Filled.Warning, contentDescription = null, tint = tint, modifier = Modifier.size(26.dp))
-        Text(notice.title.pick(language), color = tint, fontWeight = FontWeight.Bold)
-    }
+    TiledDialogTitle(if (notice.isInfo) Icons.Filled.Info else Icons.Filled.Warning, notice.title.pick(language), tint)
 }
 
 /** The access to all files is asked for, never required: the player can always start the game as it is. */
@@ -96,14 +87,14 @@ private fun NoticeHeader(notice: GameNotice, language: String) {
 internal fun StorageAccessDialog(onPlayAnyway: () -> Unit, onOpen: () -> Unit, onDismiss: () -> Unit) {
     BackdropDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.game_storage_title)) },
+        title = { TiledDialogTitle(Icons.Filled.Folder, stringResource(R.string.game_storage_title)) },
         text = { Text(stringResource(R.string.game_storage_text)) },
         // The three answers wrap on a narrow window instead of being cut.
         confirmButton = {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                PillButton(stringResource(R.string.game_storage_later), Icons.Filled.Close, onDismiss)
-                PillButton(stringResource(R.string.game_play_anyway), Icons.Filled.PlayArrow, onPlayAnyway)
-                PillButton(stringResource(R.string.game_storage_open), Icons.Filled.Settings, onOpen)
+            DialogButtonColumn {
+                PillButton(stringResource(R.string.game_storage_later), Icons.Filled.Close, onDismiss, Modifier.fillMaxWidth())
+                PillButton(stringResource(R.string.game_play_anyway), Icons.Filled.PlayArrow, onPlayAnyway, Modifier.fillMaxWidth())
+                PillButton(stringResource(R.string.game_storage_open), Icons.Filled.Settings, onOpen, Modifier.fillMaxWidth())
             }
         },
     )

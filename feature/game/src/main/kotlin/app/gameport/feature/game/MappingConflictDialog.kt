@@ -1,5 +1,10 @@
 package app.gameport.feature.game
 
+import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.fillMaxWidth
+import app.gameport.core.designsystem.component.DialogButtonColumn
+import app.gameport.core.designsystem.component.TiledDialogTitle
+import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -21,14 +26,14 @@ import app.gameport.core.designsystem.component.PillButton
 internal fun MappingConflictDialog(onAdd: () -> Unit, onReplace: () -> Unit, onDismiss: () -> Unit, text: @Composable () -> Unit) {
     BackdropDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.controllers_conflict_title)) },
+        title = { TiledDialogTitle(Icons.Filled.SportsEsports, stringResource(R.string.controllers_conflict_title)) },
         text = text,
         // The three answers in one group, on as many lines as the window needs.
         confirmButton = {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                PillButton(stringResource(R.string.game_settings_cancel), Icons.Filled.Close, onDismiss)
-                PillButton(stringResource(R.string.controllers_conflict_add), Icons.Filled.Add, onAdd)
-                PillButton(stringResource(R.string.controllers_conflict_replace), Icons.Filled.Check, onReplace)
+            DialogButtonColumn {
+                PillButton(stringResource(R.string.game_settings_cancel), Icons.Filled.Close, onDismiss, Modifier.fillMaxWidth())
+                PillButton(stringResource(R.string.controllers_conflict_add), Icons.Filled.Add, onAdd, Modifier.fillMaxWidth())
+                PillButton(stringResource(R.string.controllers_conflict_replace), Icons.Filled.Check, onReplace, Modifier.fillMaxWidth())
             }
         },
     )

@@ -1,5 +1,6 @@
 package app.gameport.whatsnew
 
+import app.gameport.core.designsystem.component.TiledDialogTitle
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -28,7 +29,6 @@ import androidx.lifecycle.viewModelScope
 import app.gameport.R
 import app.gameport.core.designsystem.component.BackdropDialog
 import app.gameport.core.designsystem.component.ButtonKind
-import app.gameport.core.designsystem.component.DialogTitle
 import app.gameport.core.designsystem.component.PillButton
 import app.gameport.core.designsystem.layout.dialogMaxHeight
 import app.gameport.core.designsystem.theme.CompatOrange
@@ -86,7 +86,7 @@ fun IncompatibleNoticeHost(viewModel: IncompatibleNoticeViewModel = hiltViewMode
         onDismissRequest = {},
         maxHeight = dialogMaxHeight(),
         title = {
-            DialogTitle(Icons.Filled.Warning, stringResource(R.string.incompatible_title), CompatOrange)
+            TiledDialogTitle(Icons.Filled.Warning, stringResource(R.string.incompatible_title), CompatOrange)
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -102,11 +102,7 @@ fun IncompatibleNoticeHost(viewModel: IncompatibleNoticeViewModel = hiltViewMode
                 }
             }
         },
-        confirmButton = {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                PillButton(stringResource(R.string.whatsnew_got_it), Icons.Filled.Check, viewModel::onGotIt, Modifier, ButtonKind.PRIMARY)
-            }
-        },
+        confirmButton = { PillButton(stringResource(R.string.whatsnew_got_it), Icons.Filled.Check, viewModel::onGotIt, Modifier, ButtonKind.PRIMARY) },
     )
 }
 

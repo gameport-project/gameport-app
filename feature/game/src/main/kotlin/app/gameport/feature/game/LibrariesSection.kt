@@ -1,5 +1,7 @@
 package app.gameport.feature.game
 
+import app.gameport.core.designsystem.component.TiledDialogTitle
+import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -69,7 +71,7 @@ private fun LibrariesDialog(state: LibrarySend, onSend: () -> Unit, onClose: () 
     BackdropDialog(
         // The sending is not interrupted halfway: the window stays until it ends.
         onDismissRequest = { if (!working) onClose() },
-        title = { Text(stringResource(R.string.libraries_ask_title)) },
+        title = { TiledDialogTitle(Icons.Filled.BugReport, stringResource(R.string.libraries_ask_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 when (state) {
