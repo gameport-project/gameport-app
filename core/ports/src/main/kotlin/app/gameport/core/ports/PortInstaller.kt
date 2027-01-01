@@ -30,7 +30,6 @@ import java.io.File
 import android.os.Environment
 import java.io.IOException
 import java.util.Locale
-import java.security.MessageDigest
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
@@ -48,7 +47,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -163,6 +161,7 @@ class PortInstaller @Inject constructor(
     private val placer = PortPlacer(journal, record = ::recordPlaced)
     private val _states = MutableStateFlow<Map<String, PortInstallState>>(emptyMap())
     private val client = OkHttpClient.Builder().followRedirects(true).build()
+    private val assets = AssetDownload(client)
 
     /** The installs in progress, or failed, by port id. A port that is not there is not being installed. */
     val states: StateFlow<Map<String, PortInstallState>> = _states.asStateFlow()
@@ -1023,36 +1022,11 @@ class PortInstaller @Inject constructor(
     }
 
     /** Downloads [asset] to [target] and returns its SHA-256. */
-    private suspend fun download(id: String, asset: ReleaseAsset, target: File): String = withContext(Dispatchers.IO) {
-        val request = Request.Builder().url(asset.url).header("User-Agent", "GamePort").build()
-        val digest = MessageDigest.getInstance("SHA-256")
+    private suspend fun download(id: String, asset: ReleaseAsset, target: File): String {
         val speed = SpeedMeter()
-        client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
-            val body = response.body ?: throw IOException("empty answer")
-            val total = body.contentLength().takeIf { it > 0 } ?: asset.size
-            var received = 0L
-            body.byteStream().use { input ->
-                target.outputStream().use { output ->
-                    val buffer = ByteArray(64 * 1024)
-                    var lastTell = 0L
-                    while (true) {
-                        val read = input.read(buffer)
-                        if (read < 0) break
-                        output.write(buffer, 0, read)
-                        digest.update(buffer, 0, read)
-                        received += read
-                        val now = System.currentTimeMillis()
-                        if (now - lastTell >= 500) {
-                            lastTell = now
-                            set(id, PortInstallState.Downloading(if (total > 0) (received.toFloat() / total).coerceIn(0f, 0.99f) else 0f, speed.update(received), asset.isPreRelease))
-                        }
-                        if (!isActive) throw CancellationException()
-                    }
-                }
-            }
+        return assets.fetch(asset.url, target, asset.size) { received, total ->
+            set(id, PortInstallState.Downloading(if (total > 0) (received.toFloat() / total).coerceIn(0f, 0.99f) else 0f, speed.update(received), asset.isPreRelease))
         }
-        digest.digest().joinToString("") { "%02x".format(it) }
     }
 
     companion object {
