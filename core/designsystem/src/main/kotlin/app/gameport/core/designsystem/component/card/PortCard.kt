@@ -54,8 +54,6 @@ data class PortCardModel(
     val reports: PortReports?,
     val install: PortInstallState?,
     val deviceKind: String,
-    /** The cover picture already carries the name: it is then not written over it at rest. */
-    val nameOnArt: Boolean = false,
 )
 
 /** What a port card can ask for. */
@@ -72,7 +70,6 @@ data class PortCardActions(
 fun PortCard(
     model: PortCardModel,
     actions: PortCardActions,
-    showName: Boolean,
     hoverFace: Boolean,
     modifier: Modifier = Modifier,
     onHighlightChanged: (Boolean) -> Unit = {},
@@ -117,7 +114,8 @@ fun PortCard(
         val corner = 8.dp * scale
         level?.let { VerdictMark(it, Modifier.align(Alignment.TopStart).padding(corner), size = 26.dp * scale) }
         model.platform?.let { CardTag(platformCode(it), Modifier.align(Alignment.TopEnd).padding(corner), height = 26.dp * scale, scale = scale) }
-        CardFoot(frame, model.name, showName && !model.nameOnArt, { portLines(model, installing, fraction) }, buttons, panel = false)
+        // A port's picture carries its name: none is written over it at rest.
+        CardFoot(frame, model.name, false, { portLines(model, installing, fraction) }, buttons, panel = false)
         if (installing) CardProgress(fraction, Modifier.align(Alignment.BottomCenter))
     }
 }

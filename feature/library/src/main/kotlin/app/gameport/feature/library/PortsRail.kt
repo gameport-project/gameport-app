@@ -70,7 +70,6 @@ internal fun PortsRail(
                     model = PortCardModel(
                         Art(port.coverUrl.orEmpty(), listOfNotNull(port.fallbackUrl)), port.name, port.platform, standing, port.verified, reports[port.id], installs[port.id], details.deviceKind,
                         // The cover the catalog gives a port carries its name, the capsule of a game on Steam gets it from the card.
-                        nameOnArt = port.game == null && port.coverUrl != null,
                     ),
                     actions = PortCardActions(
                         onOpen = { actions.onOpen(port.id, port.game) },
@@ -79,7 +78,6 @@ internal fun PortsRail(
                         onUpdate = { actions.onUpdate(port.id) },
                         onCancel = { actions.onCancel(port.id) },
                     ),
-                    showName = display.coverTitles,
                     hoverFace = display.heroBanner,
                     onDwell = { details.loadPortReports(port.id) },
                     modifier = Modifier.width(width),

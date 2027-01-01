@@ -1,5 +1,13 @@
 package app.gameport.core.designsystem.component.card
 
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -69,6 +77,7 @@ class CardFrame(
 
 private const val ART_ZOOM = 1.07f
 private const val EXIT_MS = 220
+private val REVEAL_ROOM = 8.dp
 private const val MIN_SCALE = 0.85f
 private const val MAX_SCALE = 1.2f
 
@@ -111,10 +120,23 @@ fun GameCardFrame(
     val face by animateFloatAsState(if (open) 1f else 0f, if (open || hover == HoverAnimation.NONE) snap() else tween(EXIT_MS), label = "card face")
     val card = remember { FocusRequester() }
     val first = remember { FocusRequester() }
+    // A list runs under the system's bar: a card taken by the focus is scrolled clear of it, its buttons and ring included.
+    val reveal = remember { BringIntoViewRequester() }
+    var measured by remember { mutableStateOf(IntSize.Zero) }
+    val bar = WindowInsets.safeDrawing.getBottom(LocalDensity.current)
+    val room = with(LocalDensity.current) { REVEAL_ROOM.toPx() }
+    LaunchedEffect(focused) {
+        if (focused && measured != IntSize.Zero) {
+            withFrameNanos { }
+            reveal.bringIntoView(Rect(0f, -room, measured.width.toFloat(), measured.height + bar + room))
+        }
+    }
 
     BoxWithConstraints(
         modifier
+            .bringIntoViewRequester(reveal)
             .onGloballyPositioned {
+                measured = it.size
                 val seen = it.boundsInWindow()
                 whole = seen.width >= it.size.width - 2 && seen.height >= it.size.height - 2
             }
