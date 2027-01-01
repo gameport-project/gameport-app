@@ -1,5 +1,6 @@
 package app.gameport.feature.store
 
+import app.gameport.core.designsystem.component.RING_ROOM
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -54,16 +55,17 @@ internal fun StoreResults(
     val gap = if (mode == StoreViewMode.LIST) 10.dp else BANNER_GAP
     val tagNames = remember(state.tagOptions) { state.tagOptions.associate { it.id to it.name } }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val banners = state.listColumns.coerceAtMost(((maxWidth + gap) / (BANNER_MIN_WIDTH + gap)).toInt()).coerceAtLeast(1)
+        val room = maxWidth - RING_ROOM * 2
+        val banners = state.listColumns.coerceAtMost(((room + gap) / (BANNER_MIN_WIDTH + gap)).toInt()).coerceAtLeast(1)
         LazyVerticalGrid(
             modifier = Modifier.fillMaxSize().tourTarget(TourIds.STORE_LIST),
             state = gridState,
             columns = when (mode) {
                 StoreViewMode.BANNERS -> GridCells.Fixed(banners)
                 StoreViewMode.COVERS -> GridCells.Adaptive(minSize = state.coverWidth.dp)
-                StoreViewMode.LIST -> GridCells.Adaptive(minSize = minOf(ROW_MIN_WIDTH, maxWidth))
+                StoreViewMode.LIST -> GridCells.Adaptive(minSize = minOf(ROW_MIN_WIDTH, room))
             },
-            contentPadding = PaddingValues(bottom = Dimens.PageBottom),
+            contentPadding = PaddingValues(start = RING_ROOM, end = RING_ROOM, top = RING_ROOM, bottom = Dimens.PageBottom),
             horizontalArrangement = Arrangement.spacedBy(gap),
             verticalArrangement = Arrangement.spacedBy(gap),
         ) {

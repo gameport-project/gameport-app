@@ -1,5 +1,6 @@
 package app.gameport.feature.store
 
+import app.gameport.core.designsystem.component.RING_ROOM
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -106,10 +107,10 @@ internal fun StoreContent(state: StoreUiState, actions: StoreActions) {
             BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
                 val compact = maxWidth < Dimens.CompactWidth
                 val side = if (compact) Dimens.PageSideCompact else Dimens.PageSide
-                Column(Modifier.fillMaxSize().padding(start = side, end = side, top = Dimens.PageTop)) {
+                Column(Modifier.fillMaxSize().padding(start = side - RING_ROOM, end = side - RING_ROOM, top = Dimens.PageTop)) {
                     when (state) {
                         StoreUiState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-                        StoreUiState.Unavailable -> EmptyState(stringResource(R.string.store_unavailable))
+                        StoreUiState.Unavailable -> EmptyState(stringResource(R.string.store_unavailable), Modifier.padding(horizontal = RING_ROOM))
                         is StoreUiState.Content -> {
                             ListHeader(state, actions, onFilters = { panelOpen = true })
                             StoreResults(
@@ -145,13 +146,13 @@ private fun ListHeader(state: StoreUiState.Content, actions: StoreActions, onFil
             )
         }
     }
-    Column {
+    Column(Modifier.padding(horizontal = RING_ROOM)) {
         StoreTabs(state.filters, actions, Modifier.padding(bottom = if (short) 8.dp else STORE_GAP))
         if (smallWindow()) {
             StoreToolbar(state, actions, wrapped = false, short, onFilters, small = true, count = { counted(it) })
         } else {
             StoreToolbar(state, actions, wrapped = width < TOOLBAR_ONE_LINE_WIDTH, short, onFilters)
-            counted(Modifier.padding(bottom = if (short) 8.dp else STORE_GAP))
+            counted(Modifier.padding(bottom = ((if (short) 8.dp else STORE_GAP) - RING_ROOM).coerceAtLeast(0.dp)))
         }
     }
 }
