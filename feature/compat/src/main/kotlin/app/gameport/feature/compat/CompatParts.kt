@@ -1,8 +1,10 @@
 package app.gameport.feature.compat
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Build
 import androidx.compose.runtime.Composable
+import app.gameport.core.designsystem.component.MarkTile
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import app.gameport.core.designsystem.component.PageHeader
 import app.gameport.core.model.CompatCounts
 import app.gameport.core.model.DeviceCounts
@@ -11,7 +13,7 @@ import app.gameport.core.model.DeviceCounts
 @Composable
 internal fun CompatHeader(onBack: () -> Unit, subtitle: String) {
     PageHeader(stringResource(R.string.compat_title), onBack, subtitle = subtitle, tour = app.gameport.core.model.TourKind.COMPAT_TABLE) {
-        app.gameport.core.designsystem.icon.CompatToolsIcon(size = 44.dp)
+        MarkTile(Icons.Filled.Build)
     }
 }
 

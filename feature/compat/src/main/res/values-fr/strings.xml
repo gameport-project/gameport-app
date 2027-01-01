@@ -15,4 +15,6 @@
     <string name="compat_hide_others">Masquer les autres</string>
     <string name="compat_filter_works">Fonctionne</string>
     <string name="compat_filter_fails">Ne fonctionne pas</string>
+    <string name="compat_filter_all">Tous</string>
+    <string name="compat_model_rate">%1$s · %2$d fps</string>
 </resources>
