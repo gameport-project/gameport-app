@@ -1,7 +1,13 @@
 package app.gameport.core.designsystem.component
 
 import app.gameport.core.designsystem.theme.Shapes
-import app.gameport.core.designsystem.theme.windowGlass
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import app.gameport.core.designsystem.theme.windowVeil
+import app.gameport.core.designsystem.theme.LocalBackdropArtwork
+import app.gameport.core.designsystem.theme.LocalBackdropColors
+import app.gameport.core.designsystem.shell.LocalShellState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -55,11 +61,17 @@ fun BackdropDialog(
             app.gameport.core.designsystem.theme.LocalWindowHaze provides null,
         ) {
         val shape = Shapes.Window
+        // The picture of the page, blurred, stands for the page seen through the glass; without one, the colours of the player.
+        val art = if (LocalBackdropArtwork.current.shown) LocalShellState.current?.art?.takeIf { it.candidates.isNotEmpty() } else null
+        val colors = LocalBackdropColors.current
         Surface(shape = shape, color = Color.Transparent, contentColor = MaterialTheme.colorScheme.onSurface) {
+            Box(Modifier.clip(shape)) {
+            if (art != null) AppBackdrop(art, Modifier.matchParentSize())
             Column(
                 Modifier
                     .widthIn(min = minWidth, max = maxWidth)
-                    .windowGlass(shape)
+                    .then(if (art == null) Modifier.background(Brush.linearGradient(colors.toList())) else Modifier)
+                    .windowVeil(shape)
                     .then(if (maxHeight != Dp.Unspecified) Modifier.heightIn(max = maxHeight) else Modifier)
                     .padding(padding),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -79,6 +91,7 @@ fun BackdropDialog(
                         confirmButton?.invoke()
                     }
                 }
+            }
             }
         }
         }

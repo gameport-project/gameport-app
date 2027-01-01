@@ -1,7 +1,6 @@
 package app.gameport.core.designsystem.component
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -24,6 +23,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -118,6 +120,7 @@ fun CompatDetailDialog(
                             if (showingAll) Icons.Filled.FilterList else Icons.AutoMirrored.Filled.List,
                             { showingAll = !showingAll },
                             it,
+                            kind = ButtonKind.PRIMARY,
                             height = WindowButtonHeight,
                         )
                     }
@@ -154,9 +157,11 @@ private fun ReportRow(row: CompatRow) {
     Column(
         Modifier
             .fillMaxWidth()
-            .background(Color.White.copy(alpha = if (row.mine) 0.10f else 0.05f), shape)
-            .border(1.dp, if (row.mine) MaterialTheme.colorScheme.primary.copy(alpha = 0.7f) else Color.White.copy(alpha = 0.10f), shape)
-            .padding(horizontal = 10.dp, vertical = 7.dp),
+            // Tinted by the answer, with a stripe of its colour; the device in hand is tinted more.
+            .clip(shape)
+            .background(colour.copy(alpha = if (row.mine) 0.18f else 0.10f))
+            .drawBehind { drawRect(colour, size = Size(STRIPE.toPx(), size.height)) }
+            .padding(start = 14.dp, end = 12.dp, top = 9.dp, bottom = 9.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
     Row(
@@ -198,6 +203,8 @@ private fun ReportRow(row: CompatRow) {
 
 /** How many of the symptoms ticked for a line are told: the most said ones, so a line stays one or two lines high. */
 private const val MAX_SYMPTOMS = 3
+
+private val STRIPE = 4.dp
 
 private val FixedGreen = Color(0xFF66BB6A)
 

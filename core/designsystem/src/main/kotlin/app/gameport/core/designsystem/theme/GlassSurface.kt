@@ -76,6 +76,11 @@ fun Modifier.windowGlass(shape: Shape): Modifier = composed {
     clip(shape).then(under).background(glassWindowVeil(LocalGlassTransparency.current)).border(1.dp, GlassBorderStrong, shape)
 }
 
+/** The veil and the outline of a window, over what already stands under it (see BackdropDialog, which draws the picture of the page itself). */
+fun Modifier.windowVeil(shape: Shape): Modifier = composed {
+    background(glassWindowVeil(LocalGlassTransparency.current)).border(1.dp, GlassBorderStrong, shape)
+}
+
 @Composable
 fun glassTextFieldColors() = OutlinedTextFieldDefaults.colors(
     focusedContainerColor = GlassFill,
