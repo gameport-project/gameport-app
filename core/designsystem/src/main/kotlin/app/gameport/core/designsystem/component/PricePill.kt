@@ -1,5 +1,6 @@
 package app.gameport.core.designsystem.component
 
+import androidx.compose.foundation.layout.wrapContentHeight
 import app.gameport.core.designsystem.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -40,7 +41,10 @@ fun PricePill(price: StorePrice, modifier: Modifier = Modifier, onLight: Boolean
         .border(1.dp, if (onLight) InkLight.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.45f), shape)
         .heightIn(min = if (compact) 22.dp else 28.dp)
     val ink = if (onLight) InkLight else Color.White
-    Row(frame.padding(horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(if (compact) 5.dp else 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    // The share off is the left end of the pill itself: nothing of the glass shows around it.
+    val onSale = price is StorePrice.Paid && price.discountPercent > 0
+    val height = if (compact) 22.dp else 28.dp
+    Row(frame.padding(start = if (onSale) 0.dp else 4.dp, end = 4.dp), horizontalArrangement = Arrangement.spacedBy(if (compact) 5.dp else 8.dp), verticalAlignment = Alignment.CenterVertically) {
         val edge = if (compact) 3.dp else 6.dp
         when (price) {
             StorePrice.Free -> Text(
@@ -50,7 +54,7 @@ fun PricePill(price: StorePrice, modifier: Modifier = Modifier, onLight: Boolean
                 if (price.discountPercent > 0) {
                     Text(
                         "\u2212${price.discountPercent} %",
-                        modifier = Modifier.clip(shape).background(DiscountFill).padding(horizontal = if (compact) 5.dp else 8.dp, vertical = 2.dp),
+                        modifier = Modifier.clip(shape).background(DiscountFill).heightIn(min = height).wrapContentHeight().padding(horizontal = if (compact) 7.dp else 10.dp),
                         style = style, color = DiscountInk, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false,
                     )
                 } else {
