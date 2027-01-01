@@ -16,8 +16,13 @@ import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.LaunchedEffect
+import app.gameport.core.designsystem.component.ButtonKind
 import androidx.compose.material.icons.filled.Restore
-import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.outlined.Save
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -39,7 +44,6 @@ import app.gameport.core.designsystem.layout.windowSize
 import app.gameport.core.designsystem.shell.TourIds
 import app.gameport.core.designsystem.shell.tourTarget
 import app.gameport.core.designsystem.theme.Dimens
-import app.gameport.core.designsystem.theme.KindBlue
 import app.gameport.core.model.SaveFileState
 import app.gameport.core.model.SaveOverview
 
@@ -131,7 +135,7 @@ internal fun SavesContent(
         stringResource(R.string.saves_title),
         gameName,
         onBack,
-        mark = { MarkTile(Icons.Filled.Save, tint = KindBlue) },
+        mark = { MarkTile(Icons.Outlined.Save) },
         tour = app.gameport.core.model.TourKind.GAME_SAVES,
         action = {
             if (refreshing) CircularProgressIndicator(Modifier.size(24.dp))
@@ -140,46 +144,59 @@ internal fun SavesContent(
             else PillButton(stringResource(R.string.saves_refresh), Icons.Filled.Refresh, onRefresh, anchor, enabled = !refreshing)
         },
     ) {
-            // Everything above the buttons scrolls together: the files stay reachable whatever the height of the cards.
-            LazyColumn(Modifier.weight(1f).tourTarget(TourIds.SAVES_FILES), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            val list = rememberLazyListState()
+            // The advanced options stand before the files: opening them brings them into view.
+            LaunchedEffect(advanced) { if (advanced) list.animateScrollToItem(1) }
+            // The buttons follow the files, and stay in view when the files are many.
+            LazyColumn(Modifier.weight(1f, fill = false).tourTarget(TourIds.SAVES_FILES), list, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 item(key = "summary") {
-                    Summary(
-                        if (viewingPc) pc!!.files.isNotEmpty() && pc.files.all { it.identical } else overview.inSync,
-                        shownFiles.isEmpty(),
-                        overview.localSeenMillis,
-                        overview.cloudSeenMillis,
-                        offline,
-                    )
+                    Column(Modifier.padding(bottom = 8.dp)) {
+                        Summary(
+                            if (viewingPc) pc!!.files.isNotEmpty() && pc.files.all { it.identical } else overview.inSync,
+                            shownFiles.isEmpty(),
+                            overview.localSeenMillis,
+                            overview.cloudSeenMillis,
+                            offline,
+                        )
+                    }
                 }
-                overview.pending?.let { direction -> item(key = "pending") { PendingCard(direction, onCancel = onCancelPending) } }
                 if (pc != null) {
                     item(key = "windows") {
-                        PcCard(
-                            pc, viewingPc, advanced, busy, failed,
-                            onToggleOpen = {
-                                advanced = !advanced
-                                // Closing the options while the Windows saves are listed would leave no way back to the Android ones.
-                                if (!advanced) showPc = false
-                            },
+                        if (advanced) PcCard(
+                            pc, viewingPc, busy, failed,
                             onShowChanged = { showPc = it },
                             onUseChanged = { on -> if (on) confirming = Confirming.USE_PC else onUsePcChanged(false) },
                             onLinkChanged = { on -> if (on) confirming = Confirming.LINK_PC else onUnlinkPc() },
                             onRestore = { confirming = Confirming.RESTORE_PC },
                             cleared = cleared,
                             onClear = { confirming = Confirming.CLEAR_LOCAL },
-                        )
+                        ) else PcNotice(pc)
                     }
                 }
+                overview.pending?.let { direction -> item(key = "pending") { PendingCard(direction, onCancel = onCancelPending) } }
                 items(shownFiles, key = SaveFileState::path) { FileCard(it, cloudLabel = if (viewingPc) R.string.saves_pc_side else R.string.saves_side_cloud) }
             }
 
         FlowRow(
-            Modifier.fillMaxWidth().padding(top = Dimens.BlockGap, bottom = Dimens.PageBottom).tourTarget(TourIds.SAVES_ACTIONS),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            Modifier.fillMaxWidth().padding(top = 16.dp, bottom = Dimens.PageBottom).tourTarget(TourIds.SAVES_ACTIONS),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            PillButton(stringResource(R.string.saves_restore), Icons.Filled.CloudDownload, { confirming = Confirming.RESTORE }, enabled = overview.hasCloud && overview.pending == null)
-            PillButton(stringResource(R.string.saves_send), Icons.Filled.CloudUpload, { confirming = Confirming.SEND }, enabled = overview.hasLocal && overview.pending == null)
+            PillButton(stringResource(R.string.saves_restore), Icons.Filled.CloudDownload, { confirming = Confirming.RESTORE }, enabled = overview.hasCloud && overview.pending == null, height = 36.dp)
+            PillButton(stringResource(R.string.saves_send), Icons.Filled.CloudUpload, { confirming = Confirming.SEND }, enabled = overview.hasLocal && overview.pending == null, height = 36.dp)
+            if (pc != null) {
+                PillButton(
+                    stringResource(R.string.saves_advanced),
+                    Icons.Filled.Tune,
+                    {
+                        advanced = !advanced
+                        // Closing the options while the Windows saves are listed would leave no way back to the Android ones.
+                        if (!advanced) showPc = false
+                    },
+                    kind = if (advanced) ButtonKind.PRIMARY else ButtonKind.SECONDARY,
+                    height = 36.dp,
+                )
+            }
         }
     }
 }

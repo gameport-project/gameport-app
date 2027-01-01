@@ -7,7 +7,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -17,6 +16,9 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.foundation.border
 import androidx.compose.material.icons.outlined.EmojiEvents
 import androidx.compose.ui.text.font.FontWeight
@@ -52,7 +54,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
@@ -202,38 +203,42 @@ private fun StripItem(appId: Int, achievement: Achievement, picture: Dp, inset: 
 @Composable
 internal fun AchievementsProgress(list: AchievementList, modifier: Modifier = Modifier) {
     val fraction = if (list.total == 0) 0f else list.unlockedCount.toFloat() / list.total
-    LinearProgressIndicator(progress = { fraction }, modifier = modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)))
+    Box(modifier.fillMaxWidth().height(9.dp).clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.16f))) {
+        Box(Modifier.fillMaxWidth(fraction).height(9.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary))
+    }
 }
 
 /** One achievement: its picture (in colour when unlocked, grey when not), its name and what it asks for, and when it was unlocked. */
 @Composable
-internal fun AchievementRow(appId: Int, achievement: Achievement, iconSize: Dp, modifier: Modifier = Modifier) {
+internal fun AchievementRow(appId: Int, achievement: Achievement, iconSize: Dp, modifier: Modifier = Modifier, listed: Boolean = false) {
     val concealed = achievement.hidden && !achievement.unlocked
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-        AchievementIcon(appId, achievement, iconSize)
+        AchievementIcon(appId, achievement, iconSize, listed)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(achievement.title, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(achievement.title, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold), maxLines = 2, overflow = TextOverflow.Ellipsis)
             val description = if (concealed) stringResource(R.string.achievements_hidden) else achievement.description
             if (description.isNotEmpty()) {
                 Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
             }
         }
-        if (achievement.unlocked && achievement.unlockedAt > 0) {
-            Text(
-                DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(achievement.unlockedAt * 1000L)),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+        val state = if (!achievement.unlocked) stringResource(R.string.achievements_locked).takeIf { listed }
+        else achievement.unlockedAt.takeIf { it > 0 }?.let { DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(it * 1000L)) }
+        if (state != null) Text(state, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
 @Composable
-private fun AchievementIcon(appId: Int, achievement: Achievement, size: Dp) {
+private fun AchievementIcon(appId: Int, achievement: Achievement, size: Dp, listed: Boolean = false) {
     val shape = RoundedCornerShape(10.dp)
     val file = if (achievement.unlocked) achievement.icon else achievement.iconGray ?: achievement.icon
     val urls = AchievementArtwork.urls(appId, file)
-    if (urls.isEmpty()) {
+    if (urls.isEmpty() && listed) {
+        // In the list a picture that is missing is a gold trophy once unlocked, a lock before.
+        val fill = if (achievement.unlocked) Brush.linearGradient(listOf(Color(0xFFFFE08A), Color(0xFFC98E0B))) else SolidColor(Color.White.copy(alpha = 0.08f))
+        Box(Modifier.size(size).clip(shape).background(fill), contentAlignment = Alignment.Center) {
+            Icon(if (achievement.unlocked) Icons.Outlined.EmojiEvents else Icons.Outlined.Lock, contentDescription = null, modifier = Modifier.size(size / 2), tint = if (achievement.unlocked) Color(0xFF2A1D00) else MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    } else if (urls.isEmpty()) {
         val tint = if (achievement.unlocked) AchievementGold else MaterialTheme.colorScheme.onSurfaceVariant
         Box(Modifier.size(size).clip(shape).background(tint.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
             Icon(Icons.Filled.EmojiEvents, contentDescription = null, modifier = Modifier.size(size / 3), tint = tint)

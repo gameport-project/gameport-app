@@ -75,7 +75,7 @@ fun PageHeader(
                 if (!shell) BackButton(onClick = onBack)
                 if (!narrow) mark?.invoke()
                 Column(Modifier.weight(1f)) {
-                    Text(title, style = if (narrow) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineMedium)
+                    Text(title, style = MaterialTheme.typography.headlineSmall.copy(fontSize = 22.sp, fontWeight = FontWeight.Bold))
                     if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 if (!narrow || action == null) {

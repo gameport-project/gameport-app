@@ -806,4 +806,10 @@
     <string name="game_menu_items">Objets</string>
     <string name="game_menu_store_detail">Prix, détails</string>
     <string name="game_install_anyway">Installer quand même</string>
+    <!-- game sub-pages: achievements -->
+    <string name="achievements_filter_all">Tous</string>
+    <string name="achievements_filter_unlocked">Débloqués</string>
+    <string name="achievements_filter_locked">Verrouillés</string>
+    <string name="achievements_unlocked_label">Débloqués</string>
+    <string name="achievements_locked">Verrouillé</string>
 </resources>
