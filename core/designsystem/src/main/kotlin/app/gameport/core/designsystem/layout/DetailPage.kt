@@ -38,8 +38,7 @@ import app.gameport.core.model.Art
  * A null [action] leaves the messages the whole width. [picturesWidth] is the width of [cover] when it holds more than the cover itself.
  * The tools of the page go in the header, not here; [top] is what stands above the cover.
  *
- * In a short wide window (a phone on its side) the main action goes under the title, so it is in view without scrolling. [headingInset] is the room a card laid over the page
- * takes at the right: the title stays clear of it.
+ * The order is the same in every window, whatever its height. [headingInset] is the room a card laid over the page takes at the right: the title stays clear of it.
  *
  * The [artwork] is the picture behind the whole page, blurred like the one of every other page. An [artworkPercent] of 0 (the player's choice) leaves the colours alone.
  */
@@ -76,7 +75,6 @@ fun DetailPage(
         val compact = maxWidth < Dimens.CompactWidth
         val side = if (compact) Dimens.PageSideCompact else Dimens.PageSide
         if (!header) AppBackdrop(picture)
-        val short = !compact && window.height < SHORT_WINDOW
         val clear = if (compact) Modifier else Modifier.padding(end = headingInset)
         val roomy = maxWidth >= ROOMY_WIDTH && headingInset == 0.dp
         val titleStyle = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Normal).let {
@@ -89,7 +87,6 @@ fun DetailPage(
         val heading: @Composable ColumnScope.() -> Unit = {
             Text(title, clear, style = titleStyle)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) { pills() }
-            if (short && action != null) Box(Modifier.widthIn(max = Dimens.MainActionWidth)) { action() }
             facts()
         }
         Column(
@@ -115,8 +112,7 @@ fun DetailPage(
                     }
                 }
                 banner()
-                if (action == null || short) {
-                    if (action != null) beside?.invoke()
+                if (action == null) {
                     notices()
                 } else {
                     Row(horizontalArrangement = Arrangement.spacedBy(Dimens.BlockGap), verticalAlignment = Alignment.Top) {
@@ -133,6 +129,3 @@ fun DetailPage(
 
 /** From this width the title of the page is large. */
 private val ROOMY_WIDTH = 1000.dp
-
-/** Under this height a wide window has no room for the main action below the cover. */
-private val SHORT_WINDOW = 420.dp
