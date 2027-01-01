@@ -47,7 +47,8 @@ sealed interface InstallState {
     /** [otherGamePort]: the package name of another GamePort on the device that patched the game, which then is the one that starts and updates it. */
     data class Installed(val packageName: String, val otherGamePort: String? = null) : InstallState
 
-    data class Failed(val error: InstallError) : InstallState
+    /** [stage] is the step the install was in when it stopped, or null when it never started: its card then stays, at that step. */
+    data class Failed(val error: InstallError, val stage: InstallStage? = null) : InstallState
 }
 
 /**

@@ -72,10 +72,9 @@ internal fun EntryCard(
                 // The same card as on the game's page.
                 GameInstallCard(
                     state, speedUnit, emptyList(),
-                    onCancel = onCancel.takeIf { state !is InstallState.Installing || state.step != InstallStep.WORKING },
+                    onCancel = onCancel.takeIf { state != InstallState.Patching && state != InstallState.Finishing },
                     onPause = onPause.takeIf { state is InstallState.Downloading },
                     onReopen = onReopenConfirmation.takeIf { state is InstallState.Installing && state.step == InstallStep.AWAITING_CONFIRMATION },
-                    pauseShown = state is InstallState.Downloading,
                 )
             }
         } else null,

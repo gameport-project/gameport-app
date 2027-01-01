@@ -13,7 +13,7 @@ import app.gameport.core.model.InstallStage
 
 /** The steps of the install of a game, as [StepTabs]. */
 @Composable
-fun StageTabs(stage: InstallStage, modifier: Modifier = Modifier) {
+fun StageTabs(stage: InstallStage, modifier: Modifier = Modifier, failed: Boolean = false) {
     StepTabs(
         listOf(
             Step(stringResource(R.string.install_step_download), Icons.Filled.FileDownload),
@@ -23,5 +23,6 @@ fun StageTabs(stage: InstallStage, modifier: Modifier = Modifier) {
         ),
         stage.ordinal,
         modifier,
+        failed = failed,
     )
 }

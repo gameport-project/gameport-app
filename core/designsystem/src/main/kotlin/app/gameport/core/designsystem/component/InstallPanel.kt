@@ -20,6 +20,8 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -51,6 +53,9 @@ data class PanelLine(
     val dimmed: Boolean = false,
 )
 
+/** The height of the buttons of an [InstallPanel]. */
+val PanelButtonHeight = 36.dp
+
 /**
  * The card of an install, the same for a game and for a port: what is going on and, at the right, how fast; the steps; one bar; a line for each thing fetched; then the buttons.
  * A [failed] install is edged in red. [progress] null moves the bar on its own.
@@ -76,16 +81,19 @@ fun InstallPanel(
             if (info != null) Text(info, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         steps()
-        val bar = Modifier.fillMaxWidth().height(8.dp)
+        val bar = Modifier.fillMaxWidth().height(8.dp).clip(Shapes.Pill)
         when {
             progress == null -> LinearProgressIndicator(bar)
             else -> Box(bar.background(Color.White.copy(alpha = 0.16f))) {
-                Box(Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).fillMaxHeight().background(if (failed) MessageBlocking else MaterialTheme.colorScheme.primary))
+                Box(Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).fillMaxHeight().clip(Shapes.Pill).background(if (failed) MessageBlocking else MaterialTheme.colorScheme.primary))
             }
         }
         lines.forEach { PanelRow(it) }
         if (note != null) Text(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { actions() }
+        // The room kept for a finger would space the buttons away from the rest of the card.
+        CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { actions() }
+        }
     }
 }
 

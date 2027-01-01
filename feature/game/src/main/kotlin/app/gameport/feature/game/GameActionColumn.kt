@@ -20,6 +20,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.gameport.core.designsystem.component.GameInstallCard
 import app.gameport.core.designsystem.component.ButtonKind
+import app.gameport.core.designsystem.component.GameFailedCard
+import app.gameport.core.designsystem.component.PanelButtonHeight
 import app.gameport.core.designsystem.component.MainActionButton
 import app.gameport.core.designsystem.component.NoticeBlock
 import app.gameport.core.designsystem.component.NoticeLine
@@ -28,6 +30,7 @@ import app.gameport.core.designsystem.component.installErrorText
 import app.gameport.core.designsystem.theme.DangerRed
 import app.gameport.core.designsystem.theme.Dimens
 import app.gameport.core.install.ExpansionStorageAccess
+import app.gameport.core.model.ExtraPlanItem
 import app.gameport.core.model.InstallError
 import app.gameport.core.model.InstallState
 import app.gameport.core.model.InstallStep
@@ -102,7 +105,7 @@ internal fun gameBanner(content: GameUiState.Content, flags: GameFlags, side: Ga
                 // The install waits for Android's confirmation: the window can be opened again.
                 onReopen = actions.onReopenConfirmation.takeIf { (install as? InstallState.Installing)?.step == InstallStep.AWAITING_CONFIRMATION },
             )
-            failed?.let { FailedCard(it.error, onRetry = { dialogs.install(content, side, actions) }, onDiscard = actions.onDiscard, onReport = { dialogs.report = true }) }
+            failed?.let { FailedCard(it, side.extras, onRetry = { dialogs.install(content, side, actions) }, onDiscard = actions.onDiscard, onReport = { dialogs.report = true }) }
             if (running != null) GameInstallCard(
                 state = running.asInstallState(), speedUnit = side.speedUnit, extras = emptyList(),
                 // A patch waits for Android's confirmation like an install does, and the window is easily missed: it is offered again here. A window the player closed
@@ -114,26 +117,23 @@ internal fun gameBanner(content: GameUiState.Content, flags: GameFlags, side: Ga
     }
 }
 
+/** Why an install failed and the way out: in the card of the install when it had started, as a message when it never did. */
 @Composable
-private fun FailedCard(error: InstallError, onRetry: () -> Unit, onDiscard: () -> Unit, onReport: () -> Unit) {
+private fun FailedCard(failed: InstallState.Failed, extras: List<ExtraPlanItem>, onRetry: () -> Unit, onDiscard: () -> Unit, onReport: () -> Unit) {
     val context = LocalContext.current
-    NoticeBlock(
-        listOf(
-            NoticeLine(
-                text = installErrorText(error),
-                dot = DangerRed,
-                actions = lineActions(ownLine = true) {
-                    if ((error == InstallError.ExpansionStoragePermission || error == InstallError.ExpansionFiles) && ExpansionStorageAccess.offered(context)) {
-                        PillButton(stringResource(app.gameport.core.designsystem.R.string.game_error_expansion_storage_open), Icons.Filled.Settings, { ExpansionStorageAccess.openSettings(context) })
-                    }
-                    PillButton(stringResource(R.string.game_retry), Icons.Filled.Refresh, onRetry, kind = ButtonKind.PRIMARY)
-                    // Removes whatever was downloaded, so a failed attempt never has to keep gigabytes.
-                    PillButton(stringResource(R.string.game_discard), Icons.Filled.Delete, onDiscard, kind = ButtonKind.DESTRUCTIVE)
-                    // Not offered when the player can put it right at once (space, sign-in, connection): the message says what to do.
-                    if (error.reportable) PillButton(stringResource(R.string.report_open), Icons.Filled.BugReport, onReport)
-                },
-            ),
-        ),
-        blocking = true,
-    )
+    val error = failed.error
+    val stage = failed.stage
+    val buttons: @Composable () -> Unit = {
+        val height = if (stage == null) Dimens.Control else PanelButtonHeight
+        if ((error == InstallError.ExpansionStoragePermission || error == InstallError.ExpansionFiles) && ExpansionStorageAccess.offered(context)) {
+            PillButton(stringResource(app.gameport.core.designsystem.R.string.game_error_expansion_storage_open), Icons.Filled.Settings, { ExpansionStorageAccess.openSettings(context) }, height = height)
+        }
+        PillButton(stringResource(R.string.game_retry), Icons.Filled.Refresh, onRetry, kind = ButtonKind.PRIMARY, height = height)
+        // Removes whatever was downloaded, so a failed attempt never has to keep gigabytes.
+        PillButton(stringResource(R.string.game_discard), Icons.Filled.Delete, onDiscard, kind = ButtonKind.DESTRUCTIVE, height = height)
+        // Not offered when the player can put it right at once (space, sign-in, connection): the message says what to do.
+        if (error.reportable) PillButton(stringResource(R.string.report_open), Icons.Filled.BugReport, onReport, height = height)
+    }
+    if (stage == null) NoticeBlock(listOf(NoticeLine(text = installErrorText(error), dot = DangerRed, actions = lineActions(ownLine = true, buttons))), blocking = true)
+    else GameFailedCard(stage, extras, installErrorText(error), buttons)
 }

@@ -15,6 +15,7 @@ import app.gameport.core.catalog.PortEntry
 import app.gameport.core.catalog.inLanguage
 import app.gameport.core.designsystem.component.ButtonKind
 import app.gameport.core.designsystem.component.InstallPanel
+import app.gameport.core.designsystem.component.PanelButtonHeight
 import app.gameport.core.designsystem.component.PanelLine
 import app.gameport.core.designsystem.component.PillButton
 import app.gameport.core.designsystem.component.Stand
@@ -151,14 +152,14 @@ internal fun PortInstallProgress(state: PortInstallState, ui: PortUi, entry: Por
         lines = listOf(portLine) + gameLines,
     ) {
         if (failed) {
-            PillButton(stringResource(R.string.port_retry), Icons.Filled.Refresh, actions.onRetry, kind = ButtonKind.PRIMARY)
-            PillButton(stringResource(R.string.port_cancel), Icons.Filled.Close, actions.onDismissError, kind = ButtonKind.DESTRUCTIVE)
+            PillButton(stringResource(R.string.port_retry), Icons.Filled.Refresh, actions.onRetry, kind = ButtonKind.PRIMARY, height = PanelButtonHeight)
+            PillButton(stringResource(R.string.port_cancel), Icons.Filled.Close, actions.onDismissError, kind = ButtonKind.DESTRUCTIVE, height = PanelButtonHeight)
         } else {
             // While Android waits for the confirmation: its window can be opened again, and the install can still be given up, as on the downloads page.
             val confirming = state is PortInstallState.Installing && state.step == InstallStep.AWAITING_CONFIRMATION
-            if (confirming) PillButton(stringResource(R.string.port_reopen_confirmation), Icons.AutoMirrored.Filled.OpenInNew, actions.onReopenConfirmation)
+            if (confirming) PillButton(stringResource(R.string.port_reopen_confirmation), Icons.AutoMirrored.Filled.OpenInNew, actions.onReopenConfirmation, height = PanelButtonHeight)
             if (confirming || (state !is PortInstallState.Installing && state !is PortInstallState.PlacingData)) {
-                PillButton(stringResource(R.string.port_cancel), Icons.Filled.Close, actions.onCancel, kind = ButtonKind.DESTRUCTIVE)
+                PillButton(stringResource(R.string.port_cancel), Icons.Filled.Close, actions.onCancel, kind = ButtonKind.DESTRUCTIVE, height = PanelButtonHeight)
             }
         }
     }

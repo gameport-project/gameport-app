@@ -215,4 +215,8 @@
     <string name="install_card_cancel">Annuler</string>
     <string name="install_card_downloading">Téléchargement du jeu</string>
     <string name="install_card_extra">Ajout du contenu additionnel</string>
+    <string name="install_failed_download">Le téléchargement a échoué</string>
+    <string name="install_failed_patch">Le patch a échoué</string>
+    <string name="install_failed_install">L’installation a échoué</string>
+    <string name="install_failed_finish">La dernière étape a échoué</string>
 </resources>

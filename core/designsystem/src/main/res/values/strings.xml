@@ -215,4 +215,8 @@
     <string name="install_card_cancel">Cancel</string>
     <string name="install_card_downloading">Downloading the game</string>
     <string name="install_card_extra">Adding extra content</string>
+    <string name="install_failed_download">The download failed</string>
+    <string name="install_failed_patch">The patch failed</string>
+    <string name="install_failed_install">The install failed</string>
+    <string name="install_failed_finish">The last step failed</string>
 </resources>

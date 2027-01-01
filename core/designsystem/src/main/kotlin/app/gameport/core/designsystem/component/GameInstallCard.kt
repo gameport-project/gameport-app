@@ -10,6 +10,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.gameport.core.designsystem.R
 import app.gameport.core.model.ExtraPlanItem
+import app.gameport.core.model.InstallStage
 import app.gameport.core.model.InstallState
 import app.gameport.core.model.InstallStep
 import app.gameport.core.model.SpeedUnit
@@ -20,7 +21,7 @@ private const val EXTRAS_SHOWN = 2
 
 /** The steps an install goes through, with the current one highlighted, what it is doing, and its progress: the same on the page of a game and on the downloads page. */
 @Composable
-fun GameInstallCard(state: InstallState, speedUnit: SpeedUnit, extras: List<ExtraPlanItem>, onCancel: (() -> Unit)?, onPause: (() -> Unit)? = null, onReopen: (() -> Unit)? = null, pauseShown: Boolean = true) {
+fun GameInstallCard(state: InstallState, speedUnit: SpeedUnit, extras: List<ExtraPlanItem>, onCancel: (() -> Unit)?, onPause: (() -> Unit)? = null, onReopen: (() -> Unit)? = null) {
     val stage = state.stage ?: return
     // Where each extra content stands: the ones in the game's download are in place when the game is downloaded, the others are fetched one after the other once it is installed.
     val rows = extraStands(extras, stage, (state as? InstallState.ExtraContent)?.index)
@@ -68,11 +69,39 @@ fun GameInstallCard(state: InstallState, speedUnit: SpeedUnit, extras: List<Extr
             ).joinToString(" · ")
         } else null,
     ) {
-        // The confirmation first, only while Android waits for it; the two others stay for the whole install, greyed when they cannot be used in this step.
+        // The confirmation first, only while Android waits for it; a pause only where there is something to pause; the cancel stays, greyed when this step cannot be given up.
         if (state is InstallState.Installing && onReopen != null) {
-            PillButton(stringResource(R.string.install_card_reopen), Icons.Filled.OpenInNew, onReopen, kind = ButtonKind.PRIMARY)
+            PillButton(stringResource(R.string.install_card_reopen), Icons.Filled.OpenInNew, onReopen, kind = ButtonKind.PRIMARY, height = PanelButtonHeight)
         }
-        if (pauseShown) PillButton(stringResource(R.string.install_card_pause), Icons.Filled.Pause, { onPause?.invoke() }, enabled = onPause != null)
-        PillButton(stringResource(R.string.install_card_cancel), Icons.Filled.Close, { onCancel?.invoke() }, kind = ButtonKind.DESTRUCTIVE, enabled = onCancel != null)
+        if (onPause != null) PillButton(stringResource(R.string.install_card_pause), Icons.Filled.Pause, onPause, height = PanelButtonHeight)
+        PillButton(stringResource(R.string.install_card_cancel), Icons.Filled.Close, { onCancel?.invoke() }, kind = ButtonKind.DESTRUCTIVE, enabled = onCancel != null, height = PanelButtonHeight)
     }
+}
+
+/**
+ * The card of an install of a game that stopped on the way: the step it stopped at in red, what was in place by then, why, and the [actions] to get out of it.
+ */
+@Composable
+fun GameFailedCard(stage: InstallStage, extras: List<ExtraPlanItem>, message: String, actions: @Composable () -> Unit) {
+    val downloading = stage == InstallStage.DOWNLOAD
+    val game = PanelLine(stringResource(R.string.install_game), if (downloading) Stand.FAILED else Stand.DONE, progress = 1f)
+    val others = extraStands(extras, stage, null).take(EXTRAS_SHOWN).map { (item, stand) ->
+        PanelLine(item.name, stand, progress = 1f.takeIf { stand == Stand.DONE }, icon = Icons.Filled.Extension)
+    }
+    InstallPanel(
+        title = stringResource(
+            when (stage) {
+                InstallStage.DOWNLOAD -> R.string.install_failed_download
+                InstallStage.PATCH -> R.string.install_failed_patch
+                InstallStage.INSTALL -> R.string.install_failed_install
+                InstallStage.FINISH -> R.string.install_failed_finish
+            },
+        ),
+        steps = { StageTabs(stage, failed = true) },
+        progress = (stage.ordinal + 1f) / InstallStage.entries.size,
+        lines = listOf(game) + others,
+        note = message,
+        failed = true,
+        actions = actions,
+    )
 }

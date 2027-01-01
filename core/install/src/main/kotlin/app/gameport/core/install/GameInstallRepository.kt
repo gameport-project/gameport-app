@@ -9,6 +9,7 @@ import app.gameport.core.model.Game
 import app.gameport.core.model.InstallError
 import app.gameport.core.model.ExpansionCheck
 import app.gameport.core.model.InstallState
+import app.gameport.core.model.stage
 import app.gameport.core.model.LaunchOptions
 import app.gameport.core.model.UpdateChannels
 import app.gameport.core.model.reportable
@@ -2719,7 +2720,7 @@ class GameInstallRepository @Inject constructor(
         if (error.reportable || error == InstallError.ExpansionStoragePermission) {
             runCatching { downloadDirectory(appId).takeIf { it.exists() }?.let { File(it, FAILED_FILE).createNewFile() } }
         }
-        setState(appId, InstallState.Failed(error))
+        setState(appId, InstallState.Failed(error, operations.value[appId]?.stage))
     }
 
     /**
