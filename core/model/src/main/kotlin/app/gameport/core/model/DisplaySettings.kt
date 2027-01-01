@@ -84,7 +84,7 @@ data class DisplaySettings(
     val heroBanner: Boolean = true,
     val newRailSize: NewRailSize = NewRailSize.MEDIUM,
     /** The new Android versions in a column at the right of the home, where the window is wide enough, instead of a row. */
-    val newOnSide: Boolean = false,
+    val newOnSide: Boolean = true,
     val continueScope: ContinueScope = ContinueScope.ALL,
     val showContinue: Boolean = true,
     val showFavorites: Boolean = true,
@@ -127,6 +127,6 @@ data class DisplaySettings(
         /** Almost half of the page, as the game page has always shown it. */
         const val DEFAULT_GAME_ARTWORK_HEIGHT = 50
 
-        const val DEFAULT_GLASS_TRANSPARENCY = 50
+        const val DEFAULT_GLASS_TRANSPARENCY = 100
     }
 }
