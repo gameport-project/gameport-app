@@ -26,6 +26,7 @@ internal fun PortFacts(ui: PortUi, entry: PortEntry) {
             pluralStringResource(R.plurals.port_files_count, sources.size, sources.size) + " · " + platforms.joinToString() + size
         }
         add(stringResource(R.string.port_fact_files) to files)
+        ui.appSize?.let { add(stringResource(R.string.port_fact_app_size) to Formatter.formatFileSize(LocalContext.current, it)) }
         val destination = data?.destination
         if (destination != null) {
             val where = when (destination.strategy) {
