@@ -1,5 +1,9 @@
 package app.gameport.core.designsystem.layout
 
+import androidx.compose.foundation.layout.Box
+import app.gameport.core.designsystem.component.AppBackdrop
+import app.gameport.core.designsystem.shell.LocalShellHeader
+import app.gameport.core.designsystem.shell.LocalShellState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -43,10 +47,14 @@ fun SubPage(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val side = pageSide(windowSize().width)
-    Scaffold(modifier) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = side)) {
-            PageHeader(title, onBack, subtitle = subtitle, tour = tour, action = action, mark = mark)
-            content()
+    Box(modifier) {
+        // A page that takes the whole window (a page of Steam) has no header of the app, so no picture from it: it draws the one of the page it came from.
+        if (!LocalShellHeader.current) AppBackdrop(LocalShellState.current?.art)
+        Scaffold { padding ->
+            Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = side)) {
+                PageHeader(title, onBack, subtitle = subtitle, tour = tour, action = action, mark = mark)
+                content()
+            }
         }
     }
 }
