@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Celebration
 import androidx.compose.material.icons.filled.Check
@@ -43,6 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -52,6 +54,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.gameport.R
 import app.gameport.core.designsystem.component.BackdropDialog
 import app.gameport.core.designsystem.component.ButtonKind
+import app.gameport.core.designsystem.component.MarkTile
 import app.gameport.core.designsystem.component.PillButton
 import app.gameport.core.designsystem.component.SharedDialogButtons
 import app.gameport.core.designsystem.icon.GoldTrophy
@@ -96,7 +99,13 @@ internal fun WhatsNewDialog(state: WhatsNewState, onPatchAll: () -> Unit, onLate
         onDismissRequest = {},
         // About 70 % of the height of the screen at most: what does not fit scrolls.
         maxHeight = dialogMaxHeight(),
-        title = { Text(stringResource(R.string.whatsnew_title, state.version)) },
+        maxWidth = 520.dp,
+        title = {
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                MarkTile(Icons.Filled.AutoAwesome)
+                Text(stringResource(R.string.whatsnew_title, state.version), style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold))
+            }
+        },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (state.preview) {
