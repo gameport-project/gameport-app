@@ -39,7 +39,10 @@ private val ROW_HEIGHT = 66.dp
 /** Under this width the picture is smaller and the price before a discount is left out, so the name keeps its room. */
 private val NARROW_ROW = 440.dp
 
-/** A game as a line of the list: its picture, its name, a line that rolls while highlighted, the wishlist heart and the price. */
+/**
+ * A game as a line of the list: its picture, its name, a line that rolls while highlighted, the wishlist heart and the price. Highlighted, it is ringed without growing:
+ * a line this wide would grow over the one beside it.
+ */
 @Composable
 internal fun GameRow(card: StoreCard, pointed: Boolean, onClick: () -> Unit) {
     val app = card.app
@@ -49,7 +52,7 @@ internal fun GameRow(card: StoreCard, pointed: Boolean, onClick: () -> Unit) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val narrow = maxWidth < NARROW_ROW
         Row(
-            Modifier.fillMaxWidth().height(ROW_HEIGHT).coverRing().clip(Shapes.Cover).background(Color.White.copy(alpha = 0.07f))
+            Modifier.fillMaxWidth().height(ROW_HEIGHT).coverRing(zoom = 1f).clip(Shapes.Cover).background(Color.White.copy(alpha = 0.07f))
                 .focusRequester(row).focusProperties { if (wishable) right = heart }.clickable(onClick = onClick).padding(end = 14.dp),
             horizontalArrangement = Arrangement.spacedBy(if (narrow) 10.dp else 14.dp),
             verticalAlignment = Alignment.CenterVertically,
