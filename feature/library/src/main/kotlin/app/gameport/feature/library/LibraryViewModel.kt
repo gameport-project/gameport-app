@@ -52,6 +52,8 @@ sealed interface LibraryUiState {
         val allGames: List<Game> = games,
         /** What the player narrowed the library down to (the filter panel). */
         val filters: LibraryFilters = LibraryFilters(),
+        /** How many games the other filters keep that nobody reported on for this kind of device. */
+        val unreported: Int = 0,
         val favoriteIds: Set<Int> = emptySet(),
         val installedIds: Set<Int> = emptySet(),
         /** The ports installed from the store that this tab shows; empty when the player hid the row. */
@@ -234,7 +236,9 @@ private const val CONTINUE_LIMIT = 12
 internal fun LibraryUiState.Content.arranged(display: DisplaySettings, history: PlayHistory, filters: LibraryFilters = LibraryFilters()): LibraryUiState.Content {
     val installedIds = history.installedAt.keys
     // A game hidden in GamePort shows nowhere, search included.
-    val allowed = { game: Game -> game.appId !in history.hidden && filters.accepts(game, installedIds, history.favorites) }
+    // A game confirmed as incompatible counts as such, whatever the players reported.
+    val levelOf = { game: Game -> if (game.appId in incompatibleIds) app.gameport.core.model.CompatLevel.FAILS else compat[game.appId] }
+    val allowed = { game: Game -> game.appId !in history.hidden && filters.accepts(game, installedIds, history.favorites, levelOf(game)) }
     val visible = games.filter { (!display.hideUninstalled || it.appId in installedIds) && allowed(it) }
     val byName = compareBy<Game> { it.name.lowercase() }
     val newestInstall = compareByDescending<Game> { history.installedAt[it.appId] ?: 0L }
@@ -258,6 +262,10 @@ internal fun LibraryUiState.Content.arranged(display: DisplaySettings, history: 
     return copy(
         appearance = display,
         filters = filters,
+        unreported = games.count { game ->
+            (!display.hideUninstalled || game.appId in installedIds) && game.appId !in history.hidden &&
+                filters.copy(compat = CompatFilter.ALL).accepts(game, installedIds, history.favorites) && levelOf(game) == null
+        },
         allGames = sorted,
         // Until games have been started here, the row is filled with the installed ones, the newest first.
         continueGames = if (searching || !display.showContinue) emptyList() else (playedAnywhere + unplayedAnywhere).take(CONTINUE_LIMIT),

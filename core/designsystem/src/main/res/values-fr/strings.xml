@@ -275,4 +275,9 @@
     <string name="platform_pc_steam_long">PC (Steam)</string>
     <string name="card_choice_needed">Choix à faire</string>
     <string name="card_choose">Choisir</string>
+    <string name="compat_filter_title">Compatibilité</string>
+    <string name="compat_filter_all">Tous</string>
+    <string name="compat_filter_yes">Compatibles</string>
+    <string name="compat_filter_no">Non compatibles</string>
+    <string name="compat_filter_unreported">Pas encore testé (%1$d)</string>
 </resources>

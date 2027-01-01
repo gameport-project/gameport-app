@@ -14,13 +14,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.gameport.core.designsystem.theme.Dimens
 import app.gameport.core.designsystem.theme.pageSide
 import app.gameport.core.model.DisplaySettings
 
 /**
- * The covers of a list page, at the size and spacing the player chose, with what stands above them in the same scroll.
+ * The covers of a list page, at the size and spacing the player chose, with the lines that scroll with them.
  */
 @Composable
 fun CoverGrid(
@@ -29,6 +30,8 @@ fun CoverGrid(
     modifier: Modifier = Modifier,
     /** A set number of columns, instead of as many as the player's size of cover gives. */
     columns: Int? = null,
+    /** What is kept above the first line: less under a fixed header. */
+    top: Dp = Dimens.PageTop,
     content: LazyGridScope.() -> Unit,
 ) {
     val side = pageSide(LocalConfiguration.current.screenWidthDp.dp)
@@ -39,7 +42,7 @@ fun CoverGrid(
             columns = columns?.let { GridCells.Fixed(it) } ?: GridCells.Adaptive(cover),
             state = state,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = side, end = side, top = Dimens.PageTop, bottom = Dimens.PageBottom),
+            contentPadding = PaddingValues(start = side, end = side, top = top, bottom = Dimens.PageBottom),
             horizontalArrangement = Arrangement.spacedBy(display.coverSpacing.dp.dp),
             verticalArrangement = Arrangement.spacedBy(gap),
             content = content,

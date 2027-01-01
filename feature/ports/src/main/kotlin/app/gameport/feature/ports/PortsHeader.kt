@@ -13,7 +13,7 @@ import app.gameport.core.designsystem.component.ListToolbar
 import app.gameport.core.designsystem.component.SectionTab
 import app.gameport.core.designsystem.component.SectionTabs
 
-/** What stands above the covers: the guest's [title] when given, the search with the filters and the tabs. */
+/** What stands above the covers: the guest's [title] when given, the search with the filters, the tabs and the count. */
 @Composable
 internal fun PortsToolbar(
     ui: PortsUi,
@@ -23,12 +23,13 @@ internal fun PortsToolbar(
     onQuery: (String) -> Unit,
     onFilters: () -> Unit,
     title: (@Composable () -> Unit)?,
+    count: String,
 ) {
     ListToolbar(
         query = ui.filters.query,
         onQueryChange = onQuery,
         placeholder = stringResource(R.string.ports_search_hint),
-        count = "",
+        count = count,
         top = title,
         tabs = { SectionTabs(tabs.map { sectionTab(it) }, tabs.indexOf(tab), { onTab(tabs[it]) }) },
     ) {

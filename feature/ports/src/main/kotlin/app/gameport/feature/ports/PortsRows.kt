@@ -2,7 +2,6 @@ package app.gameport.feature.ports
 
 import app.gameport.core.designsystem.component.card.platformName
 import app.gameport.core.designsystem.layout.coverWidthFor
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -26,13 +25,14 @@ import app.gameport.core.catalog.StoreItem
 import app.gameport.core.designsystem.component.CoverRail
 import app.gameport.core.designsystem.component.SectionHeader
 import app.gameport.core.designsystem.component.SectionLink
+import app.gameport.core.designsystem.component.UNDER_HEADER
 import app.gameport.core.designsystem.theme.Dimens
 import app.gameport.core.designsystem.theme.pageSide
 
 /** One row of the "all" tab: what it is called, what "see all" opens, and its colour. */
 private class PortRow(val id: String, val title: String, val items: List<StoreItem>)
 
-/** The "all" tab: rows that scroll sideways, under [toolbar], which scrolls away with them. A row with nothing in it is not shown. */
+/** The "all" tab: rows that scroll sideways. A row with nothing in it is not shown. */
 @Composable
 internal fun PortsRows(
     ui: PortsUi,
@@ -42,7 +42,6 @@ internal fun PortsRows(
     onHighlight: (String) -> Unit,
     onPlay: (StoreItem) -> Unit,
     modifier: Modifier = Modifier,
-    toolbar: @Composable () -> Unit,
 ) {
     val consoles = ui.consoles.map { PortRow(it, consoleName(it), ui.itemsOf(it)) }.filter { it.items.size >= CONSOLE_ROW_FROM }.take(CONSOLE_ROWS)
     val all = listOf(
@@ -55,8 +54,7 @@ internal fun PortsRows(
     BoxWithConstraints(modifier.fillMaxSize()) {
         val side = pageSide(maxWidth)
         val width = coverWidth(ui, maxWidth, side)
-        LazyColumn(Modifier.fillMaxSize(), state = state, contentPadding = PaddingValues(top = Dimens.PageTop, bottom = Dimens.PageBottom)) {
-            item("toolbar") { Box(Modifier.padding(horizontal = side).padding(bottom = 8.dp)) { toolbar() } }
+        LazyColumn(Modifier.fillMaxSize(), state = state, contentPadding = PaddingValues(top = UNDER_HEADER, bottom = Dimens.PageBottom)) {
             items(rows, key = { it.value.id }) { (place, row) ->
                 val colour = ROW_COLOURS[place % ROW_COLOURS.size]
                 CoverRail(

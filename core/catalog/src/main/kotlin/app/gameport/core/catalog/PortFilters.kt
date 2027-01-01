@@ -25,10 +25,10 @@ data class PortFilters(
     val forms: Set<String> = emptySet(),
     /** Only the ports tried on this kind of device. */
     val onlyVerified: Boolean = false,
-    /** Only the ports released as finished: no beta, nothing experimental. */
-    val onlyStable: Boolean = false,
+    /** Keeps the ports released this way ("released", "beta", "experimental"). */
+    val statuses: Set<String> = emptySet(),
 ) {
-    val activeCount: Int get() = needs.size + families.size + forms.size + listOf(onlyReady, onlyUpdates, onlyForDevice, onlyVerified, onlyStable).count { it }
+    val activeCount: Int get() = needs.size + families.size + forms.size + statuses.size + listOf(onlyReady, onlyUpdates, onlyForDevice, onlyVerified).count { it }
 }
 
 /** Nothing to bring: no source the port cannot do without, and no choice to make between sources. */
@@ -81,6 +81,6 @@ fun List<PortEntry>.filtered(filters: PortFilters, updated: Set<String> = emptyS
             (filters.families.isEmpty() || manifest.announcedFor(filters.families)) &&
             (filters.forms.isEmpty() || manifest.formFactors.any { it in filters.forms }) &&
             (!filters.onlyVerified || entry.compatibility == Compatibility.VERIFIED) &&
-            (!filters.onlyStable || manifest.status == "released")
+            (filters.statuses.isEmpty() || manifest.status in filters.statuses)
     }
 }

@@ -24,6 +24,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.gameport.core.designsystem.component.CoverGrid
 import app.gameport.core.designsystem.component.EmptyState
+import app.gameport.core.designsystem.component.FixedHeaderList
+import app.gameport.core.designsystem.component.UNDER_HEADER
 import app.gameport.core.designsystem.component.fullRow
 import app.gameport.core.designsystem.layout.ResetOnChange
 import app.gameport.core.designsystem.shell.TourIds
@@ -38,7 +40,7 @@ internal fun LibraryPage(nav: LibraryNav, viewModel: LibraryViewModel, alerts: A
     }
 }
 
-/** Every game in a grid under its search; the toolbar scrolls with it, which leaves the whole height to the covers on a short window. */
+/** Every game in a grid, under a search, filters and count that stay in place. */
 @Composable
 private fun LibraryScreen(state: LibraryUiState.Content, nav: LibraryNav, viewModel: LibraryViewModel, alerts: AlertsViewModel) {
     var filtersOpen by rememberSaveable { mutableStateOf(false) }
@@ -51,8 +53,8 @@ private fun LibraryScreen(state: LibraryUiState.Content, nav: LibraryNav, viewMo
     val display = state.appearance
 
     GamesPageFrame(state, viewModel, nav, highlighted?.heroArt) { onMenu ->
-        CoverGrid(display, gridState, Modifier.tourTarget(TourIds.HOME_ALL)) {
-            fullRow("toolbar") { LibraryToolbar(state, viewModel::onQueryChanged, viewModel::onTabSelected, viewModel::onSortSelected) { filtersOpen = true } }
+        FixedHeaderList({ LibraryToolbar(state, viewModel::onQueryChanged, viewModel::onTabSelected, viewModel::onSortSelected) { filtersOpen = true } }) {
+        CoverGrid(display, gridState, Modifier.tourTarget(TourIds.HOME_ALL), top = UNDER_HEADER) {
             if (state.allGames.isEmpty()) {
                 fullRow("empty") {
                     // A search or filters that leave nothing are told apart from a library with nothing in it.
@@ -64,6 +66,7 @@ private fun LibraryScreen(state: LibraryUiState.Content, nav: LibraryNav, viewMo
                 CoverCell(game, state.cell(game.appId), coverActions(viewModel, nav.onGameClick, play, onMenu) { highlightedId = it })
             }
         }
-        FilterPanel(open = filtersOpen, count = state.allGames.size, filters = state.filters, onChange = viewModel::onFiltersChanged, onClose = { filtersOpen = false })
+        }
+        FilterPanel(open = filtersOpen, count = state.allGames.size, unreported = state.unreported, filters = state.filters, onChange = viewModel::onFiltersChanged, onClose = { filtersOpen = false })
     }
 }

@@ -26,6 +26,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -33,6 +34,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.gameport.core.designsystem.component.ButtonKind
+import app.gameport.core.designsystem.component.FixedHeaderList
 import app.gameport.core.designsystem.component.PillButton
 import app.gameport.core.designsystem.icon.GamePortLogo
 import app.gameport.core.designsystem.layout.GamepadPage
@@ -81,14 +83,18 @@ private fun PortsContent(viewModel: PortsViewModel, onOpenPort: (String, String?
     ShellArtwork((items.firstOrNull { it.key == highlightedKey } ?: items.firstOrNull())?.let(::backdropArt))
     ShellShoulderKeys(onPrevious = { select(steppedTab(tabs, tab, -1)) }, onNext = { select(steppedTab(tabs, tab, 1)) })
     BackHandler(enabled = free) { free = false }
-    val toolbar: @Composable () -> Unit = { PortsToolbar(ui, tabs, tab, select, viewModel::onQuery, onFilters = { filtersOpen = true }, title) }
+    // Nothing is counted while the list loads; the rows of the "all" tab count every port that passes.
+    val count = if (ui.loading) "" else pluralStringResource(R.plurals.ports_count, if (rows) ui.shown.size else items.size, if (rows) ui.shown.size else items.size)
+    val toolbar: @Composable () -> Unit = { PortsToolbar(ui, tabs, tab, select, viewModel::onQuery, onFilters = { filtersOpen = true }, title, count) }
     // In a Scaffold, as the other pages: that is what gives the text the colors of the application, and keeps a guest's page clear of the system bars.
     Scaffold { padding ->
         GamepadPage(Modifier.padding(padding)) {
-            if (rows) {
-                PortsRows(ui, rowsState, onOpenPort, onSeeAll = { if (it == PortTab.FREE) free = true else select(it) }, onHighlight = { highlightedKey = it }, onPlay = play, toolbar = toolbar)
-            } else {
-                PortsGrid(ui, items, gridState, onOpenPort, onHighlight = { highlightedKey = it }, onPlay = play, toolbar = toolbar)
+            FixedHeaderList(toolbar) {
+                if (rows) {
+                    PortsRows(ui, rowsState, onOpenPort, onSeeAll = { if (it == PortTab.FREE) free = true else select(it) }, onHighlight = { highlightedKey = it }, onPlay = play)
+                } else {
+                    PortsGrid(ui, items, gridState, onOpenPort, onHighlight = { highlightedKey = it }, onPlay = play)
+                }
             }
             FiltersPanel(filtersOpen, ui, onChange = viewModel::onFilters, onClose = { filtersOpen = false })
         }

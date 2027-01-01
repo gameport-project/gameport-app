@@ -22,11 +22,12 @@ import app.gameport.core.designsystem.component.PillButton
 import app.gameport.core.designsystem.component.SidePanel
 import app.gameport.core.designsystem.theme.GlassBorder
 import app.gameport.core.model.AppKind
+import app.gameport.core.designsystem.R as DesignR
 
 /** The filters, in the panel that slides in over the library. The library behind already follows each choice. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun FilterPanel(open: Boolean, count: Int, filters: LibraryFilters, onChange: (LibraryFilters) -> Unit, onClose: () -> Unit) {
+internal fun FilterPanel(open: Boolean, count: Int, unreported: Int, filters: LibraryFilters, onChange: (LibraryFilters) -> Unit, onClose: () -> Unit) {
     SidePanel(
         open = open,
         title = stringResource(R.string.filter_title),
@@ -48,6 +49,12 @@ internal fun FilterPanel(open: Boolean, count: Int, filters: LibraryFilters, onC
             FilterPill(stringResource(R.string.filter_mine), filters.owner == OwnerFilter.MINE, { onChange(filters.copy(owner = OwnerFilter.MINE)) })
             FilterPill(stringResource(R.string.filter_family), filters.owner == OwnerFilter.FAMILY, { onChange(filters.copy(owner = OwnerFilter.FAMILY)) })
         }
+        PanelChoices(stringResource(DesignR.string.compat_filter_title)) {
+            CompatFilter.entries.forEach { compat ->
+                val label = if (compat == CompatFilter.UNREPORTED) stringResource(compatLabel(compat), unreported) else stringResource(compatLabel(compat))
+                FilterPill(label, filters.compat == compat, { onChange(filters.copy(compat = compat)) })
+            }
+        }
         PanelChoices(stringResource(R.string.library_row_favorites)) {
             FilterPill(stringResource(R.string.filter_all), !filters.favoritesOnly, { onChange(filters.copy(favoritesOnly = false)) })
             FilterPill(stringResource(R.string.filter_favorites), filters.favoritesOnly, { onChange(filters.copy(favoritesOnly = true)) })
@@ -56,6 +63,13 @@ internal fun FilterPanel(open: Boolean, count: Int, filters: LibraryFilters, onC
 }
 
 private val BUTTON_HEIGHT = 36.dp
+
+private fun compatLabel(compat: CompatFilter): Int = when (compat) {
+    CompatFilter.ALL -> DesignR.string.compat_filter_all
+    CompatFilter.COMPATIBLE -> DesignR.string.compat_filter_yes
+    CompatFilter.INCOMPATIBLE -> DesignR.string.compat_filter_no
+    CompatFilter.UNREPORTED -> DesignR.string.compat_filter_unreported
+}
 
 /** The label of an app kind, shown in the filters and on the covers. */
 internal fun kindLabel(kind: AppKind): Int = when (kind) {

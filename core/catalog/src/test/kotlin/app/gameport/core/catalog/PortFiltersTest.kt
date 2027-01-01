@@ -73,13 +73,13 @@ class PortFiltersTest {
         assertEquals(listOf("c"), ids(PortFilters(onlyUpdates = true), updated = setOf("c")))
         assertEquals(emptyList<String>(), ids(PortFilters(onlyUpdates = true, onlyVerified = true), updated = setOf("c")))
         val released = ports.map { if (it.manifest.id == "a") it.copy(manifest = it.manifest.copy(status = "released")) else it.copy(manifest = it.manifest.copy(status = "beta")) }
-        assertEquals(listOf("a"), released.filtered(PortFilters(onlyStable = true)).map { it.manifest.id })
+        assertEquals(listOf("a"), released.filtered(PortFilters(statuses = setOf("released"))).map { it.manifest.id })
     }
 
     @Test
     fun `active filters are counted for the badge of the button`() {
         assertEquals(0, PortFilters(query = "x").activeCount)
-        assertEquals(4, PortFilters(needs = PortNeed.entries.toSet(), onlyStable = true).activeCount)
+        assertEquals(4, PortFilters(needs = PortNeed.entries.toSet(), statuses = setOf("beta")).activeCount)
     }
 
     private fun announced(id: String, form: String, vararg families: String) = entry(id, id).let { base ->

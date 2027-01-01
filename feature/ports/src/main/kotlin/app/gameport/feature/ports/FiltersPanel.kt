@@ -54,7 +54,10 @@ internal fun FiltersPanel(open: Boolean, ui: PortsUi, onChange: (PortFilters) ->
             }
         }
         PanelChoices(stringResource(R.string.ports_filter_version)) {
-            FilterPill(stringResource(R.string.ports_filter_stable), filters.onlyStable, { onChange(filters.copy(onlyStable = !filters.onlyStable)) })
+            listOf("released" to R.string.ports_filter_released, "beta" to R.string.ports_filter_beta, "experimental" to R.string.ports_filter_experimental).forEach { (status, name) ->
+                val on = status in filters.statuses
+                FilterPill(stringResource(name), on, { onChange(filters.copy(statuses = if (on) filters.statuses - status else filters.statuses + status)) })
+            }
         }
     }
 }

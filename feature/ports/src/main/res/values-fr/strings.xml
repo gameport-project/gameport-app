@@ -211,10 +211,12 @@
     <string name="ports_filter_file">Un fichier à déposer</string>
     <string name="ports_filter_update">Mise à jour disponible</string>
     <string name="ports_filter_version">Version</string>
-    <string name="ports_filter_stable">Stables uniquement</string>
     <string name="ports_filter_devices">Appareils</string>
     <string name="ports_filter_this_device">Cet appareil</string>
     <string name="ports_filter_display">Affichage</string>
     <string name="ports_filter_vr">VR</string>
     <string name="ports_filter_flat">Plat</string>
+    <string name="ports_filter_released">Stable</string>
+    <string name="ports_filter_beta">Bêta</string>
+    <string name="ports_filter_experimental">Expérimentale</string>
 </resources>

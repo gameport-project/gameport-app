@@ -5,6 +5,7 @@ import androidx.compose.ui.res.stringResource
 import app.gameport.core.designsystem.component.FilterPill
 import app.gameport.core.designsystem.component.PanelChoices
 import app.gameport.core.designsystem.component.PanelGroup
+import app.gameport.core.designsystem.R as DesignR
 
 /** The groups of the filters, in the order they are read two by two: what only exists on some devices or accounts is left out. */
 internal fun storeFilterGroups(state: StoreUiState.Content, actions: StoreActions): List<@Composable () -> Unit> = buildList {
@@ -23,10 +24,10 @@ internal fun storeFilterGroups(state: StoreUiState.Content, actions: StoreAction
     }
     add {
         Exclusive(
-            R.string.store_group_compat, filters, actions,
+            DesignR.string.compat_filter_title, filters, actions,
             listOf(
-                R.string.store_compat_all to null, R.string.store_compat_yes to StoreFilter.COMPATIBLE,
-                R.string.store_compat_no to StoreFilter.INCOMPATIBLE, R.string.store_compat_unreported to StoreFilter.UNREPORTED,
+                DesignR.string.compat_filter_all to null, DesignR.string.compat_filter_yes to StoreFilter.COMPATIBLE,
+                DesignR.string.compat_filter_no to StoreFilter.INCOMPATIBLE, DesignR.string.compat_filter_unreported to StoreFilter.UNREPORTED,
             ),
             unreported = state.withoutReports,
         )
@@ -47,6 +48,7 @@ internal fun storeFilterGroups(state: StoreUiState.Content, actions: StoreAction
         PanelChoices(stringResource(R.string.store_group_language_support)) {
             LanguageKind.entries.forEach { kind ->
                 val label = when (kind) {
+                    LanguageKind.ALL -> R.string.store_all
                     LanguageKind.TEXT -> R.string.store_language_text
                     LanguageKind.VOICE -> R.string.store_language_voice
                     LanguageKind.SUBTITLES -> R.string.store_language_subtitles

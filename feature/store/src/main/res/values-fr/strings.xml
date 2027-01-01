@@ -138,10 +138,6 @@
     <string name="store_lib_not_owned">Non possédés</string>
     <string name="store_filter_new_short">Nouveautés</string>
     <string name="store_filter_compatible">Compatibles</string>
-    <string name="store_compat_all">Tous</string>
-    <string name="store_compat_yes">Compatibles</string>
-    <string name="store_compat_no">Non compatibles</string>
-    <string name="store_compat_unreported">Pas encore testé (%1$d)</string>
     <string name="storegame_price_today">Aujourd\'hui</string>
     <string name="storegame_price_on_steam">%1$s sur Steam</string>
     <string name="storegame_price_lowest">Plus bas relevé</string>
@@ -176,7 +172,6 @@
     <string name="store_group_display">Affichage</string>
     <string name="store_group_availability">Disponibilité</string>
     <string name="store_group_library">Bibliothèque</string>
-    <string name="store_group_compat">Compatibilité</string>
     <string name="store_group_language_support">Prise en charge de la langue</string>
     <plurals name="store_show_games">
         <item quantity="one">Afficher %1$d jeu</item>

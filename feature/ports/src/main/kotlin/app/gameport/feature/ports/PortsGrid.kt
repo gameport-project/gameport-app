@@ -1,7 +1,6 @@
 package app.gameport.feature.ports
 
 import app.gameport.core.designsystem.theme.Dimens
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,10 +22,11 @@ import app.gameport.core.catalog.StoreItem
 import app.gameport.core.catalog.inLanguage
 import app.gameport.core.designsystem.component.CoverGrid
 import app.gameport.core.designsystem.component.EmptyState
+import app.gameport.core.designsystem.component.UNDER_HEADER
 import app.gameport.core.designsystem.component.fullRow
 import java.util.Locale
 
-/** The covers of one tab, or what says why there is none, under [toolbar], which scrolls with them as in the library. */
+/** The covers of one tab, or what says why there is none. */
 @Composable
 internal fun PortsGrid(
     ui: PortsUi,
@@ -36,11 +36,9 @@ internal fun PortsGrid(
     onHighlight: (String) -> Unit,
     onPlay: (StoreItem) -> Unit,
     modifier: Modifier = Modifier,
-    toolbar: @Composable () -> Unit,
 ) {
     val columns = PHONE_COLUMNS.takeIf { LocalConfiguration.current.screenWidthDp < Dimens.CompactWidth.value }
-    CoverGrid(ui.display, state, modifier, columns = columns) {
-        fullRow("toolbar") { toolbar() }
+    CoverGrid(ui.display, state, modifier, columns = columns, top = UNDER_HEADER) {
         when {
             ui.loading -> fullRow("loading") {
                 Box(Modifier.fillMaxWidth().padding(48.dp), Alignment.Center) { CircularProgressIndicator() }
@@ -51,7 +49,6 @@ internal fun PortsGrid(
                 EmptyState(stringResource(if (noMatch) R.string.ports_no_match else R.string.ports_empty), Modifier.padding(top = 24.dp), icon = if (noMatch) Icons.Filled.Search else Icons.Filled.GridView, iconSize = 28.dp)
             }
             else -> {
-                fullRow("count") { Text(pluralStringResource(R.plurals.ports_count, items.size, items.size), style = MaterialTheme.typography.bodySmall) }
                 items(items, key = { it.key }) { item -> PortCell(item, ui, onOpenPort, onHighlight, onPlay) }
                 if (ui.leftOut > 0) {
                     fullRow("left-out") {

@@ -57,8 +57,8 @@ enum class StoreSort { DEFAULT, NAME, RATING, POPULAR, RELEASE, PRICE, PRICE_DES
 /** How the games are shown: wide pictures, the covers, or one line a game. */
 enum class StoreViewMode { BANNERS, COVERS, LIST }
 
-/** Which of the three lists of languages of a game the language filter looks at. */
-enum class LanguageKind { TEXT, VOICE, SUBTITLES }
+/** Which lists of languages of a game the language filter looks at: any of them unless the player narrows it. */
+enum class LanguageKind { ALL, TEXT, VOICE, SUBTITLES }
 
 /**
  * Everything the player narrowed the list down to besides the search: the quick filters, and the languages (in the text, the voices or the subtitles)
@@ -66,7 +66,7 @@ enum class LanguageKind { TEXT, VOICE, SUBTITLES }
  */
 data class StoreFilters(
     val quick: Set<StoreFilter> = emptySet(),
-    val languageKind: LanguageKind = LanguageKind.TEXT,
+    val languageKind: LanguageKind = LanguageKind.ALL,
     val languages: Set<String> = emptySet(),
     val tags: Set<Int> = emptySet(),
     /** The kinds of app the list is limited to (game, demo, beta, application): an app passes with any one of those chosen. */
@@ -98,7 +98,7 @@ data class StoreFilters(
             fun <T> list(part: String, read: (String) -> T?) = part.split(',').filter { it.isNotBlank() }.mapNotNull(read).toSet()
             return StoreFilters(
                 quick = list(parts[0]) { name -> StoreFilter.entries.firstOrNull { it.name == name } },
-                languageKind = LanguageKind.entries.firstOrNull { it.name == parts[1] } ?: LanguageKind.TEXT,
+                languageKind = languageKindOf(parts[1], parts[2]),
                 languages = list(parts[2]) { it },
                 tags = list(parts[3]) { it.toIntOrNull() },
                 types = if (parts.size == 5) list(parts[4]) { it.takeIf { type -> type in KNOWN_TYPES } } else emptySet(),
@@ -151,8 +151,18 @@ internal fun withoutReports(
     return storeList(apps, text, others, ownedIds, today, vrDevice, prices, levels = levels).count { levels[it.appid] == null }
 }
 
+/**
+ * The kind kept on the device. "Text" used to be the default and was written with every filter: with no language chosen it narrowed nothing,
+ * so it becomes the new default rather than hiding later the games that only speak or subtitle a language.
+ */
+private fun languageKindOf(name: String, languages: String): LanguageKind {
+    val kept = LanguageKind.entries.firstOrNull { it.name == name } ?: return LanguageKind.ALL
+    return if (kept == LanguageKind.TEXT && languages.isBlank()) LanguageKind.ALL else kept
+}
+
 /** The language codes of a game for the list [kind] names. */
 internal fun AndroidApp.languagesOf(kind: LanguageKind): List<String> = when (kind) {
+    LanguageKind.ALL -> (languages + audio + subtitles).distinct()
     LanguageKind.TEXT -> languages
     LanguageKind.VOICE -> audio
     LanguageKind.SUBTITLES -> subtitles

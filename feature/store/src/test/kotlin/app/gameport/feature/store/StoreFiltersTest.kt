@@ -104,6 +104,8 @@ class StoreFiltersTest {
         assertEquals(setOf(3, 5), found(LanguageKind.VOICE, "fr"))
         assertEquals(setOf(2), found(LanguageKind.SUBTITLES, "fr"))
         assertEquals(setOf(1, 2, 3, 4, 5), found(LanguageKind.TEXT, "de", "en", "fr"))
+        // By default any of the three lists counts.
+        assertEquals(setOf(1, 2, 3, 5), found(LanguageKind.ALL, "fr"))
     }
 
     @Test
@@ -223,7 +225,9 @@ class StoreFiltersTest {
     fun `the types kept are read back, and what an earlier version kept has none`() {
         val filters = StoreFilters(setOf(StoreFilter.VR), LanguageKind.TEXT, setOf("fr"), setOf(19), setOf("demo", "beta"))
         assertEquals(filters, StoreFilters.decode(filters.encode()))
-        assertEquals(StoreFilters(quick = setOf(StoreFilter.VR), languages = setOf("fr"), tags = setOf(19)), StoreFilters.decode("VR|TEXT|fr|19"))
+        assertEquals(StoreFilters(quick = setOf(StoreFilter.VR), languageKind = LanguageKind.TEXT, languages = setOf("fr"), tags = setOf(19)), StoreFilters.decode("VR|TEXT|fr|19"))
+        // "Text" with no language chosen was only the former default.
+        assertEquals(LanguageKind.ALL, StoreFilters.decode("VR|TEXT||19").languageKind)
         assertEquals(setOf("demo"), StoreFilters.decode("|TEXT|||demo,unknown,").types)
     }
 
