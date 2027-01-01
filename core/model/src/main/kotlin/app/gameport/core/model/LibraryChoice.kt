@@ -25,7 +25,7 @@ object LibraryChoice {
      * What GamePort puts in the game itself: its OpenXR layer, the loaders it brings, and its stand-in for Steam, which takes the name libsteamclient.so. They are ours and the
      * same in every game, so they are not what a report about a game is sent with (and they would take the room of the game's own libraries).
      */
-    private val GAMEPORT_OWN = setOf("libXrApiLayer_gameport.so", "libopenxr_loader.so", "libopenxr_loader_meta.so", "libsteamclient.so")
+    private val GAMEPORT_OWN = setOf("libXrApiLayer_gameport.so", "libopenxr_loader.so", "libopenxr_loader_meta.so", "libsteamclient.so", "libgameport_keys.so")
 
     /** Words in the name of a library that ties it to the headset's platform or to Steam: what a failure to start is most often about. */
     private val PLATFORM_WORDS = listOf("pico", "pxr", "oculus", "ovr", "openxr", "steam", "tobapi")

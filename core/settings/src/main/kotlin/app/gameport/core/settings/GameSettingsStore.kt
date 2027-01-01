@@ -31,6 +31,14 @@ class GameSettingsStore @Inject constructor(
     /** When GamePort was last updated: a driver that failed before is tried again, as the new version may have what it lacked. */
     private fun updatedAt(): Long = runCatching { appContext.packageManager.getPackageInfo(appContext.packageName, 0).lastUpdateTime }.getOrDefault(0L)
 
+    /**
+     * A driver the player had picked and that was taken back before this version of GamePort: the update is a new try, so the choice is given back. An earlier version could
+     * take a driver for failed that had never drawn. A choice made since removes the note of the failure.
+     */
+    private fun driverTakenBack(appId: Int): String? = prefs.getString("gpu_failed_$appId", null)
+        // Failures noted by an earlier version did not say whether the driver was picked: a choice made at some point is the sign.
+        ?.takeIf { prefs.getBoolean("gpu_failed_pick_$appId", prefs.getLong("gpu_at_$appId", 0) > 0) && prefs.getLong("gpu_failed_time_$appId", 0) < updatedAt() }
+
     private val changes = MutableStateFlow(0)
     private val _defaults = MutableStateFlow(readDefaults())
 
@@ -69,7 +77,7 @@ class GameSettingsStore @Inject constructor(
         gpuLevel = app.gameport.core.model.PerformanceTuning.level(prefs.getInt("perf_gpu_$appId", -1)),
         performanceChangedAt = prefs.getLong("perf_changed_$appId", 0),
         openInVr = prefs.getBoolean("open_in_vr_$appId", true),
-        gpuDriver = prefs.getString("gpu_driver_$appId", null)?.takeIf { it == app.gameport.core.model.GpuDrivers.DEVICE || app.gameport.core.model.GpuDrivers.byId(it) != null }.orEmpty(),
+        gpuDriver = (prefs.getString("gpu_driver_$appId", null) ?: driverTakenBack(appId))?.takeIf { it == app.gameport.core.model.GpuDrivers.DEVICE || app.gameport.core.model.GpuDrivers.byId(it) != null }.orEmpty(),
         gpuDriverChosenAt = prefs.getLong("gpu_at_$appId", 0),
         gpuDriverFailed = prefs.getString("gpu_failed_$appId", null).takeIf { prefs.getLong("gpu_failed_time_$appId", 0) >= updatedAt() }.orEmpty(),
         ovrPluginStandIn = when {
@@ -240,6 +248,7 @@ class GameSettingsStore @Inject constructor(
         val settings = get(appId)
         if (id.isEmpty() || !settings.isGpuDriverKey(id, key) || settings.gpuDriverFailed == id) return false
         val editor = prefs.edit().putString("gpu_failed_$appId", id).putLong("gpu_failed_time_$appId", System.currentTimeMillis())
+        editor.putBoolean("gpu_failed_pick_$appId", settings.gpuDriver == id)
         if (settings.gpuDriver == id) editor.remove("gpu_driver_$appId")
         editor.apply()
         changes.value += 1

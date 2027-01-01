@@ -1897,6 +1897,11 @@ bool SharpensItself();
 XrResult XRAPI_CALL Layer_xrCreateSession(XrInstance instance, const XrSessionCreateInfo* createInfo, XrSession* session) {
     gp::gpu::Install();
     const XrResult result = g_createSession(instance, createInfo, session);
+    bool vulkanSession = false;
+    for (const auto* link = createInfo ? reinterpret_cast<const XrBaseInStructure*>(createInfo->next) : nullptr; link; link = link->next) {
+        if (link->type == XR_TYPE_GRAPHICS_BINDING_VULKAN_KHR) vulkanSession = true;
+    }
+    if (XR_SUCCEEDED(result) && !vulkanSession) gp::gpu::NoteNoVulkan();
     for (const auto* link = createInfo ? reinterpret_cast<const XrBaseInStructure*>(createInfo->next) : nullptr; XR_SUCCEEDED(result) && link; link = link->next) {
         if (link->type != XR_TYPE_GRAPHICS_BINDING_VULKAN_KHR) continue;
         const auto* binding = reinterpret_cast<const XrGraphicsBindingVulkanKHR*>(link);
@@ -5229,6 +5234,14 @@ void InstallObbRedirect() {}
 #endif
 
 }  // namespace
+
+#ifdef __ANDROID__
+// The hook loads the layer at the start of the game's process when the player chose another graphics driver (gpu_driver.h).
+extern "C" __attribute__((visibility("default"))) jint JNI_OnLoad(JavaVM*, void*) {
+    gp::gpu::InstallEarly();
+    return JNI_VERSION_1_6;
+}
+#endif
 
 extern "C" __attribute__((visibility("default"))) XrResult XRAPI_CALL xrNegotiateLoaderApiLayerInterface(
     const XrNegotiateLoaderInfo* loaderInfo, const char*, XrNegotiateApiLayerRequest* request) {

@@ -646,7 +646,7 @@ class ProblemReporter @Inject constructor(
         val certificate = info?.signingInfo?.apkContentsSigners?.firstOrNull()?.toByteArray()
         appendLine("signing certificate sha256: ${certificate?.let(BinaryIdentity::sha256) ?: "?"}")
         val loaded = store.text(packageName, "libraries.txt").lineSequence().map { it.substringAfterLast('/') }.filter { it.endsWith(".so") }.toSet()
-        val injected = setOf("libsteamclient.so", "libXrApiLayer_gameport.so", "libsteam_api.so")
+        val injected = setOf("libsteamclient.so", "libgameport_keys.so", "libXrApiLayer_gameport.so", "libsteam_api.so")
         var budget = IDENTITY_BYTES
         var gameLibraries = 0
         packages.apkFilesOf(packageName).forEach { apk ->
@@ -723,7 +723,7 @@ class ProblemReporter @Inject constructor(
     /** Which GamePort pieces the game carries (names and sizes only: nothing from the account file). */
     private fun patchFacts(packageName: String): String = buildString {
         val wanted = listOf(
-            "lib/arm64-v8a/libsteamclient.so", "lib/arm64-v8a/libXrApiLayer_gameport.so",
+            "lib/arm64-v8a/libsteamclient.so", "lib/arm64-v8a/libgameport_keys.so", "lib/arm64-v8a/libXrApiLayer_gameport.so",
             "assets/openxr/1/api_layers/implicit.d/XrApiLayer_gameport.json", "assets/gameport/steam.cfg",
         )
         packages.apkFilesOf(packageName).forEach { apk ->

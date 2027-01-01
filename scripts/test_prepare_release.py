@@ -18,6 +18,7 @@ import prepare_release as pr  # noqa: E402
 
 BINARIES = {
     "shim/arm64-v8a/libsteamclient.so": b"shim",
+    "shim/arm64-v8a/libgameport_keys.so": b"keys",
     "hook/classes.dex": b"hook",
     "xrlayer/arm64-v8a/libXrApiLayer_gameport.so": b"layer",
     "xrloader/arm64-v8a/libopenxr_loader.so": b"loader",

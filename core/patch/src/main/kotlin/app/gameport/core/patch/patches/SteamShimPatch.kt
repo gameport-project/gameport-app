@@ -16,12 +16,14 @@ object SteamShimPatch : ApkPatch {
     override val locked = true
 
     const val SHIM_PATH = "lib/arm64-v8a/libsteamclient.so"
+    const val THREAD_KEYS_PATH = "lib/arm64-v8a/libgameport_keys.so"
     const val CONFIG_PATH = "assets/gameport/steam.cfg"
     const val ACHIEVEMENTS_PATH = "assets/gameport/achievements.json"
     const val ACHIEVEMENTS_EARNED_PATH = "assets/gameport/achievements_earned.json"
 
     override fun apply(session: PatchSession, context: PatchContext, assets: PatchAssets) {
         session.addFile(SHIM_PATH, assets.shim.open().use { it.readBytes() })
+        assets.threadKeys?.let { keys -> session.addFile(THREAD_KEYS_PATH, keys.open().use { it.readBytes() }) }
 
         // Public account data only. The shim reads this stored entry straight from the APK and
         // turns it into the settings files Steamworks expects, at every launch.

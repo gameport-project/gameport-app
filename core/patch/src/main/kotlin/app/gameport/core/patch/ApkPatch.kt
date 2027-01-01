@@ -232,4 +232,6 @@ class PatchAssets(
     val ovrPlugin: BinarySource? = null,
     /** GamePort's logo, inset into the game's icon on a Pico ([app.gameport.core.patch.patches.PicoDisguisePatch]). */
     val gamePortIcon: BinarySource? = null,
+    /** Serves the thread keys of Valve's client from one of the system's; beside the shim, absent in tests that do not need it. */
+    val threadKeys: BinarySource? = null,
 )

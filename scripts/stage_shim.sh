@@ -20,3 +20,11 @@ cp "$source_lib" "$target_dir/libsteamclient.so"
 # Build paths left in the binary (assertion messages) would carry the builder's user name.
 "$(dirname "$0")/sanitize_paths.sh" "$target_dir/libsteamclient.so"
 ls -la "$target_dir/libsteamclient.so"
+
+# The library that serves the thread keys of Valve's client, built beside the shim.
+keys="$(dirname "$source_lib")/libgameport_keys.so"
+[[ -f "$keys" ]] || { echo "keys library not found: $keys (build the shim first)" >&2; exit 1; }
+cp "$keys" "$target_dir/libgameport_keys.so"
+"$strip_tool" --strip-unneeded "$target_dir/libgameport_keys.so"
+"$(dirname "$0")/sanitize_paths.sh" "$target_dir/libgameport_keys.so"
+ls -la "$target_dir/libgameport_keys.so"

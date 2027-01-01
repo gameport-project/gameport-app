@@ -19,11 +19,12 @@ object PatchVersioning {
     const val GENERATION = 16
 
     /** Raised during development when the patches' logic changes; back to 0 at each release. A release build counts it too, so an alpha carries it. */
-    const val DEV_REVISION = 24
+    const val DEV_REVISION = 25
 
     private const val STEP = 1_000
     private val injected = listOf(
         "shim/arm64-v8a/libsteamclient.so",
+        "shim/arm64-v8a/libgameport_keys.so",
         "hook/classes.dex",
         "xrlayer/arm64-v8a/libXrApiLayer_gameport.so",
         "xrloader/arm64-v8a/libopenxr_loader.so",

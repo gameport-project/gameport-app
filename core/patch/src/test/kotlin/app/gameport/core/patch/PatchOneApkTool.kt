@@ -53,6 +53,7 @@ class PatchOneApkTool {
             ),
             assets = PatchAssets(
                 shim = BinarySource { File(assets, "shim/arm64-v8a/libsteamclient.so").inputStream() },
+                threadKeys = BinarySource { File(assets, "shim/arm64-v8a/libgameport_keys.so").inputStream() },
                 hookDex = BinarySource { File(assets, "hook/classes.dex").inputStream() },
                 xrLayer = BinarySource { File(assets, "xrlayer/arm64-v8a/libXrApiLayer_gameport.so").inputStream() },
                 xrLoader = BinarySource { File(assets, "xrloader/arm64-v8a/libopenxr_loader.so").inputStream() },
