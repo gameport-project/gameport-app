@@ -8,6 +8,7 @@
     <string name="storemedia_previous">Previous</string>
     <string name="storemedia_next">Next</string>
     <string name="storemedia_unplayable">This trailer cannot be played here.</string>
+    <string name="cover_play">Play</string>
     <string name="clear">Clear</string>
     <string name="game_error_space">Not enough free space: about %1$s needed, %2$s available.</string>
     <string name="game_error_signed_out">Steam sign-in required.</string>

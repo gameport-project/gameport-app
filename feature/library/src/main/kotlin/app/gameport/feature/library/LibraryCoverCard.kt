@@ -1,45 +1,18 @@
 package app.gameport.feature.library
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.hoverable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.gameport.core.designsystem.component.AttentionBadge
@@ -49,6 +22,7 @@ import app.gameport.core.designsystem.component.CoverChip
 import app.gameport.core.designsystem.component.CoverState
 import app.gameport.core.designsystem.component.CoverStateMark
 import app.gameport.core.designsystem.component.HeartMark
+import app.gameport.core.designsystem.component.HighlightedCover
 import app.gameport.core.designsystem.component.PatchBadge
 import app.gameport.core.designsystem.component.QuestionBadge
 import app.gameport.core.designsystem.component.UpdateBadge
@@ -62,13 +36,13 @@ import app.gameport.core.model.PillSize
 /** The red of a starred game's heart. */
 internal val FavoriteRed = Color(0xFFE53935)
 
+/** The green of the update mark, which the spinner of an update that is going on shares. */
+private val UpdateGreen = androidx.compose.ui.graphics.Color(0xFF66BB6A)
+
 /**
  * Portrait capsule with the title on a gradient, so games without artwork stay readable. When
  * [showPill] is on, room is kept above the cover for the pill that names the game while it is highlighted.
  */
-/** The green of the update mark, which the spinner of an update that is going on shares. */
-private val UpdateGreen = androidx.compose.ui.graphics.Color(0xFF66BB6A)
-
 @Composable
 internal fun LibraryCoverCard(
     game: Game,
@@ -97,63 +71,14 @@ internal fun LibraryCoverCard(
     onPositioned: (Offset) -> Unit = {},
     onHighlightChanged: (Boolean) -> Unit = {},
 ) {
-    var focused by remember { mutableStateOf(false) }
-    // A VR controller ray or a mouse "hovers" without focusing, so both count as highlighting. The hover
-    // area includes the pill above the cover, so pointing at the pill keeps it there.
-    val hoverSource = remember { MutableInteractionSource() }
-    val hovered by hoverSource.collectIsHoveredAsState()
-    val pointedOrFocused = focused || hovered
-    val highlighted = pointedOrFocused || keepHighlighted
-    LaunchedEffect(pointedOrFocused) { onHighlightChanged(pointedOrFocused) }
-    // Full: the cover zooms and the ring drifts out around it. Reduced: no zoom, no drift, the ring only fades in. None: the ring just appears.
-    val scale by animateFloatAsState(if (highlighted && hover == HoverAnimation.FULL) FOCUS_SCALE else 1f, label = "cover focus")
-    val ring by animateFloatAsState(
-        if (highlighted) 1f else 0f,
-        when (hover) {
-            HoverAnimation.FULL -> spring(dampingRatio = 0.6f, stiffness = 300f)
-            HoverAnimation.REDUCED -> tween(durationMillis = 150)
-            HoverAnimation.NONE -> snap()
-        },
-        label = "cover ring",
-    )
-    val ringStart = if (hover == HoverAnimation.FULL) RING_GAP_START else RING_GAP
-    val ringColor = MaterialTheme.colorScheme.primary
-    // The name moves to the pill while it is shown.
-    val titleOnCover = showTitle && !(showPill && highlighted)
-
-    Column(
-        modifier
-            .hoverable(hoverSource)
-            .onFocusChanged { focused = it.hasFocus }
-            .onGloballyPositioned { onPositioned(it.positionInRoot()) },
-    ) {
-        // The room above the cover is kept for the pill, which the list draws there (see CoverPillOverlay), free of this card's bounds.
-        if (showPill) Spacer(Modifier.fillMaxWidth().height(pillSize.slotDp.dp))
+    HighlightedCover(hover, showPill, pillSize, modifier, keepHighlighted, onPositioned, onHighlightChanged) { frame, highlighted ->
         CoverCard(
             art = game.capsuleArt,
-            name = if (titleOnCover) game.name else "",
+            // The name moves to the pill while it is shown.
+            name = if (showTitle && !(showPill && highlighted)) game.name else "",
             onClick = onClick,
             onLongClick = onLongClick,
-            // Its own ring and zoom, set by the player, in place of the plain focus ring.
-            frame = Modifier
-                .graphicsLayer {
-                    scaleX = scale
-                    scaleY = scale
-                }
-                .drawBehind {
-                    if (ring > 0.01f) {
-                        val stroke = RING_STROKE.toPx()
-                        val gap = (ringStart + (RING_GAP - ringStart) * ring).toPx()
-                        val inset = gap + stroke / 2
-                        drawRoundRect(
-                            color = ringColor.copy(alpha = ring.coerceIn(0f, 1f)),
-                            topLeft = Offset(-inset, -inset),
-                            size = Size(size.width + 2 * inset, size.height + 2 * inset),
-                            cornerRadius = CornerRadius(COVER_CORNER.toPx() + inset),
-                            style = Stroke(stroke),
-                        )
-                    }
-                },
+            frame = frame,
             topStart = {
                 if (favorite) HeartMark()
                 // What is not told at the foot of the cover: a problem other than a patch, a question, an update going on.
@@ -212,12 +137,6 @@ internal fun Badges(game: Game) {
     kind?.let { CoverChip(it) }
     notFull?.let { CoverChip(it, accent = KindBlue) }
 }
-
-private const val FOCUS_SCALE = 1.03f
-internal val COVER_CORNER = 14.dp
-private val RING_STROKE = 1.5.dp
-private val RING_GAP = 2.5.dp
-private val RING_GAP_START = 0.dp
 
 /** What the mark of a cover says to who cannot see it: the verdict, on this device. */
 private fun cardWords(level: app.gameport.core.model.CompatLevel): Int = when (level) {
