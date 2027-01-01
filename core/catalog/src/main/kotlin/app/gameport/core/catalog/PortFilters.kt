@@ -17,12 +17,14 @@ data class PortFilters(
     val onlyReady: Boolean = false,
     /** Only the installed ports that have something newer to download. */
     val onlyUpdates: Boolean = false,
+    /** Only the ports announced for this device, verified ones included. */
+    val onlyForDevice: Boolean = false,
     /** Only the ports tried on this kind of device. */
     val onlyVerified: Boolean = false,
     /** Only the ports released as finished: no beta, nothing experimental. */
     val onlyStable: Boolean = false,
 ) {
-    val activeCount: Int get() = needs.size + listOf(onlyReady, onlyUpdates, onlyVerified, onlyStable).count { it }
+    val activeCount: Int get() = needs.size + listOf(onlyReady, onlyUpdates, onlyForDevice, onlyVerified, onlyStable).count { it }
 }
 
 /** Nothing to bring: no source the port cannot do without, and no choice to make between sources. */
@@ -39,6 +41,9 @@ val PortManifest.need: PortNeed
     }
 
 private fun String.plain(): String = Normalizer.normalize(lowercase(), Normalizer.Form.NFD).filter { it.isLetterOrDigit() || it == ' ' }
+
+/** The port names this device, or its family without naming models. */
+val Compatibility.announcedHere: Boolean get() = this == Compatibility.VERIFIED || this == Compatibility.ANNOUNCED
 
 /** The words a search looks into: the name, what the port says about itself, its author and where its files come from (the category has its own filter). */
 private fun PortManifest.searchText(): String = buildList {
@@ -57,6 +62,7 @@ fun List<PortEntry>.filtered(filters: PortFilters, updated: Set<String> = emptyS
         (words.isEmpty() || manifest.searchText().let { text -> words.all { it in text } }) &&
             (filters.needs.isEmpty() || manifest.need in filters.needs) &&
             (!filters.onlyUpdates || manifest.id in updated) &&
+            (!filters.onlyForDevice || entry.compatibility.announcedHere) &&
             (!filters.onlyVerified || entry.compatibility == Compatibility.VERIFIED) &&
             (!filters.onlyStable || manifest.status == "released")
     }

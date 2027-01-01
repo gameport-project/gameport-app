@@ -38,6 +38,7 @@ internal fun FiltersPanel(open: Boolean, ui: PortsUi, onChange: (PortFilters) ->
         PanelChoices(stringResource(R.string.ports_filter_here)) {
             FilterPill(stringResource(R.string.ports_filter_ready), filters.onlyReady, { onChange(filters.copy(onlyReady = !filters.onlyReady)) })
             if (ui.hasUpdates || filters.onlyUpdates) FilterPill(stringResource(R.string.ports_filter_update), filters.onlyUpdates, { onChange(filters.copy(onlyUpdates = !filters.onlyUpdates)) })
+            if (ui.hasElsewhere || filters.onlyForDevice) FilterPill(stringResource(R.string.ports_filter_for_device), filters.onlyForDevice, { onChange(filters.copy(onlyForDevice = !filters.onlyForDevice)) })
             if (ui.hasVerified || filters.onlyVerified) FilterPill(stringResource(R.string.ports_filter_verified), filters.onlyVerified, { onChange(filters.copy(onlyVerified = !filters.onlyVerified)) })
         }
         PanelChoices(stringResource(R.string.ports_filter_version)) {

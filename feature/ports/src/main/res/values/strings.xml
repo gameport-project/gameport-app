@@ -232,4 +232,5 @@
     <string name="ports_filter_version">Version</string>
     <string name="ports_filter_stable">Stable only</string>
     <string name="port_see">View</string>
+    <string name="ports_filter_for_device">Announced for this device</string>
 </resources>

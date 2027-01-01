@@ -1,6 +1,7 @@
 package app.gameport.feature.ports
 
 import app.gameport.core.catalog.Compatibility
+import app.gameport.core.catalog.announcedHere
 import app.gameport.core.ports.PortFileSizes
 import app.gameport.core.catalog.assetPatternFor
 import android.content.Intent
@@ -58,6 +59,7 @@ data class PortsUi(
     val owned: Set<String> = emptySet(),
     /** Whether the filters have these to offer: a choice nothing answers to is not shown. */
     val hasVerified: Boolean = false,
+    val hasElsewhere: Boolean = false,
     val hasUpdates: Boolean = false,
     val installed: Set<String> = emptySet(),
     /** The covers of the store that can be played now, by key of the item. */
@@ -141,6 +143,7 @@ class PortsViewModel @Inject constructor(
             hasEmulators = all.entries.any { it.manifest.isEmulator },
             owned = shown.filter(isOwned).map { it.key }.toSet(),
             hasVerified = all.entries.any { it.compatibility == Compatibility.VERIFIED },
+            hasElsewhere = all.entries.any { !it.compatibility.announcedHere },
             hasUpdates = updated.isNotEmpty(),
             installed = installed,
             ready = shown.filter(isReady).map { it.key }.toSet(),

@@ -38,6 +38,7 @@ internal fun PortPills(ui: PortUi, entry: PortEntry, gamePage: Boolean, onPlayer
         val (words, colour) = when (entry.compatibility) {
             Compatibility.VERIFIED -> stringResource(R.string.compat_verified) to OkGreen
             Compatibility.MODEL_NOT_LISTED -> stringResource(R.string.compat_model_not_listed) to CompatOrange
+            Compatibility.OTHER_FAMILY -> announcedFor(entry) to CompatOrange
             else -> announcedFor(entry) to WarnAmber
         }
         Pill(words, colour, leading = Icons.Outlined.Vrpano, outlined = true, onClick = onPlayers)

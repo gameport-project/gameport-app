@@ -11,7 +11,10 @@ enum class Compatibility {
     /** The family of the device is listed but not its model. */
     MODEL_NOT_LISTED,
 
-    /** Not for this device: another kind of device, or another family. */
+    /** Announced for other families of headsets only: it is shown and can be tried. */
+    OTHER_FAMILY,
+
+    /** Not for this device: another kind of device. */
     NOT_FOR_THIS_DEVICE,
 }
 
@@ -27,7 +30,7 @@ object CompatibilityRules {
         // A flat port is not told apart by device family.
         if (!headset) return Compatibility.ANNOUNCED
         val family = manifest.compat.filter { it.family == platformId || it.family == "openxr" }
-        if (family.isEmpty()) return Compatibility.NOT_FOR_THIS_DEVICE
+        if (family.isEmpty()) return Compatibility.OTHER_FAMILY
         val mine = normalize(model)
         val matching = family.filter { it.models.isEmpty() || it.models.any { listed -> normalize(listed) == mine } }
         if (matching.isEmpty()) return Compatibility.MODEL_NOT_LISTED

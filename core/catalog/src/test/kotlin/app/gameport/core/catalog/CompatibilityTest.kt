@@ -20,9 +20,9 @@ class CompatibilityTest {
     }
 
     @Test
-    fun `another family is not for this device`() {
+    fun `another family is said so, and stays`() {
         val pico = port(compat = arrayOf(DeviceCompat("pico")))
-        assertEquals(Compatibility.NOT_FOR_THIS_DEVICE, CompatibilityRules.assess(pico, "meta", "Quest 3"))
+        assertEquals(Compatibility.OTHER_FAMILY, CompatibilityRules.assess(pico, "meta", "Quest 3"))
     }
 
     @Test
@@ -57,14 +57,15 @@ class CompatibilityTest {
     }
 
     @Test
-    fun `the surest ports come first and those that are not for the device are left out`() {
+    fun `the surest ports come first those of another family last, and the other kind of device left out`() {
         val ports = listOf(
             port(compat = arrayOf(DeviceCompat("meta", listOf("Quest 3"), "verified", "2026-10-06"))).copy(id = "v", name = "Verified"),
             port(compat = arrayOf(DeviceCompat("meta"))).copy(id = "a", name = "Announced"),
             port(compat = arrayOf(DeviceCompat("meta", listOf("Quest 2")))).copy(id = "m", name = "Model"),
             port(compat = arrayOf(DeviceCompat("pico"))).copy(id = "x", name = "Other"),
+            port(compat = arrayOf(DeviceCompat("meta"))).copy(id = "f", name = "Flat", formFactors = listOf("flat")),
         )
         val shown = CatalogLoad(ports, emptyList()).forDevice("meta", "Quest 3")
-        assertEquals(listOf("v", "a", "m"), shown.map { it.manifest.id })
+        assertEquals(listOf("v", "a", "m", "x"), shown.map { it.manifest.id })
     }
 }
