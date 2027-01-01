@@ -56,7 +56,7 @@ fun PerformanceShortcut(resolution: Int, sizes: Pair<Int, Int>?, refresh: Int, o
     // The cross of the card keeps it away until the pointer has left the button and come back.
     if (!hovered && closed) closed = false
     Box(modifier.hoverable(source)) {
-        HeaderButton(Icons.Outlined.Speed, stringResource(R.string.gameperf_button), { if (enabled) onClick() }, Modifier.alpha(if (enabled) 1f else 0.4f))
+        HeaderButton(Icons.Outlined.Speed, stringResource(R.string.gameperf_button), { if (enabled) onClick() }, Modifier.alpha(if (enabled) 1f else 0.4f), tint = PerformanceTeal)
         if (hovered && !closed) {
             // The arrow stands on the straight part of the card's top edge, never on its rounded corner: the card reaches that far, less the button's own half, past the button's right edge.
             // Near a side of the window the card moves back inside it, and the arrow moves with the button.

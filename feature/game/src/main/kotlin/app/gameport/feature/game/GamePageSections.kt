@@ -47,9 +47,8 @@ import app.gameport.core.model.SteamImages
 /** The longest line the text about a game keeps. */
 private val ABOUT_MAX_WIDTH = 890.dp
 
-/** The narrowest and the widest a card of extra content is. */
-private val CARD_MIN_WIDTH = 165.dp
-private val CARD_MAX_WIDTH = 207.dp
+/** How wide a card of extra content is; a window too narrow for two of them shares its line between two. */
+private val CARD_WIDTH = 206.dp
 private val CARD_GAP = 11.dp
 
 /** When the game was last played, how long that session was and how long it took to start, and when its saves were last in step with Steam. */
@@ -117,8 +116,7 @@ internal fun GameContentSection(page: GamePageExtras, actions: ContentActions) {
             )
         }
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val columns = ((maxWidth + CARD_GAP) / (CARD_MIN_WIDTH + CARD_GAP)).toInt().coerceAtLeast(2)
-            val card = Modifier.width(((maxWidth - CARD_GAP * (columns - 1)) / columns).coerceAtMost(CARD_MAX_WIDTH) - 1.dp)
+            val card = Modifier.width(minOf(CARD_WIDTH, (maxWidth - CARD_GAP) / 2))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(CARD_GAP), verticalArrangement = Arrangement.spacedBy(CARD_GAP)) {
                 owned.forEach { item ->
                     val working = work?.takeIf { it.dlcAppId == item.appId && it.error == null }

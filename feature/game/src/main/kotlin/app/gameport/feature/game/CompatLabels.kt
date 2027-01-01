@@ -52,6 +52,7 @@ private fun CompatChip(label: String, colour: Color, glyph: Glyph, onClick: () -
         label,
         onClick = onClick,
         accent = colour,
+        outlined = true,
         leading = { CompatGlyph(glyph, colour, capitals) },
         trailing = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, modifier = Modifier.size(16.dp)) },
     )

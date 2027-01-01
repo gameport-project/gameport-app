@@ -47,7 +47,7 @@ fun headerButtonSize() = LocalConfiguration.current.screenWidthDp.let { width ->
  * [iconModifier] is for an icon that moves.
  */
 @Composable
-fun HeaderButton(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, selected: Boolean = false, count: Int = 0, iconModifier: Modifier = Modifier) {
+fun HeaderButton(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, selected: Boolean = false, count: Int = 0, iconModifier: Modifier = Modifier, tint: Color = Color.White) {
     val size = headerButtonSize()
     Box(modifier.size(size)) {
         Box(
@@ -58,7 +58,7 @@ fun HeaderButton(icon: ImageVector, label: String, onClick: () -> Unit, modifier
                 .clickable(role = Role.Button, onClickLabel = label, onClick = onClick),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(icon, contentDescription = label, tint = if (selected) MaterialTheme.colorScheme.onPrimary else Color.White, modifier = iconModifier.size(18.dp))
+            Icon(icon, contentDescription = label, tint = if (selected) MaterialTheme.colorScheme.onPrimary else tint, modifier = iconModifier.size(18.dp))
         }
         if (count > 0) {
             Text(

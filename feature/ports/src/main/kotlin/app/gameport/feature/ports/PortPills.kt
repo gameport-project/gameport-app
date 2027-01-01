@@ -31,16 +31,16 @@ internal fun PortPills(ui: PortUi, entry: PortEntry, gamePage: Boolean, onPlayer
         // On the page of a game, the port it is played with.
         if (gamePage) Pill(stringResource(R.string.game_via, manifest.name))
         Pill(stringResource(categoryName(manifest.category)))
-        Pill(stringResource(statusName(manifest.status)), if (manifest.status == RELEASED) OkGreen else WarnAmber)
+        Pill(stringResource(statusName(manifest.status)), if (manifest.status == RELEASED) OkGreen else WarnAmber, outlined = true)
         // Where the files come from, in the color of the brand.
         manifest.sourcePlatforms.forEach { Pill(platformName(it), sourceColor(it)) }
-        if (ui.preRelease) Pill(stringResource(R.string.port_pre_release), WarnAmber)
+        if (ui.preRelease) Pill(stringResource(R.string.port_pre_release), WarnAmber, outlined = true)
         val (words, colour) = when (entry.compatibility) {
             Compatibility.VERIFIED -> stringResource(R.string.compat_verified) to OkGreen
             Compatibility.MODEL_NOT_LISTED -> stringResource(R.string.compat_model_not_listed) to CompatOrange
             else -> announcedFor(entry) to WarnAmber
         }
-        Pill(words, colour, leading = Icons.Outlined.Vrpano, onClick = onPlayers)
+        Pill(words, colour, leading = Icons.Outlined.Vrpano, outlined = true, onClick = onPlayers)
         manifest.links.repo?.let { repo -> Pill(stringResource(R.string.port_github), leading = GithubIcon) { onRepository(repo) } }
     }
 }
@@ -54,13 +54,14 @@ private fun announcedFor(entry: PortEntry): String {
 }
 
 @Composable
-private fun Pill(label: String, colour: Color? = null, leading: ImageVector? = null, onClick: (() -> Unit)? = null) {
+private fun Pill(label: String, colour: Color? = null, leading: ImageVector? = null, outlined: Boolean = false, onClick: (() -> Unit)? = null) {
     val ink = colour ?: Color.White
     GlassChip(
         label,
         onClick = onClick,
         contentColor = ink,
         accent = colour,
+        outlined = outlined,
         verticalPadding = 5.dp,
         textStyle = MaterialTheme.typography.labelMedium,
         leading = leading?.let { { Icon(it, contentDescription = null, tint = ink, modifier = Modifier.size(14.dp)) } },

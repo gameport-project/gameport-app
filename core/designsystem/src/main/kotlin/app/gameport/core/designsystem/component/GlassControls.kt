@@ -41,6 +41,8 @@ fun GlassChip(
     horizontalPadding: androidx.compose.ui.unit.Dp = 12.dp,
     /** An opaque fill, for a chip over a picture, where a see-through one is hard to read. */
     solid: Boolean = false,
+    /** A state told by its outline alone, in [accent]: nothing fills it. */
+    outlined: Boolean = false,
 ) {
     val shape = androidx.compose.foundation.shape.RoundedCornerShape(50)
     androidx.compose.foundation.layout.Box(
@@ -51,7 +53,8 @@ fun GlassChip(
                     val base = Color(0xFF14181D)
                     val fill = (accent?.copy(alpha = 0.30f) ?: Color.White.copy(alpha = 0.14f)).compositeOver(base)
                     Modifier.clip(shape).background(fill).border(1.dp, accent?.copy(alpha = 0.7f) ?: Color.White.copy(alpha = 0.25f), shape)
-                } else if (accent == null) Modifier.glass(shape)
+                } else if (outlined) Modifier.clip(shape).border(1.dp, (accent ?: Color.White).copy(alpha = 0.65f), shape)
+                else if (accent == null) Modifier.glass(shape)
                 else Modifier.clip(shape).background(accent.copy(alpha = 0.22f)).border(1.dp, accent.copy(alpha = 0.65f), shape),
             )
             .then(if (onClick != null) Modifier.focusRing(shape).clickable(onClick = onClick) else Modifier)

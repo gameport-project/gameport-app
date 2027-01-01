@@ -44,6 +44,7 @@ import app.gameport.core.designsystem.component.ButtonKind
 import app.gameport.core.designsystem.component.GameImage
 import app.gameport.core.designsystem.component.PillButton
 import app.gameport.core.designsystem.component.SkeletonBlock
+import app.gameport.core.designsystem.component.focusRing
 import app.gameport.core.designsystem.theme.Dimens
 import app.gameport.core.designsystem.theme.OkGreen
 import app.gameport.core.designsystem.theme.Shapes
@@ -69,7 +70,7 @@ private fun DlcGrid(content: @Composable (width: Dp) -> Unit) {
 
 @Composable
 private fun DlcCard(width: Dp, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.width(width).glass(Shapes.Row).clip(Shapes.Row).then(modifier), content = content)
+    Column(Modifier.width(width).focusRing(Shapes.Row).glass(Shapes.Row).clip(Shapes.Row).then(modifier), content = content)
 }
 
 /**
