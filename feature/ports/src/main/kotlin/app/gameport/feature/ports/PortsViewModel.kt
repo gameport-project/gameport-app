@@ -26,6 +26,7 @@ import app.gameport.core.ports.PortInstaller
 import app.gameport.core.ports.PortOwnership
 import app.gameport.core.ports.PortUpdate
 import app.gameport.core.ports.PortUpdates
+import app.gameport.core.model.DisplaySettings
 import app.gameport.core.settings.UserSettings
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -59,6 +60,8 @@ data class PortsUi(
     val leftOut: Int = 0,
     /** The ids of the games whose files are on this device, by port id. */
     val present: Map<String, Set<String>> = emptyMap(),
+    /** How the player wants the covers: their size, spacing, names, pill and highlight, as in the library. */
+    val display: DisplaySettings = DisplaySettings(),
 )
 
 private class Loaded(val entries: List<PortEntry>, val leftOut: Int)
@@ -70,6 +73,7 @@ class PortsViewModel @Inject constructor(
     private val device: DeviceProfile,
     private val installer: PortInstaller,
     private val ownership: PortOwnership,
+    private val settings: UserSettings,
 ) : ViewModel() {
     private val loaded = MutableStateFlow<Loaded?>(null)
     private val filters = MutableStateFlow(PortFilters())
@@ -131,7 +135,8 @@ class PortsViewModel @Inject constructor(
             leftOut = all.leftOut,
             present = present,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), PortsUi())
+    }.combine(settings.display) { ui, display -> ui.copy(display = display) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), PortsUi(display = settings.display.value))
 
     fun onQuery(value: String) = filters.update { it.copy(query = value) }
 

@@ -1,13 +1,13 @@
 package app.gameport.feature.ports
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.Person
@@ -17,6 +17,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -30,6 +31,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.gameport.core.designsystem.component.ButtonKind
 import app.gameport.core.designsystem.component.PillButton
 import app.gameport.core.designsystem.icon.GamePortLogo
+import app.gameport.core.designsystem.layout.GamepadPage
+import app.gameport.core.designsystem.layout.ResetOnChange
+import app.gameport.core.designsystem.shell.ShellArtwork
+import app.gameport.core.designsystem.shell.ShellShoulderKeys
 
 /**
  * The store of ports for this device: a search, filters, and the covers of the ports. The section is left by the navigation of the header,
@@ -46,19 +51,28 @@ fun GuestHomeScreen(onOpenPort: (String, String?) -> Unit, onOpenSettings: () ->
     PortsContent(viewModel, onOpenPort) { GuestTitle(guest::onSignIn, onOpenSettings) }
 }
 
-/** The list, with [title] above the search where the app's header is not shown. The filters open over it. */
+/** The list, built as the library, with [title] above the search where the app's header is not shown. The filters open over it. */
 @Composable
 private fun PortsContent(viewModel: PortsViewModel, onOpenPort: (String, String?) -> Unit, title: (@Composable () -> Unit)? = null) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     var filtersOpen by rememberSaveable { mutableStateOf(false) }
-    Box(Modifier.fillMaxSize()) {
-        // In a Scaffold, as the other pages: that is what gives the text the colors of the application.
-        Scaffold { padding ->
-            PortsGrid(ui, onOpenPort, padding) {
-                PortsHeader(ui, viewModel::onQuery, viewModel::onFilters, viewModel::onTogglePlatform, onFilters = { filtersOpen = true }, title)
+    var highlightedKey by remember(ui.filters.query, ui.filters.platforms) { mutableStateOf<String?>(null) }
+    val gridState = rememberLazyGridState()
+    // The list changes with the search and the filters: it starts again from its top.
+    ResetOnChange(ui.filters.toString()) { gridState.scrollToItem(0) }
+    ShellArtwork((ui.shown.firstOrNull { it.key == highlightedKey } ?: ui.shown.firstOrNull())?.let(::backdropArt))
+    if (ui.platforms.size > 1) {
+        val step = { by: Int -> viewModel.onFilters(ui.filters.copy(platforms = steppedPlatforms(ui.platforms, ui.filters.platforms, by))) }
+        ShellShoulderKeys(onPrevious = { step(-1) }, onNext = { step(1) })
+    }
+    // In a Scaffold, as the other pages: that is what gives the text the colors of the application, and keeps a guest's page clear of the system bars.
+    Scaffold { padding ->
+        GamepadPage(Modifier.padding(padding)) {
+            PortsGrid(ui, gridState, onOpenPort, onHighlight = { highlightedKey = it }) {
+                PortsToolbar(ui, viewModel::onQuery, viewModel::onFilters, viewModel::onTogglePlatform, onFilters = { filtersOpen = true }, title)
             }
+            FiltersPanel(filtersOpen, ui, onChange = viewModel::onFilters, onClose = { filtersOpen = false })
         }
-        FiltersPanel(filtersOpen, ui, onChange = viewModel::onFilters, onClose = { filtersOpen = false })
     }
 }
 

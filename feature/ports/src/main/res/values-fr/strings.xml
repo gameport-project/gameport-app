@@ -12,6 +12,10 @@
     <string name="ports_all">Tous</string>
     <string name="ports_empty">Aucun port n\'est disponible pour cet appareil pour le moment.</string>
     <string name="ports_no_match">Aucun port ne correspond. Essayer avec moins de filtres ou un autre mot.</string>
+    <plurals name="ports_count">
+        <item quantity="one">%d jeu</item>
+        <item quantity="other">%d jeux</item>
+    </plurals>
     <string name="ports_left_out">%1$d entrées du catalogue n\'ont pas pu être lues et sont laissées de côté.</string>
     <string name="guest_ports_title">Ports pour cet appareil</string>
     <string name="guest_sign_in">Se connecter à Steam</string>
