@@ -46,23 +46,47 @@ private fun ToolButtons(content: GameUiState.Content, flags: GameFlags, side: Ga
     if ((resolution != 0 || refresh != 0 || sharpening != null) && content.performanceDevice && content.vrDevice && content.game.androidBuild?.isVr != false && flags.installed && !flags.gone) {
         PerformanceShortcut(resolution, content.performanceSizes, refresh, actions.onOpenPerformance, !flags.busy, sharpening = sharpening?.let { sharpeningWords(it, content.performanceSharpenArea) }, run = side.report.lastRun?.stats)
     }
-    if (tools.noteCount > 0) {
+    GameMainTools(
+        noteCount = tools.noteCount,
+        onNotes = tools.bellClick,
+        onMenu = tools.openMenu,
+        onSettings = { if (!flags.busy) actions.onOpenSettings() },
+        notesAnchor = tools.bellAnchor,
+        settingsEnabled = !flags.busy,
+    )
+    TourHelpButton(TourKind.GAME, Modifier.size(headerButtonSize()))
+}
+
+/**
+ * The tools every page of a game has, its own and the ones under it: the bell when there are messages, the menu and the settings of the game. [settingsOpen] is the settings
+ * page itself.
+ */
+@Composable
+fun GameMainTools(
+    noteCount: Int,
+    onNotes: () -> Unit,
+    onMenu: () -> Unit,
+    onSettings: () -> Unit,
+    notesAnchor: Modifier = Modifier,
+    settingsEnabled: Boolean = true,
+    settingsOpen: Boolean = false,
+) {
+    if (noteCount > 0) {
         NotificationBell(
-            count = tools.noteCount,
-            onClick = tools.bellClick,
+            count = noteCount,
+            onClick = onNotes,
             contentDescription = stringResource(R.string.game_notifications_title),
-            modifier = Modifier.tourTarget(TourIds.GAME_NOTES).then(tools.bellAnchor),
+            modifier = Modifier.tourTarget(TourIds.GAME_NOTES).then(notesAnchor),
         )
     }
     // Opens the menu of the game. The steps of the tour that point at the buttons inside it point here.
     Box(Modifier.tourTarget(TourIds.GAME_MENU)) {
-        HeaderPill(Icons.Outlined.Menu, stringResource(R.string.game_actions), tools.openMenu)
+        HeaderPill(Icons.Outlined.Menu, stringResource(R.string.game_actions), onMenu)
     }
     HeaderButton(
-        Icons.Outlined.Settings, stringResource(R.string.game_settings_title), { if (!flags.busy) actions.onOpenSettings() },
-        Modifier.tourTarget(TourIds.GAME_SETTINGS).alpha(if (flags.busy) 0.4f else 1f),
+        Icons.Outlined.Settings, stringResource(R.string.game_settings_title), onSettings,
+        Modifier.tourTarget(TourIds.GAME_SETTINGS).alpha(if (settingsEnabled) 1f else 0.4f), selected = settingsOpen,
     )
-    TourHelpButton(TourKind.GAME, Modifier.size(headerButtonSize()))
 }
 
 /** The sharpening of a game as its shortcut says it: "on" where there is no strength, else the strength and the part of the view. */

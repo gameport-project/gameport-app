@@ -1,11 +1,7 @@
 package app.gameport
 
-import androidx.compose.material.icons.outlined.Menu
-import app.gameport.core.designsystem.shell.HeaderPill
-import app.gameport.core.designsystem.component.NotificationBell
 import app.gameport.feature.game.gameNoteCount
 import app.gameport.feature.game.backToGame
-import app.gameport.feature.game.R as GameR
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Storefront
@@ -48,6 +44,7 @@ import app.gameport.feature.game.GameAchievementsRoute
 import app.gameport.feature.game.GameCompatRoute
 import app.gameport.feature.game.GameControllersRoute
 import app.gameport.feature.game.GamePerformanceRoute
+import app.gameport.feature.game.GameMainTools
 import app.gameport.feature.game.GameRoute
 import app.gameport.feature.game.GameSavesRoute
 import app.gameport.feature.game.GameSettingsRoute
@@ -114,13 +111,13 @@ private fun NavDestination?.isUnderAGame(): Boolean = this != null && (
 @Composable
 private fun UnderGameTools(navController: NavController, destination: NavDestination?) {
     val appId = navController.currentBackStackEntry?.arguments?.getInt("appId") ?: return
-    val notes = navController.gameNoteCount()
-    if (notes > 0) NotificationBell(count = notes, onClick = { navController.backToGame(appId, openMenu = false) }, contentDescription = stringResource(GameR.string.game_notifications_title))
-    HeaderPill(Icons.Outlined.Menu, stringResource(GameR.string.game_actions), { navController.backToGame(appId, openMenu = true) })
     val settings = destination?.hasRoute<GameSettingsRoute>() == true
-    HeaderButton(
-        Icons.Outlined.Settings, stringResource(GameR.string.game_settings_title), { if (!settings) navController.navigate(GameSettingsRoute(appId)) },
-        selected = settings,
+    GameMainTools(
+        noteCount = navController.gameNoteCount(),
+        onNotes = { navController.backToGame(appId, openMenu = false) },
+        onMenu = { navController.backToGame(appId, openMenu = true) },
+        onSettings = { if (!settings) navController.navigate(GameSettingsRoute(appId)) },
+        settingsOpen = settings,
     )
 }
 
