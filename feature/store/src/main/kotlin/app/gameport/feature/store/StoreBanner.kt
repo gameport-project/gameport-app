@@ -1,5 +1,6 @@
 package app.gameport.feature.store
 
+import androidx.compose.foundation.layout.BoxWithConstraints
 import app.gameport.core.designsystem.component.coverRing
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -59,18 +60,46 @@ internal fun BannerCard(card: StoreCard, genres: List<String>, onClick: () -> Un
                 card.level?.let { CompatMark(it, size = 20.dp) }
             }
         }
-        Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(app.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    ReviewShare(app)
-                    Text(genres.joinToString(" \u00b7 "), style = MaterialTheme.typography.labelSmall, color = InkMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        BannerFoot(card, genres, Modifier.align(Alignment.BottomStart))
+    }
+}
+
+/** The name, what players say of it and the price. In a narrow banner the name has its own line, so the price does not cut it. */
+@Composable
+private fun BannerFoot(card: StoreCard, genres: List<String>, modifier: Modifier) {
+    val app = card.app
+    BoxWithConstraints(modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)) {
+        val narrow = maxWidth < NARROW_FOOT
+        val name: @Composable () -> Unit = {
+            Text(app.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        val reviews: @Composable () -> Unit = {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                ReviewShare(app)
+                if (!narrow) Text(genres.joinToString(" \u00b7 "), style = MaterialTheme.typography.labelSmall, color = InkMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        if (narrow) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                name()
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                    reviews()
+                    card.price?.let { PricePill(it, compact = true) }
                 }
             }
-            card.price?.let { PricePill(it, showInitial = true) }
+        } else {
+            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    name()
+                    reviews()
+                }
+                card.price?.let { PricePill(it, showInitial = true) }
+            }
         }
     }
 }
+
+private val NARROW_FOOT = 280.dp
 
 /** The share of positive reviews in the colour of the verdict, or that there are none. */
 @Composable

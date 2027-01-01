@@ -1,5 +1,6 @@
 package app.gameport.feature.store
 
+import app.gameport.core.designsystem.component.DropdownChevron
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -45,7 +46,7 @@ internal fun MultiSelect(placeholder: String, options: List<Option>, selected: S
     Box(Modifier.fillMaxWidth()) {
         GlassButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth().height(Dimens.Control)) {
             Text(summary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            Icon(Icons.Filled.ExpandMore, contentDescription = null)
+            DropdownChevron()
         }
         BackdropMenu(expanded = open, onDismissRequest = { open = false }) {
             options.forEach { option ->

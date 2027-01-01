@@ -51,7 +51,7 @@ fun MenuButton(
         GlassButton(onClick = { open = true }, enabled = enabled, modifier = modifier.heightIn(min = height)) {
             if (icon != null) Icon(icon, contentDescription = null, modifier = Modifier.padding(end = 8.dp).size(18.dp))
             Text(label, Modifier.weight(1f, fill = false))
-            Icon(Icons.Filled.ExpandMore, contentDescription = null, modifier = Modifier.padding(start = 8.dp).size(18.dp))
+            DropdownChevron(Modifier.padding(start = 8.dp))
         }
         BackdropMenu(expanded = open, onDismissRequest = { open = false }) {
             content { open = false }

@@ -1,5 +1,7 @@
 package app.gameport.feature.store
 
+import androidx.compose.foundation.layout.height
+import app.gameport.core.designsystem.component.GlassDropdown
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.background
@@ -38,8 +40,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import app.gameport.core.designsystem.component.BackdropMenu
-import app.gameport.core.designsystem.component.BackdropMenuItem
 import app.gameport.core.designsystem.component.CircleButton
 import app.gameport.core.designsystem.component.CountBadge
 import app.gameport.core.designsystem.component.PillButton
@@ -156,15 +156,7 @@ internal fun StoreTourDemos(viewMode: StoreViewMode, listColumns: Int, actions: 
 /** The order of the list: a button that names it, opening the choices. */
 @Composable
 private fun SortButton(sort: StoreSort, onChosen: (StoreSort) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        PillButton(sortName(sort), Icons.AutoMirrored.Filled.Sort, { open = true }, height = TOOL_HEIGHT)
-        BackdropMenu(expanded = open, onDismissRequest = { open = false }) {
-            StoreSort.entries.forEach { value ->
-                BackdropMenuItem(sortName(value), onClick = { open = false; onChosen(value) }, selected = value == sort)
-            }
-        }
-    }
+    GlassDropdown(StoreSort.entries, sort, { sortName(it) }, onChosen, Modifier.height(TOOL_HEIGHT), icon = Icons.AutoMirrored.Filled.Sort)
 }
 
 /** The three ways to see the games: wide pictures, covers or a list. The one chosen is the one the list opens with next time. */

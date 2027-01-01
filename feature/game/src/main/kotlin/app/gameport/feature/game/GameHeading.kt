@@ -1,5 +1,6 @@
 package app.gameport.feature.game
 
+import app.gameport.core.designsystem.component.DropdownChevron
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.outlined.Group
@@ -106,7 +107,7 @@ private fun FamilyChip(family: FamilyView, onFamilyChosen: (Long) -> Unit) {
             },
             onClick = { picking = true },
             leading = { CopyIcon() },
-            trailing = { Icon(Icons.Filled.KeyboardArrowDown, contentDescription = null, modifier = Modifier.size(18.dp)) },
+            trailing = { DropdownChevron() },
         )
         BackdropMenu(expanded = picking, onDismissRequest = { picking = false }) {
             family.members.forEach { member ->

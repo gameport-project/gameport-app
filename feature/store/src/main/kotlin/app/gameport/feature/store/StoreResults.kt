@@ -32,7 +32,7 @@ import app.gameport.core.designsystem.theme.Dimens
 import app.gameport.core.model.AndroidApp
 
 /** The narrowest a wide picture may be: the player's number a row is lowered to what the window holds. */
-private val BANNER_MIN_WIDTH = 300.dp
+private val BANNER_MIN_WIDTH = 200.dp
 
 /** The narrowest a line of the list may be. */
 private val ROW_MIN_WIDTH = 460.dp

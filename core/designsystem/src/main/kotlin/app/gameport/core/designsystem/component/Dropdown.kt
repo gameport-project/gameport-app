@@ -33,15 +33,13 @@ fun <T> GlassDropdown(
     enabled: Boolean = true,
     /** As wide as it is given: the choice at the left, the chevron at the right. */
     fill: Boolean = false,
-    /** Off where the icon at the left already says a choice is to be made. */
-    chevron: Boolean = true,
 ) {
     var open by remember { mutableStateOf(false) }
     Box {
         GlassButton(onClick = { open = true }, enabled = enabled, modifier = modifier.height(Dimens.Control), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 2.dp)) {
             if (icon != null) Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
-            Text(optionLabel(selected), maxLines = 1, modifier = (if (fill) Modifier.weight(1f) else Modifier).padding(start = if (icon != null) 8.dp else 0.dp, end = if (chevron) 8.dp else 0.dp))
-            if (chevron) Icon(Icons.Filled.ExpandMore, contentDescription = null, modifier = Modifier.size(18.dp))
+            Text(optionLabel(selected), maxLines = 1, modifier = (if (fill) Modifier.weight(1f) else Modifier).padding(start = if (icon != null) 8.dp else 0.dp, end = 8.dp))
+            DropdownChevron()
         }
         BackdropMenu(expanded = open, onDismissRequest = { open = false }) {
             options.forEach { option ->
@@ -53,4 +51,10 @@ fun <T> GlassDropdown(
             }
         }
     }
+}
+
+/** The mark of whatever opens a list: without it, a pill that sorts looks like a button that does something at once. */
+@Composable
+fun DropdownChevron(modifier: Modifier = Modifier) {
+    Icon(Icons.Filled.ExpandMore, contentDescription = null, modifier = modifier.size(18.dp))
 }
