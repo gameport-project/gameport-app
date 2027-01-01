@@ -214,8 +214,9 @@ private fun cardWords(level: CompatLevel): Int = when (level) {
 private fun coverState(appId: Int, state: LibraryUiState.Content): CoverState = when {
     appId in state.incompatibleIds -> CoverState.Incompatible
     state.downloading[appId] != null -> CoverState.Downloading(state.downloading.getValue(appId))
-    appId in state.patchToApply -> CoverState.Patch
+    // An update comes first: it patches the game again.
     appId in state.updatable -> CoverState.Update
+    appId in state.patchToApply -> CoverState.Patch
     appId in state.installedIds -> CoverState.Installed
     else -> CoverState.NotInstalled
 }
