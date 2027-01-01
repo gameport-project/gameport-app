@@ -3,6 +3,7 @@ package app.gameport.core.ports
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
+import java.io.InterruptedIOException
 import java.io.RandomAccessFile
 import java.security.MessageDigest
 import java.util.concurrent.atomic.AtomicLong
@@ -24,9 +25,9 @@ import okhttp3.Response
 /**
  * Downloads a release file over several connections, each taking a part of it: a server gives more to four than to one. A file that is small, a server
  * that gives no parts, or parts that keep failing, are left to a single connection.
- * A part that is cut off goes on from where it was.
+ * A part that is cut off goes on from where it was, after a moment.
  */
-internal class AssetDownload(client: OkHttpClient, private val splitFrom: Long = SPLIT_FROM, private val tellEveryMs: Long = 500) {
+internal class AssetDownload(client: OkHttpClient, private val splitFrom: Long = SPLIT_FROM, private val tellEveryMs: Long = 500, private val pauseMs: Long = PAUSE_MS) {
     // Over HTTP/2 the parts would share one connection, which is what they are there to avoid.
     private val client = client.newBuilder().protocols(listOf(Protocol.HTTP_1_1)).build()
 
@@ -80,11 +81,12 @@ internal class AssetDownload(client: OkHttpClient, private val splitFrom: Long =
         ticker.cancelAndJoin()
     }
 
-    private fun CoroutineScope.part(url: String, target: File, from: Long, to: Long, total: Long, received: AtomicLong) {
+    private suspend fun CoroutineScope.part(url: String, target: File, from: Long, to: Long, total: Long, received: AtomicLong) {
         onDisk { RandomAccessFile(target, "rw") }.use { output ->
             var next = from
             var tries = 0
             while (next <= to) {
+                val start = next
                 try {
                     request(url, "$next-$to").use { response ->
                         // The same bytes of the same file, or the parts would not fit together.
@@ -105,7 +107,10 @@ internal class AssetDownload(client: OkHttpClient, private val splitFrom: Long =
                     throw e
                 } catch (e: IOException) {
                     ensureActive()
-                    if (++tries >= TRIES) throw e
+                    // A try that waited for nothing until it timed out is not made again: one connection is tried instead.
+                    if (++tries >= TRIES || (e is InterruptedIOException && next == start)) throw e
+                    // Longer each time, for a network that is away for a few seconds to be back.
+                    delay(pauseMs * tries)
                 }
             }
         }
@@ -167,6 +172,7 @@ internal class AssetDownload(client: OkHttpClient, private val splitFrom: Long =
     private companion object {
         const val PARTS = 4
         const val TRIES = 3
+        const val PAUSE_MS = 2_000L
         const val SPLIT_FROM = 16L * 1024 * 1024
         const val BUFFER = 64 * 1024
     }
