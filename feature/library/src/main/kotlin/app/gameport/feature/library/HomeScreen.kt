@@ -124,7 +124,8 @@ private fun ContinueRow(state: LibraryUiState.Content, nav: LibraryNav, onPlay: 
     // With the two tabs, a row that follows the tab says which one it lists.
     val title = stringResource(
         when {
-            !state.showTabs || display.continueScope == ContinueScope.ALL -> R.string.library_row_continue
+            !state.showTabs -> R.string.library_row_continue
+            display.continueScope == ContinueScope.ALL -> R.string.library_row_continue_all
             state.tab == LibraryTab.VR -> R.string.library_row_continue_vr
             else -> R.string.library_row_continue_flat
         },

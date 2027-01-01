@@ -29,7 +29,7 @@ internal fun AppearanceSection(display: DisplaySettings, onChange: Change) {
     GlassCard(Modifier.fillMaxWidth()) { LookControls(display, onChange, Modifier.widthIn(max = LOOK_WIDTH), explain = true) }
 
     GroupLabel(R.string.settings_group_library_background)
-    PlainSwitch(R.string.settings_backdrop_switch, R.string.settings_backdrop_switch_description, display.backdrop, Icons.Outlined.Image) { on -> onChange { it.copy(backdrop = on) } }
+    ResettableSwitch(R.string.settings_backdrop_switch, R.string.settings_backdrop_switch_description, display.backdrop, defaults.backdrop, Icons.Outlined.Image) { on -> onChange { it.copy(backdrop = on) } }
     // How clear the artwork is, where it is what stands behind the pages.
     if (display.backdrop) {
         SliderSetting(

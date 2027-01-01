@@ -216,4 +216,5 @@
     <string name="where_root_folder">Dans un dossier fixe à la racine du stockage, ce qui demande l\'accès à tous les fichiers.</string>
     <string name="where_app_picker">Le port copie lui-même le fichier, depuis celui qui y est choisi.</string>
     <string name="where_adb_only">Impossible sans ordinateur.</string>
+    <string name="port_game_get_with">Installer avec %1$s</string>
 </resources>

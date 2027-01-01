@@ -123,7 +123,7 @@ internal fun SourceCard(source: DataSource, ui: PortUi, entry: PortEntry, modifi
             if (stand == FileStand.NOT_OWNED && appId != null) CircleButton(SteamIcon, stringResource(R.string.game_open_steam), { onOpenSteam(appId) }, size = BUTTON_HEIGHT)
             // The one the port waits for stands out once the port is there.
             val wanted = ui.installed && source.id in ui.needed
-            PillButton(stringResource(R.string.port_game_get), Icons.Filled.Download, onGet, kind = if (wanted) ButtonKind.PRIMARY else ButtonKind.SECONDARY, height = BUTTON_HEIGHT)
+            PillButton(if (needs.isEmpty()) stringResource(R.string.port_game_get) else stringResource(R.string.port_game_get_with, needs.joinToString()), Icons.Filled.Download, onGet, kind = if (wanted) ButtonKind.PRIMARY else ButtonKind.SECONDARY, height = BUTTON_HEIGHT)
         }),
     )
 }
