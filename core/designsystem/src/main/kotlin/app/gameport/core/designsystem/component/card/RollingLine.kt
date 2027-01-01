@@ -100,4 +100,4 @@ private fun Line(line: CardLine, scale: Float) {
 
 internal val TextShade = Shadow(Color.Black, androidx.compose.ui.geometry.Offset(0f, 1f), blurRadius = 4f)
 val LINE_HEIGHT = 18.dp
-private const val ROLL_MS = 2_000L
+private const val ROLL_MS = 1_000L
