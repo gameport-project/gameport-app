@@ -26,7 +26,7 @@ import app.gameport.core.model.PillSize
 @Composable
 internal fun AppearanceSection(display: DisplaySettings, onChange: Change) {
     val defaults = DisplaySettings()
-    GlassCard(Modifier.fillMaxWidth()) { LookControls(display, onChange, Modifier.widthIn(max = LOOK_WIDTH)) }
+    GlassCard(Modifier.fillMaxWidth()) { LookControls(display, onChange, Modifier.widthIn(max = LOOK_WIDTH), explain = true) }
 
     GroupLabel(R.string.settings_group_library_background)
     PlainSwitch(R.string.settings_backdrop_switch, R.string.settings_backdrop_switch_description, display.backdrop, Icons.Outlined.Image) { on -> onChange { it.copy(backdrop = on) } }

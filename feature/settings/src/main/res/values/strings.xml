@@ -361,4 +361,6 @@
     <string name="settings_backdrop_switch">Game artwork in the background</string>
     <string name="settings_backdrop_switch_description">Shows the artwork of the selected game.</string>
     <string name="manage_select">Select</string>
+    <string name="settings_accent_description">The colour of buttons, switches and the ring around a highlighted cover. The rainbow circle picks any other colour.</string>
+    <string name="settings_gradient_description">The gradient behind every page, also shown for games without artwork. Pick a pair, or each end with the circles.</string>
 </resources>

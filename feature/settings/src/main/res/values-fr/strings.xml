@@ -361,4 +361,6 @@
     <string name="settings_backdrop_switch">Illustration du jeu en arrière-plan</string>
     <string name="settings_backdrop_switch_description">Affiche l’illustration du jeu sélectionné.</string>
     <string name="manage_select">Sélectionner</string>
+    <string name="settings_accent_description">La couleur des boutons, des interrupteurs et de l\'anneau autour d\'une cover survolée. Le cercle arc-en-ciel permet de choisir n\'importe quelle autre couleur.</string>
+    <string name="settings_gradient_description">Le dégradé derrière chaque page, aussi affiché pour les jeux sans illustration. Une paire au choix, ou chaque extrémité avec les cercles.</string>
 </resources>

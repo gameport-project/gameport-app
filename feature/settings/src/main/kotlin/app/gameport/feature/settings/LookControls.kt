@@ -58,7 +58,7 @@ internal typealias Change = ((DisplaySettings) -> DisplaySettings) -> Unit
 
 /** The look, the same block in the quick personalisation and in the settings: the profile, the glass, the accent colour and the background. Each change shows at once. */
 @Composable
-internal fun LookControls(display: DisplaySettings, onChange: Change, modifier: Modifier = Modifier) {
+internal fun LookControls(display: DisplaySettings, onChange: Change, modifier: Modifier = Modifier, explain: Boolean = false) {
     Column(modifier.fillMaxWidth().padding(vertical = 2.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         ProfileControls(display, onChange)
         LookLabel(stringResource(R.string.look_glass))
@@ -67,8 +67,10 @@ internal fun LookControls(display: DisplaySettings, onChange: Change, modifier: 
             Text(stringResource(R.string.settings_percent, display.glassTransparency), style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
         }
         LookLabel(stringResource(R.string.settings_accent))
+        if (explain) LookHint(stringResource(R.string.settings_accent_description))
         AccentChoices(display, onChange)
         LookLabel(stringResource(R.string.look_background))
+        if (explain) LookHint(stringResource(R.string.settings_gradient_description))
         BackgroundChoices(display, onChange)
     }
 }
@@ -140,6 +142,10 @@ private fun NameField(value: String, onValueChange: (String) -> Unit, placeholde
 
 @Composable
 private fun LookLabel(label: String) = Text(label, style = MaterialTheme.typography.labelMedium)
+
+/** What a choice changes: said on the settings page, where there is room, not in the quick window. */
+@Composable
+private fun LookHint(text: String) = Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
