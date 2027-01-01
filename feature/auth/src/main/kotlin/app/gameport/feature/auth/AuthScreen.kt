@@ -24,6 +24,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import app.gameport.core.designsystem.theme.Shapes
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -71,8 +75,8 @@ internal fun AuthContent(
             verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            GamePortLogo(Modifier.size(72.dp))
-            Text(text = stringResource(R.string.auth_title), style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
+            GamePortLogo(Modifier.size(70.dp))
+            Text(text = stringResource(R.string.auth_title), style = MaterialTheme.typography.headlineMedium.copy(fontSize = 30.sp, fontWeight = FontWeight.Bold), textAlign = TextAlign.Center)
             when (authState) {
                 AuthState.Connecting -> {
                     CircularProgressIndicator()
@@ -98,8 +102,9 @@ internal fun AuthContent(
                     if (onContinueWithoutAccount != null) AuthHint(stringResource(R.string.auth_without_hint))
                 }
                 is AuthState.AwaitingConfirmation -> {
-                    Text(text = stringResource(R.string.auth_confirm_in_app))
-                    QrCode(content = authState.challengeUrl, size = 240.dp)
+                    // On white and rounded, the code is read whatever is behind the page.
+                    QrCode(content = authState.challengeUrl, size = 178.dp, modifier = Modifier.clip(Shapes.Card))
+                    AuthHint(stringResource(R.string.auth_confirm_in_app))
                     CancelButton(onCancelClicked)
                 }
                 is AuthState.AwaitingCode -> GuardCodeForm(authState, onGuardCode, onAskAgainClicked, onCancelClicked)
