@@ -1,5 +1,6 @@
 package app.gameport.feature.library
 
+import app.gameport.core.designsystem.component.coverRing
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -36,7 +37,7 @@ internal fun NewAndroidPanel(apps: List<AndroidApp>, prices: Map<Int, StorePrice
         BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
             val width: Dp = maxWidth - INSET * 2
             LazyColumn(contentPadding = PaddingValues(INSET), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(apps, key = { it.appid }) { app -> Banner(app, prices[app.appid], width, width / HEADER_PROPORTION, NewRailSize.COMPACT, onHighlight, onClick) }
+                items(apps, key = { it.appid }) { app -> Banner(app, prices[app.appid], width, width / HEADER_PROPORTION, NewRailSize.COMPACT, onHighlight, onClick, Modifier.coverRing(zoom = PANEL_ZOOM)) }
             }
         }
     }
@@ -54,4 +55,7 @@ internal fun sidePanelWidth(window: Dp): Dp = (window * 0.26f).coerceIn(240.dp, 
 /** The proportions of the header picture Steam publishes for every app. */
 private const val HEADER_PROPORTION = 2.14f
 
-private val INSET = 10.dp
+private val INSET = 12.dp
+
+/** Less than a cover grows: the banners are wide, and the edge of the card is close. */
+private const val PANEL_ZOOM = 1.01f

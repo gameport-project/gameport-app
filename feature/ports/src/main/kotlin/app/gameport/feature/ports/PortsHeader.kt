@@ -28,7 +28,7 @@ internal fun PortsToolbar(
         onQueryChange = onQuery,
         placeholder = stringResource(R.string.ports_search_hint),
         count = "",
-        header = title,
+        top = title,
         tabs = { SectionTabs(tabs.map { sectionTab(it) }, tabs.indexOf(tab), { onTab(tabs[it]) }) },
     ) {
         FiltersButton(stringResource(R.string.ports_filters), ui.filters.activeCount, onFilters)

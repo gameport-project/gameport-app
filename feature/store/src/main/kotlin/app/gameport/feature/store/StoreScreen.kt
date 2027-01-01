@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material.icons.Icons
@@ -14,9 +13,7 @@ import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.LocalOffer
 import androidx.compose.material.icons.outlined.Redeem
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -25,7 +22,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -128,36 +124,18 @@ internal fun StoreContent(state: StoreUiState, actions: StoreActions) {
     }
 }
 
-/** What stands above the games, and stays there: the tabs, the search and its tools, and the count. */
+/** What stands above the games, and stays there: the search and its tools, the tabs, and the count. */
 @Composable
 private fun ListHeader(state: StoreUiState.Content, actions: StoreActions, onFilters: () -> Unit) {
-    val configuration = LocalConfiguration.current
-    val width = configuration.screenWidthDp
-    val short = configuration.screenHeightDp < SHORT_WINDOW_HEIGHT
     val count = countText(state)
-    val counted: @Composable (Modifier) -> Unit = { modifier ->
-        if (count.isNotEmpty()) {
-            val tab = tabOf(state)
-            Text(
-                if (tab != 0) tabName(tab) + " \u00b7 " + count else count,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = modifier,
-            )
-        }
-    }
-    Column(Modifier.padding(horizontal = RING_ROOM)) {
-        // The search and its tools first, the tabs under them, as on the other lists.
-        val gap = if (short) 8.dp else STORE_GAP
-        val under = (gap - RING_ROOM).coerceAtLeast(0.dp)
-        if (smallWindow()) {
-            StoreToolbar(state, actions, wrapped = false, short, onFilters, small = true, count = { counted(it) })
-            StoreTabs(state.filters, actions, Modifier.padding(bottom = under))
-        } else {
-            StoreToolbar(state, actions, wrapped = width < TOOLBAR_ONE_LINE_WIDTH, short, onFilters)
-            StoreTabs(state.filters, actions, Modifier.padding(bottom = gap))
-            counted(Modifier.padding(bottom = under))
-        }
+    val tab = tabOf(state)
+    // What the rows of covers keep for their ring is taken off the room under the header.
+    Box(Modifier.padding(start = RING_ROOM, end = RING_ROOM, bottom = 2.dp)) {
+        StoreToolbar(
+            state, actions, onFilters,
+            count = if (tab != 0 && count.isNotEmpty()) tabName(tab) + " \u00b7 " + count else count,
+            tabs = { StoreTabs(state.filters, actions, Modifier) },
+        )
     }
 }
 

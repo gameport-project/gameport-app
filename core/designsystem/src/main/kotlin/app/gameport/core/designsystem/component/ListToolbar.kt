@@ -1,5 +1,8 @@
 package app.gameport.core.designsystem.component
 
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,34 +34,41 @@ fun ListToolbar(
     placeholder: String,
     count: String,
     searchModifier: Modifier = Modifier,
-    header: (@Composable () -> Unit)? = null,
+    /** Above the search: the title of a page that has no header of the app. */
+    top: (@Composable () -> Unit)? = null,
+    below: (@Composable () -> Unit)? = null,
     tabs: (@Composable () -> Unit)? = null,
     tools: @Composable () -> Unit,
 ) {
-    val wide = LocalConfiguration.current.screenWidthDp >= ONE_LINE_WIDTH
     val search: @Composable (Modifier) -> Unit = { modifier -> GlassSearchField(query, onQueryChange, placeholder, modifier.then(searchModifier)) }
     // A page that counts under its own tabs gives no count here.
     val counted: @Composable (Modifier) -> Unit = { modifier -> if (count.isNotEmpty()) Text(count, modifier, style = MaterialTheme.typography.bodySmall) }
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        header?.invoke()
-        if (wide) {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                search(Modifier.weight(1f))
-                tools()
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        // The search has the same width on every list, whatever its tools are: they stand at the end of what it leaves.
+        val width = maxWidth - TOOLS_ROOM - 10.dp
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            top?.invoke()
+            if (width >= SEARCH_MIN_WIDTH) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    search(Modifier.width(width))
+                    Row(Modifier.weight(1f).height(TOOL_HEIGHT), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) { tools() }
+                }
+                tabs?.invoke()
+                counted(Modifier)
+            } else {
+                search(Modifier.fillMaxWidth())
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                ) {
+                    tools()
+                    counted(Modifier.padding(start = 4.dp))
+                }
+                tabs?.invoke()
             }
-            tabs?.invoke()
-            counted(Modifier)
-        } else {
-            search(Modifier.fillMaxWidth())
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                itemVerticalAlignment = Alignment.CenterVertically,
-            ) {
-                tools()
-                counted(Modifier.padding(start = 4.dp))
-            }
-            tabs?.invoke()
+            // Under the rest: what comes and goes never moves the search.
+            below?.invoke()
         }
     }
 }
@@ -76,5 +86,8 @@ fun FiltersButton(label: String, activeCount: Int, onClick: () -> Unit, modifier
 /** The height of the search field, which the tools beside it share. */
 val TOOL_HEIGHT = 44.dp
 
-/** From this width the search and all its tools share a line without the search being squeezed. */
-private const val ONE_LINE_WIDTH = 700
+/** What the fullest set of tools takes beside the search (tabs or views, order and filters, in the longest language). */
+private val TOOLS_ROOM = 510.dp
+
+/** Under this width the search takes its own line, the tools the next. */
+private val SEARCH_MIN_WIDTH = 260.dp

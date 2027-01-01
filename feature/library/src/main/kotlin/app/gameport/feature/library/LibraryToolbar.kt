@@ -30,7 +30,7 @@ internal fun LibraryToolbar(
         placeholder = stringResource(R.string.library_search_hint),
         count = pluralStringResource(R.plurals.library_count, state.allGames.size, state.allGames.size),
         searchModifier = Modifier.tourTarget(TourIds.HOME_SEARCH),
-        header = if (state.isScanning) ({ ScanStatus(state.scanProgress) }) else null,
+        below = if (state.isScanning) ({ ScanStatus(state.scanProgress) }) else null,
     ) {
         if (state.showTabs) KindTabs(state.tab, onTabSelected, height = TOOL_HEIGHT)
         GlassDropdown(LibrarySort.entries, state.appearance.sort, { stringResource(sortLabel(it)) }, onSortSelected, Modifier.height(TOOL_HEIGHT), icon = Icons.AutoMirrored.Filled.Sort)

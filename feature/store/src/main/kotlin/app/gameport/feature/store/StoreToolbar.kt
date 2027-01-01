@@ -1,29 +1,21 @@
 package app.gameport.feature.store
 
+import app.gameport.core.designsystem.component.FiltersButton
+import app.gameport.core.designsystem.component.ListToolbar
 import androidx.compose.foundation.layout.height
 import app.gameport.core.designsystem.component.GlassDropdown
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.automirrored.filled.ViewList
-import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Crop169
 import androidx.compose.material3.Icon
@@ -31,7 +23,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -40,12 +31,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import app.gameport.core.designsystem.component.CircleButton
 import app.gameport.core.designsystem.component.CountBadge
-import app.gameport.core.designsystem.component.PillButton
-import app.gameport.core.designsystem.component.SearchToolbar
 import app.gameport.core.designsystem.component.focusRing
-import app.gameport.core.designsystem.layout.dialogMaxHeight
 import app.gameport.core.designsystem.layout.windowSize
 import app.gameport.core.designsystem.shell.TourDemo
 import app.gameport.core.designsystem.shell.TourIds
@@ -58,67 +45,28 @@ import app.gameport.core.designsystem.theme.controlGlass
 /** As tall as the search field, so what stands beside it has its height. */
 private val TOOL_HEIGHT = 44.dp
 
-/** The search with what narrows, orders and shows the list: on one line, or under the search, on as many lines as they need (one that scrolls sideways on a [short] window). */
-@OptIn(ExperimentalLayoutApi::class)
+/** The search with what narrows, orders and shows the list, laid out as on the other lists. */
 @Composable
-internal fun StoreToolbar(
-    state: StoreUiState.Content,
-    actions: StoreActions,
-    wrapped: Boolean,
-    short: Boolean,
-    onFilters: () -> Unit,
-    /** A small window: the filters are one icon beside the search, then the order, the view and [count] on one line. */
-    small: Boolean = false,
-    count: @Composable (Modifier) -> Unit = {},
-) {
-    // A phone has no room for the words beside the search: the filters keep theirs on the line under it.
+internal fun StoreToolbar(state: StoreUiState.Content, actions: StoreActions, onFilters: () -> Unit, count: String, tabs: @Composable () -> Unit) {
+    // A phone has no room for the columns of the views.
     val narrow = windowSize().width < Dimens.CompactWidth
-    val filters: @Composable () -> Unit = {
-        // The number of things narrowing the list sits on the button, as on the home, so a filter left on is never a mystery. In a small window the switches are behind it too.
-        Box(Modifier.tourTarget(TourIds.STORE_FILTERS).tourTarget(TourIds.STORE_STATE)) {
-            if (small && !narrow) CircleButton(Icons.Filled.FilterList, stringResource(R.string.store_filters), onFilters, size = TOOL_HEIGHT)
-            else PillButton(stringResource(R.string.store_filters), Icons.Filled.FilterList, onFilters, height = TOOL_HEIGHT)
-            // The tabs above the list show their own choice.
-            CountBadge(state.filters.activeCount - state.filters.quick.count { it == StoreFilter.NEW || it == StoreFilter.SALE }, Modifier.align(Alignment.TopEnd))
-        }
-    }
-    val arrange: @Composable () -> Unit = {
+    ListToolbar(
+        query = state.query,
+        onQueryChange = actions.onQueryChanged,
+        placeholder = stringResource(R.string.store_search_hint),
+        count = count,
+        searchModifier = Modifier.tourTarget(TourIds.STORE_SEARCH),
+        tabs = tabs,
+    ) {
         Box(Modifier.tourTarget(TourIds.STORE_SORT)) { SortButton(state.sort, actions.onSortChosen) }
         Box(Modifier.tourTarget(TourIds.STORE_VIEW)) {
             ViewModeButtons(state.viewMode, state.listColumns, !narrow, actions.onViewModeChosen, actions.onListColumnsToggled)
         }
-    }
-    val tools: @Composable () -> Unit = {
-        filters()
-        arrange()
-    }
-    val search: @Composable (@Composable RowScope.() -> Unit) -> Unit = { beside ->
-        SearchToolbar(state.query, actions.onQueryChanged, stringResource(R.string.store_search_hint), searchModifier = Modifier.tourTarget(TourIds.STORE_SEARCH), tools = beside)
-    }
-    Column(Modifier.padding(bottom = if (short) 8.dp else STORE_GAP), verticalArrangement = Arrangement.spacedBy(if (short) 8.dp else 10.dp)) {
-        if (small || narrow) {
-            search { if (!narrow) filters() }
-            FlowRow(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                itemVerticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (narrow) filters()
-                arrange()
-                // The other layouts have the count under the toolbar.
-                if (small) count(Modifier)
-            }
-        } else if (wrapped) {
-            search {}
-            if (short) {
-                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) { tools() }
-            } else {
-                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { tools() }
-            }
-        } else {
-            search { tools() }
-        }
+        // The tabs under the search show their own choice, which is not counted here.
+        FiltersButton(
+            stringResource(R.string.store_filters), state.filters.activeCount - state.filters.quick.count { it == StoreFilter.NEW || it == StoreFilter.SALE }, onFilters,
+            Modifier.tourTarget(TourIds.STORE_FILTERS).tourTarget(TourIds.STORE_STATE),
+        )
     }
 }
 

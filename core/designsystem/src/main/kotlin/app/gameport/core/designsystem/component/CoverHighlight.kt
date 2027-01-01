@@ -78,8 +78,8 @@ fun HighlightedCover(
  * the ring only fades in. None: the ring just appears.
  */
 @Composable
-private fun Modifier.ringFrame(highlighted: Boolean, hover: HoverAnimation): Modifier {
-    val scale by animateFloatAsState(if (highlighted && hover == HoverAnimation.FULL) FOCUS_SCALE else 1f, label = "cover focus")
+private fun Modifier.ringFrame(highlighted: Boolean, hover: HoverAnimation, zoom: Float = FOCUS_SCALE): Modifier {
+    val scale by animateFloatAsState(if (highlighted && hover == HoverAnimation.FULL) zoom else 1f, label = "cover focus")
     val ring by animateFloatAsState(
         if (highlighted) 1f else 0f,
         when (hover) {
@@ -113,11 +113,11 @@ private fun Modifier.ringFrame(highlighted: Boolean, hover: HoverAnimation): Mod
 /**
  * The ring of the covers, pointed at or focused, on a card that is not one (a wide banner, a row): put it before the card clips itself to [app.gameport.core.designsystem.theme.Shapes.Cover].
  */
-fun Modifier.coverRing(): Modifier = composed {
+fun Modifier.coverRing(zoom: Float = FOCUS_SCALE): Modifier = composed {
     var focused by remember { mutableStateOf(false) }
     val source = remember { MutableInteractionSource() }
     val hovered by source.collectIsHoveredAsState()
-    hoverable(source).onFocusChanged { focused = it.hasFocus }.ringFrame(focused || hovered, LocalHoverAnimation.current)
+    hoverable(source).onFocusChanged { focused = it.hasFocus }.ringFrame(focused || hovered, LocalHoverAnimation.current, zoom)
 }
 
 /** The room a list that clips its content keeps around cards wider than a cover, so that their ring and their zoom are not cut. */
