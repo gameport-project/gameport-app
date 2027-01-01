@@ -1,5 +1,7 @@
 package app.gameport.feature.game
 
+import app.gameport.core.designsystem.component.SharedDialogButtons
+import app.gameport.core.designsystem.component.WindowButtonHeight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.automirrored.filled.Send
@@ -12,9 +14,7 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import app.gameport.core.designsystem.component.BackdropDialog
 import androidx.compose.material3.LinearProgressIndicator
@@ -31,7 +31,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.gameport.core.designsystem.component.GlassChip
-import app.gameport.core.designsystem.component.SymptomPicker
 import app.gameport.core.model.Symptom
 import app.gameport.core.sync.ReportStatus
 import app.gameport.core.sync.Suspicion
@@ -111,7 +110,10 @@ internal fun ReportDialog(gameName: String, report: ReportActions, onClose: () -
     val sent = progress is ReportProgress.Done && progress.status == ReportStatus.SENT
     BackdropDialog(
         onDismissRequest = onClose,
-        title = { Text(stringResource(R.string.report_title)) },
+        title = { app.gameport.core.designsystem.component.TiledDialogTitle(Icons.Filled.BugReport, stringResource(R.string.report_title)) },
+        minWidth = app.gameport.core.designsystem.component.WindowWidth,
+        maxWidth = app.gameport.core.designsystem.component.WindowWidth,
+        padding = app.gameport.core.designsystem.component.WindowPadding,
         text = {
             if (sent) Column(verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
                 app.gameport.core.designsystem.component.ReportSentMark()
@@ -135,7 +137,7 @@ internal fun ReportDialog(gameName: String, report: ReportActions, onClose: () -
                     leading = { Icon(if (works) Icons.Filled.CheckCircle else Icons.Filled.Info, contentDescription = null, modifier = Modifier.size(16.dp)) },
                     verticalPadding = 8.dp,
                 )
-                SymptomPicker(selected = symptoms, onToggle = { symptom -> codes = Symptom.toggled(symptoms, symptom).map { it.code } })
+                app.gameport.core.designsystem.component.SymptomChips(selected = symptoms, onToggle = { symptom -> codes = Symptom.toggled(symptoms, symptom).map { it.code } })
                 // Optional, and said to matter: the files show how the game ran, only the player knows what was seen.
                 OutlinedTextField(
                     value = description,
@@ -157,37 +159,40 @@ internal fun ReportDialog(gameName: String, report: ReportActions, onClose: () -
         },
         maxHeight = app.gameport.core.designsystem.layout.dialogMaxHeight(),
         // The outcome and the two buttons stay in view whatever the height of the window: the form scrolls above them, so the button to send is never out of sight.
-        pinned = if (sent) null else {
-            {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    GameFilesOutcome(report.filesState, report.onSendFiles)
-                    when (val progress = report.progress) {
-                        ReportProgress.Idle -> Unit
-                        ReportProgress.Working -> {
-                            Text(stringResource(R.string.report_working))
-                            LinearProgressIndicator(Modifier.fillMaxWidth())
-                        }
-                        is ReportProgress.Done -> {
-                            ReportOutcome(progress.status)
-                            // A report that did not go is the case where the Discord is the way left to be heard.
-                            app.gameport.core.designsystem.component.DiscordButton()
-                        }
+        pinned = {
+            if (sent) {
+                PillButton(stringResource(R.string.report_close), Icons.Filled.Close, onClose, Modifier.fillMaxWidth(), height = WindowButtonHeight)
+            } else Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                GameFilesOutcome(report.filesState, report.onSendFiles)
+                when (val progress = report.progress) {
+                    ReportProgress.Idle -> Unit
+                    ReportProgress.Working -> {
+                        Text(stringResource(R.string.report_working))
+                        LinearProgressIndicator(Modifier.fillMaxWidth())
                     }
-                    // Said next to the button, whatever part of the form is in view: files never leave without being told, and a button that waits says for what.
-                    GameFilesRecap(files, filesTooLarge)
-                    if (nameMissing) Text(stringResource(R.string.report_name_missing), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                    // The two buttons share the width of the window.
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
-                        PillButton(
-                            stringResource(R.string.report_send), Icons.AutoMirrored.Filled.Send, { report.onSend(description, symptoms, discord, libraries, works, files.map { it.path }.toSet()) },
-                            Modifier.weight(1f), ButtonKind.PRIMARY, enabled = report.progress != ReportProgress.Working && !nameMissing && !filesTooLarge,
-                        )
-                        PillButton(stringResource(R.string.report_ticket), Icons.Filled.BugReport, report.onTicket, Modifier.weight(1f))
+                    is ReportProgress.Done -> {
+                        ReportOutcome(progress.status)
+                        // A report that did not go is the case where the Discord is the way left to be heard.
+                        app.gameport.core.designsystem.component.DiscordButton()
                     }
                 }
+                // Said next to the button, whatever part of the form is in view: files never leave without being told, and a button that waits says for what.
+                GameFilesRecap(files, filesTooLarge)
+                if (nameMissing) Text(stringResource(R.string.report_name_missing), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                SharedDialogButtons(
+                    listOf<@Composable (Modifier) -> Unit>(
+                        { PillButton(stringResource(R.string.report_close), Icons.Filled.Close, onClose, it, height = WindowButtonHeight) },
+                        { PillButton(stringResource(R.string.report_ticket), Icons.Filled.BugReport, report.onTicket, it, height = WindowButtonHeight) },
+                        {
+                            PillButton(
+                                stringResource(R.string.report_send), Icons.AutoMirrored.Filled.Send, { report.onSend(description, symptoms, discord, libraries, works, files.map { file -> file.path }.toSet()) },
+                                it, ButtonKind.PRIMARY, enabled = report.progress != ReportProgress.Working && !nameMissing && !filesTooLarge, height = WindowButtonHeight,
+                            )
+                        },
+                    ),
+                )
             }
         },
-        confirmButton = { PillButton(stringResource(R.string.report_close), Icons.Filled.Close, onClose) },
     )
 }
 

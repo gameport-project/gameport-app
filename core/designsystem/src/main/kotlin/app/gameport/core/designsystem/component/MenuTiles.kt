@@ -85,7 +85,7 @@ private fun Tile(tile: MenuTile, low: Boolean, modifier: Modifier) {
             .clickable(enabled = tile.enabled, role = Role.Button, onClick = tile.onClick),
     ) {
         Column(
-            Modifier.fillMaxWidth().heightIn(min = if (low) 76.dp else 96.dp).padding(horizontal = 6.dp, vertical = if (low) 5.dp else 10.dp),
+            Modifier.fillMaxWidth().heightIn(min = if (low) 76.dp else 96.dp).padding(horizontal = 2.dp, vertical = if (low) 5.dp else 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(if (low) 2.dp else 4.dp, Alignment.CenterVertically),
         ) {

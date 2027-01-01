@@ -3,6 +3,7 @@ package app.gameport.feature.game
 import app.gameport.core.designsystem.component.ButtonKind
 import app.gameport.core.designsystem.component.PillButton
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Hardware
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -31,6 +32,7 @@ fun WorkshopScreen(onBack: () -> Unit, viewModel: WorkshopViewModel = hiltViewMo
         state = state,
         onRetry = viewModel::load,
         onBack = onBack,
+        mark = Icons.Filled.Hardware,
         action = {
             val toGame = { viewModel.launchIntent()?.let { runCatching { context.startActivity(it) } }; Unit }
             // A game still there is gone back to (glass button); one that is not is launched (the filled button, as on the game's page).

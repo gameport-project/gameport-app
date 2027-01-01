@@ -1,5 +1,15 @@
 package app.gameport.feature.game
 
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.material3.Text
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material.icons.filled.Check
+import app.gameport.core.designsystem.layout.dialogMaxHeight
+import app.gameport.core.designsystem.component.ButtonKind
+import app.gameport.core.designsystem.component.PillButton
+import app.gameport.core.designsystem.component.WindowDialog
+import app.gameport.core.designsystem.component.ChoiceChips
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BookmarkBorder
@@ -38,14 +48,31 @@ internal fun PresetMenu(mapping: ControllerMapping, onAutomaticChosen: () -> Uni
         currentPreset != null -> presetName(currentPreset)
         else -> stringResource(R.string.controllers_preset_custom)
     }
-    MenuButton(stringResource(R.string.controllers_preset_label, shown), Icons.Filled.Tune, height = WindowButtonHeight) { close ->
-        BackdropMenuItem(autoLabel, { close(); if (mapping.enabled) onAutomaticChosen() }, selected = onAutomatic, text = stringResource(R.string.controllers_preset_auto_hint))
-        offered.forEach { preset ->
-            // The preset replaces the links of its family and freezes the rest; the choice is remembered. One step, so one undo takes it back.
-            BackdropMenuItem(presetName(preset), { close(); onPreset(preset) }, selected = currentPreset == preset, text = presetHint(preset))
-        }
+    var choosing by rememberSaveable { mutableStateOf(false) }
+    PillButton(stringResource(R.string.controllers_preset_label, shown), Icons.Filled.Tune, { choosing = true }, height = WindowButtonHeight)
+    if (!choosing) return
+    // Automatic first, then what changes something here, then "Custom", which only says that the links were retouched by hand.
+    val choices: List<PresetEntry> = buildList {
+        add(PresetEntry(autoLabel, stringResource(R.string.controllers_preset_auto_hint), onAutomatic) { if (mapping.enabled) onAutomaticChosen() })
+        offered.forEach { preset -> add(PresetEntry(presetName(preset), presetHint(preset), currentPreset == preset) { onPreset(preset) }) }
+        if (!onAutomatic && currentPreset == null) add(PresetEntry(stringResource(R.string.controllers_preset_custom), null, true) {})
+    }
+    WindowDialog(
+        onDismissRequest = { choosing = false },
+        icon = Icons.Filled.Tune,
+        title = stringResource(R.string.controllers_preset_title),
+        text = stringResource(R.string.controllers_preset_text),
+        maxHeight = dialogMaxHeight(),
+        buttons = listOf({ PillButton(stringResource(R.string.game_settings_done), Icons.Filled.Check, { choosing = false }, it, kind = ButtonKind.PRIMARY, height = WindowButtonHeight) }),
+    ) {
+        // The preset replaces the links of its family and freezes the rest; the choice is remembered. One step, so one undo takes it back.
+        ChoiceChips(choices, selected = { it.selected }, label = { it.name }, onClick = { if (!it.selected) it.choose() }, caption = stringResource(R.string.controllers_preset_title))
+        choices.firstOrNull { it.selected }?.hint?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }
+
+/** One preset as the window offers it. */
+private class PresetEntry(val name: String, val hint: String?, val selected: Boolean, val choose: () -> Unit)
 
 /** The mappings the player kept for this game: one touch to come back to one after trying another, and a mapping made by hand is no longer lost. */
 @Composable

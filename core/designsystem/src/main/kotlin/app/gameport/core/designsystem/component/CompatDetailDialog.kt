@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FilterList
@@ -76,9 +77,13 @@ fun CompatDetailDialog(
     val shownTurn = turn ?: counts?.devices?.get(deviceKind)?.turn
     BackdropDialog(
         onDismissRequest = onDismiss,
-        title = { Text(gameName) },
+        title = { TiledDialogTitle(Icons.Filled.Groups, stringResource(R.string.compat_detail_players)) },
+        minWidth = WindowWidth,
+        maxWidth = WindowWidth,
+        padding = WindowPadding,
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Text(gameName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                 if (incompatibleTitle != null && incompatibleText != null) {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(incompatibleTitle, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = IncompatibleRed)
@@ -96,24 +101,29 @@ fun CompatDetailDialog(
                     }
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(stringResource(R.string.compat_detail_players), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                     if (rows.isEmpty()) {
                         Text(stringResource(R.string.compat_detail_nobody), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     } else {
                         rows.forEach { ReportRow(it) }
                     }
-                    if (canWiden) {
+                }
+            }
+        },
+        pinned = {
+            SharedDialogButtons(
+                buildList<@Composable (Modifier) -> Unit> {
+                    if (canWiden) add {
                         PillButton(
                             stringResource(if (showingAll) R.string.compat_detail_see_mine else R.string.compat_detail_see_all),
                             if (showingAll) Icons.Filled.FilterList else Icons.AutoMirrored.Filled.List,
                             { showingAll = !showingAll },
+                            it,
+                            height = WindowButtonHeight,
                         )
                     }
-                }
-            }
-        },
-        confirmButton = {
-            PillButton(stringResource(R.string.compat_detail_close), Icons.Filled.Close, onDismiss)
+                    add { PillButton(stringResource(R.string.compat_detail_close), Icons.Filled.Close, onDismiss, it, height = WindowButtonHeight) }
+                },
+            )
         },
     )
 }

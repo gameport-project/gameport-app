@@ -824,4 +824,8 @@
     <string name="game_settings_done">Terminé</string>
     <string name="game_settings_launch_arguments">Arguments</string>
     <string name="game_settings_channel_title">Canal suivi</string>
+    <!-- game sub-pages: menu -->
+    <string name="game_menu_report_detail">Un problème</string>
+    <string name="controllers_preset_title">Préréglage</string>
+    <string name="controllers_preset_text">Une disposition toute prête.</string>
 </resources>

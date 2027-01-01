@@ -16,7 +16,7 @@ import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material.icons.filled.EventSeat
-import androidx.compose.material.icons.filled.Extension
+import androidx.compose.material.icons.filled.Hardware
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Healing
 import androidx.compose.material.icons.filled.Speed
@@ -43,7 +43,6 @@ import app.gameport.core.designsystem.component.GlassButton
 import app.gameport.core.designsystem.component.SidePanel
 import app.gameport.core.designsystem.theme.CompatOrange
 import app.gameport.core.designsystem.theme.DangerRed
-import app.gameport.core.designsystem.theme.HideRed
 import app.gameport.core.designsystem.theme.NotificationOrange
 import app.gameport.core.designsystem.theme.PerformanceTeal
 import app.gameport.core.designsystem.theme.KindBlue
@@ -97,6 +96,7 @@ internal fun GameMenu(
     val adapted = stringResource(R.string.game_menu_adapted).takeIf { content.compatNotice }
     val items = stringResource(R.string.game_menu_items)
     val storeDetail = stringResource(R.string.game_menu_store_detail)
+    val reportDetail = stringResource(R.string.game_menu_report_detail)
 
     val tiles = buildList {
         if (gameEntries) {
@@ -116,9 +116,9 @@ internal fun GameMenu(
             if (content.vrDevice && vr) add(tile(stringResource(R.string.gamecompat_button), Icons.Filled.Build, usable, CompatOrange, CompatOrange.takeIf { content.compatNotice }, adapted) { actions.onCompatNoticeSeen(); actions.onOpenCompat() })
             if (achievements != null) add(tile(stringResource(R.string.achievements_title), Icons.Filled.EmojiEvents, true, AchievementGold, detail = "${achievements.unlockedCount} / ${achievements.total}", onClick = actions.onOpenAchievements))
             // A game that has a Workshop on Steam: its page opens here, with the account already signed in.
-            if (game.androidBuild?.hasWorkshop == true) add(tile(stringResource(R.string.workshop_button), Icons.Filled.Extension, usable, OkGreen, detail = items, onClick = actions.onOpenWorkshop))
+            if (game.androidBuild?.hasWorkshop == true) add(tile(stringResource(R.string.workshop_button), Icons.Filled.Hardware, usable, OkGreen, detail = items, onClick = actions.onOpenWorkshop))
             add(tile(stringResource(R.string.game_menu_reviews), Icons.Filled.Groups, true, SharpnessPink, onClick = { dialogs.compat = true }))
-            add(tile(stringResource(R.string.report_open), Icons.Filled.BugReport, flags.installed && !flags.gone, BadRed, onClick = { dialogs.report = true }))
+            add(tile(stringResource(R.string.report_open), Icons.Filled.BugReport, flags.installed && !flags.gone, BadRed, detail = reportDetail, onClick = { dialogs.report = true }))
             // The seated option and the height, which sit in the settings of the game: opened straight on them.
             if (content.vrDevice && vr && flags.installed) add(tile(stringResource(R.string.game_settings_comfort), Icons.Filled.EventSeat, usable, onClick = actions.onOpenComfort))
             // A flat game has no VR patches to check, and a game that is not installed has no files.
@@ -143,7 +143,7 @@ internal fun GameMenu(
                 FooterLabel(
                     if (content.hidden) Icons.Filled.Visibility else Icons.Filled.VisibilityOff,
                     stringResource(if (content.hidden) R.string.game_show_again else R.string.game_menu_hide),
-                    if (content.hidden) white else HideRed,
+                    white,
                 )
             }
             if (flags.installed && !flags.busy) {

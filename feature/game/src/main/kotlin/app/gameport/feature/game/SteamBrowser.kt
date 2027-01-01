@@ -33,7 +33,6 @@ import app.gameport.core.designsystem.component.MarkTile
 import app.gameport.core.designsystem.component.PillButton
 import app.gameport.core.designsystem.layout.SubPage
 import app.gameport.core.designsystem.theme.Dimens
-import app.gameport.core.designsystem.theme.KindBlue
 import app.gameport.core.designsystem.theme.Shapes
 import app.gameport.core.steam.session.WebCookies
 
@@ -60,6 +59,7 @@ internal fun SteamBrowser(
     onRetry: () -> Unit,
     onBack: () -> Unit,
     action: (@Composable () -> Unit)? = null,
+    mark: androidx.compose.ui.graphics.vector.ImageVector = Icons.Filled.Public,
 ) {
     var web by remember { mutableStateOf<WebView?>(null) }
     // The pages of the site have their own previous and next buttons: the back button of the screen always leaves it.
@@ -69,7 +69,7 @@ internal fun SteamBrowser(
         title,
         subtitle,
         onBack,
-        mark = { MarkTile(Icons.Filled.Public, tint = KindBlue) },
+        mark = { MarkTile(mark) },
         action = {
             // Previous and next page, greyed when there is none: chevrons, so they are not mistaken for the arrow that leaves the screen.
             CircleButton(Icons.AutoMirrored.Filled.KeyboardArrowLeft, stringResource(R.string.workshop_previous_page), { web?.goBack() }, enabled = canGoBack)

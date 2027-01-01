@@ -91,3 +91,15 @@ fun SymptomPicker(selected: Set<Symptom>, onToggle: (Symptom) -> Unit, modifier:
         }
     }
 }
+
+/** What went wrong as pills to tick, all in view. What says more about a symptom shows once that one is ticked. */
+@Composable
+fun SymptomChips(selected: Set<Symptom>, onToggle: (Symptom) -> Unit) {
+    ChoiceChips(
+        Symptom.entries.filter { symptom -> symptom.parent?.let { it in selected } != false },
+        selected = { it in selected },
+        label = { symptomLabel(it) },
+        onClick = onToggle,
+        caption = stringResource(R.string.symptom_picker_label),
+    )
+}
