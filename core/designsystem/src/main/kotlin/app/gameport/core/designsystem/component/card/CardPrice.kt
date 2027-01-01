@@ -1,5 +1,6 @@
 package app.gameport.core.designsystem.component.card
 
+import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -37,41 +38,47 @@ fun CardPrice(
     /** The price before the discount, struck through, where there is room for it. */
     showInitial: Boolean = false,
     showDiscount: Boolean = true,
+    /** The height of the pill, what stands in it following. */
+    height: Dp = PILL_HEIGHT,
 ) {
+    val scale = height / PILL_HEIGHT
     when {
-        owned -> Pill(modifier, CardColors.Ready, edge = false) {
-            Icon(Icons.Filled.Check, contentDescription = null, tint = CardColors.SaleInk, modifier = Modifier.size(14.dp))
-            Words(stringResource(R.string.card_in_library), CardColors.SaleInk)
+        owned -> Pill(modifier, scale, CardColors.Ready, edge = false) {
+            Icon(Icons.Filled.Check, contentDescription = null, tint = CardColors.SaleInk, modifier = Modifier.size(14.dp * scale))
+            Words(stringResource(R.string.card_in_library), scale, CardColors.SaleInk)
         }
-        coming -> Pill(modifier) { Words(stringResource(R.string.card_coming_soon)) }
-        price is StorePrice.Free -> Pill(modifier) { Words(stringResource(R.string.price_free)) }
+        coming -> Pill(modifier, scale) { Words(stringResource(R.string.card_coming_soon), scale) }
+        price is StorePrice.Free -> Pill(modifier, scale) { Words(stringResource(R.string.price_free), scale) }
         price is StorePrice.Paid -> {
             val discounted = price.discountPercent > 0 && showDiscount
-            Pill(modifier, start = if (discounted) 3.dp else 12.dp, end = if (discounted) 9.dp else 12.dp) {
+            Pill(modifier, scale, start = if (discounted) 3.dp else 12.dp, end = if (discounted) 9.dp else 12.dp) {
                 if (discounted) {
-                    Box(Modifier.height(22.dp).clip(Shapes.Pill).background(CardColors.Sale).padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
-                        Text("\u2212${price.discountPercent} %", color = CardColors.SaleInk, fontSize = 10.5.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+                    Box(Modifier.height(22.dp * scale).clip(Shapes.Pill).background(CardColors.Sale).padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
+                        Text("\u2212${price.discountPercent} %", color = CardColors.SaleInk, fontSize = 10.5.sp * scale, fontWeight = FontWeight.ExtraBold, maxLines = 1)
                     }
                 }
-                Words(price.finalText(), modifier = Modifier.padding(start = if (discounted) 3.dp else 0.dp))
+                Words(price.finalText(), scale, modifier = Modifier.padding(start = if (discounted) 3.dp else 0.dp))
                 if (showInitial && price.discountPercent > 0) {
-                    Text(price.initialText(), color = Color.White.copy(alpha = 0.75f), fontSize = 11.sp, textDecoration = TextDecoration.LineThrough, maxLines = 1)
+                    Text(price.initialText(), color = Color.White.copy(alpha = 0.75f), fontSize = 11.sp * scale, textDecoration = TextDecoration.LineThrough, maxLines = 1)
                 }
             }
         }
     }
 }
 
+private val PILL_HEIGHT = 30.dp
+
 @Composable
 private fun Pill(
     modifier: Modifier,
+    scale: Float,
     fill: Color = Color(0x66000000),
     edge: Boolean = true,
-    start: androidx.compose.ui.unit.Dp = 12.dp,
-    end: androidx.compose.ui.unit.Dp = 12.dp,
+    start: Dp = 12.dp,
+    end: Dp = 12.dp,
     content: @Composable () -> Unit,
 ) {
-    val look = modifier.height(30.dp).clip(Shapes.Pill).background(fill)
+    val look = modifier.height(PILL_HEIGHT * scale).clip(Shapes.Pill).background(fill)
     // The clear glass of the mockup over a darkened picture: a dark base under a light film.
     Row(
         (if (edge) look.background(Color.White.copy(alpha = 0.14f)).border(1.dp, Color.White.copy(alpha = 0.45f), Shapes.Pill) else look).padding(start = start, end = end),
@@ -81,6 +88,6 @@ private fun Pill(
 }
 
 @Composable
-private fun Words(text: String, color: Color = Color.White, modifier: Modifier = Modifier) {
-    Text(text, modifier, color = color, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+private fun Words(text: String, scale: Float, color: Color = Color.White, modifier: Modifier = Modifier) {
+    Text(text, modifier, color = color, fontSize = 12.sp * scale, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
 }

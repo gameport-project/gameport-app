@@ -49,6 +49,8 @@ internal fun PortCover(
             reports = reports[manifest.id],
             install = install,
             deviceKind = players.deviceKind,
+            // The pictures the catalog carries already have the name on them; the capsule of one game of a port with several gets it from the card.
+            nameOnArt = game == null && manifest.media.cover != null,
         ),
         actions = PortCardActions(
             onOpen = onOpen,
@@ -60,12 +62,8 @@ internal fun PortCover(
         ),
         showName = ui.display.coverTitles,
         hoverFace = ui.display.heroBanner,
-        onHighlightChanged = { active ->
-            if (active) {
-                players.load(manifest.id)
-                onHighlight()
-            }
-        },
+        onHighlightChanged = { active -> if (active) onHighlight() },
+        onDwell = { players.load(manifest.id) },
     )
 }
 

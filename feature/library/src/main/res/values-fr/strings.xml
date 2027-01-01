@@ -101,4 +101,8 @@
     <string name="library_resume_saved">Sauvegardé %1$s</string>
     <string name="library_card_achievements">%1$d / %2$d succès</string>
     <string name="library_card_never_played">Jamais joué</string>
+    <string name="library_cancel_title">Annuler le téléchargement ?</string>
+    <string name="library_cancel_install_text">Les fichiers déjà téléchargés pour %1$s sont supprimés de cet appareil.</string>
+    <string name="library_cancel_update_text">Les fichiers téléchargés pour la mise à jour de %1$s sont supprimés. Le jeu installé reste sur cet appareil.</string>
+    <string name="library_cancel_keep">Continuer le téléchargement</string>
 </resources>

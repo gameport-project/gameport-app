@@ -127,7 +127,10 @@ class StoreGameViewModel @Inject constructor(
 
     // The button is greyed while Steam is asked whether the game is on the wishlist: that answer is slow.
     private val _wish = MutableStateFlow(Wish(checking = true))
-    val wish: StateFlow<Wish> = _wish.asStateFlow()
+
+    // Whether the game is on the wishlist is read from what every page shares.
+    val wish: StateFlow<Wish> = combine(_wish, wishlist.wishlist) { own, list -> own.copy(wished = appId in list.apps) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), Wish(checking = true))
 
     /**
      * Asks Steam to put the game on the wishlist of the account, or to take it off when it is on it, one request at a time. The only thing written to the account is that line,
@@ -136,23 +139,19 @@ class StoreGameViewModel @Inject constructor(
     fun onToggleWishlist() {
         val now = _wish.value
         if (now.running) return
-        val removing = now.wished
         _wish.value = now.copy(running = true, outcome = null)
         viewModelScope.launch {
-            val outcome = if (removing) wishlist.remove(appId) else wishlist.add(appId)
-            _wish.value = when (outcome) {
-                app.gameport.core.steam.WishlistOutcome.Added -> Wish(wished = true)
-                app.gameport.core.steam.WishlistOutcome.Removed -> Wish(wished = false)
-                else -> Wish(wished = removing, outcome = outcome)
-            }
+            val outcome = wishlist.toggle(appId)
+            val taken = outcome == app.gameport.core.steam.WishlistOutcome.Added || outcome == app.gameport.core.steam.WishlistOutcome.Removed
+            _wish.value = Wish(outcome = outcome.takeUnless { taken })
         }
     }
 
     init {
-        // The game may be on the wishlist already: read in the background, and only a clear yes changes what the page shows.
+        // The game may be on the wishlist already: read in the background, into what the pages share.
         viewModelScope.launch {
-            val on = runCatching { wishlist.contains(appId) }.getOrNull() == true
-            _wish.value = _wish.value.copy(checking = false, wished = _wish.value.wished || on)
+            runCatching { wishlist.all() }
+            _wish.value = _wish.value.copy(checking = false)
         }
     }
 

@@ -1,5 +1,6 @@
 package app.gameport.feature.ports
 
+import app.gameport.core.ports.canCancel
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Close
@@ -158,7 +159,7 @@ internal fun PortInstallProgress(state: PortInstallState, ui: PortUi, entry: Por
             // While Android waits for the confirmation: its window can be opened again, and the install can still be given up, as on the downloads page.
             val confirming = state is PortInstallState.Installing && state.step == InstallStep.AWAITING_CONFIRMATION
             if (confirming) PillButton(stringResource(R.string.port_reopen_confirmation), Icons.AutoMirrored.Filled.OpenInNew, actions.onReopenConfirmation, height = PanelButtonHeight)
-            if (confirming || (state !is PortInstallState.Installing && state !is PortInstallState.PlacingData)) {
+            if (state.canCancel) {
                 PillButton(stringResource(R.string.port_cancel), Icons.Filled.Close, actions.onCancel, kind = ButtonKind.DESTRUCTIVE, height = PanelButtonHeight)
             }
         }

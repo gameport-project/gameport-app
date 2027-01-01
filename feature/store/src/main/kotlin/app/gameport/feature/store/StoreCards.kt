@@ -1,5 +1,8 @@
 package app.gameport.feature.store
 
+import app.gameport.core.designsystem.component.card.Face
+import app.gameport.core.designsystem.component.card.HIGHLIGHT_DWELL_MS
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -63,19 +66,26 @@ internal class StoreCard(
     val wished: Boolean = false,
     /** The lowest price seen, written, once the card was highlighted and the history of the price says one. */
     val lowest: String? = null,
+    val hoverFace: Boolean = true,
     val onToggleWish: () -> Unit = {},
 ) {
     val coming: Boolean get() = app.isComing && app.withdrawal == null
 }
 
-/** Tells [onChange] when the pointer is over the content or it has the focus, so the page can show the game's picture behind. */
+/** Tells [onChange] when the pointer is over the content or it has the focus, so the page can show the game's picture behind, and [onDwell] when it stays there. */
 @Composable
-internal fun Pointable(onChange: (Boolean) -> Unit, content: @Composable (pointed: Boolean) -> Unit) {
+internal fun Pointable(onChange: (Boolean) -> Unit, onDwell: () -> Unit = {}, content: @Composable (pointed: Boolean) -> Unit) {
     val source = remember { MutableInteractionSource() }
     val hovered by source.collectIsHoveredAsState()
     var focused by remember { mutableStateOf(false) }
     val on = hovered || focused
-    LaunchedEffect(on) { onChange(on) }
+    LaunchedEffect(on) {
+        onChange(on)
+        if (on) {
+            delay(HIGHLIGHT_DWELL_MS)
+            onDwell()
+        }
+    }
     Box(Modifier.hoverable(source).onFocusChanged { focused = it.hasFocus }) { content(on) }
 }
 
@@ -124,7 +134,8 @@ internal fun GameCover(card: StoreCard, onClick: () -> Unit) {
         art = app.art(ArtSlot.COVER, ArtSlot.HEADER, ArtSlot.BANNER, ArtSlot.CAPSULE),
         description = app.name,
         onClick = onClick,
-        hasButtons = !card.owned,
+        hoverFace = card.hoverFace,
+        hasButtons = !card.owned && card.hoverFace,
     ) { frame ->
         val scale = frame.scale
         val compact = frame.width < COMPACT_COVER
@@ -139,10 +150,10 @@ internal fun GameCover(card: StoreCard, onClick: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(4.dp * scale),
         ) {
             CardName(app.name, scale, Modifier.padding(horizontal = 2.dp).rise(frame.open))
-            if (frame.open && !compact) RollingLine(storeLines(card), rolling = true, modifier = Modifier.padding(horizontal = 2.dp).rise(true, delayMillis = 50), scale = scale)
+            if (!compact) frame.Face(folds = true) { RollingLine(storeLines(card), rolling = true, modifier = Modifier.padding(horizontal = 2.dp).rise(frame.open, delayMillis = 50), scale = scale) }
             Row(Modifier.fillMaxWidth().padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f)) { CardPrice(card.price, card.owned, card.coming, showDiscount = !compact) }
-                if (!card.owned && frame.open) WishHeart(card, frame.firstButton.rise(true, delayMillis = 120, from = 0.dp, fromScale = 0.4f, damping = 0.5f), 30.dp * scale)
+                Box(Modifier.weight(1f)) { CardPrice(card.price, card.owned, card.coming, showDiscount = !compact, height = 30.dp * scale) }
+                if (!card.owned) frame.Face { WishHeart(card, frame.firstButton.rise(frame.open, delayMillis = 120, from = 0.dp, fromScale = 0.4f, damping = 0.5f), 30.dp * scale) }
             }
         }
     }

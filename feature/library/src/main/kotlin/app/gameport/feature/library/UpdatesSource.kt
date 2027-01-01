@@ -1,5 +1,6 @@
 package app.gameport.feature.library
 
+import app.gameport.core.ports.forCard
 import app.gameport.core.catalog.Compatibility
 import app.gameport.core.catalog.forDevice
 import app.gameport.core.ports.bringNewer
@@ -62,7 +63,7 @@ interface UpdatesSource {
     fun observeProgress(): Flow<Map<Int, Int>> = flowOf(emptyMap())
 
     /** The games being downloaded or installed, and those whose install failed. */
-    fun observeRunning(): Flow<Map<Int, app.gameport.core.model.InstallState>> = flowOf(emptyMap())
+    fun observeRunning(): Flow<Map<Int, CardRunning>> = flowOf(emptyMap())
 
     /** What the installer is doing with the ports. */
     fun observePortInstalls(): Flow<Map<String, app.gameport.core.ports.PortInstallState>> = flowOf(emptyMap())
@@ -131,11 +132,13 @@ internal class InstalledGamesUpdatesSource @Inject constructor(
         games.mapNotNull { (appId, state) -> (state as? app.gameport.core.model.InstallState.Downloading)?.let { appId to (it.progress * 100).toInt() } }.toMap()
     }.distinctUntilChanged()
 
-    override fun observeRunning(): Flow<Map<Int, app.gameport.core.model.InstallState>> = installer.observeAll().map { games ->
-        games.filterValues { it.inProgress || it is app.gameport.core.model.InstallState.Failed }
+    // To the whole percent: what a download does between two of them redraws nothing.
+    override fun observeRunning(): Flow<Map<Int, CardRunning>> = installer.observeAll().map { games ->
+        games.mapNotNull { (appId, state) -> state.toCardRunning(installer.isRepatching(appId), installer::hasInstallConfirmation)?.let { appId to it } }.toMap()
     }.distinctUntilChanged()
 
-    override fun observePortInstalls(): Flow<Map<String, app.gameport.core.ports.PortInstallState>> = ports.states
+    override fun observePortInstalls(): Flow<Map<String, app.gameport.core.ports.PortInstallState>> =
+        ports.states.map { states -> states.mapValues { it.value.forCard() } }.distinctUntilChanged()
 
     override fun updatePort(id: String) {
         val manifest = installedManifests[id] ?: return

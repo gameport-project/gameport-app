@@ -1,5 +1,12 @@
 package app.gameport.core.designsystem.component.card
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.core.snap
+import androidx.compose.ui.Alignment
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -49,12 +56,19 @@ class CardFrame(
     val width: Dp,
     /** The sizes of the mockup are multiplied by this. */
     val scale: Float,
+    /** How much of the hover face is there: 1 as soon as the card opens, fading out once it closes. */
+    val face: Float,
+    /** The card or one of its buttons has the focus. */
+    val focused: Boolean,
+    /** Gives the focus to the card itself. */
+    val refocus: () -> Unit,
     /** For the first button of the card: a gamepad goes down to it from the card and back up. */
     val firstButton: Modifier,
     val otherButton: Modifier,
 )
 
 private const val ART_ZOOM = 1.07f
+private const val EXIT_MS = 220
 private const val MIN_SCALE = 0.85f
 private const val MAX_SCALE = 1.2f
 
@@ -76,6 +90,8 @@ fun GameCardFrame(
     hoverFace: Boolean = true,
     hasButtons: Boolean = false,
     onHighlightChanged: (Boolean) -> Unit = {},
+    /** The card stayed highlighted long enough to be worth asking the network about. */
+    onDwell: () -> Unit = {},
     content: @Composable BoxScope.(CardFrame) -> Unit,
 ) {
     val hover = LocalHoverAnimation.current
@@ -85,7 +101,14 @@ fun GameCardFrame(
     val hovered by source.collectIsHoveredAsState()
     val highlighted = focused || hovered
     val open = hoverFace && highlighted && (focused || whole)
-    LaunchedEffect(highlighted) { onHighlightChanged(highlighted) }
+    LaunchedEffect(highlighted) {
+        onHighlightChanged(highlighted)
+        if (highlighted) {
+            delay(HIGHLIGHT_DWELL_MS)
+            onDwell()
+        }
+    }
+    val face by animateFloatAsState(if (open) 1f else 0f, if (open || hover == HoverAnimation.NONE) snap() else tween(EXIT_MS), label = "card face")
     val card = remember { FocusRequester() }
     val first = remember { FocusRequester() }
 
@@ -102,8 +125,9 @@ fun GameCardFrame(
     ) {
         val frame = CardFrame(
             highlighted, open, maxWidth, (maxWidth / designWidth).coerceIn(MIN_SCALE, MAX_SCALE),
-            firstButton = Modifier.focusRequester(first).focusProperties { up = card },
-            otherButton = Modifier.focusProperties { up = card },
+            face = face, focused = focused, refocus = { runCatching { card.requestFocus() } },
+            firstButton = Modifier.focusRequester(first).focusProperties { up = card; canFocus = open },
+            otherButton = Modifier.focusProperties { up = card; canFocus = open },
         )
         val zoom by animateFloatAsState(if (open && hover == HoverAnimation.FULL) ART_ZOOM else 1f, tween(450), label = "cover picture")
         Box(
@@ -150,4 +174,18 @@ fun Modifier.rise(open: Boolean, delayMillis: Int = 0, from: Dp = 12.dp, fromSca
             scaleY = size
         }
     }
+}
+
+/**
+ * A part of the hover face: there as soon as the card opens, and leaving over [EXIT_MS] once it closes. [folds] makes what stands above it come down as it leaves.
+ */
+@Composable
+fun CardFrame.Face(modifier: Modifier = Modifier, folds: Boolean = false, content: @Composable () -> Unit) {
+    val hover = LocalHoverAnimation.current
+    val exit = when {
+        hover == HoverAnimation.NONE -> ExitTransition.None
+        folds && hover == HoverAnimation.FULL -> fadeOut(tween(EXIT_MS)) + shrinkVertically(tween(EXIT_MS), shrinkTowards = Alignment.Top)
+        else -> fadeOut(tween(EXIT_MS))
+    }
+    AnimatedVisibility(visible = open, modifier = modifier, enter = EnterTransition.None, exit = exit) { content() }
 }

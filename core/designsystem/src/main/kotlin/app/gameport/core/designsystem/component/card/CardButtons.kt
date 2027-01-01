@@ -46,16 +46,25 @@ private val LABEL_ROOM = 56.dp
  * and to appear.
  */
 @Composable
-fun CardButtonRow(actions: List<CardAction>, width: Dp, scale: Float, modifier: Modifier = Modifier, button: @Composable (index: Int) -> Modifier = { Modifier }) {
+fun CardButtonRow(
+    actions: List<CardAction>,
+    width: Dp,
+    scale: Float,
+    modifier: Modifier = Modifier,
+    /** False to let a press go by. */
+    accepts: () -> Boolean = { true },
+    button: @Composable (index: Int) -> Modifier = { Modifier },
+) {
     val height = 30.dp * scale
     val gap = 6.dp * scale
     val wideRoom = width - (height + gap) * (actions.size - 1)
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically) {
         actions.forEachIndexed { index, action ->
             val own = button(index)
+            val press = { if (accepts()) action.onClick() }
             if (action.kind == CardButtonKind.MAIN) {
                 Row(
-                    Modifier.weight(1f).then(own).height(height).focusRing(Shapes.Pill).clip(Shapes.Pill).background(CardColors.Light).clickable(onClick = action.onClick)
+                    Modifier.weight(1f).then(own).height(height).focusRing(Shapes.Pill).clip(Shapes.Pill).background(CardColors.Light).clickable(onClick = press)
                         .semantics(mergeDescendants = true) { contentDescription = action.label },
                     horizontalArrangement = Arrangement.spacedBy(6.dp * scale, Alignment.CenterHorizontally),
                     verticalAlignment = Alignment.CenterVertically,
@@ -67,7 +76,7 @@ fun CardButtonRow(actions: List<CardAction>, width: Dp, scale: Float, modifier: 
                 Box(
                     own.size(height).focusRing(CircleShape).clip(CircleShape)
                         .background(if (action.kind == CardButtonKind.PATCH) CardColors.Patch else CardColors.Ready)
-                        .clickable(onClick = action.onClick),
+                        .clickable(onClick = press),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(action.icon, contentDescription = action.label, tint = Color.White, modifier = Modifier.size(16.dp * scale))

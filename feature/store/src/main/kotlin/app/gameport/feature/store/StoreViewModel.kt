@@ -78,6 +78,8 @@ sealed interface StoreUiState {
         /** The picture of the game pointed at fills the page behind, as on the home, with the strength the player set for it. */
         val backdrop: Boolean = true,
         val backdropStrength: Int = 50,
+        /** A highlighted card shows its face over its picture, as the player chose for the covers. */
+        val hoverFace: Boolean = true,
         val viewMode: StoreViewMode,
         /** How many games a row of the list holds, 2 to 4. */
         val listColumns: Int = 4,
@@ -179,6 +181,7 @@ class StoreViewModel @Inject constructor(
             backdrop = userSettings.display.value.backdrop,
             backdropStrength = userSettings.display.value.backdropStrength,
             coverWidth = userSettings.display.value.coverSize.dp,
+            hoverFace = userSettings.display.value.heroBanner,
             languageOptions = languageOptions(forDevice, chosen.languageKind),
             tagOptions = tagOptions(forDevice, nameOf),
             typeOptions = typeOptions(forDevice),
@@ -194,10 +197,13 @@ class StoreViewModel @Inject constructor(
         if (language != ENGLISH) viewModelScope.launch { runCatching { texts.refreshIfStale(ENGLISH) } }
     }
 
-    private val _wished = MutableStateFlow<Set<Int>>(emptySet())
+    /** The games on the wishlist of the account, as the store and the pages of its games know them. */
+    val wished: StateFlow<Set<Int>> = wishlist.wishlist.map { it.apps }.stateIn(viewModelScope, SharingStarted.Eagerly, wishlist.wishlist.value.apps)
 
-    /** The games on the wishlist of the account, read once: nothing is asked of Steam for one card. */
-    val wished: StateFlow<Set<Int>> = _wished.asStateFlow()
+    /** The list is on screen: the wishlist is read unless it already was, once for all the cards. */
+    fun onShown() {
+        if (!wishlist.wishlist.value.read) viewModelScope.launch { runCatching { wishlist.all() } }
+    }
 
     private val _wishFailures = Channel<Int>(Channel.BUFFERED)
 
@@ -206,19 +212,14 @@ class StoreViewModel @Inject constructor(
 
     private val wishing = mutableSetOf<Int>()
 
-    init {
-        viewModelScope.launch { runCatching { wishlist.all() }.getOrNull()?.let { read -> _wished.update { it + read } } }
-    }
-
     /** As on the page of the game: one request at a time for a game, and the heart only changes once Steam took it. */
     fun onToggleWish(appId: Int) {
         if (!wishing.add(appId)) return
-        val removing = appId in _wished.value
+        val removing = appId in wishlist.wishlist.value.apps
         viewModelScope.launch {
             try {
-                when (if (removing) wishlist.remove(appId) else wishlist.add(appId)) {
-                    WishlistOutcome.Added -> _wished.update { it + appId }
-                    WishlistOutcome.Removed -> _wished.update { it - appId }
+                when (wishlist.toggle(appId)) {
+                    WishlistOutcome.Added, WishlistOutcome.Removed -> Unit
                     WishlistOutcome.NotConnected -> _wishFailures.trySend(R.string.storegame_add_not_connected)
                     WishlistOutcome.Failed -> _wishFailures.trySend(if (removing) R.string.storegame_unwish_failed else R.string.storegame_wish_failed)
                 }
@@ -239,12 +240,18 @@ class StoreViewModel @Inject constructor(
     fun onCardHighlighted(appId: Int) {
         if (!lowestAsked.add(appId)) return
         viewModelScope.launch {
-            val index = priceRepository.observeIndex().first()
-            val country = index?.countryFor(accountRegion.country.value ?: Locale.getDefault().country, accountRegion.currency.value) ?: return@launch
-            val currency = index.currencies[country] ?: return@launch
-            val lines = withContext(Dispatchers.IO) { runCatching { priceRepository.refreshHistory(appId) ?: priceRepository.historyOnDevice(appId) }.getOrNull() }
-            val story = PriceStory.of(lines?.get(country).orEmpty(), currency) ?: return@launch
-            _lowest.update { it + (appId to story.amount(story.lowestCents)) }
+            var read = false
+            try {
+                val index = priceRepository.observeIndex().first()
+                val country = index?.countryFor(accountRegion.country.value ?: Locale.getDefault().country, accountRegion.currency.value) ?: return@launch
+                val currency = index.currencies[country] ?: return@launch
+                val lines = withContext(Dispatchers.IO) { runCatching { priceRepository.refreshHistory(appId) ?: priceRepository.historyOnDevice(appId) }.getOrNull() } ?: return@launch
+                read = true
+                val story = PriceStory.of(lines[country].orEmpty(), currency) ?: return@launch
+                _lowest.update { it + (appId to story.amount(story.lowestCents)) }
+            } finally {
+                if (!read) lowestAsked.remove(appId)
+            }
         }
     }
 

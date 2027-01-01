@@ -1,5 +1,17 @@
 package app.gameport.core.steam
 
+import app.gameport.core.model.AuthState
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import java.security.SecureRandom
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
@@ -32,8 +44,17 @@ sealed interface WishlistOutcome {
     data object Failed : WishlistOutcome
 }
 
+/** What is known of the wishlist: the apps on it, [read] once Steam gave the whole list; until then, only those put on it from here. */
+data class Wishlist(val apps: Set<Int> = emptySet(), val read: Boolean = false)
+
 /** The wishlist of the signed-in account: an app is put on it, or taken off it, the way the store's own page does. Nothing is bought. */
 interface WishlistRepository {
+    /** Shared by every page that shows the wishlist: each read and each change made here is in it. */
+    val wishlist: StateFlow<Wishlist>
+
+    /** Takes [appId] off the wishlist when it is known to be on it, else puts it on it. */
+    suspend fun toggle(appId: Int): WishlistOutcome = if (appId in wishlist.value.apps) remove(appId) else add(appId)
+
     suspend fun add(appId: Int): WishlistOutcome
 
     suspend fun remove(appId: Int): WishlistOutcome
@@ -61,12 +82,26 @@ internal fun wishlistApps(body: String): Set<Int>? = runCatching {
 @Singleton
 class WebWishlistRepository @Inject constructor(
     private val web: SteamWebSession,
+    auth: SteamAuthRepository,
 ) : WishlistRepository {
+    private val known = MutableStateFlow(Wishlist())
+
+    override val wishlist: StateFlow<Wishlist> = known.asStateFlow()
+
+    init {
+        // The list of one account says nothing of the next one.
+        CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
+            auth.authState.map { (it as? AuthState.SignedIn)?.account?.steamId }.filterNotNull().distinctUntilChanged().drop(1).collect { known.value = Wishlist() }
+        }
+    }
+
     private val client by lazy { OkHttpClient.Builder().callTimeout(15, TimeUnit.SECONDS).build() }
 
-    override suspend fun add(appId: Int): WishlistOutcome = send("addtowishlist", appId, WishlistOutcome.Added)
+    override suspend fun add(appId: Int): WishlistOutcome =
+        send("addtowishlist", appId, WishlistOutcome.Added).also { outcome -> if (outcome == WishlistOutcome.Added) known.update { it.copy(apps = it.apps + appId) } }
 
-    override suspend fun remove(appId: Int): WishlistOutcome = send("removefromwishlist", appId, WishlistOutcome.Removed)
+    override suspend fun remove(appId: Int): WishlistOutcome =
+        send("removefromwishlist", appId, WishlistOutcome.Removed).also { outcome -> if (outcome == WishlistOutcome.Removed) known.update { it.copy(apps = it.apps - appId) } }
 
     private suspend fun send(call: String, appId: Int, done: WishlistOutcome): WishlistOutcome {
         val cookies = web.cookies() ?: return WishlistOutcome.NotConnected
@@ -93,7 +128,7 @@ class WebWishlistRepository @Inject constructor(
         return withContext(Dispatchers.IO) {
             runCatching {
                 client.newCall(Request.Builder().url(url).build()).execute().use { if (it.code == 200) wishlistApps(it.body.string()) else null }
-            }.getOrNull()
+            }.getOrNull()?.also { known.value = Wishlist(it, read = true) }
         }
     }
 

@@ -49,3 +49,6 @@ val BANNER_DESIGN_WIDTH = 296.dp
 
 /** Under this width a cover keeps its name and its buttons only. */
 val COMPACT_COVER = 120.dp
+
+/** How long a card stays highlighted before the network is asked about its game. */
+const val HIGHLIGHT_DWELL_MS = 300L

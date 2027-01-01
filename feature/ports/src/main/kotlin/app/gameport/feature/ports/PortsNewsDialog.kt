@@ -139,11 +139,11 @@ private fun Label(text: String, icon: ImageVector) = GlassChip(text, leading = {
 
 private fun SourceBrand.label(): Int = when (this) {
     SourceBrand.NINTENDO -> R.string.brand_nintendo
-    SourceBrand.PLAYSTATION -> R.string.platform_ps1
-    SourceBrand.XBOX -> R.string.platform_xbox
-    SourceBrand.SEGA -> R.string.platform_dreamcast
-    SourceBrand.ARCADE -> R.string.platform_arcade
-    SourceBrand.PC -> R.string.platform_pc_other
+    SourceBrand.PLAYSTATION -> app.gameport.core.designsystem.R.string.platform_ps1
+    SourceBrand.XBOX -> app.gameport.core.designsystem.R.string.platform_xbox
+    SourceBrand.SEGA -> app.gameport.core.designsystem.R.string.platform_dreamcast
+    SourceBrand.ARCADE -> app.gameport.core.designsystem.R.string.platform_arcade
+    SourceBrand.PC -> app.gameport.core.designsystem.R.string.platform_pc_other
 }
 
 private fun SourceBrand.color(): Color = when (this) {

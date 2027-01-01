@@ -1,5 +1,6 @@
 package app.gameport.feature.ports
 
+import app.gameport.core.designsystem.component.card.platformName
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight

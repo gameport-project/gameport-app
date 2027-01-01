@@ -1,5 +1,6 @@
 package app.gameport.feature.store
 
+import app.gameport.core.designsystem.component.card.Face
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -37,24 +38,26 @@ internal fun BannerCard(card: StoreCard, onClick: () -> Unit) {
         onClick = onClick,
         ratio = HEADER_RATIO,
         designWidth = BANNER_DESIGN_WIDTH,
-        hasButtons = !card.owned,
+        hoverFace = card.hoverFace,
+        hasButtons = !card.owned && card.hoverFace,
     ) { frame ->
         val scale = frame.scale
         val heart = frame.open && !card.owned
         Box(Modifier.fillMaxSize().background(CardShades.banner))
         card.level?.let { VerdictMark(it, Modifier.align(Alignment.TopStart).padding(8.dp), size = 26.dp) }
         // The tags make room for the heart.
-        val room by animateDpAsState(if (heart) 42.dp else 8.dp, label = "banner tags")
+        val room by animateDpAsState(if (heart) 44.dp else 8.dp, label = "banner tags")
         Row(Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = room), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             StoreTags(card, scale, 26.dp)
             if (card.isNew) NewTag(26.dp, scale)
         }
-        if (heart) WishHeart(card, Modifier.align(Alignment.TopEnd).padding(8.dp).then(frame.firstButton).rise(true, delayMillis = 120, from = 0.dp, fromScale = 0.4f, damping = 0.5f), 26.dp)
-        if (frame.open) {
-            RollingLine(
-                storeLines(card), rolling = true, scale = scale,
-                modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 10.dp, end = 10.dp, bottom = 42.dp).rise(true, from = 8.dp),
-            )
+        if (!card.owned) {
+            frame.Face(Modifier.align(Alignment.TopEnd).padding(8.dp)) {
+                WishHeart(card, frame.firstButton.rise(frame.open, delayMillis = 120, from = 0.dp, fromScale = 0.4f, damping = 0.5f), 28.dp)
+            }
+        }
+        frame.Face(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 10.dp, end = 10.dp, bottom = 42.dp)) {
+            RollingLine(storeLines(card), rolling = true, scale = scale, modifier = Modifier.rise(frame.open, from = 8.dp))
         }
         Row(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 10.dp, end = 8.dp, bottom = 8.dp),

@@ -254,4 +254,25 @@
     <string name="card_port_game">%1$s game</string>
     <string name="card_in_library">In library</string>
     <string name="card_coming_soon">Coming soon</string>
+    <string name="platform_pc_steam">Steam</string>
+    <string name="platform_pc_other">PC</string>
+    <string name="platform_n64">Nintendo 64</string>
+    <string name="platform_gamecube">GameCube</string>
+    <string name="platform_wii">Wii</string>
+    <string name="platform_switch">Switch</string>
+    <string name="platform_ps3">PS3</string>
+    <string name="platform_ps4">PS4</string>
+    <string name="platform_ps5">PS5</string>
+    <string name="platform_psp">PSP</string>
+    <string name="platform_3ds">3DS</string>
+    <string name="platform_gba">Game Boy Advance</string>
+    <string name="platform_ps1">PlayStation</string>
+    <string name="platform_ps2">PS2</string>
+    <string name="platform_xbox">Xbox</string>
+    <string name="platform_xbox360">Xbox 360</string>
+    <string name="platform_dreamcast">Dreamcast</string>
+    <string name="platform_arcade">Arcade</string>
+    <string name="platform_pc_steam_long">PC (Steam)</string>
+    <string name="card_choice_needed">Choice needed</string>
+    <string name="card_choose">Choose</string>
 </resources>

@@ -1,5 +1,6 @@
 package app.gameport.feature.library
 
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -10,7 +11,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.gameport.core.designsystem.component.card.CardAction
-import app.gameport.core.designsystem.component.card.CardColors
 import app.gameport.core.designsystem.component.card.CardFoot
 import app.gameport.core.designsystem.component.card.CardLine
 import app.gameport.core.designsystem.component.card.CardProgress
@@ -61,10 +61,10 @@ internal fun LibraryCoverCard(
     ) { frame ->
         val scale = frame.scale
         val corner = 8.dp * scale
-        if (showName && !frame.open) Box(Modifier.fillMaxSize().background(CardShades.libraryRest))
+        if (showName && frame.face < 1f) Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - frame.face }.background(CardShades.libraryRest))
         compat?.let { VerdictMark(it, Modifier.align(Alignment.TopStart).padding(corner), size = 26.dp * scale) }
-        notFull?.let { CardTag(it, Modifier.align(Alignment.TopEnd).padding(corner), fill = CardColors.NewFill, height = 26.dp * scale, scale = scale) }
-        CardFoot(frame, game.name, showName, if (frame.open) lines() else emptyList(), actions)
+        notFull?.let { CardTag(it, Modifier.align(Alignment.TopEnd).padding(corner), height = 26.dp * scale, scale = scale) }
+        CardFoot(frame, game.name, showName, lines, actions)
         if (work != null) CardProgress(work.fraction, Modifier.align(Alignment.BottomCenter))
     }
 }

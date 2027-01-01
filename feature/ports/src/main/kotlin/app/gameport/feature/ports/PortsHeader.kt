@@ -1,5 +1,6 @@
 package app.gameport.feature.ports
 
+import app.gameport.core.designsystem.component.card.platformName
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.DesktopWindows
@@ -43,8 +44,8 @@ internal fun tabsOf(ui: PortsUi): List<String> =
 private fun sectionTab(id: String): SectionTab = when (id) {
     PortTab.ALL -> SectionTab(stringResource(R.string.ports_all), Icons.Outlined.GridView)
     PortTab.INSTALLED -> SectionTab(stringResource(R.string.ports_filter_installed), Icons.Outlined.SportsEsports)
-    PortTab.STEAM -> SectionTab(stringResource(R.string.platform_pc_steam), Icons.Outlined.Cloud)
+    PortTab.STEAM -> SectionTab(stringResource(app.gameport.core.designsystem.R.string.platform_pc_steam), Icons.Outlined.Cloud)
     PortTab.EMULATORS -> SectionTab(stringResource(R.string.ports_tab_emulators), Icons.Outlined.SportsEsports)
-    PortTab.PC -> SectionTab(stringResource(R.string.platform_pc_other), Icons.Outlined.DesktopWindows)
+    PortTab.PC -> SectionTab(stringResource(app.gameport.core.designsystem.R.string.platform_pc_other), Icons.Outlined.DesktopWindows)
     else -> SectionTab(platformName(id), Icons.Outlined.SportsEsports)
 }

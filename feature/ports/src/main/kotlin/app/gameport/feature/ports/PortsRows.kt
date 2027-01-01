@@ -1,5 +1,6 @@
 package app.gameport.feature.ports
 
+import app.gameport.core.designsystem.component.card.platformName
 import app.gameport.core.designsystem.layout.coverWidthFor
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -83,7 +84,7 @@ private fun coverWidth(ui: PortsUi, width: Dp, side: Dp): Dp =
     if (width < Dimens.CompactWidth) (width - side * 2 - ui.display.coverSpacing.dp.dp * (PHONE_COLUMNS - 1)) / PHONE_COLUMNS else coverWidthFor(ui.display.coverSize.dp)
 
 @Composable
-internal fun consoleName(id: String): String = if (id == PortTab.PC) stringResource(R.string.platform_pc_other) else platformName(id)
+internal fun consoleName(id: String): String = if (id == PortTab.PC) stringResource(app.gameport.core.designsystem.R.string.platform_pc_other) else platformName(id)
 
 internal const val PHONE_COLUMNS = 3
 private const val ROW_MAX = 14

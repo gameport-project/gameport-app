@@ -79,13 +79,13 @@ sealed interface LibraryUiState {
         /** When each game was last started here. */
         val playedAt: Map<Int, Long> = emptyMap(),
         /** The games being downloaded or installed, and those whose install failed. */
-        val running: Map<Int, app.gameport.core.model.InstallState> = emptyMap(),
+        val running: Map<Int, CardRunning> = emptyMap(),
         /** What the installer is doing with the installed ports, by port id. */
         val portInstalls: Map<String, app.gameport.core.ports.PortInstallState> = emptyMap(),
     ) : LibraryUiState
 }
 
-private class CoverWork(val ids: Set<Int>, val updating: Set<Int>, val installing: Int, val progress: Map<Int, Int>, val running: Map<Int, app.gameport.core.model.InstallState>)
+private class CoverWork(val ids: Set<Int>, val updating: Set<Int>, val installing: Int, val progress: Map<Int, Int>, val running: Map<Int, CardRunning>)
 
 @HiltViewModel
 class LibraryViewModel @Inject constructor(

@@ -1,5 +1,6 @@
 package app.gameport.feature.ports
 
+import app.gameport.core.ports.forCard
 import app.gameport.core.catalog.Compatibility
 import app.gameport.core.catalog.announcedHere
 import app.gameport.core.ports.PortFileSizes
@@ -156,7 +157,7 @@ class PortsViewModel @Inject constructor(
             present = present,
             updated = updated,
         )
-    }.combine(installer.states) { ui, installs -> ui.copy(installs = installs) }.combine(settings.display) { ui, display -> ui.copy(display = display) }
+    }.combine(installer.states.map { states -> states.mapValues { it.value.forCard() } }.distinctUntilChanged()) { ui, installs -> ui.copy(installs = installs) }.combine(settings.display) { ui, display -> ui.copy(display = display) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), PortsUi(display = settings.display.value))
 
     fun onQuery(value: String) = filters.update { it.copy(query = value) }
@@ -360,7 +361,7 @@ class PortViewModel @Inject constructor(
     fun onUpdate() {
         val entry = entry.value ?: return
         val newer = portUpdates.updates.value[id] ?: return
-        installer.install(entry.manifest, device.vrPlatform?.id, newer.games, filesOnly = !newer.app, refresh = true)
+        installer.bringNewer(entry.manifest, device.vrPlatform?.id, newer)
     }
 
     val gameLanguage: StateFlow<String> = settings.gameLanguage

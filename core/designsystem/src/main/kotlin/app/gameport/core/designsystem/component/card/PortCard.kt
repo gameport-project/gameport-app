@@ -1,5 +1,8 @@
 package app.gameport.core.designsystem.component.card
 
+import androidx.compose.runtime.Immutable
+import app.gameport.core.catalog.SourcePlatform
+import app.gameport.core.ports.canCancel
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -39,7 +42,8 @@ fun PortReports.level(): CompatLevel? = when {
 }
 
 /** Everything a port card shows. [reports] is what was read of the players so far, [install] what the installer is doing with it. */
-class PortCardModel(
+@Immutable
+data class PortCardModel(
     val art: Art,
     val name: String,
     /** The console or computer the files come from, "pc" for any computer. */
@@ -50,10 +54,12 @@ class PortCardModel(
     val reports: PortReports?,
     val install: PortInstallState?,
     val deviceKind: String,
+    /** The cover picture already carries the name: it is then not written over it at rest. */
+    val nameOnArt: Boolean = false,
 )
 
 /** What a port card can ask for. */
-class PortCardActions(
+data class PortCardActions(
     val onOpen: () -> Unit,
     val onPlay: () -> Unit,
     val onInstall: () -> Unit,
@@ -68,8 +74,10 @@ fun PortCard(
     actions: PortCardActions,
     showName: Boolean,
     hoverFace: Boolean,
-    onHighlightChanged: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    onHighlightChanged: (Boolean) -> Unit = {},
+    /** The card stayed highlighted long enough for the reports of its players to be asked for. */
+    onDwell: () -> Unit = {},
 ) {
     val state = model.install
     val installing = state != null && state !is PortInstallState.Failed
@@ -83,7 +91,7 @@ fun PortCard(
     val level = model.reports?.level() ?: CompatLevel.WORKS.takeIf { model.verified }
     val play = stringResource(R.string.cover_play)
     val buttons = when {
-        installing -> listOf(CardAction(stringResource(R.string.card_cancel), Icons.Filled.Close, onClick = actions.onCancel))
+        installing -> listOfNotNull(CardAction(stringResource(R.string.card_cancel), Icons.Filled.Close, onClick = actions.onCancel).takeIf { state?.canCancel == true })
         model.standing == PortStanding.READY -> listOf(CardAction(play, Icons.Filled.PlayArrow, onClick = actions.onPlay))
         model.standing == PortStanding.UPDATE -> listOf(
             CardAction(play, Icons.Filled.PlayArrow, onClick = actions.onPlay),
@@ -98,8 +106,9 @@ fun PortCard(
         onClick = actions.onOpen,
         modifier = modifier,
         hoverFace = hoverFace,
-        hasButtons = true,
+        hasButtons = buttons.isNotEmpty(),
         onHighlightChanged = onHighlightChanged,
+        onDwell = onDwell,
     ) { frame ->
         val scale = frame.scale
         val deeper by animateFloatAsState(if (frame.open) 1f else 0f, tween(220), label = "port shade")
@@ -108,7 +117,7 @@ fun PortCard(
         val corner = 8.dp * scale
         level?.let { VerdictMark(it, Modifier.align(Alignment.TopStart).padding(corner), size = 26.dp * scale) }
         model.platform?.let { CardTag(platformCode(it), Modifier.align(Alignment.TopEnd).padding(corner), height = 26.dp * scale, scale = scale) }
-        CardFoot(frame, model.name, showName, portLines(model, installing, fraction), buttons, panel = false)
+        CardFoot(frame, model.name, showName && !model.nameOnArt, { portLines(model, installing, fraction) }, buttons, panel = false)
         if (installing) CardProgress(fraction, Modifier.align(Alignment.BottomCenter))
     }
 }
@@ -134,14 +143,14 @@ private fun portLines(model: PortCardModel, installing: Boolean, fraction: Float
     return standing + verdictLine(model.reports?.level() ?: CompatLevel.WORKS.takeIf { model.verified }, model.deviceKind) + listOfNotNull(kind)
 }
 
-/** Maker names, the same in every language: the short one of the tag and the long one of the line. */
-private val PLATFORM_NAMES = mapOf(
-    "pc" to ("PC" to "PC"), "n64" to ("N64" to "Nintendo 64"), "gamecube" to ("GameCube" to "GameCube"), "wii" to ("Wii" to "Wii"), "switch" to ("Switch" to "Switch"),
-    "ps1" to ("PS1" to "PlayStation"), "ps2" to ("PS2" to "PlayStation 2"), "ps3" to ("PS3" to "PlayStation 3"), "ps4" to ("PS4" to "PlayStation 4"), "ps5" to ("PS5" to "PlayStation 5"),
-    "psp" to ("PSP" to "PSP"), "3ds" to ("3DS" to "Nintendo 3DS"), "gba" to ("GBA" to "Game Boy Advance"), "xbox" to ("Xbox" to "Xbox"), "xbox360" to ("X360" to "Xbox 360"),
-    "dreamcast" to ("DC" to "Dreamcast"), "arcade" to ("Arcade" to "Arcade"),
-)
+/** The id the card gives a computer game, whichever store it comes from. */
+private const val ANY_PC = "pc"
 
-private fun platformCode(id: String): String = PLATFORM_NAMES[id]?.first ?: id.uppercase()
+/** The short names of the tag, where the maker's own is too long for it. */
+private val SHORT_NAMES = mapOf("n64" to "N64", "ps1" to "PS1", "3ds" to "3DS", "gba" to "GBA", "xbox360" to "X360", "dreamcast" to "DC")
 
-private fun platformWords(id: String): String = PLATFORM_NAMES[id]?.second ?: id.replace('-', ' ').uppercase()
+@Composable
+private fun platformWords(id: String): String = platformName(if (id == ANY_PC) SourcePlatform.PC_OTHER else id)
+
+@Composable
+private fun platformCode(id: String): String = SHORT_NAMES[id] ?: platformWords(id)

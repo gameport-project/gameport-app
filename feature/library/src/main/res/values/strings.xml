@@ -103,4 +103,8 @@
     <string name="library_resume_saved">Saved %1$s</string>
     <string name="library_card_achievements">%1$d / %2$d achievements</string>
     <string name="library_card_never_played">Never played</string>
+    <string name="library_cancel_title">Cancel the download?</string>
+    <string name="library_cancel_install_text">The files downloaded so far for %1$s are deleted from this device.</string>
+    <string name="library_cancel_update_text">The files downloaded for the update of %1$s are deleted. The installed game stays on this device.</string>
+    <string name="library_cancel_keep">Keep downloading</string>
 </resources>

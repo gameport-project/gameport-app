@@ -101,6 +101,7 @@ fun StoreScreen(@Suppress("UNUSED_PARAMETER") onBack: () -> Unit, onGameClick: (
     val wished by viewModel.wished.collectAsStateWithLifecycle()
     val lowest by viewModel.lowest.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    LaunchedEffect(viewModel) { viewModel.onShown() }
     LaunchedEffect(viewModel) {
         viewModel.wishFailures.collect { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
     }

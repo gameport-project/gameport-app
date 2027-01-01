@@ -31,7 +31,7 @@ import app.gameport.core.ports.PortInstallState
 import app.gameport.core.ports.PortStanding
 
 /** What a port of the home can ask for. */
-internal class PortRailActions(
+internal data class PortRailActions(
     val onOpen: (String, String?) -> Unit,
     val onPlay: (String) -> Unit,
     val onUpdate: (String) -> Unit,
@@ -69,6 +69,8 @@ internal fun PortsRail(
                 PortCard(
                     model = PortCardModel(
                         Art(port.coverUrl.orEmpty(), listOfNotNull(port.fallbackUrl)), port.name, port.platform, standing, port.verified, reports[port.id], installs[port.id], details.deviceKind,
+                        // The cover the catalog gives a port carries its name, the capsule of a game on Steam gets it from the card.
+                        nameOnArt = port.game == null && port.coverUrl != null,
                     ),
                     actions = PortCardActions(
                         onOpen = { actions.onOpen(port.id, port.game) },
@@ -79,7 +81,7 @@ internal fun PortsRail(
                     ),
                     showName = display.coverTitles,
                     hoverFace = display.heroBanner,
-                    onHighlightChanged = { active -> if (active) details.loadPortReports(port.id) },
+                    onDwell = { details.loadPortReports(port.id) },
                     modifier = Modifier.width(width),
                 )
             }

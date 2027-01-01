@@ -97,14 +97,11 @@ internal fun StoreResults(
                     genres = app.tags.mapNotNull { tagNames[it] }.take(2),
                     wished = app.appid in extras.wished,
                     lowest = extras.lowest[app.appid],
+                    hoverFace = state.hoverFace,
                     onToggleWish = { actions.onToggleWish(app.appid) },
                 )
                 val open = { if (app.appid in state.libraryIds) actions.onGameClick(app.appid) else actions.onStoreGame(app.appid) }
-                val point = { on: Boolean ->
-                    if (on) actions.onHighlight(app.appid)
-                    onPointed(app, on)
-                }
-                Pointable(point) { pointed ->
+                Pointable({ on -> onPointed(app, on) }, onDwell = { actions.onHighlight(app.appid) }) { pointed ->
                     when (mode) {
                         StoreViewMode.BANNERS -> BannerCard(card, open)
                         StoreViewMode.COVERS -> GameCover(card, open)

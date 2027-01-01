@@ -1722,6 +1722,9 @@ class GameInstallRepository @Inject constructor(
         job.start()
     }
 
+    /** The work under way on [appId] is a patch of the installed game. */
+    fun isRepatching(appId: Int): Boolean = appId in repatching
+
     fun cancel(appId: Int) {
         // In the install step a cancel gives the session up and keeps the download (see [cancelInstalling]); before it, a cancel throws the download away.
         if (operations.value[appId] is InstallState.Installing && appId !in repatching) return cancelInstalling(appId)
