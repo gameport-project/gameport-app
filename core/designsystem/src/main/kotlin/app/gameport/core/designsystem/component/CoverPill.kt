@@ -1,4 +1,4 @@
-package app.gameport.feature.library
+package app.gameport.core.designsystem.component
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -36,9 +36,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import app.gameport.core.designsystem.component.CoverState
+import app.gameport.core.designsystem.R
 import app.gameport.core.designsystem.theme.glass
-import app.gameport.core.model.Game
 import app.gameport.core.model.PillSize
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
@@ -48,22 +47,22 @@ import kotlinx.coroutines.launch
 
 /** The pill that names the highlighted game, drawn over the covers of a list and not inside a card, so a long name is never cut at the card's edge. */
 @Stable
-internal class CoverPillState(private val scope: CoroutineScope) {
+class CoverPillState(private val scope: CoroutineScope) {
     var origin by mutableStateOf(Offset.Zero)
-    val positions = mutableStateMapOf<Int, Offset>()
-    var activeId by mutableStateOf<Int?>(null)
+    val positions = mutableStateMapOf<Any, Offset>()
+    var activeId by mutableStateOf<Any?>(null)
         private set
     var held by mutableStateOf(false)
         private set
     private var hide: Job? = null
 
-    fun activate(id: Int) {
+    fun activate(id: Any) {
         hide?.cancel()
         activeId = id
     }
 
     /** It stays while the card or the pill itself is pointed at or has the focus: a short delay lets the pointer travel from one to the other. */
-    fun hideSoon(id: Int) {
+    fun hideSoon(id: Any) {
         hide?.cancel()
         hide = scope.launch {
             delay(PILL_HIDE_DELAY_MS)
@@ -71,92 +70,45 @@ internal class CoverPillState(private val scope: CoroutineScope) {
         }
     }
 
-    fun hold(id: Int, value: Boolean) {
+    fun hold(id: Any, value: Boolean) {
         held = value
         if (value) hide?.cancel() else hideSoon(id)
     }
 }
 
 @Composable
-internal fun rememberCoverPill(): CoverPillState {
+fun rememberCoverPill(): CoverPillState {
     val scope = rememberCoroutineScope()
     return remember { CoverPillState(scope) }
 }
 
-/** A cover of [game] with every mark the state gives it, tied to the pill of its list. */
+/** Forgets where the cover [id] stood once it leaves the list. */
 @Composable
-internal fun CoverCell(
-    game: Game,
-    state: LibraryUiState.Content,
-    pill: CoverPillState,
-    onGameClick: (Int) -> Unit,
-    onMenu: (Game) -> Unit,
-    onHighlight: (Int) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val display = state.appearance
-    DisposableEffect(game.appId) { onDispose { pill.positions.remove(game.appId) } }
-    LibraryCoverCard(
-        game = game,
-        onClick = { onGameClick(game.appId) },
-        onLongClick = { onMenu(game) },
-        needsAttention = game.appId in state.attention,
-        needsPatch = game.appId in state.patchToApply,
-        hasQuestion = game.appId in state.questions,
-        hasUpdate = game.appId in state.updatable,
-        isUpdating = game.appId in state.updating,
-        compat = state.compat[game.appId],
-        state = coverState(game.appId, state),
-        showTitle = display.coverTitles,
-        favorite = game.appId in state.favoriteIds,
-        hover = display.hoverAnimation,
-        showPill = display.heroBanner,
-        pillSize = display.pillSize,
-        keepHighlighted = pill.held && pill.activeId == game.appId,
-        onPositioned = { pill.positions[game.appId] = it },
-        onHighlightChanged = { active ->
-            if (active) {
-                pill.activate(game.appId)
-                onHighlight(game.appId)
-            } else {
-                pill.hideSoon(game.appId)
-            }
-        },
-        modifier = modifier,
-    )
+fun CoverPillState.Track(id: Any) {
+    DisposableEffect(id) { onDispose { positions.remove(id) } }
 }
 
-/** The one thing the foot of a cover says: a download first, then what keeps the game from playing well, then whether it is here. */
-internal fun coverState(appId: Int, state: LibraryUiState.Content): CoverState = when {
-    appId in state.incompatibleIds -> CoverState.Incompatible
-    state.downloading[appId] != null -> CoverState.Downloading(state.downloading.getValue(appId))
-    appId in state.patchToApply -> CoverState.Patch
-    appId in state.updatable -> CoverState.Update
-    appId in state.installedIds -> CoverState.Installed
-    else -> CoverState.NotInstalled
+/** A cover reports being highlighted or not, which shows or hides the pill over it. */
+fun CoverPillState.highlight(id: Any, active: Boolean) {
+    if (active) activate(id) else hideSoon(id)
 }
 
-/** The pill over the highlighted cover, placed in the box whose origin [pill] knows. */
+/** The pill over the highlighted cover [id], placed in the box whose origin this state knows. */
 @Composable
-internal fun CoverPillOverlay(pill: CoverPillState, games: List<Game>, state: LibraryUiState.Content, onPlay: (Game) -> Unit, onGameClick: (Int) -> Unit) {
-    val display = state.appearance
-    if (!display.heroBanner) return
-    val shown = games.firstOrNull { it.appId == pill.activeId } ?: return
-    val position = pill.positions[shown.appId] ?: return
-    val installed = shown.appId in state.installedIds
+fun CoverPillState.Overlay(id: Any, name: String, size: PillSize, canPlay: Boolean, onPlay: () -> Unit) {
+    val position = positions[id] ?: return
     PlayPill(
-        name = shown.name,
-        size = display.pillSize,
-        canPlay = installed,
-        // Starting the game from the list, or its page when it is not installed.
-        onPlay = { if (installed) onPlay(shown) else onGameClick(shown.appId) },
-        onHeld = { pill.hold(shown.appId, it) },
-        modifier = Modifier.offset { IntOffset((position.x - pill.origin.x).roundToInt(), (position.y - pill.origin.y).roundToInt()) },
+        name = name,
+        size = size,
+        canPlay = canPlay,
+        onPlay = onPlay,
+        onHeld = { hold(id, it) },
+        modifier = Modifier.offset { IntOffset((position.x - origin.x).roundToInt(), (position.y - origin.y).roundToInt()) },
     )
 }
 
 /** The room the zoom and the ring of a highlighted cover take past its edges, so nothing is cut or covers a title. */
-internal fun overshootOf(coverWidth: Int): Dp = (coverWidth * 1.5f * ZOOM_OVERSHOOT + RING_ROOM_DP).dp
+fun overshootOf(coverWidth: Int): Dp = (coverWidth * 1.5f * ZOOM_OVERSHOOT + RING_ROOM_DP).dp
 
 /** How long the pill stays after the pointer leaves the cover, for the trip to the pill. */
 private const val PILL_HIDE_DELAY_MS = 180L
@@ -171,7 +123,7 @@ private const val RING_ROOM_DP = 8f
  * whether it is being pointed at or has the focus, which keeps it (and its cover) shown.
  */
 @Composable
-internal fun PlayPill(name: String, size: PillSize, canPlay: Boolean, onPlay: () -> Unit, onHeld: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+fun PlayPill(name: String, size: PillSize, canPlay: Boolean, onPlay: () -> Unit, onHeld: (Boolean) -> Unit, modifier: Modifier = Modifier) {
     val shape = RoundedCornerShape(50)
     val source = remember { MutableInteractionSource() }
     val pointed by source.collectIsHoveredAsState()
@@ -187,7 +139,7 @@ internal fun PlayPill(name: String, size: PillSize, canPlay: Boolean, onPlay: ()
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val contentColor = if (pointed) MaterialTheme.colorScheme.onPrimary else Color.White
-        if (canPlay) Icon(Icons.Filled.PlayArrow, contentDescription = stringResource(R.string.library_play), tint = contentColor, modifier = Modifier.size(size.iconDp.dp))
+        if (canPlay) Icon(Icons.Filled.PlayArrow, contentDescription = stringResource(R.string.cover_play), tint = contentColor, modifier = Modifier.size(size.iconDp.dp))
         Text(
             text = name,
             style = MaterialTheme.typography.labelMedium.copy(fontSize = size.textSp.sp),

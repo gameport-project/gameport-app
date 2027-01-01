@@ -1,13 +1,8 @@
 package app.gameport.feature.library
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material.icons.Icons
@@ -23,19 +18,17 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.max
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.gameport.core.designsystem.component.CoverGrid
 import app.gameport.core.designsystem.component.EmptyState
+import app.gameport.core.designsystem.component.fullRow
+import app.gameport.core.designsystem.component.rememberCoverPill
 import app.gameport.core.designsystem.layout.ResetOnChange
 import app.gameport.core.designsystem.shell.TourIds
 import app.gameport.core.designsystem.shell.tourTarget
-import app.gameport.core.designsystem.theme.Dimens
 
 /** The full collection. */
 @Composable
@@ -58,38 +51,21 @@ private fun LibraryScreen(state: LibraryUiState.Content, nav: LibraryNav, viewMo
     val play = rememberPlay(viewModel, nav.onGameClick)
     val display = state.appearance
     val pill = rememberCoverPill()
-    val side = pageSide()
-    // With the pill, each cell already keeps empty room above its cover: a highlighted cover and its ring grow into it.
-    val gap = if (display.heroBanner) PILL_ROW_GAP else maxOf(display.coverSpacing.dp.dp, overshootOf(display.coverSize.dp))
 
     GamesPageFrame(state, viewModel, nav, highlighted?.heroArt) { onMenu ->
-        Box(Modifier.fillMaxSize().clipToBounds().tourTarget(TourIds.HOME_ALL).onGloballyPositioned { pill.origin = it.positionInRoot() }) {
-            LazyVerticalGrid(
-                columns = GridCells.Adaptive(display.coverSize.dp.dp),
-                state = gridState,
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = side, end = side, top = Dimens.PageTop, bottom = Dimens.PageBottom),
-                horizontalArrangement = Arrangement.spacedBy(display.coverSpacing.dp.dp),
-                verticalArrangement = Arrangement.spacedBy(gap),
-            ) {
-                item(key = "toolbar", span = { GridItemSpan(maxLineSpan) }) {
-                    LibraryToolbar(state, viewModel::onQueryChanged, viewModel::onTabSelected, viewModel::onSortSelected) { filtersOpen = true }
-                }
-                if (state.allGames.isEmpty()) {
-                    item(key = "empty", span = { GridItemSpan(maxLineSpan) }) { 
-                        // A search or filters that leave nothing are told apart from a library with nothing in it.
-                        val noMatch = !state.isScanning && !state.libraryIsEmpty
-                        EmptyState(stringResource(emptyMessage(state)), Modifier.padding(top = 24.dp), icon = if (noMatch) Icons.Filled.Search else Icons.Filled.GridView, iconSize = 28.dp)
-                    }
-                }
-                items(state.allGames, key = { it.appId }) { game ->
-                    CoverCell(game, state, pill, nav.onGameClick, onMenu, onHighlight = { highlightedId = it })
+        CoverGrid(display, pill, gridState, Modifier.tourTarget(TourIds.HOME_ALL), overlay = { CoverPillOverlay(pill, state.allGames, state, play, nav.onGameClick) }) {
+            fullRow("toolbar") { LibraryToolbar(state, viewModel::onQueryChanged, viewModel::onTabSelected, viewModel::onSortSelected) { filtersOpen = true } }
+            if (state.allGames.isEmpty()) {
+                fullRow("empty") {
+                    // A search or filters that leave nothing are told apart from a library with nothing in it.
+                    val noMatch = !state.isScanning && !state.libraryIsEmpty
+                    EmptyState(stringResource(emptyMessage(state)), Modifier.padding(top = 24.dp), icon = if (noMatch) Icons.Filled.Search else Icons.Filled.GridView, iconSize = 28.dp)
                 }
             }
-            CoverPillOverlay(pill, state.allGames, state, play, nav.onGameClick)
+            items(state.allGames, key = { it.appId }) { game ->
+                CoverCell(game, state, pill, nav.onGameClick, onMenu, onHighlight = { highlightedId = it })
+            }
         }
         FilterPanel(open = filtersOpen, count = state.allGames.size, filters = state.filters, onChange = viewModel::onFiltersChanged, onClose = { filtersOpen = false })
     }
 }
-
-private val PILL_ROW_GAP = 2.dp

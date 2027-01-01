@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.FlowRowScope
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -28,7 +27,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.gameport.core.designsystem.theme.Shapes
-import app.gameport.core.designsystem.theme.glass
 import app.gameport.core.model.Art
 
 /** The share of the width the labels at the upper left may take, so they never run under the marks at the upper right. */
@@ -50,20 +48,9 @@ fun CoverCard(
     price: (@Composable () -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
     frame: Modifier = Modifier.focusRing(Shapes.Cover),
-    /** A band under the picture, on the same card: the state of what the cover stands for. */
-    footer: (@Composable () -> Unit)? = null,
 ) {
-    if (footer != null) {
-        Column(modifier.fillMaxWidth().focusRing(Shapes.Card).clip(Shapes.Card).glass(Shapes.Card).combinedClickable(onClick = onClick, onLongClick = onLongClick)) {
-            CoverPicture(art, name, Modifier, topStart, topEnd, price)
-            Box(Modifier.fillMaxWidth().height(FOOTER_HEIGHT), contentAlignment = Alignment.Center) { footer() }
-        }
-        return
-    }
     CoverPicture(art, name, modifier.then(frame).clip(Shapes.Cover).combinedClickable(onClick = onClick, onLongClick = onLongClick), topStart, topEnd, price)
 }
-
-private val FOOTER_HEIGHT = 42.dp
 
 @Composable
 private fun CoverPicture(

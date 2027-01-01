@@ -17,6 +17,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import app.gameport.core.designsystem.layout.pullUp
 import app.gameport.core.designsystem.component.SectionHeader
+import app.gameport.core.designsystem.component.overshootOf
+import app.gameport.core.designsystem.component.rememberCoverPill
 import app.gameport.core.model.Game
 
 /** A titled row of covers. [leading] comes before them, such as the large card of the game played last. */
