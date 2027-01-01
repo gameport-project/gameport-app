@@ -1,5 +1,7 @@
 package app.gameport.feature.library
 
+import app.gameport.core.designsystem.component.SectionTabs
+import app.gameport.core.designsystem.component.SectionTab
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -29,7 +31,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.gameport.core.designsystem.component.GameImage
-import app.gameport.core.designsystem.component.PillTabs
 import app.gameport.core.designsystem.theme.Dimens
 import app.gameport.core.designsystem.theme.Shapes
 import app.gameport.core.designsystem.theme.glass
@@ -45,17 +46,15 @@ internal fun isCompactWindow(): Boolean = LocalConfiguration.current.screenWidth
 
 /** The All / VR / flat tabs, shared by the header of the home and the toolbar of the library. */
 @Composable
-internal fun KindTabs(tab: LibraryTab, onTabSelected: (LibraryTab) -> Unit, modifier: Modifier = Modifier, height: Dp = Dimens.Control) {
-    PillTabs(
-        labels = listOf(stringResource(R.string.library_tab_all), stringResource(R.string.library_tab_vr), stringResource(R.string.library_tab_flat)),
-        selectedIndex = tab.ordinal,
-        onSelect = { onTabSelected(LibraryTab.entries[it]) },
-        height = height,
-        modifier = modifier.width(TABS_WIDTH),
+internal fun KindTabs(tab: LibraryTab, onTabSelected: (LibraryTab) -> Unit, modifier: Modifier = Modifier) {
+    SectionTabs(
+        listOf(R.string.library_tab_all, R.string.library_tab_vr, R.string.library_tab_flat).map { SectionTab(stringResource(it)) },
+        tab.ordinal,
+        { onTabSelected(LibraryTab.entries[it]) },
+        modifier,
+        line = false,
     )
 }
-
-private val TABS_WIDTH = 144.dp
 
 /** How far the reading of the account has come. */
 @OptIn(ExperimentalLayoutApi::class)

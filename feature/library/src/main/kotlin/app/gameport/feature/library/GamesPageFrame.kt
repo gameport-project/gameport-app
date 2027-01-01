@@ -2,7 +2,6 @@ package app.gameport.feature.library
 
 import app.gameport.core.designsystem.shell.HeaderLead
 import app.gameport.core.designsystem.shell.ShellArtwork
-import app.gameport.core.designsystem.theme.Dimens
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -43,7 +42,7 @@ internal fun GamesPageFrame(
     val play = rememberPlay(viewModel, nav.onGameClick)
 
     // The number of installs and, on a wide home, the tabs are in the header of the app.
-    if (tabsInHeader && state.showTabs) HeaderLead { KindTabs(state.tab, viewModel::onTabSelected, Modifier.tourTarget(TourIds.HOME_TABS), height = Dimens.HeaderButton) }
+    if (tabsInHeader && state.showTabs) HeaderLead { KindTabs(state.tab, viewModel::onTabSelected, Modifier.tourTarget(TourIds.HOME_TABS)) }
     ShellArtwork(backdrop)
     HeaderDownloads(state.installing)
     if (state.showTabs) ShellShoulderKeys(
