@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -83,11 +84,16 @@ val LocalGlassTransparency = compositionLocalOf { DEFAULT_GLASS_TRANSPARENCY }
 val BackdropStart = Color(0xFF222932)
 val BackdropEnd = Color(0xFF3C4C7A)
 
+// No added space between the letters of the texts, the titles and the labels, as on the mockup: stock Material spreads the small ones.
 private val GamePortTypography = Typography().let { base ->
+    fun TextStyle.close() = copy(letterSpacing = 0.sp)
     base.copy(
         headlineMedium = base.headlineMedium.copy(fontSize = 24.sp, lineHeight = 30.sp, fontWeight = FontWeight.SemiBold),
         headlineSmall = base.headlineSmall.copy(fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.SemiBold),
+        titleLarge = base.titleLarge.close(), titleMedium = base.titleMedium.close(), titleSmall = base.titleSmall.close(),
+        bodyLarge = base.bodyLarge.close(), bodyMedium = base.bodyMedium.close(), bodySmall = base.bodySmall.close(),
         // Buttons read as labels rather than as stock Android: a little heavier.
-        labelLarge = base.labelLarge.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp),
+        labelLarge = base.labelLarge.close().copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
+        labelMedium = base.labelMedium.close(), labelSmall = base.labelSmall.close(),
     )
 }
