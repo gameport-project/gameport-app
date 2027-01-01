@@ -19,6 +19,10 @@ internal object XrStrings {
 
     /** Reads [input] to its end and adds what it finds to [found] (at most [MAX_FOUND] strings). */
     fun scan(input: InputStream, found: MutableSet<String>) {
+        if (NativeScan.available) scanNative(input, found) else scanKotlin(input, found)
+    }
+
+    private fun scanKotlin(input: InputStream, found: MutableSet<String>) {
         val run = StringBuilder()
         val buffer = ByteArray(64 * 1024)
         while (true) {
@@ -36,6 +40,23 @@ internal object XrStrings {
             }
         }
         take(run, found)
+    }
+
+    /** The same, the runs being found by [NativeScan.textRuns]: a run cut by the end of a read is kept for the next one. */
+    private fun scanNative(input: InputStream, found: MutableSet<String>) {
+        val buffer = ByteArray(64 * 1024 + MAX_RUN)
+        var kept = 0
+        while (true) {
+            val read = input.read(buffer, kept, buffer.size - kept)
+            val length = kept + maxOf(read, 0)
+            // A native search that fails: what is not dealt with yet and the rest of the file are read in Kotlin.
+            val answer = NativeScan.textRuns(buffer, length, read < 0) ?: return scanKotlin(java.io.SequenceInputStream(java.io.ByteArrayInputStream(buffer, 0, length), input), found)
+            String(answer, 4, answer.size - 4, Charsets.ISO_8859_1).split('\n').forEach { take(it, found) }
+            if (read < 0) return
+            val used = (0..3).fold(0) { total, i -> total or ((answer[i].toInt() and 0xff) shl (8 * i)) }
+            kept = length - used
+            System.arraycopy(buffer, used, buffer, 0, kept)
+        }
     }
 
     private fun take(run: CharSequence, found: MutableSet<String>) {

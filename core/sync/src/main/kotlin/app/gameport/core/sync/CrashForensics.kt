@@ -84,7 +84,10 @@ object CrashForensics {
         // Calls: only the clock is known, the day is taken to be the day of the end (or the one before).
         var lastRelative = -1.0
         var lastClock = -1L
+        // Most lines are of other processes: the number is looked for before the line is taken apart.
+        val number = pid.toString()
         for (line in calls.lineSequence()) {
+            if (number !in line) continue
             val m = CALL_LINE.find(line) ?: continue
             if (m.groupValues[5].toIntOrNull() != pid) continue
             val relative = m.groupValues[4].toDoubleOrNull() ?: continue
@@ -101,6 +104,7 @@ object CrashForensics {
         val year = end.get(Calendar.YEAR)
         var latestLog: Long? = null
         for (log in logs) for (line in log.lineSequence()) {
+            if (number !in line) continue
             val m = LOG_LINE.find(line) ?: continue
             if (m.groupValues[3].toIntOrNull() != pid) continue
             // The log gives no year: it is the year of the end, or the one before when that would put the line after the end (an end on the first days of January, a line of December).

@@ -82,26 +82,6 @@ class ProblemReporter @Inject constructor(
         build(lean = false).takeIf { it.size <= maxBytes } ?: build(lean = true).takeIf { it.size <= maxBytes }
     }
 
-    /** The page that opens a new ticket on the project's tracker with the title and the facts filled in. */
-    fun ticketUrl(game: Game, fileName: String?): Uri {
-        val body = buildString {
-            appendLine("**Game:** ${game.name} (Steam app ${game.appId})")
-            appendLine("**GamePort:** ${gameportVersion()}")
-            appendLine("**Device:** ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}")
-            appendLine()
-            appendLine("**What happened:**")
-            appendLine()
-            appendLine("**What was expected:**")
-            appendLine()
-            if (fileName != null) appendLine("The report file `$fileName` (saved in Downloads) is attached below.")
-            else appendLine("Please attach the report file saved in Downloads.")
-        }
-        return Uri.parse("https://github.com/gameport-project/gameport-app/issues/new").buildUpon()
-            .appendQueryParameter("title", "[Game] ${game.name}: ")
-            .appendQueryParameter("body", body)
-            .build()
-    }
-
     /**
      * The report with more entries added to it by [extras] (the game's libraries, when the player chose to send them), as bytes. There is none when the game is not installed or the zip comes out
      * larger than [maxBytes]: the caller then asks for fewer entries.
@@ -399,8 +379,9 @@ class ProblemReporter @Inject constructor(
         process.destroy()
         val year = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
         val format = java.text.SimpleDateFormat("yyyy MM-dd HH:mm:ss.SSS", java.util.Locale.ROOT)
+        val spaces = Regex("\\s+")
         lines.filter { line ->
-            val parts = line.trim().split(Regex("\\s+"), limit = 7)
+            val parts = line.trim().split(spaces, limit = 7)
             val level = parts.getOrNull(4)
             val tag = parts.getOrNull(5)?.removeSuffix(":").orEmpty()
             level == "W" || level == "E" || level == "F" || tag.startsWith("GP") || (packageName.isNotEmpty() && line.contains(packageName))

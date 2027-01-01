@@ -34,7 +34,6 @@
     <string name="report_title">Thanks for the answer</string>
     <string name="report_short_run">The game ran for only a few seconds. A description of what appeared on screen, or of the problem after playing a little longer, makes the report much more useful.</string>
     <string name="report_intro">Sorry it did not work. A small technical report goes with the answer: versions, files and logs of the game, never a name, an e-mail address or an account.</string>
-    <string name="report_auto_sending">Sending the report…</string>
     <string name="report_intro_offline">Thanks for the answer. A small technical report goes with it: versions, files and logs of the game, never a name, an e-mail address or an account.</string>
     <string name="report_status_working">Preparing the report…</string>
     <string name="report_status_ready">The report is ready and goes with the answer.</string>
@@ -46,6 +45,12 @@
     <string name="report_saved">Saved in Downloads: %1$s</string>
     <string name="report_save_failed">The report could not be saved.</string>
     <string name="report_download">Download the report</string>
+    <string name="report_reached_missing">Sending and saving need an answer to \"How far did the game get?\".</string>
+    <string name="report_discord_missing">A Discord name is needed to send the libraries.</string>
+    <string name="report_prepare_timeout">Preparing the report took too long.</string>
+    <string name="report_prepare_failed">The report could not be prepared (%1$s).</string>
+    <string name="report_retry">Try again</string>
+    <string name="report_saving">Saving the report…</string>
     <string name="report_send">Send the report</string>
     <string name="report_description_label">Describe the problem (optional)</string>
     <string name="report_description_why">A few words help a lot: the report shows how the game ran, not what was seen.</string>

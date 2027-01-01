@@ -1,5 +1,8 @@
 package app.gameport.whatsnew
 
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.async
+import app.gameport.core.sync.PrepareResult
 import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -48,6 +51,8 @@ val LocalVerdictNavigation = androidx.compose.runtime.staticCompositionLocalOf<V
 /** A run shorter than this says little in its files: the report asks what was seen. */
 private const val SHORT_RUN_SECONDS = 60L
 
+private const val SAVE_TIMEOUT_MS = 90_000L
+
 /**
  * The window that follows the answer "it did not work": what became of the technical report, and the two ways to take it. [status] is null while the
  * report is being made. [busy] is true while the player's own request is being dealt with.
@@ -70,6 +75,10 @@ data class ReportFollowUp(
     val delivered: Boolean = false,
     /** The box that adds the game's libraries to the report is ticked. */
     val withLibraries: Boolean = false,
+    /** Why the report could not be made: the window says it and offers another try. */
+    val failure: PrepareResult? = null,
+    /** The player asked to send and it is under way: closing the window must not send a second time. */
+    val sending: Boolean = false,
 )
 
 /**
@@ -106,6 +115,12 @@ class VerdictAskViewModel @Inject constructor(
 
     /** The Discord name kept from an earlier answer: it fills the field of the window, and goes with the answers to talk about them on the Discord. */
     val discordName: StateFlow<String> = verdicts.discordName
+
+    /** What is being done for the report of each game. */
+    val reportSteps = reports.steps
+
+    /** Changes the window of [appId] only: a slower report of another game must not mark this one. */
+    private fun followUpOf(appId: Int, change: (ReportFollowUp) -> ReportFollowUp) = _followUp.update { if (it?.appId == appId) change(it) else it }
 
     fun onDiscordName(typed: String) = verdicts.setDiscordName(typed)
 
@@ -227,7 +242,7 @@ class VerdictAskViewModel @Inject constructor(
             val status = if (!verdicts.share.value) ReportStatus.OFF
             else runCatching { gameOf(appId)?.let { reports.sendByHand(it, symptoms = symptoms, withLibraries = true) } }.getOrNull() ?: ReportStatus.UNAVAILABLE
             verdicts.reportStated(appId, status.state())
-            _followUp.update { it?.copy(status = status, delivered = true) }
+            followUpOf(appId) { it.copy(status = status, delivered = true) }
         }
     }
 
@@ -240,15 +255,25 @@ class VerdictAskViewModel @Inject constructor(
         _followUp.value = ReportFollowUp(appId, status = null, offlineOnly = offlineOnly, shortRun = reporter.lastRunSeconds(appId)?.let { it < SHORT_RUN_SECONDS } == true)
         // A game that does not work may have lost its large files since it was last looked at: it is looked at again, and a card says so on its page.
         viewModelScope.launch { expansionVerifier.recheck(appId) }
+        makeReport(appId, offlineOnly)
+    }
+
+    private fun makeReport(appId: Int, offlineOnly: Boolean, retry: Boolean = false) {
         viewModelScope.launch {
-            val kept = gameOf(appId)?.let { reports.prepareAfterFailure(it, trigger = if (offlineOnly) "vote:offline-only" else "vote:fails") } ?: false
-            if (kept) {
-                _followUp.update { it?.copy(ready = true) }
+            val result = gameOf(appId)?.let { reports.prepareAfterFailure(it, trigger = if (offlineOnly) "vote:offline-only" else "vote:fails", retry = retry) } ?: PrepareResult.Unavailable
+            if (result == PrepareResult.Ready) {
+                followUpOf(appId) { it.copy(ready = true) }
             } else {
                 verdicts.reportStated(appId, ReportStatus.UNAVAILABLE.state())
-                _followUp.update { it?.copy(status = ReportStatus.UNAVAILABLE, delivered = true) }
+                followUpOf(appId) { it.copy(status = ReportStatus.UNAVAILABLE, failure = result, delivered = true) }
             }
         }
+    }
+
+    fun onRetryReport() {
+        val current = _followUp.value?.takeIf { !it.busy && it.failure != null } ?: return
+        _followUp.value = current.copy(status = null, failure = null, ready = false, delivered = false)
+        makeReport(current.appId, current.offlineOnly, retry = true)
     }
 
     private suspend fun gameOf(appId: Int) = library.observeLibrary().first().games.firstOrNull { it.appId == appId }
@@ -259,17 +284,25 @@ class VerdictAskViewModel @Inject constructor(
      */
     fun onSendReport(description: String, symptoms: Set<Symptom>, reached: Reached?) {
         val current = _followUp.value?.takeIf { !it.busy } ?: return
-        _followUp.value = current.copy(busy = true)
+        _followUp.value = current.copy(busy = true, sending = true, failure = null)
         // What went wrong goes with the answer itself, so that it can be counted (the report keeps the detail).
         verdicts.setIssues(current.appId, symptoms)
         val libraries = librariesGo(current)
         val detailed = ReportDescription.of(description) != null || symptoms.isNotEmpty() || libraries || reached != null
         viewModelScope.launch {
+            var notMade: PrepareResult? = null
             val status = if (!detailed) reports.sendNow(current.appId)
-            else gameOf(current.appId)?.let { reports.sendByHand(it, description = description, symptoms = symptoms, withLibraries = libraries, reached = reached ?: Reached.OFFLINE_ONLY.takeIf { current.offlineOnly }) } ?: ReportStatus.UNAVAILABLE
-            // The answer, held until now, leaves with what became of the report: one answer, once.
-            verdicts.reportStated(current.appId, status.state())
-            _followUp.update { it?.copy(status = status, busy = false, delivered = true, describedAndSent = it.describedAndSent || (detailed && (status == ReportStatus.SENT || status == ReportStatus.WAITING))) }
+            else gameOf(current.appId)?.let { reports.sendByHand(it, description = description, symptoms = symptoms, withLibraries = libraries, reached = reached ?: Reached.OFFLINE_ONLY.takeIf { current.offlineOnly }) { problem -> notMade = problem } } ?: ReportStatus.UNAVAILABLE
+            // What was written could not be put in a report: it is said, the answer stays held, and another try or closing the window sends it.
+            if (notMade != null && _followUp.value?.appId != current.appId) {
+                // The window was closed meanwhile: the answer is let go here, with the report made before when there is one.
+                verdicts.reportStated(current.appId, (if (reports.isKept(current.appId)) reports.sendNow(current.appId) else ReportStatus.UNAVAILABLE).state())
+            } else if (notMade != null) followUpOf(current.appId) { it.copy(status = ReportStatus.UNAVAILABLE, failure = notMade, busy = false, sending = false) }
+            else {
+                // The answer, held until now, leaves with what became of the report: one answer, once.
+                verdicts.reportStated(current.appId, status.state())
+                followUpOf(current.appId) { it.copy(status = status, busy = false, sending = false, delivered = true, describedAndSent = it.describedAndSent || (detailed && (status == ReportStatus.SENT || status == ReportStatus.WAITING))) }
+            }
         }
     }
 
@@ -278,8 +311,9 @@ class VerdictAskViewModel @Inject constructor(
         _followUp.value = current.copy(busy = true, saveFailed = false)
         verdicts.setIssues(current.appId, symptoms)
         viewModelScope.launch {
-            val saved = gameOf(current.appId)?.let { reporter.save(it, description = description, symptoms = symptoms, reached = reached ?: Reached.OFFLINE_ONLY.takeIf { current.offlineOnly }) }
-            _followUp.update { it?.copy(busy = false, savedName = saved?.fileName, saveFailed = saved == null) }
+            val saving = viewModelScope.async { runCatching { gameOf(current.appId)?.let { reporter.save(it, description = description, symptoms = symptoms, reached = reached ?: Reached.OFFLINE_ONLY.takeIf { current.offlineOnly }) } } }
+            val saved = withTimeoutOrNull(SAVE_TIMEOUT_MS) { saving.await() }?.getOrNull()
+            followUpOf(current.appId) { it.copy(busy = false, savedName = saved?.fileName, saveFailed = saved == null) }
         }
     }
 
@@ -290,16 +324,17 @@ class VerdictAskViewModel @Inject constructor(
     fun onCloseReport(description: String, symptoms: Set<Symptom>, reached: Reached?) {
         val current = _followUp.value
         _followUp.value = null
-        if (current == null || current.delivered) return
+        // A sending under way states its own result; after a report that could not be made, what was written is still tried.
+        if (current == null || current.sending || (current.delivered && current.failure == null)) return
         verdicts.setIssues(current.appId, symptoms)
         val libraries = librariesGo(current)
         val written = ReportDescription.of(description) != null || symptoms.isNotEmpty() || libraries || reached != null
         viewModelScope.launch {
             val status = when {
                 !verdicts.share.value -> ReportStatus.OFF
-                written -> gameOf(current.appId)?.let { reports.sendByHand(it, description = description, symptoms = symptoms, withLibraries = libraries, reached = reached ?: Reached.OFFLINE_ONLY.takeIf { current.offlineOnly }) } ?: ReportStatus.UNAVAILABLE
-                current.ready -> reports.sendNow(current.appId)
-                else -> ReportStatus.UNAVAILABLE
+                written -> (gameOf(current.appId)?.let { reports.sendByHand(it, description = description, symptoms = symptoms, withLibraries = libraries, reached = reached ?: Reached.OFFLINE_ONLY.takeIf { current.offlineOnly }) } ?: ReportStatus.UNAVAILABLE).let { if (it == ReportStatus.UNAVAILABLE && reports.isKept(current.appId)) reports.sendNow(current.appId) else it }
+                // Waits for a report still being made for this game, then sends it.
+                else -> reports.sendNow(current.appId)
             }
             verdicts.reportStated(current.appId, status.state())
         }

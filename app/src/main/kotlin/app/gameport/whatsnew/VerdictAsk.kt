@@ -55,7 +55,8 @@ fun VerdictAskHost(viewModel: VerdictAskViewModel = hiltViewModel()) {
     val followUp by viewModel.followUp.collectAsStateWithLifecycle()
     val discordName by viewModel.discordName.collectAsStateWithLifecycle()
     val plan by androidx.compose.runtime.produceState<app.gameport.core.model.LibraryChoice.Pick?>(null, followUp?.appId) { value = followUp?.appId?.let { viewModel.librariesPlan(it) } }
-    followUp?.let { ReportFollowUpDialog(it, discordName, viewModel::onDiscordName, plan, viewModel::onLibraries, viewModel::onDownloadReport, viewModel::onSendReport, viewModel::onCloseReport) }
+    val steps by viewModel.reportSteps.collectAsStateWithLifecycle()
+    followUp?.let { ReportFollowUpDialog(it, steps[it.appId], viewModel::onRetryReport, discordName, viewModel::onDiscordName, plan, viewModel::onLibraries, viewModel::onDownloadReport, viewModel::onSendReport, viewModel::onCloseReport) }
     // The question waits behind the window that follows an answer: only one of the two is on screen.
     val stale by viewModel.stale.collectAsStateWithLifecycle()
     val navigation = LocalVerdictNavigation.current

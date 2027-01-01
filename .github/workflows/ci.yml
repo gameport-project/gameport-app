@@ -24,6 +24,9 @@ jobs:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
+      # Built for this computer so that the tests compare the Rust form of the report scans with the Kotlin one.
+      - name: Native report scan (for the tests)
+        run: cargo build --release --locked --manifest-path core/sync/native/reportscan/Cargo.toml
       - name: Build the debug APK and run the unit tests
         run: ./gradlew assembleDebug testDebugUnitTest :core:model:test :app:lintVitalRelease --stacktrace
       - uses: actions/upload-artifact@v4
@@ -64,6 +67,10 @@ jobs:
         run: cargo test --locked --release --manifest-path core/patch/native/apkdigest/Cargo.toml
       - name: Native chunk downloader (tests)
         run: cargo test --locked --release --manifest-path steamchunk/Cargo.toml
+      - name: Native report scan (tests)
+        run: cargo test --locked --release --manifest-path core/sync/native/reportscan/Cargo.toml
+      - name: The shipped report scan library exports what the app calls
+        run: grep -a -q Java_app_gameport_core_sync_NativeScan_findWords core/sync/src/main/jniLibs/arm64-v8a/libgameport_reportscan.so
       - name: The shipped digest library exports what the app calls
         run: grep -a -q Java_app_gameport_core_patch_signing_NativeContentDigest_compute core/patch/src/main/jniLibs/arm64-v8a/libgameport_apkdigest.so
 

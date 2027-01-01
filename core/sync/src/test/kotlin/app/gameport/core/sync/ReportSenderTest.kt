@@ -84,19 +84,19 @@ class ReportSenderTest {
     fun `a report the relay took is forgotten, one it will never take too, one it could not reach is kept`() = runBlocking {
         val box = outbox()
         box.put(meta.appId, zip)
-        assertEquals(ReportStatus.WAITING, deliverReport(box, meta, { _, _ -> Delivery.LATER }))
+        assertEquals(ReportStatus.WAITING, deliverReport(box, meta, { _, _, _ -> Delivery.LATER }))
         assertNotNull(box.read(meta.appId))
-        assertEquals(ReportStatus.SENT, deliverReport(box, meta, { _, _ -> Delivery.SENT }))
+        assertEquals(ReportStatus.SENT, deliverReport(box, meta, { _, _, _ -> Delivery.SENT }))
         assertNull(box.read(meta.appId))
         box.put(meta.appId, zip)
-        assertEquals(ReportStatus.REFUSED, deliverReport(box, meta, { _, _ -> Delivery.REFUSED }))
+        assertEquals(ReportStatus.REFUSED, deliverReport(box, meta, { _, _, _ -> Delivery.REFUSED }))
         assertNull(box.read(meta.appId))
     }
 
     @Test
     fun `nothing kept is nothing to send, and the relay is not asked`() = runBlocking {
         var asked = 0
-        assertEquals(ReportStatus.UNAVAILABLE, deliverReport(outbox(), meta, { _, _ -> asked++; Delivery.SENT }))
+        assertEquals(ReportStatus.UNAVAILABLE, deliverReport(outbox(), meta, { _, _, _ -> asked++; Delivery.SENT }))
         assertEquals(0, asked)
     }
 
@@ -105,7 +105,7 @@ class ReportSenderTest {
         val box = outbox()
         box.put(meta.appId, zip)
         var got: Pair<ReportMeta, ByteArray>? = null
-        deliverReport(box, meta, { m, bytes -> got = m to bytes; Delivery.SENT })
+        deliverReport(box, meta, { m, bytes, _ -> got = m to bytes; Delivery.SENT })
         assertEquals(meta, got!!.first)
         assertArrayEquals(zip, got!!.second)
     }
@@ -134,7 +134,7 @@ class ReportSenderTest {
     @Test
     fun `the relay answering 204 got the report, sent by POST as a zip with its facts in the address`() = runBlocking {
         val seen = mutableListOf<Seen>()
-        assertEquals(Delivery.SENT, HttpReportTransport(serve(204, seen)).post(meta, zip))
+        assertEquals(Delivery.SENT, HttpReportTransport(serve(204, seen)).post(meta, zip) {})
         assertEquals(1, seen.size)
         assertEquals("POST", seen[0].method)
         assertEquals("application/zip", seen[0].type)
@@ -144,12 +144,12 @@ class ReportSenderTest {
 
     @Test
     fun `the relay refusing the report is not asked again, a busy relay or none is asked later`() = runBlocking {
-        assertEquals(Delivery.REFUSED, HttpReportTransport(serve(400, mutableListOf())).post(meta, zip))
-        assertEquals(Delivery.REFUSED, HttpReportTransport(serve(413, mutableListOf())).post(meta, zip))
-        assertEquals(Delivery.LATER, HttpReportTransport(serve(429, mutableListOf())).post(meta, zip))
-        assertEquals(Delivery.LATER, HttpReportTransport(serve(500, mutableListOf())).post(meta, zip))
+        assertEquals(Delivery.REFUSED, HttpReportTransport(serve(400, mutableListOf())).post(meta, zip) {})
+        assertEquals(Delivery.REFUSED, HttpReportTransport(serve(413, mutableListOf())).post(meta, zip) {})
+        assertEquals(Delivery.LATER, HttpReportTransport(serve(429, mutableListOf())).post(meta, zip) {})
+        assertEquals(Delivery.LATER, HttpReportTransport(serve(500, mutableListOf())).post(meta, zip) {})
         server?.stop(0)
-        assertEquals(Delivery.LATER, HttpReportTransport("http://127.0.0.1:1/report").post(meta, zip))
+        assertEquals(Delivery.LATER, HttpReportTransport("http://127.0.0.1:1/report").post(meta, zip) {})
     }
 
     @Test

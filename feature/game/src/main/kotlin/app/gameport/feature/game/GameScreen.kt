@@ -70,6 +70,7 @@ fun GameScreen(onBack: () -> Unit, onOpenSteamPage: (String, String) -> Unit, on
     val rateReset by viewModel.rateReset.collectAsStateWithLifecycle()
     val lastRun by viewModel.lastRun.collectAsStateWithLifecycle()
     val filesState by viewModel.filesState.collectAsStateWithLifecycle()
+    val reportStep by viewModel.reportStep.collectAsStateWithLifecycle()
     val report = ReportActions(
         suspicion = suspicion,
         progress = reportProgress,
@@ -79,7 +80,7 @@ fun GameScreen(onBack: () -> Unit, onOpenSteamPage: (String, String) -> Unit, on
         filesState = filesState,
         onFilesSeen = viewModel::onFilesSeen,
         onSendFiles = { paths -> shownGame?.let { viewModel.onSendFiles(it, paths) } },
-        onTicket = { shownGame?.let { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, viewModel.ticketUri(it))) } } },
+        step = reportStep,
         onDismissProblem = viewModel::onDismissProblem,
         onResetProgress = viewModel::onResetReport,
         discordName = discordName,

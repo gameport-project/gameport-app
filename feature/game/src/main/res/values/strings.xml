@@ -400,10 +400,12 @@
     <string name="game_version_flat">Version without VR</string>
     <string name="report_open">Report a problem</string>
     <string name="report_title">Report a problem</string>
-    <string name="report_message">This sends the project a technical file that helps find why %1$s does not work, with no personal data. A ticket on GitHub can be opened too.</string>
+    <string name="report_message">This sends the project a technical file that helps find why %1$s does not work, with no personal data.</string>
     <string name="report_contents">It contains the versions of GamePort, of the game and of its patch.\nThe device and its system.\nThe player\'s choices for the game, and how it ran, frame rate included.\nThe game\'s files and everything inside its APK.\nThe Steam interfaces it asks for.\nThe game\'s log, its start and its latest lines, and GamePort\'s.\nHow its last runs ended, with the crash report Android kept.\nWhat GamePort did for it, such as the download, the patch and the install.\nAccount numbers, e-mail addresses, network addresses and the account name are removed from the text files.</string>
+    <string name="report_waiting">Waiting for another report to finish…</string>
+    <string name="report_sending">Sending the report…</string>
+    <string name="report_sending_part">Sending the report… %1$d%%</string>
     <string name="report_working">Preparing the report…</string>
-    <string name="report_ticket">Create a ticket on GitHub</string>
     <string name="report_close">Close</string>
     <string name="issue_problem_short">This game closed almost right away. A report can help find out why.</string>
     <string name="issue_reinstall_may_help">This game has expansion files that an earlier patch named after a raised version, which can stop it from starting. Does the game work?</string>

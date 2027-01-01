@@ -1,5 +1,6 @@
 package app.gameport.feature.game
 
+import app.gameport.core.sync.ReportStep
 import app.gameport.core.designsystem.component.SharedDialogButtons
 import app.gameport.core.designsystem.component.WindowButtonHeight
 import androidx.compose.material.icons.filled.Close
@@ -54,7 +55,6 @@ internal class ReportActions(
     val progress: ReportProgress,
     /** The description, what was ticked, the Discord name (empty for none), and whether the game's libraries go with the report, whether the game works, and the paths of the game's files that go beside it. */
     val onSend: (String, Set<Symptom>, String, Boolean, Boolean, Set<String>) -> Unit,
-    val onTicket: () -> Unit,
     val onDismissProblem: () -> Unit,
     val onResetProgress: () -> Unit,
     /** The Discord name given with an earlier report: it fills the field, so it is never asked again and can still be changed. */
@@ -62,6 +62,8 @@ internal class ReportActions(
     /** A frame rate the device does not accept was taken off the game: the page says so, with the rates it accepts, until the note is closed. */
     val rateReset: app.gameport.core.model.RateReset? = null,
     val onDismissRateReset: () -> Unit = {},
+    /** What is being done for this game's report, while something is. */
+    val step: app.gameport.core.sync.ReportStep? = null,
     /** What the game's last run measured (null when it measured nothing), and the way to close the advice on the resolution it may lead to. */
     val lastRun: LastRun? = null,
     val onCloseResolutionAdvice: () -> Unit = {},
@@ -74,7 +76,7 @@ internal class ReportActions(
     val onFilesSeen: () -> Unit = {},
 ) {
     companion object {
-        val None = ReportActions(null, ReportProgress.Idle, { _, _, _, _, _, _ -> }, {}, {}, {})
+        val None = ReportActions(null, ReportProgress.Idle, { _, _, _, _, _, _ -> }, {}, {})
     }
 }
 
@@ -166,10 +168,7 @@ internal fun ReportDialog(gameName: String, report: ReportActions, onClose: () -
                 GameFilesOutcome(report.filesState, report.onSendFiles)
                 when (val progress = report.progress) {
                     ReportProgress.Idle -> Unit
-                    ReportProgress.Working -> {
-                        Text(stringResource(R.string.report_working))
-                        LinearProgressIndicator(Modifier.fillMaxWidth())
-                    }
+                    ReportProgress.Working -> ReportStepBar(report.step, sending = true)
                     is ReportProgress.Done -> {
                         ReportOutcome(progress.status)
                         // A report that did not go is the case where the Discord is the way left to be heard.
@@ -182,7 +181,6 @@ internal fun ReportDialog(gameName: String, report: ReportActions, onClose: () -
                 SharedDialogButtons(
                     listOf<@Composable (Modifier) -> Unit>(
                         { PillButton(stringResource(R.string.report_close), Icons.Filled.Close, onClose, it, height = WindowButtonHeight) },
-                        { PillButton(stringResource(R.string.report_ticket), Icons.Filled.BugReport, report.onTicket, it, height = WindowButtonHeight) },
                         {
                             PillButton(
                                 stringResource(R.string.report_send), Icons.AutoMirrored.Filled.Send, { report.onSend(description, symptoms, discord, libraries, works, files.map { file -> file.path }.toSet()) },
@@ -194,6 +192,24 @@ internal fun ReportDialog(gameName: String, report: ReportActions, onClose: () -
             }
         },
     )
+}
+
+/** Where the work on a report stands, with a bar: how much went when it is being sent. With no step yet, [sending] tells which of the two is about to happen. */
+@Composable
+fun ReportStepBar(step: ReportStep?, sending: Boolean, modifier: Modifier = Modifier) {
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(
+            when (step) {
+                ReportStep.Waiting -> stringResource(R.string.report_waiting)
+                ReportStep.Preparing -> stringResource(R.string.report_working)
+                is ReportStep.Sending -> stringResource(R.string.report_sending_part, (step.fraction * 100).toInt())
+                null -> stringResource(if (sending) R.string.report_sending else R.string.report_working)
+            },
+        )
+        val fraction = (step as? ReportStep.Sending)?.fraction
+        if (fraction != null && fraction < 1f) LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth())
+        else LinearProgressIndicator(Modifier.fillMaxWidth())
+    }
 }
 
 /** What became of the report the player sent. */

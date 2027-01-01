@@ -34,7 +34,6 @@
     <string name="report_title">Merci pour la réponse</string>
     <string name="report_short_run">Le jeu n\'a tourné que quelques secondes. Décrire ce qui est apparu à l\'écran, ou le problème constaté après avoir joué un peu plus longtemps, rend le rapport bien plus utile.</string>
     <string name="report_intro">Dommage que ça n\'ait pas marché. Un petit rapport technique accompagne la réponse : versions, fichiers et journaux du jeu, jamais un nom, une adresse e-mail ou un compte.</string>
-    <string name="report_auto_sending">Envoi du rapport en cours…</string>
     <string name="report_intro_offline">Merci pour la réponse. Un petit rapport technique l\'accompagne : versions, fichiers et journaux du jeu, jamais un nom, une adresse e-mail ou un compte.</string>
     <string name="report_status_working">Préparation du rapport…</string>
     <string name="report_status_ready">Le rapport est prêt, il part avec la réponse.</string>
@@ -46,6 +45,12 @@
     <string name="report_saved">Enregistré dans Téléchargements : %1$s</string>
     <string name="report_save_failed">Le rapport n\'a pas pu être enregistré.</string>
     <string name="report_download">Télécharger le rapport</string>
+    <string name="report_reached_missing">L\'envoi et le téléchargement attendent une réponse à « Jusqu\'où le jeu est allé ».</string>
+    <string name="report_discord_missing">Un pseudo Discord est nécessaire pour envoyer les bibliothèques.</string>
+    <string name="report_prepare_timeout">La préparation du rapport a pris trop de temps.</string>
+    <string name="report_prepare_failed">Le rapport n\'a pas pu être préparé (%1$s).</string>
+    <string name="report_retry">Réessayer</string>
+    <string name="report_saving">Enregistrement du rapport…</string>
     <string name="report_send">Envoyer le rapport</string>
     <string name="report_description_label">Décrire le problème (facultatif)</string>
     <string name="report_description_why">Quelques mots aident beaucoup : le rapport montre comment le jeu a tourné, pas ce qui a été vu.</string>

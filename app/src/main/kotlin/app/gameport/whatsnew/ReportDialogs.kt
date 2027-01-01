@@ -1,5 +1,11 @@
 package app.gameport.whatsnew
 
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material.icons.filled.Refresh
+import app.gameport.core.designsystem.theme.CompatOrange
+import app.gameport.feature.game.ReportStepBar
+import app.gameport.core.sync.PrepareResult
+import app.gameport.core.sync.ReportStep
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -45,7 +51,7 @@ import kotlinx.coroutines.flow.map
 
 /** After "works, but not the controls": the report goes by itself, the window says so and closes once it is done. Nothing to fill in. */
 @Composable
-private fun AutomaticReportDialog(state: ReportFollowUp, onClose: (String, Set<Symptom>, Reached?) -> Unit) {
+private fun AutomaticReportDialog(state: ReportFollowUp, step: ReportStep?, onClose: (String, Set<Symptom>, Reached?) -> Unit) {
     androidx.compose.runtime.LaunchedEffect(state.delivered) {
         if (state.delivered) {
             kotlinx.coroutines.delay(2_000L)
@@ -57,13 +63,13 @@ private fun AutomaticReportDialog(state: ReportFollowUp, onClose: (String, Set<S
         title = { DialogTitle(Icons.Filled.Info, stringResource(R.string.report_title), KindBlue) },
         text = {
             if (state.status == ReportStatus.SENT) app.gameport.core.designsystem.component.ReportSentMark()
+            else if (state.status == null) ReportStepBar(step, sending = true)
             else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (state.status == null) androidx.compose.material3.CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
                 Text(
                     stringResource(
                         when (state.status) {
-                            null -> R.string.report_auto_sending
-                            ReportStatus.SENT -> R.string.report_status_sent
+                            // Without a status yet the bar above stands in this place.
+                            null, ReportStatus.SENT -> R.string.report_status_sent
                             ReportStatus.WAITING -> R.string.report_status_waiting
                             ReportStatus.OFF -> R.string.report_status_off
                             ReportStatus.REFUSED -> R.string.report_status_refused
@@ -78,9 +84,9 @@ private fun AutomaticReportDialog(state: ReportFollowUp, onClose: (String, Set<S
 
 /** After "it did not work": the report that goes with the answer, what became of it, and the two ways to take it by hand. Closed by its button only. */
 @Composable
-internal fun ReportFollowUpDialog(state: ReportFollowUp, discordName: String, onDiscordName: (String) -> Unit, plan: app.gameport.core.model.LibraryChoice.Pick?, onLibraries: (Boolean) -> Unit, onDownload: (String, Set<Symptom>, Reached?) -> Unit, onSend: (String, Set<Symptom>, Reached?) -> Unit, onClose: (String, Set<Symptom>, Reached?) -> Unit) {
+internal fun ReportFollowUpDialog(state: ReportFollowUp, step: ReportStep?, onRetry: () -> Unit, discordName: String, onDiscordName: (String) -> Unit, plan: app.gameport.core.model.LibraryChoice.Pick?, onLibraries: (Boolean) -> Unit, onDownload: (String, Set<Symptom>, Reached?) -> Unit, onSend: (String, Set<Symptom>, Reached?) -> Unit, onClose: (String, Set<Symptom>, Reached?) -> Unit) {
     if (state.automatic) {
-        AutomaticReportDialog(state, onClose)
+        AutomaticReportDialog(state, step, onClose)
         return
     }
     // What the player writes goes in the report, in their own words: the files show how the game ran, not what was seen.
@@ -108,19 +114,19 @@ internal fun ReportFollowUpDialog(state: ReportFollowUp, discordName: String, on
             onClose(description, symptoms, reached)
         }
     }
-    // There is no Close button: the window ends by itself once the report has been saved on the device, or when none could be made (the answer has gone already, saying so), after a moment to read it.
+    // There is no Close button: the window ends by itself once the report has been saved on the device. A failure stays on screen, with another try.
     androidx.compose.runtime.LaunchedEffect(state.savedName, state.busy) {
         if (state.savedName != null && !state.busy) {
             kotlinx.coroutines.delay(2_000L)
             onClose(description, symptoms, reached)
         }
     }
-    androidx.compose.runtime.LaunchedEffect(state.status, state.delivered) {
-        if (state.status == ReportStatus.UNAVAILABLE && state.delivered) {
-            kotlinx.coroutines.delay(3_000L)
-            onClose(description, symptoms, reached)
-        }
+    // What holds the two buttons back is written in the log, so a button left grey can be explained afterwards.
+    androidx.compose.runtime.LaunchedEffect(state.appId, ready, state.busy, state.status, reachedMissing, nameMissing) {
+        android.util.Log.i("GPReport", "${state.appId}: report window: ready=$ready busy=${state.busy} status=${state.status} reachedMissing=$reachedMissing nameMissing=$nameMissing")
     }
+    val saving = state.busy && !state.sending
+    val working = step != null || state.sending || (!state.ready && state.status == null)
     BackdropDialog(
         // A tap outside the window, or "back", is the way out for a player who wants neither: what was due goes, as it did with the Close button.
         onDismissRequest = { onClose(description, symptoms, reached) },
@@ -138,7 +144,15 @@ internal fun ReportFollowUpDialog(state: ReportFollowUp, discordName: String, on
                     ReportStatus.REFUSED -> R.string.report_status_refused to HideRed
                     ReportStatus.UNAVAILABLE -> R.string.report_status_unavailable to MaterialTheme.colorScheme.onSurfaceVariant
                 }
-                Text(stringResource(message), color = color)
+                // While the report is being made or sent, the bar next to the buttons says it instead.
+                if (!working) Text(
+                    when (val failure = state.failure) {
+                        PrepareResult.TimedOut -> stringResource(R.string.report_prepare_timeout)
+                        is PrepareResult.Failed -> stringResource(R.string.report_prepare_failed, failure.reason)
+                        else -> stringResource(message)
+                    },
+                    color = if (state.failure != null) HideRed else color,
+                )
                 if (!state.offlineOnly) ReachedPicker(selected = reached, onSelect = { reachedCode = it.code })
                 SymptomPicker(selected = symptoms, onToggle = { symptom -> codes = Symptom.toggled(symptoms, symptom).map { it.code } })
                 OutlinedTextField(
@@ -161,25 +175,41 @@ internal fun ReportFollowUpDialog(state: ReportFollowUp, discordName: String, on
         },
         confirmButton = {
             // The two ways to take the report, at the bottom of the window and nothing else, so the content keeps its room. They wait until the report is made.
-            SharedDialogButtons(
-                listOfNotNull<@Composable (Modifier) -> Unit>(
-                    // The send is not offered once the relay has the report, unless there is a description it does not have yet.
-                    if (state.status != ReportStatus.SENT || (written && !state.describedAndSent)) {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                // A button that waits says for what, next to it: without this line it only looks broken.
+                if (working) ReportStepBar(step, sending = state.sending)
+                else if (saving) {
+                    Text(stringResource(R.string.report_saving))
+                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                }
+                val missing = when {
+                    reachedMissing -> R.string.report_reached_missing
+                    nameMissing -> R.string.report_discord_missing
+                    else -> null
+                }
+                if (!working && ready && missing != null) Text(stringResource(missing), color = CompatOrange, style = MaterialTheme.typography.bodySmall)
+                SharedDialogButtons(
+                    listOfNotNull<@Composable (Modifier) -> Unit>(
+                        // A report that could not be made is tried again; else it is sent, unless the relay has it with all that was written.
+                        if (state.failure != null && !state.ready) {
+                            { modifier -> PillButton(stringResource(R.string.report_retry), Icons.Filled.Refresh, onRetry, modifier, ButtonKind.PRIMARY, enabled = !state.busy) }
+                        } else if (state.status != ReportStatus.SENT || (written && !state.describedAndSent)) {
+                            { modifier ->
+                                PillButton(
+                                    stringResource(R.string.report_send), Icons.AutoMirrored.Filled.Send, { sentByHand = true; onSend(description, symptoms, reached) },
+                                    modifier, ButtonKind.PRIMARY, enabled = ready && !state.busy && !nameMissing && !reachedMissing,
+                                )
+                            }
+                        } else null,
                         { modifier ->
                             PillButton(
-                                stringResource(R.string.report_send), Icons.AutoMirrored.Filled.Send, { sentByHand = true; onSend(description, symptoms, reached) },
-                                modifier, ButtonKind.PRIMARY, enabled = ready && !state.busy && !nameMissing && !reachedMissing,
+                                stringResource(R.string.report_download), Icons.Filled.Download, { onDownload(description, symptoms, reached) },
+                                modifier, enabled = ready && !state.busy && !reachedMissing,
                             )
-                        }
-                    } else null,
-                    { modifier ->
-                        PillButton(
-                            stringResource(R.string.report_download), Icons.Filled.Download, { onDownload(description, symptoms, reached) },
-                            modifier, enabled = ready && !state.busy && !reachedMissing,
-                        )
-                    },
-                ),
-            )
+                        },
+                    ),
+                )
+            }
         },
     )
 }
