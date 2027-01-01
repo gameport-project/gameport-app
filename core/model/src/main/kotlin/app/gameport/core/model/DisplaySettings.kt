@@ -113,6 +113,7 @@ data class DisplaySettings(
             backdrop = d.backdrop, backdropStrength = d.backdropStrength, gradientStart = d.gradientStart, gradientEnd = d.gradientEnd,
             coverSize = d.coverSize, coverSpacing = d.coverSpacing, hoverAnimation = d.hoverAnimation, accent = d.accent,
             gameArtworkHeight = d.gameArtworkHeight, glassTransparency = d.glassTransparency, profile = d.profile,
+            coverTitles = d.coverTitles, heroBanner = d.heroBanner, pillSize = d.pillSize,
         )
     }
 
@@ -120,7 +121,7 @@ data class DisplaySettings(
     fun withDefaultHome(): DisplaySettings {
         val d = DisplaySettings()
         return copy(
-            heroBanner = d.heroBanner, pillSize = d.pillSize, newRailSize = d.newRailSize, coverTitles = d.coverTitles, continueScope = d.continueScope,
+            newRailSize = d.newRailSize, continueScope = d.continueScope,
             showContinue = d.showContinue, showFavorites = d.showFavorites, showPorts = d.showPorts, hideUninstalled = d.hideUninstalled, sort = d.sort,
         )
     }
