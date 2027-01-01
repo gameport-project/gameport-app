@@ -32,7 +32,6 @@ import app.gameport.core.designsystem.theme.Dimens
 import app.gameport.core.designsystem.theme.GlassBorderStrong
 import app.gameport.core.designsystem.theme.InkOnLight
 import app.gameport.core.designsystem.theme.LocalGlassTransparency
-import app.gameport.core.designsystem.theme.glassBlur
 import app.gameport.core.designsystem.theme.OnDangerRed
 import app.gameport.core.designsystem.theme.Shapes
 import app.gameport.core.designsystem.theme.controlGlass
@@ -73,7 +72,7 @@ fun PillButton(
     CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
         Button(
             onClick = onClick,
-            modifier = room.then(modifier).focusRing(Shapes.Pill).heightIn(min = height).then(if (kind == ButtonKind.SECONDARY) Modifier.glassBlur(Shapes.Pill) else Modifier),
+            modifier = room.then(modifier).focusRing(Shapes.Pill).heightIn(min = height),
             enabled = enabled,
             shape = Shapes.Pill,
             colors = ButtonDefaults.buttonColors(containerColor = fill, contentColor = content),

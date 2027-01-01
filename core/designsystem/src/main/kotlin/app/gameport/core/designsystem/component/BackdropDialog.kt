@@ -52,7 +52,6 @@ fun BackdropDialog(
     DialogFrame(onDismissRequest, modifier, wide || minWidth >= WindowWidth) {
         // A window of its own: nothing of the page under it can be blurred from here.
         androidx.compose.runtime.CompositionLocalProvider(
-            app.gameport.core.designsystem.theme.LocalBackdropHaze provides null,
             app.gameport.core.designsystem.theme.LocalWindowHaze provides null,
         ) {
         val shape = Shapes.Window

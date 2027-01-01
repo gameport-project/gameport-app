@@ -42,7 +42,6 @@ import app.gameport.core.designsystem.component.BubbleArrowHeight
 import app.gameport.core.designsystem.component.BubbleShape
 import app.gameport.core.designsystem.theme.Dimens
 import app.gameport.core.designsystem.theme.Ink
-import app.gameport.core.designsystem.theme.LocalBackdropHaze
 import app.gameport.core.designsystem.theme.LocalWindowHaze
 import app.gameport.core.designsystem.theme.Shapes
 import app.gameport.core.designsystem.theme.windowGlass
@@ -83,7 +82,6 @@ internal fun ShellWindowHost(state: ShellState, pageHaze: HazeState) {
         ) {
             CompositionLocalProvider(
                 LocalWindowHaze provides pageHaze,
-                LocalBackdropHaze provides null,
                 LocalContentColor provides Ink,
                 LocalMinimumInteractiveComponentSize provides 0.dp,
             ) {

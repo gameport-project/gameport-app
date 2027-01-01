@@ -26,7 +26,7 @@ import androidx.compose.ui.unit.dp
 import app.gameport.core.designsystem.theme.InkOnLight
 import app.gameport.core.designsystem.theme.LocalGlassTransparency
 import app.gameport.core.designsystem.theme.Shapes
-import app.gameport.core.designsystem.theme.glassBlur
+import androidx.compose.ui.draw.clip
 import app.gameport.core.designsystem.theme.glassControlFill
 
 /** The way from a section to all of it, at the end of its title: a small pill edged in the section's [color], with its chevron on a disc of that colour. */
@@ -36,7 +36,7 @@ fun SectionLink(label: String, onClick: () -> Unit, modifier: Modifier = Modifie
         modifier
             .minimumInteractiveComponentSize()
             .focusRing(Shapes.Pill)
-            .glassBlur(Shapes.Pill)
+            .clip(Shapes.Pill)
             .background(glassControlFill(LocalGlassTransparency.current))
             .border(1.dp, color.copy(alpha = 0.55f), Shapes.Pill)
             .clickable(role = Role.Button, onClick = onClick)

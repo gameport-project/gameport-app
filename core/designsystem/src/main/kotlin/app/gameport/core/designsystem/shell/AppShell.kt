@@ -9,7 +9,6 @@ import android.view.KeyEvent
 import androidx.compose.ui.graphics.Brush
 import app.gameport.core.designsystem.component.AppBackdrop
 import app.gameport.core.designsystem.theme.LocalBackdropColors
-import app.gameport.core.designsystem.theme.LocalBackdropHaze
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import androidx.compose.material.icons.Icons
@@ -85,49 +84,46 @@ fun AppShell(
     val compact = width < Dimens.CompactWidth.value
     val bottomNav = width < NAV_BOTTOM_BELOW_DP
     val insets = WindowInsets.systemBars.union(WindowInsets.displayCutout)
-    // Two layers of glass: cards and controls blur the picture, a window blurs the whole page.
-    val backdropHaze = rememberHazeState()
+    // A window blurs the whole page behind it. The page is only recorded for that while a window is open: recording it at every frame is costly.
     val pageHaze = rememberHazeState()
     CompositionLocalProvider(LocalShellState provides state, LocalShellHeader provides visible) {
         Box(Modifier.fillMaxSize()) {
-            Box(Modifier.fillMaxSize().hazeSource(pageHaze)) {
+            Box(Modifier.fillMaxSize().then(if (state.windows.isNotEmpty()) Modifier.hazeSource(pageHaze) else Modifier)) {
                 val colors = LocalBackdropColors.current.toList()
-                Box(Modifier.fillMaxSize().hazeSource(backdropHaze).background(Brush.linearGradient(colors))) {
+                Box(Modifier.fillMaxSize().background(Brush.linearGradient(colors))) {
                     if (visible) {
                         val named = state.arts.lastOrNull { it.value != null }?.value
                         SideEffect { if (named != null) state.art = named }
                         AppBackdrop(named ?: state.art)
                     }
                 }
-                CompositionLocalProvider(LocalBackdropHaze provides backdropHaze) {
-                    Column(
-                        Modifier.fillMaxSize().onPreviewKeyEvent { event ->
-                            val keys = state.shoulders.lastOrNull()?.value
-                            if (!visible || keys == null || event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                            when (event.key.nativeKeyCode) {
-                                KeyEvent.KEYCODE_BUTTON_L1 -> keys.first().let { true }
-                                KeyEvent.KEYCODE_BUTTON_R1 -> keys.second().let { true }
-                                else -> false
-                            }
-                        },
-                    ) {
-                        if (visible) {
-                            Box(Modifier.fillMaxWidth().windowInsetsPadding(insets.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
-                                HeaderBar(state, nav, tools, compact, bottomNav, narrow = width < Dimens.HeaderWide.value)
-                                Scrim(state, Modifier.matchParentSize())
-                            }
+                Column(
+                    Modifier.fillMaxSize().onPreviewKeyEvent { event ->
+                        val keys = state.shoulders.lastOrNull()?.value
+                        if (!visible || keys == null || event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                        when (event.key.nativeKeyCode) {
+                            KeyEvent.KEYCODE_BUTTON_L1 -> keys.first().let { true }
+                            KeyEvent.KEYCODE_BUTTON_R1 -> keys.second().let { true }
+                            else -> false
                         }
-                        val consumed = when {
-                            !visible -> WindowInsets(0, 0, 0, 0)
-                            bottomNav -> insets.only(WindowInsetsSides.Vertical)
-                            else -> insets.only(WindowInsetsSides.Top)
+                    },
+                ) {
+                    if (visible) {
+                        Box(Modifier.fillMaxWidth().windowInsetsPadding(insets.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
+                            HeaderBar(state, nav, tools, compact, bottomNav, narrow = width < Dimens.HeaderWide.value)
+                            Scrim(state, Modifier.matchParentSize())
                         }
-                        Box(Modifier.weight(1f).fillMaxWidth().consumeWindowInsets(consumed)) { content() }
-                        if (visible && bottomNav) {
-                            Box(Modifier.fillMaxWidth().windowInsetsPadding(insets.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))) {
-                                BottomNav(nav)
-                                Scrim(state, Modifier.matchParentSize())
-                            }
+                    }
+                    val consumed = when {
+                        !visible -> WindowInsets(0, 0, 0, 0)
+                        bottomNav -> insets.only(WindowInsetsSides.Vertical)
+                        else -> insets.only(WindowInsetsSides.Top)
+                    }
+                    Box(Modifier.weight(1f).fillMaxWidth().consumeWindowInsets(consumed)) { content() }
+                    if (visible && bottomNav) {
+                        Box(Modifier.fillMaxWidth().windowInsetsPadding(insets.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))) {
+                            BottomNav(nav)
+                            Scrim(state, Modifier.matchParentSize())
                         }
                     }
                 }

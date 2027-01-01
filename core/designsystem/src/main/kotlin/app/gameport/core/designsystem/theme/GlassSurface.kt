@@ -23,9 +23,6 @@ import dev.chrisbanes.haze.hazeEffect
 private val CardBase = Color(0xFF12121C)
 private val ControlBase = Color(0xFF101018)
 
-/** What lies behind the cards and the controls of a page (the picture and its veil). Null where there is nothing to blur. */
-val LocalBackdropHaze = staticCompositionLocalOf<HazeState?> { null }
-
 /** What lies behind a window opened over a page: the whole page. Null in a dialog of its own, which cannot blur what is under it. */
 val LocalWindowHaze = staticCompositionLocalOf<HazeState?> { null }
 
@@ -42,9 +39,6 @@ fun glassControlFill(transparency: Int): Color = ControlBase.copy(alpha = 0.02f 
 /** The dark veil of a window. */
 fun glassWindowVeil(transparency: Int): Color = CardBase.copy(alpha = 0.03f + 0.96f * solidity(transparency))
 
-/** How much what lies behind a card or a control is blurred. */
-fun glassBlurRadius(transparency: Int): Dp = (3f + 42f * solidity(transparency)).dp
-
 private val WindowBlur = 44.dp
 
 /** A real blur of [state] under this element, from Android 12; below it the translucent fill alone stands for the glass. */
@@ -57,14 +51,13 @@ private fun Modifier.frost(state: HazeState?, radius: Dp, base: Color): Modifier
         }
     }
 
-/** The blur of a card or a control, for a surface that paints its own fill (a Material button). */
-fun Modifier.glassBlur(shape: Shape): Modifier = composed {
-    clip(shape).frost(LocalBackdropHaze.current, glassBlurRadius(LocalGlassTransparency.current), LocalBackdropColors.current.first)
-}
-
+/*
+ * Cards and controls are translucent fills, with no live blur of their own: what lies behind them is a picture already blurred (see AppBackdrop) or plain colours, and a blur
+ * recomputed under every card at each frame made the pages crawl. Only a window over a page blurs it.
+ */
 fun Modifier.glass(shape: Shape): Modifier = composed {
     val (dark, veil) = glassCardLayers(LocalGlassTransparency.current)
-    glassBlur(shape).background(dark).background(veil).border(1.dp, GlassBorder, shape)
+    clip(shape).background(dark).background(veil).border(1.dp, GlassBorder, shape)
 }
 
 /** The glass of a card that informs: a faint blue tint and a fine blue outline, never used for a card that asks for a choice. */
@@ -72,7 +65,7 @@ fun Modifier.infoGlass(shape: Shape): Modifier = glass(shape).background(KindBlu
 
 /** The glass of a control: round header buttons, navigation, secondary buttons over a picture. */
 fun Modifier.controlGlass(shape: Shape): Modifier = composed {
-    glassBlur(shape).background(glassControlFill(LocalGlassTransparency.current)).border(1.dp, GlassBorderStrong, shape)
+    clip(shape).background(glassControlFill(LocalGlassTransparency.current)).border(1.dp, GlassBorderStrong, shape)
 }
 
 /** The surface of every window over a page. Where the page cannot be blurred (a dialog of its own), the colours of the player stand under the veil so the words stay readable. */
