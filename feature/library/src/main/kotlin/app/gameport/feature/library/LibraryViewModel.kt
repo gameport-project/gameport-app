@@ -95,7 +95,7 @@ class LibraryViewModel @Inject constructor(
     private val catalog: AndroidCatalogSource,
 ) : ViewModel() {
     private val query = MutableStateFlow("")
-    private val tab = MutableStateFlow(LibraryTab.VR)
+    private val tab = MutableStateFlow(LibraryTab.ALL)
     private val filters = MutableStateFlow(LibraryFilters())
     private val showTabs = headsetDetector.isHeadset()
 
@@ -119,12 +119,19 @@ class LibraryViewModel @Inject constructor(
     ) { state, info, installedPorts ->
         // A headset splits the ports in the tabs as the games, a device without VR shows the flat ones.
         val shown = if (!state.appearance.showPorts) emptyList()
-        else installedPorts.filter { if (!showTabs) it.flat else if (state.tab == LibraryTab.VR) it.vr else it.flat }
+        else installedPorts.filter {
+            when {
+                !showTabs -> it.flat
+                state.tab == LibraryTab.ALL -> true
+                state.tab == LibraryTab.VR -> it.vr
+                else -> it.flat
+            }
+        }
         state.copy(ports = shown, updatable = info.ids, updating = info.updating, installing = info.installing, downloading = info.progress) }
 
     val uiState: StateFlow<LibraryUiState> = combine(shelf, catalog.observe(), tab, catalog.observePrices()) { state, android, shownTab, prices ->
         // A device without VR is shown flat games only.
-        val vr = if (state.showTabs) shownTab == LibraryTab.VR else false
+        val vr = if (state.showTabs) shownTab.vrOnly else false
         // The new versions of the games the account does not have, the latest arrival first (the catalog sorts them); the games it has are in its library.
         val owned = state.anyKind.map { it.appId }.toSet()
         val arrivals = android?.arrivals(java.time.LocalDate.now(), vr = vr).orEmpty().filter { it.appid !in owned }
@@ -166,7 +173,16 @@ class LibraryViewModel @Inject constructor(
     }
 }
 
-enum class LibraryTab { VR, FLAT }
+/** Which games the home and the library show: every one (as it opens), the VR ones or the flat ones. */
+enum class LibraryTab { ALL, VR, FLAT }
+
+/** True for the VR games alone, false for the flat ones alone, null for both. */
+internal val LibraryTab.vrOnly: Boolean?
+    get() = when (this) {
+        LibraryTab.ALL -> null
+        LibraryTab.VR -> true
+        LibraryTab.FLAT -> false
+    }
 
 internal fun Library.toUiState(query: String, tab: LibraryTab, showTabs: Boolean): LibraryUiState.Content {
     val needle = query.trim()
@@ -176,7 +192,7 @@ internal fun Library.toUiState(query: String, tab: LibraryTab, showTabs: Boolean
         (needle.isEmpty() || game.name.contains(needle, ignoreCase = true)) &&
             // A device without VR shows no VR game; a headset splits them in two tabs.
             (showTabs || game.androidBuild?.isVr != true) &&
-            (!useTabs || (game.androidBuild?.isVr == true) == (tab == LibraryTab.VR))
+            (!useTabs || tab.vrOnly == null || (game.androidBuild?.isVr == true) == tab.vrOnly)
     }
     return LibraryUiState.Content(
         games = visible,

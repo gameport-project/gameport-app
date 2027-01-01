@@ -46,7 +46,10 @@ internal fun GamesPageFrame(
     if (tabsInHeader && state.showTabs) HeaderLead { KindTabs(state.tab, viewModel::onTabSelected, Modifier.tourTarget(TourIds.HOME_TABS), height = Dimens.HeaderButton) }
     ShellArtwork(backdrop)
     HeaderDownloads(state.installing)
-    if (state.showTabs) ShellShoulderKeys(onPrevious = { viewModel.onTabSelected(LibraryTab.VR) }, onNext = { viewModel.onTabSelected(LibraryTab.FLAT) })
+    if (state.showTabs) ShellShoulderKeys(
+        onPrevious = { viewModel.onTabSelected(LibraryTab.entries[(state.tab.ordinal - 1).coerceAtLeast(0)]) },
+        onNext = { viewModel.onTabSelected(LibraryTab.entries[(state.tab.ordinal + 1).coerceAtMost(LibraryTab.entries.lastIndex)]) },
+    )
 
     GamepadPage {
         content { menuGame = it }

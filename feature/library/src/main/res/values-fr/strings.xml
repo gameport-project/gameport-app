@@ -5,6 +5,7 @@
     <string name="library_more">Plus</string>
     <string name="library_compat">Tableau des compatibilités</string>
     <string name="library_settings">Paramètres</string>
+    <string name="library_tab_all">Tout</string>
     <string name="library_tab_flat">Plat</string>
     <string name="library_family_shared">Famille</string>
     <string name="library_scanning">Synchronisation de vos jeux…</string>

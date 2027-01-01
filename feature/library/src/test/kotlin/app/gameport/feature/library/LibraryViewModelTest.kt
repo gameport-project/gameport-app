@@ -78,6 +78,9 @@ class LibraryViewModelTest {
         val viewModel = viewModel(Catalog(arrival(10, vr = true, daysAgo = 1), arrival(11, vr = false, daysAgo = 2), arrival(12, vr = true, daysAgo = 30)))
         val collector = backgroundScope.launch(dispatcher) { viewModel.uiState.collect {} }
 
+        // Every kind as it opens, then one kind per tab.
+        assertEquals(listOf(10, 11), (viewModel.uiState.value as LibraryUiState.Content).newAndroid.map { it.appid })
+        viewModel.onTabSelected(LibraryTab.VR)
         assertEquals(listOf(10), (viewModel.uiState.value as LibraryUiState.Content).newAndroid.map { it.appid })
         viewModel.onTabSelected(LibraryTab.FLAT)
         assertEquals(listOf(11), (viewModel.uiState.value as LibraryUiState.Content).newAndroid.map { it.appid })
@@ -102,7 +105,7 @@ class LibraryViewModelTest {
         viewModel.onQueryChanged("beat")
         val state = viewModel.uiState.value as LibraryUiState.Content
         assertEquals(listOf(10), state.newAndroid.map { it.appid })
-        assertEquals(listOf(vrGame), state.homeGames)
+        assertEquals(setOf(vrGame, flatGame), state.homeGames.toSet())
         collector.cancel()
     }
 
@@ -134,6 +137,8 @@ class LibraryViewModelTest {
         val viewModel = LibraryViewModel(FakeLibrary(flowOf(Library(listOf(vrGame, flatGame), false))), HeadsetDetector { true }, { flowOf(emptySet()) }, { flowOf(DisplaySettings()) }, { flowOf(PlayHistory()) }, NoActions, NoUpdates, NoCatalog)
         val collector = backgroundScope.launch(dispatcher) { viewModel.uiState.collect {} }
 
+        assertEquals(setOf(vrGame, flatGame), (viewModel.uiState.value as LibraryUiState.Content).games.toSet())
+        viewModel.onTabSelected(LibraryTab.VR)
         assertEquals(listOf(vrGame), (viewModel.uiState.value as LibraryUiState.Content).games)
         viewModel.onTabSelected(LibraryTab.FLAT)
         assertEquals(listOf(flatGame), (viewModel.uiState.value as LibraryUiState.Content).games)

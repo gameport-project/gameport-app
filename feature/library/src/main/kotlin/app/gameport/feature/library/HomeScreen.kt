@@ -87,7 +87,7 @@ private fun HomeScreen(shown: LibraryUiState.Content, nav: LibraryNav, viewModel
                         NewAndroidRail(
                             state.newAndroid, state.newPrices, state.appearance.coverSize.dp.dp, state.appearance.newRailSize,
                             onHighlight = { highlightedNew = it },
-                            onSeeAll = { nav.onSeeAllNew(if (state.showTabs) state.tab == LibraryTab.VR else null) },
+                            onSeeAll = { nav.onSeeAllNew(if (state.showTabs) state.tab.vrOnly else null) },
                         ) { id ->
                             if (state.anyKind.any { it.appId == id }) nav.onGameClick(id) else nav.onOpenStoreGame(id)
                         }
@@ -125,7 +125,7 @@ private fun ContinueRow(state: LibraryUiState.Content, nav: LibraryNav, onPlay: 
     val title = stringResource(
         when {
             !state.showTabs -> R.string.library_row_continue
-            display.continueScope == ContinueScope.ALL -> R.string.library_row_continue_all
+            display.continueScope == ContinueScope.ALL || state.tab == LibraryTab.ALL -> R.string.library_row_continue_all
             state.tab == LibraryTab.VR -> R.string.library_row_continue_vr
             else -> R.string.library_row_continue_flat
         },

@@ -1,19 +1,22 @@
 package app.gameport.feature.ports
 
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.outlined.Power
+import androidx.compose.material.icons.outlined.Warning
+import app.gameport.core.catalog.PortManifest
+import app.gameport.core.designsystem.component.StateChip
+import app.gameport.core.designsystem.theme.InkMuted
+import app.gameport.core.designsystem.theme.OkGreen
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import app.gameport.core.catalog.StoreItem
-import app.gameport.core.catalog.sourcePlatforms
 import app.gameport.core.designsystem.component.CoverCard
 import app.gameport.core.designsystem.component.CoverChip
 import app.gameport.core.designsystem.component.CoverPillState
-import app.gameport.core.designsystem.component.CoverState
-import app.gameport.core.designsystem.component.CoverStateMark
 import app.gameport.core.designsystem.component.HighlightedCover
 import app.gameport.core.designsystem.component.Track
 import app.gameport.core.designsystem.component.highlight
@@ -31,7 +34,7 @@ internal fun backdropArt(item: StoreItem): Art? = item.game?.let { Art(SteamImag
     ?: item.entry.manifest.media.cover?.let { Art(it.url) }
 
 /**
- * A port in the store, as a cover of the library: where its files come from at the upper left, how finished it is at the upper right, and at the foot whether it is here.
+ * A port in the store: a cover with a band under it saying where it stands.
  * The pictures the catalog carries already have the name on them; the capsule of one game of a port with several gets it from the card.
  */
 @Composable
@@ -68,19 +71,24 @@ internal fun PortCover(
             art = if (game != null) steamCover(game.appId) else Art(cover?.url.orEmpty()),
             name = if (titled) name else "",
             onClick = onOpen,
-            frame = frame,
             // A card that does not draw its name says it to who cannot see its picture.
             modifier = if (titled) Modifier else Modifier.semantics { contentDescription = name },
-            topStart = {
-                // Where the files come from, in the color of the brand; a game of a port also says which port plays it.
-                val platforms = if (game != null) listOf(game.platform) else manifest.sourcePlatforms
-                platforms.forEach { CoverChip(platformName(it), accent = sourceColor(it), contentColor = sourceColor(it)) }
-                if (game != null) CoverChip(stringResource(R.string.game_via, manifest.name))
-            },
-            topEnd = { if (manifest.status != RELEASED) CoverChip(stringResource(statusName(manifest.status)), accent = WarnAmber, contentColor = WarnAmber) },
-            // At the left of the foot, as in the library: the middle is where a picture or the card writes the name.
-            price = { Row(Modifier.fillMaxWidth()) { CoverStateMark(if (here) CoverState.Installed else CoverState.NotInstalled) } },
+            // Only a game that is ready says its port up there: the foot says it otherwise.
+            topStart = { if (game != null && here) CoverChip(stringResource(R.string.game_via, manifest.name)) },
+            frame = frame,
+            footer = { CardState(manifest, game = game != null, done = here) },
         )
+    }
+}
+
+@Composable
+private fun CardState(manifest: PortManifest, game: Boolean, done: Boolean) {
+    when {
+        done -> StateChip(stringResource(R.string.port_state_installed), OkGreen, icon = Icons.Filled.Check)
+        // The page of one game says the port it is played with.
+        game -> StateChip(stringResource(R.string.game_via, manifest.name), InkMuted, icon = Icons.Outlined.Power)
+        manifest.status != RELEASED -> StateChip(stringResource(statusName(manifest.status)), WarnAmber, icon = Icons.Outlined.Warning)
+        else -> StateChip(stringResource(categoryName(manifest.category)), InkMuted, icon = Icons.Outlined.Power)
     }
 }
 
