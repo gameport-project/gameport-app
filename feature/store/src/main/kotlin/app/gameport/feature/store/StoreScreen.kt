@@ -1,5 +1,6 @@
 package app.gameport.feature.store
 
+import app.gameport.core.designsystem.shell.HeaderHelp
 import app.gameport.core.designsystem.component.RING_ROOM
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -97,7 +98,7 @@ internal fun StoreContent(state: StoreUiState, actions: StoreActions) {
     val gridState = rememberLazyGridState()
     val content = state as? StoreUiState.Content
     if (content?.backdrop == true) ShellArtwork(pointed?.art(ArtSlot.BANNER, ArtSlot.HEADER, ArtSlot.COVER))
-    StoreHelpAction(TourKind.STORE)
+    HeaderHelp(TourKind.STORE)
     Box(Modifier.fillMaxSize()) {
         Scaffold { padding ->
             BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {

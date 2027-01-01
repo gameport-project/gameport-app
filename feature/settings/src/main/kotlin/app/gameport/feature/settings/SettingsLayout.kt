@@ -44,7 +44,7 @@ import app.gameport.core.designsystem.component.MarkTitle
 import app.gameport.core.designsystem.shell.LocalShellHeader
 import app.gameport.core.designsystem.component.focusRing
 import app.gameport.core.designsystem.shell.HeaderBack
-import app.gameport.core.designsystem.shell.TourHelpButton
+import app.gameport.core.designsystem.shell.PageHelp
 import app.gameport.core.designsystem.shell.TourIds
 import app.gameport.core.designsystem.shell.tourTarget
 import app.gameport.core.designsystem.theme.Dimens
@@ -79,7 +79,7 @@ internal fun SettingsLayout(
                 MarkTitle(
                     selected.icon, stringResource(selected.title),
                     subtitle = selected.description?.let { stringResource(it) },
-                    trailing = { CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) { TourHelpButton(TourKind.SETTINGS) } },
+                    trailing = { CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) { PageHelp(TourKind.SETTINGS) } },
                 )
             }
             page()

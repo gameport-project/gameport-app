@@ -1,6 +1,10 @@
 package app.gameport.core.designsystem.shell
 
-import app.gameport.core.designsystem.component.WindowSurface
+import app.gameport.core.designsystem.theme.Shapes
+import app.gameport.core.designsystem.theme.windowGlass
+import app.gameport.core.designsystem.theme.LocalWindowHaze
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.runtime.CompositionLocalProvider
 import app.gameport.core.designsystem.component.TiledDialogTitle
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
@@ -141,6 +145,12 @@ fun TourOverlay(steps: List<TourStep>, lastStepLabel: String? = null, onFinish: 
         delay(PLACING_MS)
         chosen = steps.filter { targets.bounds.containsKey(it.target) }
     }
+    // The card is glass over the page, which is recorded for that as long as the tour is there.
+    val shell = LocalShellState.current
+    DisposableEffect(shell) {
+        shell?.let { it.openMenus++ }
+        onDispose { shell?.let { it.openMenus-- } }
+    }
     val list = chosen ?: return
     if (list.isEmpty()) {
         // A page with nothing to point at (still loading, or empty) is passed over, so the complete tour goes on to the next page.
@@ -236,13 +246,15 @@ fun TourOverlay(steps: List<TourStep>, lastStepLabel: String? = null, onFinish: 
             }
             IntOffset(x.roundToInt(), y.roundToInt())
         }
-        // The card is a window like the others, not a surface of its own.
-        WindowSurface(
+        // The card is a window like the others: glass over the page.
+        CompositionLocalProvider(LocalWindowHaze provides shell?.pageHaze, LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
+        Box(
             Modifier
                 .offset { offset }
                 .onSizeChanged { card = it }
                 // The card is as wide as its text asks, up to the screen, so a long button label never wraps: the card grows with it.
-                .widthIn(max = with(density) { (window.width - 2 * margin).coerceAtLeast(0f).toDp() }),
+                .widthIn(max = with(density) { (window.width - 2 * margin).coerceAtLeast(0f).toDp() })
+                .windowGlass(Shapes.Window),
         ) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(stringResource(R.string.tour_progress, index + 1, list.size), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -261,6 +273,7 @@ fun TourOverlay(steps: List<TourStep>, lastStepLabel: String? = null, onFinish: 
                     kind = ButtonKind.PRIMARY,
                 )
             }
+        }
         }
         }
         if (leaving) {

@@ -24,7 +24,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
-import app.gameport.core.designsystem.shell.TourHelpButton
+import app.gameport.core.designsystem.shell.PageHelp
 import app.gameport.core.designsystem.theme.Dimens
 import app.gameport.core.designsystem.theme.Shapes
 import app.gameport.core.designsystem.theme.glass
@@ -80,13 +80,13 @@ fun PageHeader(
                 }
                 if (!narrow || action == null) {
                     action?.invoke()
-                    if (tour != null) TourHelpButton(tour)
+                    if (tour != null) PageHelp(tour)
                 }
             }
             if (narrow && action != null) {
                 FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     action?.invoke()
-                    if (tour != null) TourHelpButton(tour)
+                    if (tour != null) PageHelp(tour)
                 }
             }
         }

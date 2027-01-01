@@ -1,5 +1,6 @@
 package app.gameport
 
+import app.gameport.core.designsystem.shell.ShellPageHelp
 import app.gameport.feature.game.gameNoteCount
 import app.gameport.feature.game.backToGame
 import androidx.compose.material.icons.outlined.Home
@@ -171,4 +172,6 @@ internal fun RowScope.ShellTools(navController: NavController, destination: NavD
         onAllSettings = { personalising = false; navController.navigate(SettingsRoute(appearance = true)) },
     )
     DiscordRoundButton(size = headerButtonSize())
+    // Last of all, so it is found at the same place on every page.
+    ShellPageHelp(headerButtonSize())
 }

@@ -36,11 +36,15 @@ class ShellState {
     internal val shoulders = mutableStateListOf<State<Pair<() -> Unit, () -> Unit>>>()
     internal val scrims = mutableStateListOf<State<() -> Unit>>()
     internal val arts = mutableStateListOf<State<Art?>>()
+    internal val helps = mutableStateListOf<State<app.gameport.core.model.TourKind>>()
     internal val leads = mutableStateListOf<State<@Composable RowScope.() -> Unit>>()
     internal val windows = mutableStateListOf<State<ShellWindowEntry>>()
 
     /** How many lists are open against their button: the page is recorded for their blur meanwhile. */
     internal var openMenus by mutableIntStateOf(0)
+
+    /** What the windows over the page blur. */
+    internal val pageHaze = HazeState()
 
     /** The picture last asked for behind the pages: a page that names none keeps it. */
     internal var art by mutableStateOf<Art?>(null)
@@ -85,6 +89,16 @@ private fun <T> Register(value: T, list: (ShellState) -> SnapshotStateList<State
  */
 @Composable
 fun HeaderActions(content: @Composable RowScope.() -> Unit) = Register(content) { it.actions }
+
+/** The help of this page in the header: the question mark stands last, after every other button. */
+@Composable
+fun HeaderHelp(kind: app.gameport.core.model.TourKind) = Register(kind) { it.helps }
+
+/** The help of a page: at the far right of the header where there is one, else where the page puts it. */
+@Composable
+fun PageHelp(kind: app.gameport.core.model.TourKind) {
+    if (LocalShellHeader.current) HeaderHelp(kind) else TourHelpButton(kind)
+}
 
 /** The number on the downloads button of the header while this page is shown. */
 @Composable

@@ -1,5 +1,6 @@
 package app.gameport.feature.store
 
+import app.gameport.core.designsystem.shell.HeaderHelp
 import app.gameport.core.model.AndroidApp
 import app.gameport.core.designsystem.layout.windowSize
 import app.gameport.core.designsystem.layout.detailCoverWidth
@@ -70,7 +71,7 @@ internal fun StoreGameContent(
     val content = state as? StoreGameUiState.Content
     val app = content?.app
     HeaderBack(onBack)
-    StoreHelpAction(TourKind.STORE_GAME)
+    HeaderHelp(TourKind.STORE_GAME)
     Scaffold { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
             when {

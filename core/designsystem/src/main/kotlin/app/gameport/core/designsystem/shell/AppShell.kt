@@ -1,5 +1,6 @@
 package app.gameport.core.designsystem.shell
 
+import androidx.compose.ui.unit.Dp
 import app.gameport.core.designsystem.component.focusRing
 import app.gameport.core.designsystem.icon.GamePortLogo
 import app.gameport.core.designsystem.theme.Dimens
@@ -11,7 +12,6 @@ import androidx.compose.ui.graphics.Brush
 import app.gameport.core.designsystem.component.AppBackdrop
 import app.gameport.core.designsystem.theme.LocalBackdropColors
 import dev.chrisbanes.haze.hazeSource
-import dev.chrisbanes.haze.rememberHazeState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
@@ -86,7 +86,7 @@ fun AppShell(
     val bottomNav = width < NAV_BOTTOM_BELOW_DP
     val insets = WindowInsets.systemBars.union(WindowInsets.displayCutout)
     // A window blurs the whole page behind it. The page is only recorded for that while a window is open: recording it at every frame is costly.
-    val pageHaze = rememberHazeState()
+    val pageHaze = state.pageHaze
     val windowShown = remember { MutableTransitionState(false) }
     CompositionLocalProvider(LocalShellState provides state, LocalShellHeader provides visible, LocalPageHaze provides pageHaze) {
         Box(Modifier.fillMaxSize()) {
@@ -218,6 +218,13 @@ private fun BottomNav(nav: List<ShellNavItem>) {
 fun RowScope.ShellPageActions() {
     val actions = LocalShellState.current?.actions?.lastOrNull() ?: return
     actions.value.invoke(this)
+}
+
+/** The help button of the page, when it has one. */
+@Composable
+fun ShellPageHelp(size: Dp) {
+    val kind = LocalShellState.current?.helps?.lastOrNull()?.value ?: return
+    TourHelpButton(kind, Modifier.size(size))
 }
 
 /** The number a page gave for the downloads button. */

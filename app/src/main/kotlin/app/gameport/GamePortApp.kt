@@ -228,7 +228,7 @@ private fun GamePortContent(viewModel: AppViewModel, openWorkshop: Int?, onWorks
         if (signedIn && !portsNewsOpen) app.gameport.whatsnew.WhatsNewHost()
     }
     if (signedIn && !portsNewsOpen) app.gameport.whatsnew.ExpansionNoticeHost()
-    if (signedIn) TourHost(navController, viewModel)
+    if (signedIn) CompositionLocalProvider(app.gameport.core.designsystem.shell.LocalShellState provides shell) { TourHost(navController, viewModel) }
     val entry by navController.currentBackStackEntryAsState()
     val touring by viewModel.tour.active.collectAsStateWithLifecycle()
     val libraryReady by viewModel.libraryReady.collectAsStateWithLifecycle()

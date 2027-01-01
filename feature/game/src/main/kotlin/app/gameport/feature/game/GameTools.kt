@@ -16,7 +16,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.gameport.core.designsystem.component.NotificationBell
 import app.gameport.core.designsystem.shell.HeaderActions
-import app.gameport.core.designsystem.shell.TourHelpButton
+import app.gameport.core.designsystem.shell.HeaderHelp
 import app.gameport.core.designsystem.shell.TourIds
 import app.gameport.core.designsystem.shell.tourTarget
 import app.gameport.core.model.TourKind
@@ -34,6 +34,7 @@ internal class GameToolsState(
 @Composable
 internal fun GameHeaderTools(content: GameUiState.Content, flags: GameFlags, side: GameSide, actions: GameActions, tools: GameToolsState) {
     HeaderActions { ToolButtons(content, flags, side, actions, tools) }
+    HeaderHelp(TourKind.GAME)
 }
 
 /** The performance shortcut, the bell, the menu, the settings of the game and the tour. */
@@ -54,7 +55,6 @@ private fun ToolButtons(content: GameUiState.Content, flags: GameFlags, side: Ga
         notesAnchor = tools.bellAnchor,
         settingsEnabled = !flags.busy,
     )
-    TourHelpButton(TourKind.GAME, Modifier.size(headerButtonSize()))
 }
 
 /**
