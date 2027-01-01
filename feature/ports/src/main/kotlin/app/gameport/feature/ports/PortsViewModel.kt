@@ -2,7 +2,6 @@ package app.gameport.feature.ports
 
 import app.gameport.core.ports.PortFileSizes
 import app.gameport.core.catalog.assetPatternFor
-import app.gameport.core.catalog.PortSizes
 import android.content.Intent
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -214,7 +213,6 @@ class PortViewModel @Inject constructor(
     private val settings: UserSettings,
     private val portUpdates: PortUpdates,
     private val ownership: PortOwnership,
-    private val sizes: PortSizes,
     private val fileSizes: PortFileSizes,
 ) : ViewModel() {
     private val route = savedStateHandle.toRoute<PortRoute>()
@@ -235,7 +233,7 @@ class PortViewModel @Inject constructor(
             loading.value = false
             entry.value?.let { found ->
                 val manifest = found.manifest
-                launch { appSize.value = sizes.appSize(manifest.id, manifest.apk.assetPatternFor(device.vrPlatform?.id)) }
+                launch { appSize.value = catalog.appSize(manifest.id, manifest.apk.assetPatternFor(device.vrPlatform?.id)) }
                 val needed = neededOf(found)
                 val games = manifest.data?.sources.orEmpty().filter { it.id in needed }
                 launch { filesAtMost.value = fileSizes.atMost(games) }

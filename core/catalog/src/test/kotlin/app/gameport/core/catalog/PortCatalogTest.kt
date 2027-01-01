@@ -59,6 +59,34 @@ class PortCatalogTest {
     private fun hours(count: Int) { time += count * 3_600_000L }
 
     @Test
+    fun `the size of an app is the one of the index, and a new size is no change of the list`() {
+        fun sized(size: Long) = published("one", "two").also { it.files["index.json"] = it.index.replace("\"revision\":1,", "\"revision\":1,\"sizes\":{\"*.apk\":$size},") }
+        net.published = sized(42)
+        val catalog = opened()
+        assertNull(runBlocking { catalog.appSize("one", "*.apk") })
+        catalog.look()
+        assertEquals(42L, runBlocking { catalog.appSize("one", "*.apk") })
+        assertNull(runBlocking { catalog.appSize("one", "other.apk") })
+        assertNull(runBlocking { catalog.appSize("three", "*.apk") })
+        net.published = sized(43)
+        hours(13)
+        assertEquals(PortListRefresh.UpToDate(2), catalog.look())
+        assertEquals(43L, runBlocking { opened().appSize("one", "*.apk") })
+    }
+
+    @Test
+    fun `a list kept without the sizes is downloaded again after the update of the app`() {
+        net.published = published("one", "two").also { it.files["index.json"] = it.index.replace("\"revision\":1,", "\"revision\":1,\"sizes\":{\"*.apk\":42},") }
+        opened().look()
+        val kept = File(temp.root, "port-catalog/list.json")
+        kept.writeText(kept.readText().replace("+sizes:", ":").replace(",\"sizes\":{\"*.apk\":42}", ""))
+        val updated = opened()
+        assertNull(runBlocking { updated.appSize("one", "*.apk") })
+        updated.look()
+        assertEquals(42L, runBlocking { updated.appSize("one", "*.apk") })
+    }
+
+    @Test
     fun `at the first launch the list is downloaded, then read from the device`() {
         net.published = published("one", "two", "three")
         val first = opened()

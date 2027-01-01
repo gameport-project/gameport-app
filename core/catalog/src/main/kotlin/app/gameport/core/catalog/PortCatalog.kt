@@ -93,7 +93,8 @@ class PortCatalog internal constructor(
     private val ownCopy by lazy {
         val text = carried(INDEX)
         // With what this version can read: one that reads more looks again at what an older one left out.
-        Carried(ManifestValidator.SUPPORTED_SCHEMA.toString() + ":" + text?.let(CatalogLoader::sha256).orEmpty(), text?.decodeToString()?.let(CatalogLoader::index))
+        // "+sizes": a list kept by a version that did not read the sizes has the tag of an index that may have them.
+        Carried(ManifestValidator.SUPPORTED_SCHEMA.toString() + "+sizes:" + text?.let(CatalogLoader::sha256).orEmpty(), text?.decodeToString()?.let(CatalogLoader::index))
     }
     /** The versions of the published manifests that the copy the app carries corrects, by port. */
     private val replaced: Map<String, List<String>> by lazy {
@@ -110,6 +111,12 @@ class PortCatalog internal constructor(
     fun observe(): Flow<CatalogLoad> = flow {
         load()
         emitAll(current.filterNotNull())
+    }
+
+    /** The size of the file [pattern] names for the port [id], as the index of the list in use gives it, or null. Nobody is asked. */
+    suspend fun appSize(id: String, pattern: String): Long? {
+        load()
+        return lock.withLock { kept?.ports?.firstOrNull { it.id == id }?.sizes?.get(pattern)?.takeIf { it > 0 } }
     }
 
     /** Whatever the files on the device hold, there is a list, even an empty one. */
@@ -270,11 +277,11 @@ class PortCatalog internal constructor(
                 // An app can carry a correction the catalog does not have yet: it stays as long as the catalog has the very version it corrects.
                 val own = ownCopy.byId[entry.id]?.takeIf { entry.sha256.lowercase() in replaced[entry.id].orEmpty() && isSound(it) } ?: return@mapNotNull entry
                 log("port ${entry.id}: the version of the catalog is the one the app carries a correction of")
-                return@mapNotNull own
+                return@mapNotNull own.copy(sizes = entry.sizes)
             }
             val previous = old[entry.id]?.takeIf { CatalogLoader.read(it, bytesOf(it)) is CatalogLoader.Read.Port }
             log("port ${entry.id}: $problem" + if (previous != null) ", kept as it was" else ", left out")
-            previous ?: entry.takeIf { got[entry.id] != Got.WRONG }
+            previous?.copy(sizes = entry.sizes) ?: entry.takeIf { got[entry.id] != Got.WRONG }
         }
         if (ports.none { CatalogLoader.read(it, bytesOf(it)) is CatalogLoader.Read.Port }) return PortListRefresh.Failed(PortListRefresh.Reason.NOT_A_LIST)
         val whole = Got.WRONG !in got.values
@@ -291,7 +298,8 @@ class PortCatalog internal constructor(
             val load = read(list)
             if (load != current.value) current.value = load
             tidy(list)
-            if (before.ports.toSet() == ports.toSet()) PortListRefresh.UpToDate(load.ports.size)
+            // A size that changed is no change of the list.
+            if (before.ports.map { it.copy(sizes = emptyMap()) }.toSet() == ports.map { it.copy(sizes = emptyMap()) }.toSet()) PortListRefresh.UpToDate(load.ports.size)
             else PortListRefresh.Updated(load.ports.size, added = ports.count { it.id !in old }, removed = ports.map { it.id }.toSet().let { ids -> old.keys.count { it !in ids } })
         }
     }

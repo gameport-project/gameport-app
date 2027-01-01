@@ -182,7 +182,8 @@ data class Review(val status: String = "draft", val verifiedOn: String? = null, 
 data class CatalogIndex(val schemaVersion: Int, val ports: List<IndexEntry>)
 
 @Serializable
-data class IndexEntry(val id: String, val path: String, val revision: Int, val sha256: String)
+/** [sizes]: the size in bytes of the app of the port, by the asset pattern of its manifest, when the catalog knows it. */
+data class IndexEntry(val id: String, val path: String, val revision: Int, val sha256: String, val sizes: Map<String, Long> = emptyMap())
 
 /** The platforms the files of the port come from, in the order of its sources, without repeats. */
 val PortManifest.sourcePlatforms: List<String> get() = data?.sources.orEmpty().map { it.platform }.distinct()
