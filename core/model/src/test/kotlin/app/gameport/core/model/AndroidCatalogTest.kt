@@ -13,13 +13,13 @@ class AndroidCatalogTest {
         AndroidApp(appid = id, name = name, vr = vr, installable = installable, android = if (installable) "ready" else "unreleased", androidSince = since)
 
     @Test
-    fun `the week slides with the day`() {
-        val catalog = AndroidCatalog(apps = listOf(app(1, "2026-10-10"), app(2, "2026-10-03"), app(3, "2026-10-02"), app(4, null)))
+    fun `two weeks slide with the day`() {
+        val catalog = AndroidCatalog(apps = listOf(app(1, "2026-10-10"), app(2, "2026-09-26"), app(3, "2026-09-25"), app(4, null)))
         assertEquals(listOf(1, 2), catalog.arrivals(today).map { it.appid })
-        // The next day the window has moved: what came on the 3rd is out of it, what came on the 10th stays for a week.
+        // The next day the window has moved: what came on September 26th is out of it, what came on the 10th stays for two weeks.
         assertEquals(listOf(1), catalog.arrivals(today.plusDays(1)).map { it.appid })
-        assertEquals(listOf(1), catalog.arrivals(today.plusDays(7)).map { it.appid })
-        assertTrue(catalog.arrivals(today.plusDays(8)).isEmpty())
+        assertEquals(listOf(1), catalog.arrivals(today.plusDays(14)).map { it.appid })
+        assertTrue(catalog.arrivals(today.plusDays(15)).isEmpty())
     }
 
     @Test

@@ -107,7 +107,7 @@ data class AndroidCatalog(
      * The apps whose Android build arrived in the last [days] days up to [today], the newest first. The window slides with the day: what a date
      * of arrival tells is when the catalog first saw a published build, not when the game came out.
      */
-    fun arrivals(today: LocalDate, days: Long = 7, vr: Boolean? = null): List<AndroidApp> {
+    fun arrivals(today: LocalDate, days: Long = 14, vr: Boolean? = null): List<AndroidApp> {
         val from = today.minusDays(days)
         return apps
             .filter { it.installable && (vr == null || it.vr == vr) }
