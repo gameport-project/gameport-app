@@ -1,5 +1,6 @@
 package app.gameport.feature.library
 
+import app.gameport.core.designsystem.component.coverRing
 import app.gameport.core.designsystem.component.COVER_CORNER
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -26,7 +27,6 @@ import app.gameport.core.designsystem.component.GameImage
 import app.gameport.core.designsystem.component.PillButton
 import app.gameport.core.designsystem.component.SectionHeader
 import app.gameport.core.designsystem.component.UpdateBadge
-import app.gameport.core.designsystem.component.focusRing
 import app.gameport.core.designsystem.theme.Dimens
 import app.gameport.core.designsystem.theme.glass
 import app.gameport.core.model.Art
@@ -46,7 +46,7 @@ internal fun PortsRail(ports: List<InstalledPort>, display: DisplaySettings, onO
         ) {
             items(ports, key = { it.key }) { port ->
                 val shape = RoundedCornerShape(COVER_CORNER)
-                Box(Modifier.width(display.coverSize.dp.dp).aspectRatio(2f / 3f).focusRing(shape).clip(shape).glass(shape).clickable { onOpen(port.id, port.game) }) {
+                Box(Modifier.width(display.coverSize.dp.dp).aspectRatio(2f / 3f).coverRing().clip(shape).glass(shape).clickable { onOpen(port.id, port.game) }) {
                     port.coverUrl?.let { GameImage(art = Art(it, listOfNotNull(port.fallbackUrl)), contentDescription = port.name, modifier = Modifier.fillMaxSize()) }
                     // Everything here is installed: no installed or ready mark, only the update, as on the games.
                     if (port.hasUpdate) UpdateBadge(Modifier.align(Alignment.TopStart).padding(8.dp), size = 18.dp)

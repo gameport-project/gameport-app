@@ -1,5 +1,6 @@
 package app.gameport.feature.library
 
+import app.gameport.core.designsystem.component.coverRing
 import app.gameport.core.designsystem.component.COVER_CORNER
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -60,7 +61,6 @@ import app.gameport.core.designsystem.component.CircleButton
 import app.gameport.core.designsystem.component.CoverState
 import app.gameport.core.designsystem.component.CoverStateMark
 import app.gameport.core.designsystem.component.GameImage
-import app.gameport.core.designsystem.component.focusRing
 import app.gameport.core.designsystem.theme.OkGreen
 import app.gameport.core.designsystem.theme.Shapes
 import app.gameport.core.model.Art
@@ -99,7 +99,7 @@ internal fun LastPlayedCard(
             Box(
                 Modifier
                     .matchParentSize()
-                    .focusRing(shape)
+                    .coverRing()
                     .clip(shape)
                     .hoverable(source)
                     .combinedClickable(onClick = onOpen, onLongClick = onMenu),

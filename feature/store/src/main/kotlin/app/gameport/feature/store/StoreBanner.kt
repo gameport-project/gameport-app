@@ -1,5 +1,6 @@
 package app.gameport.feature.store
 
+import app.gameport.core.designsystem.component.coverRing
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -30,7 +31,6 @@ import app.gameport.core.designsystem.component.BannerPicture
 import app.gameport.core.designsystem.component.CompatMark
 import app.gameport.core.designsystem.component.CoverChip
 import app.gameport.core.designsystem.component.PricePill
-import app.gameport.core.designsystem.component.focusRing
 import app.gameport.core.designsystem.theme.CompatOrange
 import app.gameport.core.designsystem.theme.HideRed
 import app.gameport.core.designsystem.theme.InkMuted
@@ -44,7 +44,7 @@ import app.gameport.core.model.ArtSlot
 @Composable
 internal fun BannerCard(card: StoreCard, genres: List<String>, onClick: () -> Unit) {
     val app = card.app
-    Box(Modifier.fillMaxWidth().aspectRatio(HEADER_RATIO).focusRing(Shapes.Banner).clip(Shapes.Banner).clickable(onClick = onClick)) {
+    Box(Modifier.fillMaxWidth().aspectRatio(HEADER_RATIO).coverRing().clip(Shapes.Cover).clickable(onClick = onClick)) {
         BannerPicture(art = app.art(ArtSlot.HEADER, ArtSlot.CAPSULE, ArtSlot.COVER), modifier = Modifier.fillMaxSize())
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.4f to Color.Transparent, 1f to Color(0xE60A0A10))))
         Box(Modifier.fillMaxSize()) {

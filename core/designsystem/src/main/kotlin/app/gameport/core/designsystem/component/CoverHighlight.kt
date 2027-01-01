@@ -19,6 +19,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
+import app.gameport.core.designsystem.theme.LocalHoverAnimation
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
@@ -57,7 +59,26 @@ fun HighlightedCover(
     val pointedOrFocused = focused || hovered
     val highlighted = pointedOrFocused || keepHighlighted
     LaunchedEffect(pointedOrFocused) { onHighlightChanged(pointedOrFocused) }
-    // Full: the cover zooms and the ring drifts out around it. Reduced: no zoom, no drift, the ring only fades in. None: the ring just appears.
+    val frame = Modifier.ringFrame(highlighted, hover)
+
+    Column(
+        modifier
+            .hoverable(hoverSource)
+            .onFocusChanged { focused = it.hasFocus }
+            .onGloballyPositioned { onPositioned(it.positionInRoot()) },
+    ) {
+        // The room above the cover is kept for the pill, which the list draws there (see CoverPillOverlay), free of this card's bounds.
+        if (showPill) Spacer(Modifier.fillMaxWidth().height(pillSize.slotDp.dp))
+        cover(frame, highlighted)
+    }
+}
+
+/**
+ * The ring and the zoom of a card that stands out, the same for every card with a picture. Full: the card zooms and the ring drifts out around it. Reduced: no zoom, no drift,
+ * the ring only fades in. None: the ring just appears.
+ */
+@Composable
+private fun Modifier.ringFrame(highlighted: Boolean, hover: HoverAnimation): Modifier {
     val scale by animateFloatAsState(if (highlighted && hover == HoverAnimation.FULL) FOCUS_SCALE else 1f, label = "cover focus")
     val ring by animateFloatAsState(
         if (highlighted) 1f else 0f,
@@ -70,37 +91,33 @@ fun HighlightedCover(
     )
     val ringStart = if (hover == HoverAnimation.FULL) RING_GAP_START else RING_GAP
     val ringColor = MaterialTheme.colorScheme.primary
-    // Its own ring and zoom, set by the player, in place of the plain focus ring.
-    val frame = Modifier
-        .graphicsLayer {
-            scaleX = scale
-            scaleY = scale
+    return graphicsLayer {
+        scaleX = scale
+        scaleY = scale
+    }.drawBehind {
+        if (ring > 0.01f) {
+            val stroke = RING_STROKE.toPx()
+            val gap = (ringStart + (RING_GAP - ringStart) * ring).toPx()
+            val inset = gap + stroke / 2
+            drawRoundRect(
+                color = ringColor.copy(alpha = ring.coerceIn(0f, 1f)),
+                topLeft = Offset(-inset, -inset),
+                size = Size(size.width + 2 * inset, size.height + 2 * inset),
+                cornerRadius = CornerRadius(COVER_CORNER.toPx() + inset),
+                style = Stroke(stroke),
+            )
         }
-        .drawBehind {
-            if (ring > 0.01f) {
-                val stroke = RING_STROKE.toPx()
-                val gap = (ringStart + (RING_GAP - ringStart) * ring).toPx()
-                val inset = gap + stroke / 2
-                drawRoundRect(
-                    color = ringColor.copy(alpha = ring.coerceIn(0f, 1f)),
-                    topLeft = Offset(-inset, -inset),
-                    size = Size(size.width + 2 * inset, size.height + 2 * inset),
-                    cornerRadius = CornerRadius(COVER_CORNER.toPx() + inset),
-                    style = Stroke(stroke),
-                )
-            }
-        }
-
-    Column(
-        modifier
-            .hoverable(hoverSource)
-            .onFocusChanged { focused = it.hasFocus }
-            .onGloballyPositioned { onPositioned(it.positionInRoot()) },
-    ) {
-        // The room above the cover is kept for the pill, which the list draws there (see CoverPillOverlay), free of this card's bounds.
-        if (showPill) Spacer(Modifier.fillMaxWidth().height(pillSize.slotDp.dp))
-        cover(frame, highlighted)
     }
+}
+
+/**
+ * The ring of the covers, pointed at or focused, on a card that is not one (a wide banner, a row): put it before the card clips itself to [app.gameport.core.designsystem.theme.Shapes.Cover].
+ */
+fun Modifier.coverRing(): Modifier = composed {
+    var focused by remember { mutableStateOf(false) }
+    val source = remember { MutableInteractionSource() }
+    val hovered by source.collectIsHoveredAsState()
+    hoverable(source).onFocusChanged { focused = it.hasFocus }.ringFrame(focused || hovered, LocalHoverAnimation.current)
 }
 
 private const val FOCUS_SCALE = 1.03f

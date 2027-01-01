@@ -1,6 +1,8 @@
 package app.gameport.feature.store
 
+import app.gameport.core.designsystem.component.coverRing
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -34,7 +36,6 @@ import app.gameport.core.designsystem.component.CompatMark
 import app.gameport.core.designsystem.component.CoverCard
 import app.gameport.core.designsystem.component.CoverChip
 import app.gameport.core.designsystem.component.PricePill
-import app.gameport.core.designsystem.component.focusRing
 import app.gameport.core.designsystem.theme.CompatOrange
 import app.gameport.core.designsystem.theme.KindBlue
 import app.gameport.core.designsystem.theme.Shapes
@@ -102,7 +103,7 @@ internal fun GameCover(card: StoreCard, onClick: () -> Unit) {
 @Composable
 internal fun GameRow(card: StoreCard, pointed: Boolean, onClick: () -> Unit) {
     val app = card.app
-    Row(Modifier.fillMaxWidth().height(LIST_ROW_HEIGHT).focusRing(Shapes.Card).glass(Shapes.Card).clickable(onClick = onClick)) {
+    Row(Modifier.fillMaxWidth().height(LIST_ROW_HEIGHT).coverRing().clip(Shapes.Cover).glass(Shapes.Cover).clickable(onClick = onClick)) {
         BannerPicture(
             art = app.art(ArtSlot.HEADER, ArtSlot.CAPSULE, ArtSlot.COVER),
             modifier = Modifier.width(LIST_ROW_HEIGHT * HEADER_RATIO).fillMaxHeight(),

@@ -1,5 +1,6 @@
 package app.gameport.feature.library
 
+import app.gameport.core.designsystem.component.coverRing
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material.icons.Icons
@@ -110,6 +111,7 @@ private fun Banner(app: AndroidApp, price: StorePrice?, width: Dp, height: Dp, s
         Modifier
             .height(height)
             .width(width)
+            .coverRing()
             .glass(shape)
             .clip(shape)
             .hoverable(source)
