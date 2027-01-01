@@ -164,9 +164,6 @@ private fun CompatDetails(content: GameUiState.Content, side: GameSide, onOpened
     // The lines of the relay are asked for when the details open (the totals of the models show meanwhile).
     LaunchedEffect(Unit) { onOpened() }
     CompatDetailDialog(
-        gameName = content.game.name,
-        level = compat?.level,
-        verdictLabel = compat?.let { compatChipLabel(it) },
         scope = compat?.scope,
         counts = content.compatCounts,
         reports = side.compatReports?.reports,

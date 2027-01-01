@@ -3,7 +3,6 @@ package app.gameport.core.designsystem.component
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -52,9 +51,6 @@ private val IncompatibleRed = Color(0xFFE57373)
  */
 @Composable
 fun CompatDetailDialog(
-    gameName: String,
-    level: CompatLevel?,
-    verdictLabel: String? = null,
     scope: CompatScope? = null,
     counts: CompatCounts?,
     reports: List<CompatReport>?,
@@ -74,8 +70,14 @@ fun CompatDetailDialog(
         else -> all
     }
     var showingAll by remember { mutableStateOf(false) }
+    // What the window opens on: how steadily the game ran, for each model and frame rate (the newest version's figure). The reports themselves are one button away.
+    val meters = narrowed.ifEmpty { all }
+        .filter { it.perf.isNotEmpty() }
+        .groupBy { (it.name ?: "") to it.kind }
+        .map { (model, rows) -> Triple(model, rows.first().mine, rows.flatMap { it.perf }.distinctBy { it.target }.sortedByDescending { it.pct }) }
     val rows = if (showingAll || narrowed.isEmpty()) all else narrowed
-    val canWiden = narrowed.isNotEmpty() && narrowed.size < all.size
+    val summary = meters.isNotEmpty() && !showingAll
+    val canWiden = meters.isNotEmpty() || (narrowed.isNotEmpty() && narrowed.size < all.size)
     val shownTurn = turn ?: counts?.devices?.get(deviceKind)?.turn
     BackdropDialog(
         onDismissRequest = onDismiss,
@@ -85,15 +87,13 @@ fun CompatDetailDialog(
         padding = WindowPadding,
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Text(gameName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                 if (incompatibleTitle != null && incompatibleText != null) {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(incompatibleTitle, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = IncompatibleRed)
                         Text(incompatibleText.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.bodyMedium)
                     }
-                } else if (level != null) {
+                } else {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        FlowRow { VerdictChip(level, deviceKind, words = verdictLabel) }
                         Text(
                             stringResource(R.string.compat_detail_device_line, all.firstOrNull { it.mine && it.name != null }?.name ?: deviceName(deviceKind, mine = true), appVersion),
                             style = MaterialTheme.typography.bodySmall,
@@ -103,7 +103,9 @@ fun CompatDetailDialog(
                     }
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    if (rows.isEmpty()) {
+                    if (summary) {
+                        meters.forEach { (model, mine, perf) -> ModelMeters(model.first.ifEmpty { deviceName(model.second, mine) }, model.second, perf) }
+                    } else if (rows.isEmpty()) {
                         Text(stringResource(R.string.compat_detail_nobody), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     } else {
                         rows.forEach { ReportRow(it) }

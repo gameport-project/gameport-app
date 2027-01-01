@@ -161,6 +161,10 @@
     <string name="compat_perf_good">Steady at %1$d fps</string>
     <string name="compat_perf_mid">Mostly steady at %1$d fps</string>
     <string name="compat_perf_low">Often drops below %1$d fps</string>
+    <string name="compat_meter_good">Steady</string>
+    <string name="compat_meter_mid">Mostly steady</string>
+    <string name="compat_meter_low">Often drops</string>
+    <string name="compat_meter_rate">%1$d fps</string>
     <plurals name="compat_perf_detail">
         <item quantity="one">held %1$d%% of the play time, %2$d player</item>
         <item quantity="other">held %1$d%% of the play time, %2$d players</item>
