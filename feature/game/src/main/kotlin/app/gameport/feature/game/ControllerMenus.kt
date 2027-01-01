@@ -2,6 +2,8 @@ package app.gameport.feature.game
 
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.BookmarkBorder
+import app.gameport.core.designsystem.component.WindowButtonHeight
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Save
@@ -36,7 +38,7 @@ internal fun PresetMenu(mapping: ControllerMapping, onAutomaticChosen: () -> Uni
         currentPreset != null -> presetName(currentPreset)
         else -> stringResource(R.string.controllers_preset_custom)
     }
-    MenuButton(stringResource(R.string.controllers_preset_label, shown), Icons.Filled.Tune) { close ->
+    MenuButton(stringResource(R.string.controllers_preset_label, shown), Icons.Filled.Tune, height = WindowButtonHeight) { close ->
         BackdropMenuItem(autoLabel, { close(); if (mapping.enabled) onAutomaticChosen() }, selected = onAutomatic, text = stringResource(R.string.controllers_preset_auto_hint))
         offered.forEach { preset ->
             // The preset replaces the links of its family and freezes the rest; the choice is remembered. One step, so one undo takes it back.
@@ -51,7 +53,7 @@ internal fun ProfilesMenu(mapping: ControllerMapping, profiles: List<SavedContro
     val onAutomatic = !mapping.enabled || mapping.overrides.isEmpty()
     // Only a customised mapping is kept: the automatic one is always one touch away.
     val canSave = !onAutomatic
-    MenuButton(stringResource(R.string.controllers_profiles_button, profiles.size), Icons.Filled.Save) { close ->
+    MenuButton(stringResource(R.string.controllers_profiles_button, profiles.size), Icons.Filled.BookmarkBorder, height = WindowButtonHeight) { close ->
         BackdropMenuItem(
             stringResource(R.string.controllers_profiles_save),
             { close(); onSaveAsked() },
@@ -88,7 +90,7 @@ internal fun TableChoice(
         stringResource(if (completedByFrame) R.string.controllers_auto_detail_completed else if (withPlugin) R.string.controllers_auto_detail_plugin else R.string.controllers_auto_detail, stringResource(kindName(it.kind)))
     } ?: stringResource(R.string.controllers_preset_auto)
     val shown = if (selected == app.gameport.core.model.PresentedControllers.AUTO) autoName else stringResource(tableName(selected))
-    MenuButton(stringResource(R.string.controllers_table_label, shown), Icons.Filled.SportsEsports) { close ->
+    MenuButton(stringResource(R.string.controllers_table_label, shown), Icons.Filled.SportsEsports, height = WindowButtonHeight) { close ->
         offered.forEach { choice ->
             BackdropMenuItem(stringResource(tableName(choice)), { close(); onChoose(choice) }, selected = choice == selected, text = stringResource(tableHint(choice)))
         }

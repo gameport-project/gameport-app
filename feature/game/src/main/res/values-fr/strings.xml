@@ -812,4 +812,7 @@
     <string name="achievements_filter_locked">Verrouillés</string>
     <string name="achievements_unlocked_label">Débloqués</string>
     <string name="achievements_locked">Verrouillé</string>
+    <!-- game sub-pages: controllers -->
+    <string name="controllers_choose_window_title">Choisir un bouton de cet appareil</string>
+    <string name="controllers_this_device">Cet appareil</string>
 </resources>

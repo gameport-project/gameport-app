@@ -8,9 +8,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.automirrored.filled.Redo
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.Close
@@ -33,10 +31,9 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.gameport.core.designsystem.component.ButtonKind
 import app.gameport.core.designsystem.component.CircleButton
-import app.gameport.core.designsystem.component.CollapsibleCard
 import app.gameport.core.designsystem.component.ConfirmDialog
 import app.gameport.core.designsystem.component.MarkTile
-import app.gameport.core.designsystem.component.NoticeBlock
+import app.gameport.core.designsystem.component.WindowButtonHeight
 import app.gameport.core.designsystem.component.NoticeLine
 import app.gameport.core.designsystem.component.PillButton
 import app.gameport.core.designsystem.layout.PageColumn
@@ -128,7 +125,6 @@ internal fun ControllersContent(
     val select: (ControlRef?) -> Unit = { source -> focused = source }
     // A touch on a row of the list selects it and, when the mapping can be customised, opens the window at once.
     val selectFromList: (ControlRef) -> Unit = { source -> focused = source; capturing = source }
-    var showList by remember { mutableStateOf(false) }
     // Which controller is on the left of the drawing: the one of this device (where the player's own buttons are) unless the player swaps them.
     var deviceFirst by rememberSaveable { mutableStateOf(true) }
     // A link that would sit next to existing ones waits for the player to say whether it replaces them or comes in addition.
@@ -191,67 +187,68 @@ internal fun ControllersContent(
         stringResource(R.string.controllers_title),
         gameName,
         onBack,
-        mark = { MarkTile(Icons.Filled.SportsEsports, tint = KindBlue) },
+        mark = { MarkTile(Icons.Filled.SportsEsports) },
         tour = app.gameport.core.model.TourKind.GAME_CONTROLLERS,
     ) {
         PageColumn {
-                val tables = ControllerChoiceState.of(mapping, deviceFamily)
-                // What the page says about the game and its controls, in one block, a line for each.
-                NoticeBlock(controllerNotices(mapping, tables))
-                // When the game has more than one table of controls (its Steam Frame's, its Quest's), which one is read can be chosen here, next to the presets. It is shown whatever the
-                // table in use, so a choice can always be taken back.
-                if (tables.choosable && tables.offered.size > 1) TableChoice(tables.offered, mapping.presented, tables.usedTable, mapping.addedFrameControls, framePlugin == app.gameport.core.model.SteamFramePluginState.OFFERED && framePluginOn, onPresented)
-                // A game that carries Valve's plugin for the Steam Frame, on any headset: the choice to use the plugin, which is what makes the game expose the
-                // Frame's d-pad. Shown whichever controls are chosen, because the Automatic ones borrow the d-pad from the same table. Nothing for any other game or device.
-                if (framePlugin.carriesPlugin) {
-                    FramePluginChoice(framePluginOn, !framePluginBusy, framePluginWork, onFramePlugin)
-                }
-                if (mapping.showsRealTable) RealTableCard(mapping, canChoose = tables.choosable && tables.offered.size > 1)
-                // Nothing to remap while GamePort puts nothing on the controllers, nor when the Steam Frame's were asked for and the game was given its own table (the card says so).
-                if (mapping.translated && !mapping.showsRealTable) {
-                    Text(
-                        stringResource(R.string.controllers_explanation),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.widthIn(max = 720.dp),
-                    )
-
-                    Column(Modifier.fillMaxWidth().tourTarget(TourIds.CONTROLLERS_CARDS), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                        // What the game uses on the Steam Frame's controllers, above the mapping choices, folded until opened.
-                        GameTableCompact(mapping)
-                        // The presets, the profiles, undo and redo for every choice, and the side each controller is drawn on.
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-                            PresetMenu(mapping, onAutomaticChosen = { confirmingReset = true }, onPreset = onPreset)
-                            ProfilesMenu(mapping, profiles, onSaveAsked = { namingProfile = true }, onApply = onApplyProfile, onDelete = onDeleteProfile)
-                            CircleButton(Icons.AutoMirrored.Filled.Undo, stringResource(R.string.controllers_undo), onUndo, enabled = canUndo)
-                            CircleButton(Icons.AutoMirrored.Filled.Redo, stringResource(R.string.controllers_redo), onRedo, enabled = canRedo)
-                            PillButton(stringResource(R.string.controllers_swap), Icons.Filled.SwapHoriz, { deviceFirst = !deviceFirst })
-                            PillButton(
-                                stringResource(R.string.controllers_reset),
-                                Icons.Filled.RestartAlt,
-                                { confirmingReset = true },
-                                Modifier.tourTarget(TourIds.CONTROLLERS_RESET),
-                                kind = ButtonKind.DESTRUCTIVE,
-                                enabled = mapping.overrides.isNotEmpty(),
-                            )
-                        }
-                        ControllerStage(mapping, deviceFamily, focused, select, onToggleTarget = requestLink, deviceFirst = deviceFirst)
-                        // The list stays available, folded in a card like the one of the keys the game uses: the same choices, for a screen reader or a finger that misses a small control.
-                        CollapsibleCard(stringResource(R.string.controllers_list_show), showList, { showList = !showList }, icon = Icons.AutoMirrored.Filled.List) {
-                                BoxWithConstraints(Modifier.fillMaxWidth()) {
-                                    val wide = maxWidth >= 640.dp
-                                    val cards: @Composable (Modifier) -> Unit = { modifier ->
-                                        ControllerCard(Hand.LEFT, mapping, selectFromList, modifier)
-                                        ControllerCard(Hand.RIGHT, mapping, selectFromList, modifier)
-                                    }
-                                    if (wide) Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) { cards(Modifier.weight(1f)) }
-                                    else Column(verticalArrangement = Arrangement.spacedBy(16.dp)) { cards(Modifier.fillMaxWidth()) }
-                                }
-                        }
+            val tables = ControllerChoiceState.of(mapping, deviceFamily)
+            // Nothing to remap while GamePort puts nothing on the controllers, nor when the Steam Frame's were asked for and the game was given its own table (the card says so).
+            val remappable = mapping.translated && !mapping.showsRealTable
+            // What the page says about the game and its controls, as one paragraph above the tools.
+            val explanation = stringResource(R.string.controllers_explanation)
+            val said = (listOfNotNull(explanation.takeIf { remappable }) + controllerNotices(mapping, tables).map { it.text }).joinToString(" ")
+            if (said.isNotEmpty()) Text(said, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+            // When the game has more than one table of controls (its Steam Frame's, its Quest's), which one is read can be chosen here, next to the presets. It is shown whatever the
+            // table in use, so a choice can always be taken back.
+            val choice = tables.choosable && tables.offered.size > 1
+            if (choice || remappable) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+                    // The presets, the profiles, the table read, undo and redo for every choice, and the side each controller is drawn on.
+                    if (remappable) {
+                        PresetMenu(mapping, onAutomaticChosen = { confirmingReset = true }, onPreset = onPreset)
+                        ProfilesMenu(mapping, profiles, onSaveAsked = { namingProfile = true }, onApply = onApplyProfile, onDelete = onDeleteProfile)
                     }
-
-                    if (feedback != null) ControllerFeedbackSections(mapping, feedback, onChoose)
+                    if (choice) TableChoice(tables.offered, mapping.presented, tables.usedTable, mapping.addedFrameControls, framePlugin == app.gameport.core.model.SteamFramePluginState.OFFERED && framePluginOn, onPresented)
+                    if (remappable) {
+                        CircleButton(Icons.AutoMirrored.Filled.Undo, stringResource(R.string.controllers_undo), onUndo, enabled = canUndo, size = WindowButtonHeight)
+                        CircleButton(Icons.AutoMirrored.Filled.Redo, stringResource(R.string.controllers_redo), onRedo, enabled = canRedo, size = WindowButtonHeight)
+                        PillButton(stringResource(R.string.controllers_swap), Icons.Filled.SwapHoriz, { deviceFirst = !deviceFirst }, height = WindowButtonHeight)
+                        PillButton(
+                            stringResource(R.string.controllers_reset),
+                            Icons.Filled.RestartAlt,
+                            { confirmingReset = true },
+                            Modifier.tourTarget(TourIds.CONTROLLERS_RESET),
+                            kind = ButtonKind.DESTRUCTIVE,
+                            enabled = mapping.overrides.isNotEmpty(),
+                            height = WindowButtonHeight,
+                        )
+                    }
                 }
+            }
+            if (remappable) {
+                Column(Modifier.fillMaxWidth().tourTarget(TourIds.CONTROLLERS_CARDS), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    ControllerStage(mapping, deviceFamily, focused, select, onToggleTarget = requestLink, deviceFirst = deviceFirst)
+                    // The same choices as a list, for a screen reader or a finger that misses a small control.
+                    BoxWithConstraints(Modifier.fillMaxWidth()) {
+                        val wide = maxWidth >= 640.dp
+                        val cards: @Composable (Modifier) -> Unit = { modifier ->
+                            ControllerCard(Hand.LEFT, mapping, selectFromList, modifier)
+                            ControllerCard(Hand.RIGHT, mapping, selectFromList, modifier)
+                        }
+                        if (wide) Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) { cards(Modifier.weight(1f)) }
+                        else Column(verticalArrangement = Arrangement.spacedBy(16.dp)) { cards(Modifier.fillMaxWidth()) }
+                    }
+                }
+            }
+            // A game that carries Valve's plugin for the Steam Frame, on any headset: the choice to use the plugin, which is what makes the game expose the
+            // Frame's d-pad. Shown whichever controls are chosen, because the Automatic ones borrow the d-pad from the same table. Nothing for any other game or device.
+            if (framePlugin.carriesPlugin) FramePluginChoice(framePluginOn, !framePluginBusy, framePluginWork, onFramePlugin)
+            if (mapping.showsRealTable) RealTableCard(mapping, canChoose = choice)
+            if (remappable) {
+                // What the game uses on the Steam Frame's controllers, folded until opened.
+                GameTableCompact(mapping)
+                if (feedback != null) ControllerFeedbackSections(mapping, feedback, onChoose)
+            }
         }
     }
 }

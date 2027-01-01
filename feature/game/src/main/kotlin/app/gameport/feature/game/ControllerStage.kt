@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -155,18 +155,18 @@ internal fun ControllerStage(
         val game: @Composable (Modifier) -> Unit = { m ->
             Column(m.glass(boxShape).then(if (pickGame) Modifier.border(2.dp, Selected.copy(alpha = 0.85f), boxShape) else Modifier).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (pickGame) Text(stringResource(R.string.controllers_pick_game), style = MaterialTheme.typography.titleSmall, color = Selected, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)) {
-                    ControllerView(ControllerStyle.FRAME, Hand.LEFT, stringResource(R.string.controllers_art_game_left), gameLeft, touchLeft, tapGame(Hand.LEFT), Modifier.weight(1f).widthIn(max = 190.dp), pickable = if (pickGame) usedLeft else emptySet(), onPlaced = { spots["game-left"] = it }, onHover = hoverGame(Hand.LEFT), pickMode = pickGame)
-                    ControllerView(ControllerStyle.FRAME, Hand.RIGHT, stringResource(R.string.controllers_art_game_right), gameRight, touchRight, tapGame(Hand.RIGHT), Modifier.weight(1f).widthIn(max = 190.dp), pickable = if (pickGame) usedRight else emptySet(), onPlaced = { spots["game-right"] = it }, onHover = hoverGame(Hand.RIGHT), pickMode = pickGame)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)) {
+                    ControllerView(ControllerStyle.FRAME, Hand.LEFT, stringResource(R.string.controllers_art_game_left), gameLeft, touchLeft, tapGame(Hand.LEFT), Modifier.weight(1f, fill = false).width(150.dp), pickable = if (pickGame) usedLeft else emptySet(), onPlaced = { spots["game-left"] = it }, onHover = hoverGame(Hand.LEFT), pickMode = pickGame)
+                    ControllerView(ControllerStyle.FRAME, Hand.RIGHT, stringResource(R.string.controllers_art_game_right), gameRight, touchRight, tapGame(Hand.RIGHT), Modifier.weight(1f, fill = false).width(150.dp), pickable = if (pickGame) usedRight else emptySet(), onPlaced = { spots["game-right"] = it }, onHover = hoverGame(Hand.RIGHT), pickMode = pickGame)
                 }
             }
         }
         val device: @Composable (Modifier) -> Unit = { m ->
             Column(m.glass(boxShape).then(if (pickDevice) Modifier.border(2.dp, Selected.copy(alpha = 0.85f), boxShape) else Modifier).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (pickDevice) Text(stringResource(R.string.controllers_pick_device), style = MaterialTheme.typography.titleSmall, color = Selected, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)) {
-                    ControllerView(deviceStyle, Hand.LEFT, stringResource(R.string.controllers_art_device_left), deviceLeft, pickLeft, tapDevice(Hand.LEFT), Modifier.weight(1f).widthIn(max = 190.dp), pickable = if (pickDevice) pickLeft else emptySet(), onPlaced = { spots["device-left"] = it }, onHover = hoverDevice(Hand.LEFT), hoverable = pickLeft, pickMode = pickDevice)
-                    ControllerView(deviceStyle, Hand.RIGHT, stringResource(R.string.controllers_art_device_right), deviceRight, pickRight, tapDevice(Hand.RIGHT), Modifier.weight(1f).widthIn(max = 190.dp), pickable = if (pickDevice) pickRight else emptySet(), onPlaced = { spots["device-right"] = it }, onHover = hoverDevice(Hand.RIGHT), hoverable = pickRight, pickMode = pickDevice)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)) {
+                    ControllerView(deviceStyle, Hand.LEFT, stringResource(R.string.controllers_art_device_left), deviceLeft, pickLeft, tapDevice(Hand.LEFT), Modifier.weight(1f, fill = false).width(150.dp), pickable = if (pickDevice) pickLeft else emptySet(), onPlaced = { spots["device-left"] = it }, onHover = hoverDevice(Hand.LEFT), hoverable = pickLeft, pickMode = pickDevice)
+                    ControllerView(deviceStyle, Hand.RIGHT, stringResource(R.string.controllers_art_device_right), deviceRight, pickRight, tapDevice(Hand.RIGHT), Modifier.weight(1f, fill = false).width(150.dp), pickable = if (pickDevice) pickRight else emptySet(), onPlaced = { spots["device-right"] = it }, onHover = hoverDevice(Hand.RIGHT), hoverable = pickRight, pickMode = pickDevice)
                 }
             }
         }

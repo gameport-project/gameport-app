@@ -17,16 +17,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.text.font.FontWeight
+import app.gameport.core.designsystem.component.KeyChip
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import app.gameport.core.designsystem.component.GlassCard
-import app.gameport.core.designsystem.component.GlassChip
-import app.gameport.core.designsystem.component.SectionHeader
 import app.gameport.core.designsystem.component.SwitchRow
 import app.gameport.core.designsystem.component.focusRing
 import app.gameport.core.designsystem.theme.Shapes
@@ -40,23 +38,25 @@ import app.gameport.core.model.Hand
 @Composable
 internal fun ControllerCard(hand: Hand, mapping: ControllerMapping, onSelect: (ControlRef) -> Unit, modifier: Modifier) {
     val controls = mapping.detected.filter { it.hand == hand && it.group != "thumbrest" }.sortedBy { ORDER.indexOf(it.group).let { i -> if (i < 0) ORDER.size else i } }
-    GlassCard(modifier) {
-        SectionHeader(stringResource(if (hand == Hand.LEFT) R.string.controllers_left else R.string.controllers_right), icon = Icons.Filled.SportsEsports)
+    Column(modifier.glass(Shapes.Card).padding(horizontal = 17.dp, vertical = 14.dp)) {
+        Row(Modifier.padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Filled.SportsEsports, contentDescription = null, modifier = Modifier.size(16.dp))
+            Text(stringResource(if (hand == Hand.LEFT) R.string.controllers_left else R.string.controllers_right), style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
+        }
         if (controls.isEmpty()) Text(stringResource(R.string.controllers_none), color = MaterialTheme.colorScheme.onSurfaceVariant)
         controls.forEach { source ->
             Row(
-                Modifier.fillMaxWidth().focusRing(Shapes.Row).clip(Shapes.Row).clickable { onSelect(source) }.heightIn(min = 48.dp).padding(horizontal = 10.dp, vertical = 8.dp),
+                Modifier.fillMaxWidth().focusRing(Shapes.Row).clip(Shapes.Row).clickable { onSelect(source) }.heightIn(min = 48.dp).padding(start = 10.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(controlLabel(source.group), modifier = Modifier.weight(1f))
+                Text(controlLabel(source.group), modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                 val targets = mapping.targetsFor(source)
-                val color = Color.White
                 FlowRow(Modifier.weight(1.4f), horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End), verticalArrangement = Arrangement.spacedBy(6.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-                    if (targets.isEmpty()) GlassChip(label = stringResource(R.string.controllers_nothing), contentColor = color)
-                    targets.forEach { GlassChip(label = targetLabel(it), contentColor = color) }
+                    if (targets.isEmpty()) KeyChip(stringResource(R.string.controllers_nothing), empty = true)
+                    targets.forEach { KeyChip(targetLabel(it)) }
                     // Adding a button: the same window, where more than one can be ticked.
-                    Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.controllers_add), tint = color, modifier = Modifier.size(20.dp))
+                    Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.controllers_add), modifier = Modifier.padding(start = 6.dp).size(20.dp))
                 }
             }
         }

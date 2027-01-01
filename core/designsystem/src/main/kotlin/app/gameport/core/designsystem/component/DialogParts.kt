@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -20,7 +21,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.gameport.core.designsystem.theme.Shapes
 
 /** The title of a window under its mark, set on a tile. */
@@ -30,7 +33,7 @@ fun TiledDialogTitle(icon: ImageVector, text: String) {
         Box(Modifier.size(44.dp).clip(Shapes.Cover).background(Color.White.copy(alpha = 0.10f)), Alignment.Center) {
             Icon(icon, contentDescription = null, modifier = Modifier.size(22.dp))
         }
-        Text(text)
+        Text(text, style = MaterialTheme.typography.titleLarge.copy(fontSize = 19.sp, fontWeight = FontWeight.Bold))
     }
 }
 

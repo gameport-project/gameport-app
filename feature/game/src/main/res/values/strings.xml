@@ -813,4 +813,7 @@
     <string name="achievements_filter_locked">Locked</string>
     <string name="achievements_unlocked_label">Unlocked</string>
     <string name="achievements_locked">Locked</string>
+    <!-- game sub-pages: controllers -->
+    <string name="controllers_choose_window_title">Choose a button of this device</string>
+    <string name="controllers_this_device">This device</string>
 </resources>

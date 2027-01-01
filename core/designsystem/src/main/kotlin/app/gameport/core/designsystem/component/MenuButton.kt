@@ -30,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.gameport.core.designsystem.layout.windowSize
 import app.gameport.core.designsystem.theme.Dimens
@@ -42,11 +43,12 @@ fun MenuButton(
     icon: ImageVector?,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    height: Dp = Dimens.Control,
     content: @Composable ColumnScope.(close: () -> Unit) -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
     Box {
-        GlassButton(onClick = { open = true }, enabled = enabled, modifier = modifier.heightIn(min = Dimens.Control)) {
+        GlassButton(onClick = { open = true }, enabled = enabled, modifier = modifier.heightIn(min = height)) {
             if (icon != null) Icon(icon, contentDescription = null, modifier = Modifier.padding(end = 8.dp).size(18.dp))
             Text(label, Modifier.weight(1f, fill = false))
             Icon(Icons.Filled.ExpandMore, contentDescription = null, modifier = Modifier.padding(start = 8.dp).size(18.dp))
