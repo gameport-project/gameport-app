@@ -99,12 +99,11 @@ internal fun PortPage(ui: PortUi, entry: PortEntry, gameLanguage: String, action
         top = { if (!signedIn) Spacer(Modifier.height(TOUCH)) },
         pills = { PortPills(ui, entry, focusGame != null, onPlayers = { playersOpen = true }, onRepository = actions.onOpenRepository) },
         facts = {
-            Text(
-                manifest.description.inLanguage(language).ifBlank { manifest.summary.inLanguage(language) },
-                Modifier.widthIn(max = DESCRIPTION_WIDTH),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            // What the port is in one sentence, then at length.
+            Text(manifest.summary.inLanguage(language), Modifier.widthIn(max = DESCRIPTION_WIDTH), style = MaterialTheme.typography.bodyLarge)
+            manifest.description.inLanguage(language).takeIf { it.isNotBlank() }?.let {
+                Text(it, Modifier.widthIn(max = DESCRIPTION_WIDTH), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         },
         strip = { PortFacts(ui, entry) },
         banner = { if (state != null && panel) PortInstallProgress(state, ui, entry, actions) },
