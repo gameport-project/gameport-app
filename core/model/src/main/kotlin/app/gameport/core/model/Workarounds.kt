@@ -62,10 +62,10 @@ enum class OfficialClientOff(val words: String) {
 
 object Workarounds {
     /** What the injected layer of this version can do (xrlayer/workarounds.h): nothing else is shown or asked for. */
-    val KNOWN = listOf("presence", "steam_frame_gpu", "steam_frame_identity", "steam_voice_call", "steam_voice_off")
+    val KNOWN = listOf("presence", "steam_frame_gpu", "steam_frame_identity", "steam_frame_maker", "steam_voice_call", "steam_voice_off")
 
     /** The ones a player can switch on or off on a game's page. The others only make a game work: they are never a setting, and nothing of them is shown. */
-    val PLAYER_CHOICE = setOf("presence", "steam_frame_identity", "steam_voice_call", "steam_voice_off")
+    val PLAYER_CHOICE = setOf("presence", "steam_frame_identity", "steam_frame_maker", "steam_voice_call", "steam_voice_off")
 
     /**
      * The words of a workaround the player can choose, for when the developer's console has none: the choice is always on the game's page, and the player has the last word.
@@ -77,6 +77,12 @@ object Workarounds {
             nameFr = "Identité Steam Frame",
             textEn = "The game sees this device as a Steam Frame. For a game made for Steam that checks the Meta store on a Quest and refuses to start. Automatic turns it on for a game known or found to need it, and this choice can turn it on or off.",
             textFr = "Le jeu voit cet appareil comme un Steam Frame. Pour un jeu fait pour Steam qui vérifie le store Meta sur une Quest et refuse de démarrer. En automatique, activé pour un jeu connu ou détecté comme en ayant besoin, et ce choix permet de l'activer ou de le désactiver.",
+        ),
+        "steam_frame_maker" to WorkaroundText(
+            nameEn = "Maker given as Valve",
+            nameFr = "Constructeur annoncé comme Valve",
+            textEn = "The game sees this device as made by Valve. For an Unreal game made for the Steam Frame that plays its sound with no image: it starts VR only on this maker. Automatic turns it on for a game known to need it. Applies at the next start of the game.",
+            textFr = "Le jeu voit cet appareil comme fabriqué par Valve. Pour un jeu Unreal fait pour le Steam Frame qui joue le son sans image : il ne démarre la VR qu'avec ce constructeur. En automatique, activé pour un jeu connu comme en ayant besoin. S'applique au prochain lancement du jeu.",
         ),
         "steam_voice_call" to WorkaroundText(
             nameEn = "Steam microphone in call mode",
@@ -93,12 +99,19 @@ object Workarounds {
     )
 
     /**
-     * What GamePort does by itself for a game, without the list and without anything for the player: Deadly Delivery (3743090) only signs in through Steam on a Steam Frame.
+     * What GamePort does by itself for a game, without the list and without anything for the player: Deadly Delivery (3743090) only signs in through Steam on a Steam Frame, Action Hero (4688290) only starts VR for a Valve device.
      */
-    private val BUILT_IN = mapOf(3743090 to setOf("steam_frame_gpu"))
+    private val BUILT_IN = mapOf(3743090 to setOf("steam_frame_gpu"), 4688290 to setOf("steam_frame_maker"))
 
-    /** The ids to ask the layer for, for [appId]: what is built in, the player's choices, else what the developer's list names ([listed]). */
+    /** What is built in for [appId]. */
+    fun builtIn(appId: Int): Set<String> = BUILT_IN[appId].orEmpty()
+
+    /**
+     * The ids to ask the layer for, for [appId]: the player's choices, else what is built in or what the developer's list names ([listed]).
+     * A built-in the player cannot choose is always on.
+     */
     fun active(appId: Int, chosen: Map<String, WorkaroundMode>, listed: Set<String>): List<String> = KNOWN.filter { id ->
-        id in BUILT_IN[appId].orEmpty() || (chosen[id]?.takeIf { id in PLAYER_CHOICE } ?: WorkaroundMode.AUTO).applies(id in listed)
+        val own = id in builtIn(appId)
+        if (id in PLAYER_CHOICE) (chosen[id] ?: WorkaroundMode.AUTO).applies(own || id in listed) else own || id in listed
     }
 }

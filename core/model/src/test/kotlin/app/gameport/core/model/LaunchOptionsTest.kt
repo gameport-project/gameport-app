@@ -103,7 +103,7 @@ class LaunchOptionsTest {
     fun `the developer's list is not for a flat game or a device that is not a headset`() {
         assertEquals(LaunchChoice("", LaunchSource.NONE), LaunchOptions.resolve(emptyList(), null, "-xr", isVr = false))
         assertEquals(emptyList<String>(), LaunchOptions.effective(options, null, "-xr", isVr = false))
-        assertEquals(listOf("-windowed"), LaunchOptions.effective(options, setOf("-windowed", "-xr"), "-xr", isVr = false))
+        assertEquals(listOf("-windowed", "-xr"), LaunchOptions.effective(options, setOf("-windowed", "-xr"), "-xr", isVr = false))
         assertNull(LaunchOptions.applicable("-xr", isVr = false))
         assertNull(LaunchOptions.applicable("", isVr = false))
     }
@@ -151,5 +151,13 @@ class LaunchOptionsTest {
         assertNull(asked.running(13, 1_000 + LaunchRecord.CLAIM_MS + 1).inUse)
         assertEquals(running, running.running(0, 900_000))
         assertEquals(running, LaunchRecord.fromJson(running.toJson()))
+    }
+
+    @Test
+    fun `an argument typed by hand is kept and passed`() {
+        assertEquals(setOf("-vr", "-log"), LaunchOptions.added(emptySet(), " -vr -log "))
+        assertNull(LaunchOptions.added(emptySet(), "  "))
+        assertNull(LaunchOptions.added(emptySet(), "-x;rm"))
+        assertEquals(listOf("-vr"), LaunchOptions.effective(emptyList(), setOf("-vr"), null, isVr = true))
     }
 }

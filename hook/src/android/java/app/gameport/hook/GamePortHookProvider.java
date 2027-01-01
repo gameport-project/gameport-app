@@ -201,6 +201,7 @@ public final class GamePortHookProvider extends ContentProvider {
                 sessionLog.start();
             }
             followActivityForUnityPlayerStub(context);
+            passArgumentsToUnreal(context);
             // A game that quits by itself (System.exit) leaves no activity callback: this still tells GamePort it is gone.
             final Context closing = context.getApplicationContext();
             Runtime.getRuntime().addShutdownHook(new Thread(new Runnable() {
@@ -273,6 +274,57 @@ public final class GamePortHookProvider extends ContentProvider {
         }
     }
 
+    private Application.ActivityLifecycleCallbacks unrealArguments;
+
+    /** Before an Unreal game's first screen reads its command line, the arguments GamePort started it with are put where it reads them. */
+    private void passArgumentsToUnreal(final Context context) {
+        try {
+            android.content.pm.ApplicationInfo info = context.getPackageManager().getApplicationInfo(context.getPackageName(), android.content.pm.PackageManager.GET_META_DATA);
+            if (info.metaData == null) return;
+            Object five = info.metaData.get("com.epicgames.unreal.GameActivity.ProjectName");
+            Object four = info.metaData.get("com.epicgames.ue4.GameActivity.ProjectName");
+            if (five == null && four == null) return;
+            final String asset = five != null ? "UECommandLine.txt" : "UE4CommandLine.txt";
+            final File file = new File(context.getFilesDir(), (five != null ? "UnrealGame/" + five : "UE4Game/" + four) + "/" + asset);
+            unrealArguments = new Application.ActivityLifecycleCallbacks() {
+                private boolean first = true;
+
+                @Override public void onActivityPreCreated(Activity a, Bundle b) {
+                    boolean opening = first;
+                    first = false;
+                    try {
+                        android.content.Intent intent = a.getIntent();
+                        boolean fromGamePort = intent != null && intent.getBooleanExtra("app.gameport.launched", false);
+                        // A game started without GamePort gets no argument of an earlier start. Only the first screen says how it was
+                        // started: a later one may be opened by the game itself, without the extras.
+                        if (!fromGamePort && !opening) return;
+                        String arguments = fromGamePort ? intent.getStringExtra("unity") : null;
+                        String apkLine = "";
+                        try (java.io.BufferedReader reader = new java.io.BufferedReader(new java.io.InputStreamReader(context.getAssets().open(asset), "UTF-8"))) {
+                            apkLine = reader.readLine();
+                        } catch (java.io.FileNotFoundException none) {
+                            // A game without a command line of its own.
+                        }
+                        UnrealArguments.apply(file, apkLine, arguments);
+                        if (arguments != null) Log.i(TAG, "launch arguments written for Unreal: " + arguments);
+                    } catch (Throwable t) {
+                        Log.w(TAG, "the launch arguments could not be written for Unreal", t);
+                    }
+                }
+                @Override public void onActivityCreated(Activity a, Bundle b) {}
+                @Override public void onActivityStarted(Activity a) {}
+                @Override public void onActivityResumed(Activity a) {}
+                @Override public void onActivityPaused(Activity a) {}
+                @Override public void onActivityStopped(Activity a) {}
+                @Override public void onActivitySaveInstanceState(Activity a, Bundle b) {}
+                @Override public void onActivityDestroyed(Activity a) {}
+            };
+            ((Application) context.getApplicationContext()).registerActivityLifecycleCallbacks(unrealArguments);
+        } catch (Throwable t) {
+            Log.w(TAG, "the launch arguments are not passed to Unreal", t);
+        }
+    }
+
     /** True when GamePort asked for this process to be started to send the game's saves, and not for the game to be played. */
     private static boolean startedToSendSaves(Context context) {
         try {
@@ -292,6 +344,8 @@ public final class GamePortHookProvider extends ContentProvider {
                 Log.i(TAG, "a screen of the game is opening: the usual start-up");
                 catchUpMode = false;
                 startUp(context);
+                // Registered while this screen is already being created, so it is told here.
+                if (unrealArguments != null) unrealArguments.onActivityPreCreated(a, b);
             }
             @Override public void onActivityCreated(Activity a, Bundle b) {}
             @Override public void onActivityStarted(Activity a) {}
@@ -1682,6 +1736,8 @@ public final class GamePortHookProvider extends ContentProvider {
                     int written = SteamFrameIdentity.apply(android.os.Build.class);
                     Log.i(TAG, "device identity: the game is shown a Steam Frame (" + written + " of " + SteamFrameIdentity.FIELDS.length + " names written)");
                 }
+                // After the identity, whose maker and model it replaces.
+                if (SteamFrameMaker.asked(workarounds)) Log.i(TAG, "device identity: maker Valve, model Lepton: " + (SteamFrameMaker.apply(android.os.Build.class) ? "written" : "not written"));
             } catch (Throwable t) {
                 Log.w(TAG, "could not show the game a Steam Frame", t);
             }

@@ -1,5 +1,7 @@
 package app.gameport.feature.game
 
+import app.gameport.core.designsystem.component.GlassTextField
+import androidx.compose.material.icons.filled.Add
 import app.gameport.core.designsystem.layout.dialogMaxHeight
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.mutableStateOf
@@ -231,12 +233,37 @@ internal fun LaunchArgumentsDialog(options: List<LaunchOption>, effective: Set<S
         maxHeight = dialogMaxHeight(),
         buttons = listOf({ PillButton(stringResource(R.string.game_settings_done), Icons.Filled.Check, onDone, it, kind = ButtonKind.PRIMARY, height = WindowButtonHeight) }),
     ) {
-        ChoiceChips(
-            options,
-            selected = { it.arguments in effective },
-            label = { it.arguments },
-            onClick = { onPicked(LaunchOptions.toggled(effective, it.arguments)) },
-            caption = stringResource(R.string.game_settings_launch_arguments),
+        if (options.isNotEmpty()) {
+            ChoiceChips(
+                options,
+                selected = { it.arguments in effective },
+                label = { it.arguments },
+                onClick = { onPicked(LaunchOptions.toggled(effective, it.arguments)) },
+                caption = stringResource(R.string.game_settings_launch_arguments),
+            )
+        }
+        var typed by rememberSaveable { mutableStateOf("") }
+        val added = LaunchOptions.added(effective, typed)
+        GlassTextField(
+            value = typed,
+            onValueChange = { typed = it },
+            label = stringResource(R.string.game_settings_launch_manual),
+            why = stringResource(R.string.game_settings_launch_manual_why),
+        )
+        if (added == null && typed.isNotBlank()) {
+            Text(stringResource(R.string.game_settings_launch_refused), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+        }
+        PillButton(
+            stringResource(R.string.game_settings_launch_add),
+            Icons.Filled.Add,
+            {
+                added?.let {
+                    onPicked(it)
+                    typed = ""
+                }
+            },
+            enabled = added != null,
+            height = WindowButtonHeight,
         )
         options.forEach { option ->
             option.description?.takeIf { it.isNotBlank() }?.let {

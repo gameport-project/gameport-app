@@ -91,14 +91,14 @@ fun GameSettingsScreen(onBack: () -> Unit, viewModel: GameSettingsViewModel = hi
     val installedNow = installState is InstallState.Installed
     // Only what means something for this game now.
     val patching = installedNow || installState is InstallState.Patching || installState is InstallState.Installing
-    val launchable = LaunchOptions.offered(launchOptions, listedArguments)
+    val launchable = LaunchOptions.offered(launchOptions, listedArguments, settings.launchArguments)
     val comfort = viewModel.isHeadset && isVrGame
     // Only when Steam has a channel other than the normal one with an Android build: otherwise there is nothing to tell.
     val otherChannels = UpdateChannels.hasOthers(channels)
     val content = installedNow && !extraContent.isEmpty
     val available = buildList {
         if (comfort) add(GameSection.COMFORT)
-        if (launchable.isNotEmpty()) add(GameSection.START)
+        add(GameSection.START)
         if (otherChannels) add(GameSection.CHANNELS)
         if (content) add(GameSection.EXTRA)
         if (patching) add(GameSection.PATCH)

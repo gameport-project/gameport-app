@@ -180,7 +180,7 @@ class GameCompatViewModel @Inject constructor(
         val family = deviceFamily ?: return@flow
         val detected = installer.detectedWorkarounds(appId, family)
         emitAll(gameDefaults.lists.map { list ->
-            val listed = list.workaroundsFor(appId, family) + detected
+            val listed = list.workaroundsFor(appId, family) + detected + app.gameport.core.model.Workarounds.builtIn(appId)
             app.gameport.core.model.Workarounds.KNOWN.filter { it in app.gameport.core.model.Workarounds.PLAYER_CHOICE }.mapNotNull { id -> (list.workarounds[id] ?: app.gameport.core.model.Workarounds.DEFAULT_TEXT[id])?.let { WorkaroundRow(id, it, id in listed) } }
         })
     }.flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.Lazily, emptyList())

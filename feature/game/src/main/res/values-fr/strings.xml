@@ -829,4 +829,8 @@
     <string name="controllers_preset_text">Une disposition toute prête.</string>
     <string name="game_menu_report">Signaler</string>
     <string name="report_short">Signaler</string>
+    <string name="game_settings_launch_manual">Argument à ajouter</string>
+    <string name="game_settings_launch_manual_why">Saisi à la main, par exemple -vr.</string>
+    <string name="game_settings_launch_add">Ajouter</string>
+    <string name="game_settings_launch_refused">Uniquement des lettres sans accent, des chiffres, des espaces et . _ : = , + / -, 120 caractères au plus.</string>
 </resources>

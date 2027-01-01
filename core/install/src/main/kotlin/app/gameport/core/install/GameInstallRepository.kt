@@ -2046,7 +2046,12 @@ class GameInstallRepository @Inject constructor(
         // The patched game reads this mark to know GamePort started it, so it can open GamePort again when it closes.
         return packages.launchIntent(packageName, immersive = !flat)
             ?.also { intent ->
-                LaunchOptions.unityExtra(listOf(arguments.args))?.let { intent.putExtra(LaunchOptions.UNITY_EXTRA, it); events.note(appId, "started with the arguments: $it (${arguments.source.wire})") }
+                LaunchOptions.unityExtra(listOf(arguments.args))?.let {
+                    // Unity reads the first, Godot the second; for Unreal, the hook writes the first where the engine reads its command line.
+                    intent.putExtra(LaunchOptions.UNITY_EXTRA, it)
+                    intent.putExtra(LaunchOptions.GODOT_EXTRA, it.split(' ').filter(String::isNotEmpty).toTypedArray())
+                    events.note(appId, "started with the arguments: $it (${arguments.source.wire})")
+                }
                 launchRecords.asked(appId, arguments)
             }
             ?.also { it.putExtra("app.gameport.launched", true); playHistory.markPlayed(appId); events.note(appId, "$LAUNCH_NOTE: ${it.component?.flattenToShortString() ?: it.`package`}") }

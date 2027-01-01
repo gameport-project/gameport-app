@@ -30,7 +30,7 @@ class GameDefaultsListTest {
 
     @Test
     fun `the choices with words of their own have them in both languages, written without a semicolon`() {
-        assertEquals(setOf("steam_frame_identity", "steam_voice_call", "steam_voice_off"), Workarounds.DEFAULT_TEXT.keys)
+        assertEquals(setOf("steam_frame_identity", "steam_frame_maker", "steam_voice_call", "steam_voice_off"), Workarounds.DEFAULT_TEXT.keys)
         // The official Steam client is not one of the layer's workarounds: the list never asks the layer for it.
         assertEquals(emptyList<String>(), Workarounds.active(10, mapOf(OfficialSteamClient.ID to WorkaroundMode.ON), setOf(OfficialSteamClient.ID)))
         for (words in Workarounds.DEFAULT_TEXT.values) {
@@ -54,6 +54,8 @@ class GameDefaultsListTest {
         assertEquals(listOf("presence"), Workarounds.active(10, mapOf("presence" to WorkaroundMode.ON), emptySet()))
         // Built in: without any list, and no choice of the player turns it off.
         assertEquals(listOf("steam_frame_gpu"), Workarounds.active(3743090, mapOf("steam_frame_gpu" to WorkaroundMode.OFF), emptySet()))
+        assertEquals(listOf("steam_frame_maker"), Workarounds.active(4688290, emptyMap(), emptySet()))
+        assertEquals(emptyList<String>(), Workarounds.active(4688290, mapOf("steam_frame_maker" to WorkaroundMode.OFF), emptySet()))
         assertEquals(emptyList<String>(), Workarounds.active(10, emptyMap(), emptySet()))
     }
 

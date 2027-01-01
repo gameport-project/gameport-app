@@ -70,6 +70,7 @@ data class LaunchRecord(val applied: LaunchChoice? = null, val requested: Launch
  */
 object LaunchOptions {
     const val UNITY_EXTRA = "unity"
+    const val GODOT_EXTRA = "command_line_params"
 
     /** The relay's rule for a line of arguments: short, and a few characters only. */
     const val MAX_LINE = 120
@@ -136,9 +137,16 @@ object LaunchOptions {
         return options.filter { it in kept }
     }
 
-    /** The options the player can pick from: what Steam lists, and the flags of the developer's list that Steam does not. */
-    fun offered(options: List<LaunchOption>, listed: String?): List<LaunchOption> =
-        options + flags(listed.orEmpty()).distinct().filter { flag -> options.none { it.arguments == flag } }.map { LaunchOption(it, null, vr = false) }
+    /** The options the player can pick from: what Steam lists, then the flags of the developer's list and those typed by hand ([picked]) that Steam does not. */
+    fun offered(options: List<LaunchOption>, listed: String?, picked: Set<String>? = null): List<LaunchOption> =
+        options + (flags(listed.orEmpty()) + picked.orEmpty()).distinct().filter { flag -> options.none { it.arguments == flag } }.map { LaunchOption(it, null, vr = false) }
+
+    /** The selection once the line [typed] is added to [current], or null when the line holds nothing that can be passed to a game. */
+    fun added(current: Set<String>, typed: String): Set<String>? {
+        val line = typed.trim()
+        if (line.isEmpty() || !isLine(line)) return null
+        return flags(line).fold(current) { picked, flag -> if (flag in picked) picked else toggled(picked, flag) }
+    }
 
     /** What the developer's list says for this start: like the arguments picked without asking, it is not for a flat game, nor for a device that is not a headset ([isVr] false). */
     fun applicable(listed: String?, isVr: Boolean?): String? = listed.takeIf { isVr != false }
@@ -150,7 +158,7 @@ object LaunchOptions {
     fun effective(options: List<LaunchOption>, picked: Set<String>?, listed: String?, isVr: Boolean?): List<String> {
         val said = applicable(listed, isVr)
         return when {
-            picked != null -> chosen(offered(options, said), picked, isVr)
+            picked != null -> chosen(offered(options, said, picked), picked, isVr)
             said != null -> flags(said)
             else -> chosen(options, null, isVr)
         }

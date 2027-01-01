@@ -830,4 +830,8 @@
     <string name="controllers_preset_text">A ready-made mapping.</string>
     <string name="game_menu_report">Report</string>
     <string name="report_short">Report</string>
+    <string name="game_settings_launch_manual">Argument to add</string>
+    <string name="game_settings_launch_manual_why">Typed by hand, for example -vr.</string>
+    <string name="game_settings_launch_add">Add</string>
+    <string name="game_settings_launch_refused">Only letters without accents, digits, spaces and . _ : = , + / -, up to 120 characters.</string>
 </resources>
