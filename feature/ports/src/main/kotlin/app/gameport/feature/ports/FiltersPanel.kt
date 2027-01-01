@@ -15,7 +15,7 @@ import app.gameport.core.designsystem.component.PanelChoices
 import app.gameport.core.designsystem.component.PillButton
 import app.gameport.core.designsystem.component.SidePanel
 
-/** The filters of the store, on top of its tabs: the type of port, what there is to bring, the devices and the version. The list behind follows each choice. */
+/** The filters of the store, on top of its tabs: what there is to bring, the state on this device and the version. The list behind follows each choice. */
 @Composable
 internal fun FiltersPanel(open: Boolean, ui: PortsUi, onChange: (PortFilters) -> Unit, onClose: () -> Unit) {
     val filters = ui.filters
@@ -29,12 +29,6 @@ internal fun FiltersPanel(open: Boolean, ui: PortsUi, onChange: (PortFilters) ->
             PillButton(stringResource(R.string.ports_filters_done_count, ui.shown.size), Icons.Filled.Check, onClose, Modifier.weight(1f), kind = ButtonKind.PRIMARY, height = BUTTON_HEIGHT)
         },
     ) {
-        if (ui.categories.size > 1 || filters.categories.isNotEmpty()) PanelChoices(stringResource(R.string.ports_filter_type)) {
-            ui.categories.forEach { category ->
-                val on = category in filters.categories
-                FilterPill(stringResource(categoryName(category)), on, { onChange(filters.copy(categories = if (on) filters.categories - category else filters.categories + category)) })
-            }
-        }
         PanelChoices(stringResource(R.string.ports_filter_needs)) {
             PortNeed.entries.forEach { need ->
                 val on = need in filters.needs

@@ -68,14 +68,6 @@ class PortFiltersTest {
     }
 
     @Test
-    fun `a port type keeps its ports, and only the types present are offered`() {
-        assertEquals(listOf("b"), ids(PortFilters(categories = setOf("decomp"))))
-        assertEquals(listOf("a", "b", "c"), ids(PortFilters(categories = setOf("decomp", "source-port"))))
-        assertEquals(listOf("decomp", "source-port"), ports.presentCategories())
-        assertEquals(1, PortFilters(categories = setOf("decomp")).activeCount)
-    }
-
-    @Test
     fun `the switches add up`() {
         assertEquals(listOf("b"), ids(PortFilters(onlyVerified = true)))
         assertEquals(listOf("c"), ids(PortFilters(onlyUpdates = true), updated = setOf("c")))
