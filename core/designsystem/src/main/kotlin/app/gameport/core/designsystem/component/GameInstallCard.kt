@@ -57,6 +57,7 @@ fun GameInstallCard(state: InstallState, speedUnit: SpeedUnit, extras: List<Extr
             listOfNotNull(speedText(downloading.bytesPerSecond, speedUnit), downloading.etaSeconds?.let { etaText(it) }).joinToString(" · ")
         } else null,
         steps = { StageTabs(stage) },
+        attention = (state as? InstallState.Installing)?.step == InstallStep.AWAITING_CONFIRMATION,
         progress = overall,
         // Without the plan of the extra content (the downloads page does not follow it), the one being put in place is still named.
         lines = listOf(game) + others.ifEmpty { listOfNotNull(extra?.let { PanelLine(it.name, Stand.ACTIVE, it.progress, "${(it.progress * 100).toInt()}%", Icons.Filled.Extension) }) },

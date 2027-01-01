@@ -1,5 +1,6 @@
 package app.gameport.core.designsystem.component
 
+import app.gameport.core.designsystem.theme.CompatOrange
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -65,9 +66,11 @@ fun InstallPanel(
     info: String? = null,
     note: String? = null,
     failed: Boolean = false,
+    /** Something is asked of the player: the card is outlined in orange. */
+    attention: Boolean = false,
     actions: @Composable () -> Unit = {},
 ) {
-    GlassCard(modifier.fillMaxWidth().border(1.dp, if (failed) MessageBlocking else Color.White.copy(alpha = 0.6f), Shapes.Card)) {
+    GlassCard(modifier.fillMaxWidth().border(1.dp, if (failed) MessageBlocking else if (attention) CompatOrange else Color.White.copy(alpha = 0.6f), Shapes.Card)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
             if (info != null) Text(info, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
