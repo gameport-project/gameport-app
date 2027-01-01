@@ -1,5 +1,8 @@
 package app.gameport
 
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.navigation.NavController
 import android.app.Activity
 import android.view.WindowManager
@@ -82,6 +85,9 @@ import app.gameport.whatsnew.PortsNewsHost
 import app.gameport.whatsnew.newsOver
 import app.gameport.whatsnew.windowInUse
 
+/** How long a page takes to replace another. */
+private const val PAGE_FADE_MS = 90
+
 @Composable
 fun GamePortApp(viewModel: AppViewModel = hiltViewModel(), openWorkshop: Int? = null, onWorkshopOpened: () -> Unit = {}, openMockup: Boolean = false, onMockupOpened: () -> Unit = {}) {
     // The height of the app's window is known to the dialogs, which keep to about 70 % of it.
@@ -163,7 +169,15 @@ private fun GamePortContent(viewModel: AppViewModel, openWorkshop: Int?, onWorks
         nav = shellNav(navController, shown, hasPorts.value != false),
         tools = { ShellTools(navController, shown) },
     ) {
-    NavHost(navController = navController, startDestination = AuthRoute) {
+    // A page opens at once: a short fade, not the 700 ms of the library's default, during which both pages are drawn.
+    NavHost(
+        navController = navController,
+        startDestination = AuthRoute,
+        enterTransition = { fadeIn(tween(PAGE_FADE_MS)) },
+        exitTransition = { fadeOut(tween(PAGE_FADE_MS)) },
+        popEnterTransition = { fadeIn(tween(PAGE_FADE_MS)) },
+        popExitTransition = { fadeOut(tween(PAGE_FADE_MS)) },
+    ) {
         authScreen(offerPorts)
         guestHomeScreen(onOpenPort = { id, game -> navController.navigate(PortRoute(id, game)) }, onOpenSettings = { navController.navigate(SettingsRoute()) })
         portsScreen(onBack = navController::goBack, onOpenPort = { id, game -> navController.navigate(PortRoute(id, game)) })

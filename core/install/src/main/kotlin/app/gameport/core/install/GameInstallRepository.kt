@@ -400,7 +400,7 @@ class GameInstallRepository @Inject constructor(
     fun observeUpdating(): Flow<Set<Int>> =
         combine(operations, packages.packageChanges()) { ops, _ ->
             installed.all().filter { (appId, pkg) -> packages.isInstalled(pkg) && isUpdating(appId, ops) }.keys
-        }
+        }.flowOn(Dispatchers.IO) // Packages and files are read: never on the thread that draws.
 
     private fun isUpdating(appId: Int, ops: Map<Int, InstallState>): Boolean {
         // Nothing is waiting to go on again while GamePort is offline or replacing itself: the resume does not start then.
@@ -414,7 +414,7 @@ class GameInstallRepository @Inject constructor(
         combine(operations, packages.packageChanges()) { ops, _ ->
             (ops.keys + installed.all().keys + incomplete.all().keys + leftoverIds()).associateWith { stateOf(it, ops) }
                 .filterValues { it !is InstallState.NotInstalled }
-        }
+        }.flowOn(Dispatchers.IO)
 
     private fun stateOf(appId: Int, ops: Map<Int, InstallState>): InstallState =
         ops[appId]
@@ -1270,7 +1270,7 @@ class GameInstallRepository @Inject constructor(
             packages.packageChanges().map { installed.all().keys.filter(::isPatchOutdated).toSet() },
             // A game with no licence any more is not offered a patch. Until the library says something, nothing is left out.
             library.observeLibrary().map { loaded -> loaded.gone.map { it.appId }.toSet() }.onStart { emit(emptySet()) }.distinctUntilChanged(),
-        ) { behind, gone -> behind - gone }.distinctUntilChanged()
+        ) { behind, gone -> behind - gone }.distinctUntilChanged().flowOn(Dispatchers.IO)
 
     private val _patchAll = MutableStateFlow<app.gameport.core.model.PatchAllState?>(null)
     private var patchAllJob: Job? = null
