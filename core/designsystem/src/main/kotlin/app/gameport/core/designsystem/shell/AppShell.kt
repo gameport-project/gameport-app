@@ -6,6 +6,7 @@ import app.gameport.core.designsystem.theme.Dimens
 import app.gameport.core.designsystem.theme.Shapes
 import app.gameport.core.designsystem.theme.controlGlass
 import android.view.KeyEvent
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.ui.graphics.Brush
 import app.gameport.core.designsystem.component.AppBackdrop
 import app.gameport.core.designsystem.theme.LocalBackdropColors
@@ -86,9 +87,10 @@ fun AppShell(
     val insets = WindowInsets.systemBars.union(WindowInsets.displayCutout)
     // A window blurs the whole page behind it. The page is only recorded for that while a window is open: recording it at every frame is costly.
     val pageHaze = rememberHazeState()
+    val windowShown = remember { MutableTransitionState(false) }
     CompositionLocalProvider(LocalShellState provides state, LocalShellHeader provides visible) {
         Box(Modifier.fillMaxSize()) {
-            Box(Modifier.fillMaxSize().then(if (state.windows.isNotEmpty()) Modifier.hazeSource(pageHaze) else Modifier)) {
+            Box(Modifier.fillMaxSize().then(if (state.windows.isNotEmpty() || windowShown.currentState) Modifier.hazeSource(pageHaze) else Modifier)) {
                 val colors = LocalBackdropColors.current.toList()
                 Box(Modifier.fillMaxSize().background(Brush.linearGradient(colors))) {
                     if (visible) {
@@ -128,7 +130,7 @@ fun AppShell(
                     }
                 }
             }
-            ShellWindowHost(state, pageHaze)
+            ShellWindowHost(state, pageHaze, windowShown)
         }
     }
 }

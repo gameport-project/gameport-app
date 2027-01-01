@@ -3,6 +3,13 @@ package app.gameport.core.designsystem.shell
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.platform.LocalInputModeManager
 import android.view.KeyEvent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
@@ -47,30 +54,49 @@ import app.gameport.core.designsystem.theme.Shapes
 import app.gameport.core.designsystem.theme.windowGlass
 import dev.chrisbanes.haze.HazeState
 
-/** The window a page asked for with [ShellWindow], over the header and the page. The gamepad stays inside it until it is closed. */
+/**
+ * The window a page asked for with [ShellWindow], over the header and the page: it slides out of the right edge and goes back into it (one with an arrow, hung from its button,
+ * only fades). The gamepad stays inside it until it is closed. [shown] follows it, so what stands behind knows when it has really left.
+ */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-internal fun ShellWindowHost(state: ShellState, pageHaze: HazeState) {
-    val entry = state.windows.lastOrNull()?.value ?: return
+internal fun ShellWindowHost(state: ShellState, pageHaze: HazeState, shown: MutableTransitionState<Boolean>) {
+    val current = state.windows.lastOrNull()?.value
+    // A closed window is still drawn while it leaves.
+    val last = remember { arrayOfNulls<ShellWindowEntry>(1) }
+    if (current != null) last[0] = current
+    shown.targetState = current != null
+    if (!shown.currentState && !shown.targetState) {
+        last[0] = null
+        return
+    }
+    val entry = current ?: last[0] ?: return
     val focus = remember { FocusRequester() }
     // With a gamepad or keys the focus goes into the window; with a pointer it stays put, so no field opens the keyboard by itself.
     val keys = LocalInputModeManager.current.inputMode == InputMode.Keyboard
     LaunchedEffect(entry.modal, keys) { if (entry.modal && keys) runCatching { focus.requestFocus() } }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val compact = maxWidth < Dimens.CompactWidth
-        if (entry.modal) Box(
+        if (entry.modal) AnimatedVisibility(shown, enter = fadeIn(tween(SLIDE_IN_MS)), exit = fadeOut(tween(SLIDE_OUT_MS))) {
+          Box(
             Modifier
                 .fillMaxSize()
                 .background(Color.Black.copy(alpha = 0.25f))
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = entry.onDismiss)
                 .focusProperties { canFocus = false },
-        )
+          )
+        }
         val arrow = entry.arrowFromEnd
         val side = if (compact) Dimens.WindowSideCompact else Dimens.WindowSide
         val shape = if (arrow != null) BubbleShape((arrow - side).coerceAtLeast(0.dp)) else Shapes.Window
+        AnimatedVisibility(
+            shown,
+            Modifier.align(Alignment.TopEnd),
+            enter = if (arrow == null) slideInHorizontally(tween(SLIDE_IN_MS)) { it } + fadeIn(tween(SLIDE_IN_MS)) else fadeIn(tween(SLIDE_OUT_MS)),
+            exit = if (arrow == null) slideOutHorizontally(tween(SLIDE_OUT_MS)) { it } + fadeOut(tween(SLIDE_OUT_MS)) else fadeOut(tween(SLIDE_OUT_MS)),
+        ) {
         Box(
             Modifier
-                .align(Alignment.TopEnd)
                 .windowInsetsPadding(WindowInsets.systemBars)
                 .padding(
                     // The arrow stands above the window: the window itself hangs where the others do.
@@ -111,5 +137,9 @@ internal fun ShellWindowHost(state: ShellState, pageHaze: HazeState) {
                 }
             }
         }
+        }
     }
 }
+
+private const val SLIDE_IN_MS = 220
+private const val SLIDE_OUT_MS = 160
