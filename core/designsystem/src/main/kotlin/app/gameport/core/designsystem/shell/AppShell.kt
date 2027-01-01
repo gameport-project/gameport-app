@@ -88,7 +88,7 @@ fun AppShell(
     // Two layers of glass: cards and controls blur the picture, a window blurs the whole page.
     val backdropHaze = rememberHazeState()
     val pageHaze = rememberHazeState()
-    CompositionLocalProvider(LocalShellState provides state) {
+    CompositionLocalProvider(LocalShellState provides state, LocalShellHeader provides visible) {
         Box(Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxSize().hazeSource(pageHaze)) {
                 val colors = LocalBackdropColors.current.toList()

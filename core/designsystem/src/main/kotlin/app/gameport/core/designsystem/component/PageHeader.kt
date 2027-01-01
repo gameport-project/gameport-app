@@ -1,7 +1,7 @@
 package app.gameport.core.designsystem.component
 
 import app.gameport.core.designsystem.shell.HeaderBack
-import app.gameport.core.designsystem.shell.LocalShellState
+import app.gameport.core.designsystem.shell.LocalShellHeader
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -66,7 +66,7 @@ fun PageHeader(
     action: (@Composable () -> Unit)? = null,
     mark: (@Composable () -> Unit)? = null,
 ) {
-    val shell = LocalShellState.current != null
+    val shell = LocalShellHeader.current
     if (shell) HeaderBack(onBack)
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val narrow = maxWidth < Dimens.CompactWidth

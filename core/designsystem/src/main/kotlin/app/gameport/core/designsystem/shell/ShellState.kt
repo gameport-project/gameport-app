@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.State
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -42,6 +43,12 @@ class ShellState {
 
 /** Null where there is no shell (sign-in, guest, previews): the effects then do nothing. */
 val LocalShellState = staticCompositionLocalOf<ShellState?> { null }
+
+/**
+ * Whether the header of the app is drawn around the page. The shell is there without it too (a guest), and then a page keeps its own back arrow and draws its own picture: what it
+ * registers for the header would not be seen.
+ */
+val LocalShellHeader = compositionLocalOf { false }
 
 @Composable
 private fun <T> Register(value: T, list: (ShellState) -> SnapshotStateList<State<T>>) {

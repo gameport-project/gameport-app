@@ -27,7 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.heightIn
 import app.gameport.core.designsystem.component.AppBackdrop
-import app.gameport.core.designsystem.shell.LocalShellState
+import app.gameport.core.designsystem.shell.LocalShellHeader
 import app.gameport.core.designsystem.shell.ShellArtwork
 import app.gameport.core.designsystem.theme.Dimens
 import app.gameport.core.model.Art
@@ -69,13 +69,13 @@ fun DetailPage(
     val coverWidth = window.detailCoverWidth
     val pictures = picturesWidth ?: coverWidth
     val picture = artwork?.let { if (artworkPercent > 0) it else Art("") }
-    // Without the app's header (a guest) there is no shell to draw it: the page draws it behind itself.
-    val shell = LocalShellState.current
-    if (shell != null) ShellArtwork(picture)
+    // Without the app's header (a guest) the shell draws no picture: the page draws it behind itself.
+    val header = LocalShellHeader.current
+    if (header) ShellArtwork(picture)
     BoxWithConstraints(modifier.fillMaxSize()) {
         val compact = maxWidth < Dimens.CompactWidth
         val side = if (compact) Dimens.PageSideCompact else Dimens.PageSide
-        if (shell == null) AppBackdrop(picture)
+        if (!header) AppBackdrop(picture)
         val short = !compact && window.height < SHORT_WINDOW
         val clear = if (compact) Modifier else Modifier.padding(end = headingInset)
         val roomy = maxWidth >= ROOMY_WIDTH && headingInset == 0.dp

@@ -40,7 +40,7 @@ import androidx.compose.ui.unit.sp
 import app.gameport.core.designsystem.component.horizontalScrollWithFade
 import app.gameport.core.designsystem.component.BackButton
 import app.gameport.core.designsystem.component.MarkTitle
-import app.gameport.core.designsystem.shell.LocalShellState
+import app.gameport.core.designsystem.shell.LocalShellHeader
 import app.gameport.core.designsystem.component.focusRing
 import app.gameport.core.designsystem.shell.HeaderBack
 import app.gameport.core.designsystem.shell.TourHelpButton
@@ -65,7 +65,7 @@ internal fun SettingsLayout(
     page: @Composable ColumnScope.() -> Unit,
 ) {
     // The back arrow takes the place of the logo; without the header of the app (nothing registers it) the page has none to lose.
-    val shell = LocalShellState.current != null
+    val shell = LocalShellHeader.current
     if (shell) HeaderBack(onBack)
     val content: @Composable (Modifier) -> Unit = { modifier ->
         Column(
