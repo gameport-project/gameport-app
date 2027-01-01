@@ -1,5 +1,7 @@
 package app.gameport.feature.ports
 
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -76,7 +78,8 @@ internal fun PortCover(
                 if (game != null) CoverChip(stringResource(R.string.game_via, manifest.name))
             },
             topEnd = { if (manifest.status != RELEASED) CoverChip(stringResource(statusName(manifest.status)), accent = WarnAmber, contentColor = WarnAmber) },
-            price = { CoverStateMark(if (here) CoverState.Installed else CoverState.NotInstalled) },
+            // At the left of the foot, as in the library: the middle is where a picture or the card writes the name.
+            price = { Row(Modifier.fillMaxWidth()) { CoverStateMark(if (here) CoverState.Installed else CoverState.NotInstalled) } },
         )
     }
 }
