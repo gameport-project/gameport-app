@@ -47,6 +47,8 @@ data class NoticeLine(
     val warning: String? = null,
     /** A mark in the colour of [dot], in the place of the dot. */
     val icon: ImageVector? = null,
+    /** The colour of the [title]; white unless it is what must be seen first. */
+    val titleColor: Color = Color.White,
 )
 
 /**
@@ -73,7 +75,7 @@ fun NoticeBlock(lines: List<NoticeLine>, modifier: Modifier = Modifier, blocking
                         Text(
                             buildAnnotatedString {
                                 line.title?.let {
-                                    withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, color = Color.White)) { append(it) }
+                                    withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, color = line.titleColor)) { append(it) }
                                     // Beside a mark, the title stands on its own line above the words.
                                     append(if (line.icon == null) "  " else "\n")
                                 }

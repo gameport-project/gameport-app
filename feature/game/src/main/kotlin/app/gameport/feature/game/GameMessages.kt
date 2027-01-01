@@ -31,6 +31,7 @@ import app.gameport.core.designsystem.theme.CompatOrange
 import app.gameport.core.designsystem.theme.DangerRed
 import app.gameport.core.designsystem.theme.InkMuted
 import app.gameport.core.designsystem.theme.KindBlue
+import app.gameport.core.model.GameIssue
 import app.gameport.core.model.GameNotice
 import app.gameport.core.model.pick
 
@@ -92,19 +93,22 @@ internal fun gameMessages(content: GameUiState.Content, flags: GameFlags, side: 
     }
     // After a run with the player's own controller mapping: whether the controls worked, gone once answered.
     if (!flags.gone && side.controllerFeedback.visible && content.vrDevice && flags.installed && content.repatch == Repatch.None) lines += controllerFeedbackLine(side.controllerFeedback)
-    // How the last run ended, when it did not end well: the report is offered with it.
-    val badRun = side.report.lastRun?.takeIf { !flags.gone && flags.installed && (it.crashed || it.stoppedAnswering) }
-    badRun?.let { run ->
+    val issues = if (!flags.gone && flags.installed) issueLines(content, side, actions, dialogs) else emptyList()
+    // A last run that stopped answering, unless the lines of the issues already tell of a problem with it: a crash is told there, once, and can be closed.
+    val suspected = content.issues.any { it is GameIssue.ProblemSuspected }
+    val silent = side.report.lastRun?.takeIf { !flags.gone && flags.installed && !suspected && it.stoppedAnswering }
+    silent?.let { run ->
         lines += NoticeLine(
-            title = stringResource(if (run.crashed) R.string.game_crash_title else R.string.game_silent_title),
+            title = stringResource(R.string.game_run_end_silent, run.stats.handedOverSeconds),
+            titleColor = DangerRed,
             text = stringResource(R.string.game_crash_text),
             dot = DangerRed,
-            actions = lineActions { PillButton(stringResource(R.string.report_open), Icons.Filled.BugReport, { dialogs.report = true }) },
+            actions = lineActions { PillButton(stringResource(R.string.report_short), Icons.Filled.BugReport, { dialogs.report = true }) },
         )
     }
-    val issues = if (!flags.gone && flags.installed) issueLines(content, side, actions, dialogs) else emptyList()
     lines += issues
-    return PageMessages(lines, blocking = !flags.gone && (content.incompatible != null || refused || badRun != null), hasIssues = issues.isNotEmpty())
+    val crashed = !flags.gone && flags.installed && content.issues.any { it is GameIssue.ProblemSuspected && it.crash }
+    return PageMessages(lines, blocking = !flags.gone && (content.incompatible != null || refused || silent != null || crashed), hasIssues = issues.isNotEmpty())
 }
 
 /** Why the game cannot run, or that it was tried offline, then what is to be known though it runs. */

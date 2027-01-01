@@ -406,8 +406,6 @@
     <string name="report_ticket">Create a ticket on GitHub</string>
     <string name="report_close">Close</string>
     <string name="issue_problem_short">This game closed almost right away. A report can help find out why.</string>
-    <string name="issue_problem_crash">This game seems to have crashed. A report can help find out why.</string>
-    <string name="issue_problem_action">Report it</string>
     <string name="issue_reinstall_may_help">This game has expansion files that an earlier patch named after a raised version, which can stop it from starting. Does the game work?</string>
     <string name="issue_reinstall_working">It works</string>
     <string name="issue_reinstall_not_working">It does not work</string>
@@ -797,7 +795,6 @@
     <string name="game_content_not_owned">Not owned</string>
     <string name="game_content_view">View in Store</string>
     <string name="game_crash_title">The game closed unexpectedly</string>
-    <string name="game_silent_title">The game stopped answering</string>
     <string name="game_crash_text">Sending a report helps to fix it.</string>
     <string name="game_menu_saves_ok">In sync</string>
     <string name="game_menu_saves_behind">Not in sync</string>
@@ -830,4 +827,5 @@
     <string name="controllers_preset_title">Preset</string>
     <string name="controllers_preset_text">A ready-made mapping.</string>
     <string name="game_menu_report">Report</string>
+    <string name="report_short">Report</string>
 </resources>

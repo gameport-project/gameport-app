@@ -7,6 +7,7 @@ import androidx.compose.material.icons.filled.Healing
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import app.gameport.core.designsystem.component.ButtonKind
@@ -15,6 +16,7 @@ import app.gameport.core.designsystem.component.NoticeLine
 import app.gameport.core.designsystem.component.PillButton
 import app.gameport.core.designsystem.component.installErrorText
 import app.gameport.core.designsystem.theme.CompatOrange
+import app.gameport.core.designsystem.theme.DangerRed
 import app.gameport.core.designsystem.theme.KindBlue
 import app.gameport.core.model.GameIssue
 
@@ -63,12 +65,20 @@ internal fun issueLines(content: GameUiState.Content, side: GameSide, actions: G
     }
     // A problem the game seems to have had: the report that can be sent is offered here (the rest of what is said about the game is in the notifications).
     content.issues.filterIsInstance<GameIssue.ProblemSuspected>().firstOrNull()?.let { problem ->
+        // A run that also stopped answering says after how long.
+        val silent = report.lastRun?.takeIf { !problem.crash && it.stoppedAnswering }
         lines += issue(
-            message = stringResource(if (problem.crash) R.string.issue_problem_crash else R.string.issue_problem_short),
+            title = when {
+                problem.crash -> stringResource(R.string.game_crash_title)
+                silent != null -> stringResource(R.string.game_run_end_silent, silent.stats.handedOverSeconds)
+                else -> null
+            },
+            serious = problem.crash,
+            message = stringResource(if (problem.crash || silent != null) R.string.game_crash_text else R.string.issue_problem_short),
             actions = listOf(
                 // The game closed within seconds or crashed: the same checks as the menu's entry, in the same window.
                 Action(stringResource(R.string.troubleshoot_button), Icons.Filled.Healing, ButtonKind.ATTENTION, side.troubleshoot.onStart),
-                Action(stringResource(R.string.issue_problem_action), Icons.Filled.BugReport) { dialogs.report = true },
+                Action(stringResource(R.string.report_short), Icons.Filled.BugReport) { dialogs.report = true },
             ),
             onClose = report.onDismissProblem,
         )
@@ -93,13 +103,15 @@ internal fun issueLines(content: GameUiState.Content, side: GameSide, actions: G
 
 private class Action(val label: String, val icon: ImageVector, val kind: ButtonKind = ButtonKind.SECONDARY, val onClick: () -> Unit)
 
-/** A line with its buttons, then the round cross that closes it. [info]: a notice rather than a problem. */
+/** A line with its buttons, then the round cross that closes it. [info]: a notice rather than a problem. [serious]: told in red, title included. */
 @Composable
-private fun issue(message: String, actions: List<Action>, onClose: () -> Unit, info: Boolean = false): NoticeLine {
+private fun issue(message: String, actions: List<Action>, onClose: () -> Unit, info: Boolean = false, title: String? = null, serious: Boolean = false): NoticeLine {
     val closeLabel = stringResource(R.string.issue_dismiss)
     return NoticeLine(
         text = message,
-        dot = if (info) KindBlue else CompatOrange,
+        title = title,
+        titleColor = if (serious) DangerRed else Color.White,
+        dot = if (serious) DangerRed else if (info) KindBlue else CompatOrange,
         actions = lineActions(ownLine = actions.size > 1) {
             actions.forEach { PillButton(it.label, it.icon, it.onClick, kind = it.kind) }
             CircleButton(Icons.Filled.Close, closeLabel, onClose)
