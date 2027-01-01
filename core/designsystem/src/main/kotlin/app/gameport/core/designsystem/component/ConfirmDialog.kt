@@ -17,30 +17,17 @@ fun ConfirmDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
     danger: Boolean = false,
-    /** A mark on a tile above the title; the two answers then share the width of the window. */
+    /** The mark on the tile above the title; the one of the confirming button when not given. */
     icon: ImageVector? = null,
 ) {
-    if (icon != null) {
-        BackdropDialog(
-            onDismissRequest = onDismiss,
-            title = { TiledDialogTitle(icon, title) },
-            text = { Text(text) },
-            pinned = {
-                SharedDialogButtons(
-                    listOf<@Composable (Modifier) -> Unit>(
-                        { PillButton(dismissLabel, dismissIcon, onDismiss, it) },
-                        { PillButton(confirmLabel, confirmIcon, onConfirm, it, kind = if (danger) ButtonKind.DESTRUCTIVE else ButtonKind.PRIMARY) },
-                    ),
-                )
-            },
-        )
-        return
-    }
-    BackdropDialog(
+    WindowDialog(
         onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = { Text(text) },
-        confirmButton = { PillButton(confirmLabel, confirmIcon, onConfirm, kind = if (danger) ButtonKind.DESTRUCTIVE else ButtonKind.PRIMARY) },
-        dismissButton = { PillButton(dismissLabel, dismissIcon, onDismiss) },
+        icon = icon ?: confirmIcon,
+        title = title,
+        text = text,
+        buttons = listOf(
+            { PillButton(dismissLabel, dismissIcon, onDismiss, it, height = WindowButtonHeight) },
+            { PillButton(confirmLabel, confirmIcon, onConfirm, it, kind = if (danger) ButtonKind.DESTRUCTIVE else ButtonKind.PRIMARY, height = WindowButtonHeight) },
+        ),
     )
 }
