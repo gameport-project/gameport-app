@@ -52,6 +52,11 @@ data class PortsUi(
     val total: Int = 0,
     val filters: PortFilters = PortFilters(),
     val platforms: List<String> = emptyList(),
+    /** The consoles of the whole store, the one with the most covers first: the tabs do not move with a search. */
+    val consoles: List<String> = emptyList(),
+    val hasEmulators: Boolean = false,
+    /** The covers whose games the account has, by key of the item. */
+    val owned: Set<String> = emptySet(),
     val categories: List<String> = emptyList(),
     val families: List<String> = emptyList(),
     val installed: Set<String> = emptySet(),
@@ -128,6 +133,9 @@ class PortsViewModel @Inject constructor(
             total = all.entries.size,
             filters = filters,
             platforms = all.entries.availablePlatforms(),
+            consoles = consolesOf(all.entries.storeItems(PortFilters())),
+            hasEmulators = all.entries.any { it.manifest.isEmulator },
+            owned = shown.filter(isOwned).map { it.key }.toSet(),
             categories = all.entries.availableCategories(),
             families = all.entries.availableFamilies(),
             installed = installed,
@@ -141,10 +149,6 @@ class PortsViewModel @Inject constructor(
     fun onQuery(value: String) = filters.update { it.copy(query = value) }
 
     fun onFilters(value: PortFilters) = filters.update { value.copy(query = it.query) }
-
-    fun onTogglePlatform(id: String) = filters.update { it.copy(platforms = it.platforms.toggled(id)) }
-
-    private fun Set<String>.toggled(id: String) = if (id in this) this - id else this + id
 
     private companion object {
         const val STOP_TIMEOUT_MS = 5_000L

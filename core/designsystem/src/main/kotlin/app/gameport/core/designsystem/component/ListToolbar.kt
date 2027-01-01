@@ -37,7 +37,8 @@ fun ListToolbar(
 ) {
     val wide = LocalConfiguration.current.screenWidthDp >= ONE_LINE_WIDTH
     val search: @Composable (Modifier) -> Unit = { modifier -> GlassSearchField(query, onQueryChange, placeholder, modifier.then(searchModifier)) }
-    val counted: @Composable (Modifier) -> Unit = { modifier -> Text(count, modifier, style = MaterialTheme.typography.bodySmall) }
+    // A page that counts under its own tabs gives no count here.
+    val counted: @Composable (Modifier) -> Unit = { modifier -> if (count.isNotEmpty()) Text(count, modifier, style = MaterialTheme.typography.bodySmall) }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         header?.invoke()
         if (wide) {

@@ -31,6 +31,8 @@ fun CoverGrid(
     state: LazyGridState,
     modifier: Modifier = Modifier,
     overlay: @Composable () -> Unit = {},
+    /** A set number of columns, instead of as many as the player's size of cover gives. */
+    columns: Int? = null,
     content: LazyGridScope.() -> Unit,
 ) {
     val side = pageSide(LocalConfiguration.current.screenWidthDp.dp)
@@ -38,7 +40,7 @@ fun CoverGrid(
     val gap = if (display.heroBanner) PILL_ROW_GAP else maxOf(display.coverSpacing.dp.dp, overshootOf(display.coverSize.dp))
     Box(modifier.fillMaxSize().clipToBounds().onGloballyPositioned { pill.origin = it.positionInRoot() }) {
         LazyVerticalGrid(
-            columns = GridCells.Adaptive(display.coverSize.dp.dp),
+            columns = columns?.let { GridCells.Fixed(it) } ?: GridCells.Adaptive(display.coverSize.dp.dp),
             state = state,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = side, end = side, top = Dimens.PageTop, bottom = Dimens.PageBottom),

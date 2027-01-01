@@ -50,6 +50,8 @@ fun SectionHeader(
     countBeside: Boolean = false,
     /** A label right after the count. */
     badge: (@Composable () -> Unit)? = null,
+    /** A fine line fills the room before [trailing]. */
+    rule: Boolean = false,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     val tint = if (color == Color.Unspecified) MaterialTheme.colorScheme.onSurface else color
@@ -61,7 +63,7 @@ fun SectionHeader(
         if (icon != null) Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
         Text(
             if (caps) title.uppercase() else title,
-            if (progress == null && !countBeside) Modifier.weight(1f) else Modifier,
+            if (progress == null && !countBeside && !rule) Modifier.weight(1f) else Modifier,
             style = if (caps) MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp) else MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold, fontSize = 15.sp),
         )
         if (count != null) Text(count, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold), color = tint, maxLines = 1, softWrap = false)
@@ -71,6 +73,7 @@ fun SectionHeader(
                 Box(Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).fillMaxHeight().background(tint))
             }
         }
+        if (rule) Box(Modifier.weight(1f).height(1.dp).background(Color.White.copy(alpha = 0.16f)))
         if (!under) trailing?.invoke()
     }
     if (under) trailing?.invoke()

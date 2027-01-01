@@ -1,13 +1,6 @@
 package app.gameport.feature.ports
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.outlined.Power
-import androidx.compose.material.icons.outlined.Warning
-import app.gameport.core.catalog.PortManifest
-import app.gameport.core.designsystem.component.StateChip
-import app.gameport.core.designsystem.theme.InkMuted
-import app.gameport.core.designsystem.theme.OkGreen
+import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -20,7 +13,6 @@ import app.gameport.core.designsystem.component.CoverPillState
 import app.gameport.core.designsystem.component.HighlightedCover
 import app.gameport.core.designsystem.component.Track
 import app.gameport.core.designsystem.component.highlight
-import app.gameport.core.designsystem.theme.WarnAmber
 import app.gameport.core.model.Art
 import app.gameport.core.model.DisplaySettings
 import app.gameport.core.model.SteamImages
@@ -34,7 +26,7 @@ internal fun backdropArt(item: StoreItem): Art? = item.game?.let { Art(SteamImag
     ?: item.entry.manifest.media.cover?.let { Art(it.url) }
 
 /**
- * A port in the store: a cover with a band under it saying where it stands.
+ * A port in the store: its cover alone, with one mark at the upper right saying where it stands.
  * The pictures the catalog carries already have the name on them; the capsule of one game of a port with several gets it from the card.
  */
 @Composable
@@ -42,7 +34,6 @@ internal fun PortCover(
     item: StoreItem,
     display: DisplaySettings,
     pill: CoverPillState,
-    ready: Boolean,
     installed: Boolean,
     onHighlight: () -> Unit,
     onOpen: () -> Unit,
@@ -52,8 +43,6 @@ internal fun PortCover(
     val cover = manifest.media.cover
     val name = coverName(item, Locale.getDefault().language)
     val written = game == null && cover != null
-    // A game of a port is playable with it or not; the port itself is installed or not.
-    val here = if (game != null) ready else installed
     pill.Track(item.key)
     HighlightedCover(
         hover = display.hoverAnimation,
@@ -73,24 +62,28 @@ internal fun PortCover(
             onClick = onOpen,
             // A card that does not draw its name says it to who cannot see its picture.
             modifier = if (titled) Modifier else Modifier.semantics { contentDescription = name },
-            // Only a game that is ready says its port up there: the foot says it otherwise.
-            topStart = { if (game != null && here) CoverChip(stringResource(R.string.game_via, manifest.name)) },
+            topEnd = { PortMark(manifest.status, installed) },
             frame = frame,
-            footer = { CardState(manifest, game = game != null, done = here) },
         )
     }
 }
 
+/** Installed, else how finished the port is when it is not yet. */
 @Composable
-private fun CardState(manifest: PortManifest, game: Boolean, done: Boolean) {
-    when {
-        done -> StateChip(stringResource(R.string.port_state_installed), OkGreen, icon = Icons.Filled.Check)
-        // The page of one game says the port it is played with.
-        game -> StateChip(stringResource(R.string.game_via, manifest.name), InkMuted, icon = Icons.Outlined.Power)
-        manifest.status != RELEASED -> StateChip(stringResource(statusName(manifest.status)), WarnAmber, icon = Icons.Outlined.Warning)
-        else -> StateChip(stringResource(categoryName(manifest.category)), InkMuted, icon = Icons.Outlined.Power)
+private fun PortMark(status: String, installed: Boolean) {
+    val (label, colour) = when {
+        installed -> R.string.port_state_installed to InstalledInk
+        status == BETA -> R.string.port_status_beta to BetaInk
+        status != RELEASED -> R.string.port_status_experimental to ExperimentalInk
+        else -> return
     }
+    CoverChip(stringResource(label), accent = colour)
 }
+
+private const val BETA = "beta"
+private val InstalledInk = Color(0xFF8DF0A0)
+private val BetaInk = Color(0xFFFFC14D)
+private val ExperimentalInk = Color(0xFF6CC0FF)
 
 internal const val RELEASED = "released"
 

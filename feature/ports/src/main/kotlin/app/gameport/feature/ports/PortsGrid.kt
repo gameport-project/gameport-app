@@ -1,5 +1,8 @@
 package app.gameport.feature.ports
 
+import app.gameport.core.designsystem.theme.Dimens
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -26,10 +29,11 @@ import app.gameport.core.designsystem.component.fullRow
 import app.gameport.core.designsystem.component.rememberCoverPill
 import java.util.Locale
 
-/** The covers, or what says why there is none, under [toolbar], which scrolls with them as in the library. */
+/** The covers of one tab, or what says why there is none, under [toolbar], which scrolls with them as in the library. */
 @Composable
 internal fun PortsGrid(
     ui: PortsUi,
+    items: List<StoreItem>,
     state: LazyGridState,
     onOpenPort: (String, String?) -> Unit,
     onHighlight: (String) -> Unit,
@@ -37,23 +41,21 @@ internal fun PortsGrid(
     toolbar: @Composable () -> Unit,
 ) {
     val pill = rememberCoverPill()
-    val open = { item: StoreItem -> onOpenPort(item.entry.manifest.id, item.game?.sourceId) }
-    CoverGrid(ui.display, pill, state, modifier, overlay = { PortPill(pill, ui, open) }) {
+    val columns = PHONE_COLUMNS.takeIf { LocalConfiguration.current.screenWidthDp < Dimens.CompactWidth.value }
+    CoverGrid(ui.display, pill, state, modifier, overlay = { PortPill(pill, ui, items, onOpenPort) }, columns = columns) {
         fullRow("toolbar") { toolbar() }
         when {
             ui.loading -> fullRow("loading") {
                 Box(Modifier.fillMaxWidth().padding(48.dp), Alignment.Center) { CircularProgressIndicator() }
             }
-            ui.shown.isEmpty() -> fullRow("empty") {
-                // A search or filters that leave nothing are told apart from a store with nothing in it.
+            items.isEmpty() -> fullRow("empty") {
+                // A search, filters or a tab that leave nothing are told apart from a store with nothing in it.
                 val noMatch = ui.total > 0
                 EmptyState(stringResource(if (noMatch) R.string.ports_no_match else R.string.ports_empty), Modifier.padding(top = 24.dp), icon = if (noMatch) Icons.Filled.Search else Icons.Filled.GridView, iconSize = 28.dp)
             }
             else -> {
-                items(ui.shown, key = { it.key }) { item ->
-                    val id = item.entry.manifest.id
-                    PortCover(item, ui.display, pill, ready = item.key in ui.ready, installed = id in ui.installed, onHighlight = { onHighlight(item.key) }) { open(item) }
-                }
+                fullRow("count") { Text(pluralStringResource(R.plurals.ports_count, items.size, items.size), style = MaterialTheme.typography.bodySmall) }
+                items(items, key = { it.key }) { item -> PortCell(item, ui, pill, onOpenPort, onHighlight) }
                 if (ui.leftOut > 0) {
                     fullRow("left-out") {
                         Text(stringResource(R.string.ports_left_out, ui.leftOut), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -64,12 +66,20 @@ internal fun PortsGrid(
     }
 }
 
-/** The pill naming the highlighted cover. A port is started from its page, so the pill only opens it. */
+/** The cover of [item], as the grid and the rows both draw it. */
 @Composable
-private fun PortPill(pill: CoverPillState, ui: PortsUi, onOpen: (StoreItem) -> Unit) {
+internal fun PortCell(item: StoreItem, ui: PortsUi, pill: CoverPillState, onOpenPort: (String, String?) -> Unit, onHighlight: (String) -> Unit, modifier: Modifier = Modifier) {
+    Box(modifier) {
+        PortCover(item, ui.display, pill, installed = ui.isHere(item), onHighlight = { onHighlight(item.key) }) { onOpenPort(item.entry.manifest.id, item.game?.sourceId) }
+    }
+}
+
+/** The pill naming the highlighted cover among [items]. A port is started from its page, so the pill only opens it. */
+@Composable
+internal fun PortPill(pill: CoverPillState, ui: PortsUi, items: List<StoreItem>, onOpenPort: (String, String?) -> Unit) {
     if (!ui.display.heroBanner) return
-    val item = ui.shown.firstOrNull { it.key == pill.activeId } ?: return
-    pill.Overlay(item.key, coverName(item, Locale.getDefault().language), ui.display.pillSize, canPlay = false, onPlay = { onOpen(item) })
+    val item = items.firstOrNull { it.key == pill.activeId } ?: return
+    pill.Overlay(item.key, coverName(item, Locale.getDefault().language), ui.display.pillSize, canPlay = false, onPlay = { onOpenPort(item.entry.manifest.id, item.game?.sourceId) })
 }
 
 internal fun coverName(item: StoreItem, language: String): String = item.game?.name?.inLanguage(language) ?: item.entry.manifest.name

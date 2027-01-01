@@ -221,4 +221,8 @@
     <string name="where_app_picker">The port copies the file itself, from the one chosen in it.</string>
     <string name="where_adb_only">Not possible without a computer.</string>
     <string name="port_game_get_with">Install with %1$s</string>
+    <string name="ports_tab_emulators">Emulators</string>
+    <string name="ports_row_steam">Ready with your Steam games</string>
+    <string name="ports_row_free">Nothing to provide</string>
+    <string name="ports_see_all">See all</string>
 </resources>

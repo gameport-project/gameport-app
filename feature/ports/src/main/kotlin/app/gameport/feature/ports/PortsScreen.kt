@@ -1,5 +1,7 @@
 package app.gameport.feature.ports
 
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -56,20 +58,30 @@ fun GuestHomeScreen(onOpenPort: (String, String?) -> Unit, onOpenSettings: () ->
 private fun PortsContent(viewModel: PortsViewModel, onOpenPort: (String, String?) -> Unit, title: (@Composable () -> Unit)? = null) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     var filtersOpen by rememberSaveable { mutableStateOf(false) }
-    var highlightedKey by remember(ui.filters.query, ui.filters.platforms) { mutableStateOf<String?>(null) }
+    var chosen by rememberSaveable { mutableStateOf(PortTab.ALL) }
+    // The list of the ports that ask for nothing is a view of the "all" tab, not a tab.
+    var free by rememberSaveable { mutableStateOf(false) }
+    var highlightedKey by remember(ui.filters.query, ui.filters.platforms, chosen, free) { mutableStateOf<String?>(null) }
+    val tabs = tabsOf(ui)
+    val tab = chosen.takeIf { it in tabs } ?: PortTab.ALL
+    val select = { id: String -> free = false; chosen = id }
+    val rows = tab == PortTab.ALL && !free && ui.filters.query.isBlank() && !ui.loading && ui.shown.isNotEmpty()
+    val items = ui.itemsOf(if (free && tab == PortTab.ALL) PortTab.FREE else tab)
     val gridState = rememberLazyGridState()
-    // The list changes with the search and the filters: it starts again from its top.
-    ResetOnChange(ui.filters.toString()) { gridState.scrollToItem(0) }
-    ShellArtwork((ui.shown.firstOrNull { it.key == highlightedKey } ?: ui.shown.firstOrNull())?.let(::backdropArt))
-    if (ui.platforms.size > 1) {
-        val step = { by: Int -> viewModel.onFilters(ui.filters.copy(platforms = steppedPlatforms(ui.platforms, ui.filters.platforms, by))) }
-        ShellShoulderKeys(onPrevious = { step(-1) }, onNext = { step(1) })
-    }
+    val rowsState = rememberLazyListState()
+    // The list changes with the search, the filters and the tab: it starts again from its top.
+    ResetOnChange(ui.filters.toString() + tab + free) { gridState.scrollToItem(0) }
+    ShellArtwork((items.firstOrNull { it.key == highlightedKey } ?: items.firstOrNull())?.let(::backdropArt))
+    ShellShoulderKeys(onPrevious = { select(steppedTab(tabs, tab, -1)) }, onNext = { select(steppedTab(tabs, tab, 1)) })
+    BackHandler(enabled = free) { free = false }
+    val toolbar: @Composable () -> Unit = { PortsToolbar(ui, tabs, tab, select, viewModel::onQuery, onFilters = { filtersOpen = true }, title) }
     // In a Scaffold, as the other pages: that is what gives the text the colors of the application, and keeps a guest's page clear of the system bars.
     Scaffold { padding ->
         GamepadPage(Modifier.padding(padding)) {
-            PortsGrid(ui, gridState, onOpenPort, onHighlight = { highlightedKey = it }) {
-                PortsToolbar(ui, viewModel::onQuery, viewModel::onFilters, viewModel::onTogglePlatform, onFilters = { filtersOpen = true }, title)
+            if (rows) {
+                PortsRows(ui, rowsState, onOpenPort, onSeeAll = { if (it == PortTab.FREE) free = true else select(it) }, onHighlight = { highlightedKey = it }, toolbar = toolbar)
+            } else {
+                PortsGrid(ui, items, gridState, onOpenPort, onHighlight = { highlightedKey = it }, toolbar = toolbar)
             }
             FiltersPanel(filtersOpen, ui, onChange = viewModel::onFilters, onClose = { filtersOpen = false })
         }

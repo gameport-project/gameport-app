@@ -120,6 +120,9 @@ fun Modifier.coverRing(): Modifier = composed {
     hoverable(source).onFocusChanged { focused = it.hasFocus }.ringFrame(focused || hovered, LocalHoverAnimation.current)
 }
 
+/** The room a list that clips its content keeps around cards wider than a cover, so that their ring and their zoom are not cut. */
+val RING_ROOM = 10.dp
+
 private const val FOCUS_SCALE = 1.03f
 val COVER_CORNER = 14.dp
 private val RING_STROKE = 1.5.dp
