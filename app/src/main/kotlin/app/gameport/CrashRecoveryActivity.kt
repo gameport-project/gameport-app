@@ -1,5 +1,7 @@
 package app.gameport
 
+import android.graphics.drawable.RippleDrawable
+import android.content.res.ColorStateList
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
@@ -41,7 +43,7 @@ class CrashRecoveryActivity : Activity() {
         column.addView(text(getString(R.string.crash_loop_title), 24f))
         column.addView(text(getString(R.string.crash_loop_text), 16f))
         status = text("", 16f)
-        column.addView(button(R.string.crash_send, R.drawable.ic_crash_send, ::send))
+        column.addView(button(R.string.crash_send, R.drawable.ic_crash_send, primary = true, action = ::send))
         column.addView(button(R.string.crash_save, R.drawable.ic_crash_save) {
             val name = AppCrashLog.saveToDownloads()
             status.text = if (name == null) getString(R.string.crash_not_saved) else getString(R.string.crash_saved, name)
@@ -100,17 +102,23 @@ class CrashRecoveryActivity : Activity() {
         setPadding(0, 0, 0, dp(16))
     }
 
-    private fun button(label: Int, icon: Int, action: (View) -> Unit) = Button(this).apply {
+    /** The pills of the app, drawn without it: white for what is asked for first, glass for the others. */
+    private fun button(label: Int, icon: Int, primary: Boolean = false, action: (View) -> Unit) = Button(this).apply {
+        val ink = if (primary) Color.rgb(27, 31, 36) else Color.WHITE
         setText(label)
         isAllCaps = false
-        setTextColor(Color.WHITE)
+        setTextColor(ink)
+        stateListAnimator = null
+        gravity = Gravity.CENTER
         setCompoundDrawablesRelativeWithIntrinsicBounds(icon, 0, 0, 0)
+        compoundDrawableTintList = ColorStateList.valueOf(ink)
         compoundDrawablePadding = dp(8)
-        background = GradientDrawable().apply {
-            cornerRadius = dp(24).toFloat()
-            setStroke(dp(1), Color.rgb(170, 175, 200))
-            setColor(Color.TRANSPARENT)
+        val pill = GradientDrawable().apply {
+            cornerRadius = dp(26).toFloat()
+            setColor(if (primary) Color.WHITE else Color.argb(31, 255, 255, 255))
+            if (!primary) setStroke(dp(1), Color.argb(64, 255, 255, 255))
         }
+        background = RippleDrawable(ColorStateList.valueOf(Color.argb(60, 128, 128, 128)), pill, null)
         setPadding(dp(24), dp(8), dp(24), dp(8))
         layoutParams = LinearLayout.LayoutParams(dp(320), dp(52)).apply { bottomMargin = dp(12) }
         setOnClickListener(action)

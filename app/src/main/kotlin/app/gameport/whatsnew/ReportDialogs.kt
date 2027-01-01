@@ -1,5 +1,6 @@
 package app.gameport.whatsnew
 
+import app.gameport.core.designsystem.component.GlassTextField
 import androidx.compose.material.icons.filled.BugReport
 import app.gameport.core.designsystem.component.WindowButtonHeight
 import app.gameport.core.designsystem.component.WindowPadding
@@ -23,7 +24,6 @@ import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -163,16 +163,12 @@ internal fun ReportFollowUpDialog(state: ReportFollowUp, step: ReportStep?, onRe
                 )
                 if (!state.offlineOnly) ReachedPicker(selected = reached, onSelect = { reachedCode = it.code })
                 SymptomChips(selected = symptoms, onToggle = { symptom -> codes = Symptom.toggled(symptoms, symptom).map { it.code } })
-                OutlinedTextField(
+                GlassTextField(
                     value = description,
                     onValueChange = { description = it.take(ReportDescription.MAX) },
-                    label = { Text(stringResource(R.string.report_description_label)) },
-                    supportingText = { Text(stringResource(R.string.report_description_why)) },
-                    minLines = 2,
-                    maxLines = 5,
-                    shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
-                    colors = app.gameport.core.designsystem.theme.glassTextFieldColors(),
-                    modifier = Modifier.fillMaxWidth(),
+                    label = stringResource(R.string.report_description_label),
+                    why = stringResource(R.string.report_description_why),
+                    lines = 2..5,
                 )
                 app.gameport.core.designsystem.component.LibrariesTick(plan, state.withLibraries, onLibraries)
                 if (libraries) app.gameport.core.designsystem.component.DiscordNameField(discord, { discord = it; onDiscordName(it) }, label = app.gameport.core.designsystem.R.string.discord_name_label_required)

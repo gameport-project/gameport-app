@@ -2,11 +2,9 @@ package app.gameport.core.designsystem.component
 
 import app.gameport.core.designsystem.R
 import app.gameport.core.designsystem.theme.DiscordBlurple
-import app.gameport.core.designsystem.theme.glassTextFieldColors
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -71,15 +69,12 @@ fun DiscordRoundButton(modifier: Modifier = Modifier, size: Dp = 40.dp) {
  */
 @Composable
 fun DiscordNameField(value: String, onValueChange: (String) -> Unit, modifier: Modifier = Modifier, @androidx.annotation.StringRes why: Int = R.string.discord_name_why, @androidx.annotation.StringRes label: Int = R.string.discord_name_label) {
-    androidx.compose.material3.OutlinedTextField(
+    GlassTextField(
         value = value,
         onValueChange = { onValueChange(it.take(app.gameport.core.model.DiscordName.MAX_LENGTH)) },
-        label = { Text(stringResource(label)) },
-        supportingText = { Text(stringResource(why)) },
+        label = stringResource(label),
+        why = stringResource(why),
+        modifier = modifier,
         leadingIcon = { Icon(painterResource(R.drawable.ic_discord), contentDescription = null, tint = DiscordBlurple, modifier = Modifier.size(22.dp)) },
-        singleLine = true,
-        shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
-        colors = glassTextFieldColors(),
-        modifier = modifier.fillMaxWidth(),
     )
 }

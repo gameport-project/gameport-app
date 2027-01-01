@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,9 +26,9 @@ fun LibrariesTick(plan: LibraryChoice.Pick?, checked: Boolean, onCheckedChange: 
     Row(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.Top,
-        modifier = modifier.fillMaxWidth().clickable(role = Role.Checkbox) { onCheckedChange(!checked) },
+        modifier = modifier.fillMaxWidth().clickable(role = Role.Switch) { onCheckedChange(!checked) },
     ) {
-        Checkbox(checked = checked, onCheckedChange = null)
+        GlassSwitch(checked = checked, onCheckedChange = null)
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(stringResource(R.string.libraries_tick_title), style = MaterialTheme.typography.bodyLarge)
             Text(

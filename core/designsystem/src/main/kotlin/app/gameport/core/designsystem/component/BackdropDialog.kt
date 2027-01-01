@@ -1,5 +1,6 @@
 package app.gameport.core.designsystem.component
 
+import androidx.compose.ui.graphics.Shape
 import app.gameport.core.designsystem.theme.Shapes
 import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clip
@@ -94,13 +95,17 @@ fun BackdropDialog(
 @Composable
 internal fun WindowSurface(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     val shape = Shapes.Window
+    Surface(modifier, shape = shape, color = Color.Transparent, contentColor = MaterialTheme.colorScheme.onSurface) { WindowGround(shape, content = content) }
+}
+
+/** The ground of a window of any [shape]. */
+@Composable
+internal fun WindowGround(shape: Shape, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     val art = if (LocalBackdropArtwork.current.shown) LocalShellState.current?.art?.takeIf { it.candidates.isNotEmpty() } else null
     val colors = LocalBackdropColors.current
-    Surface(modifier, shape = shape, color = Color.Transparent, contentColor = MaterialTheme.colorScheme.onSurface) {
-        Box(Modifier.clip(shape)) {
-            if (art != null) AppBackdrop(art, Modifier.matchParentSize())
-            Box(Modifier.then(if (art == null) Modifier.background(Brush.linearGradient(colors.toList())) else Modifier).windowVeil(shape)) { content() }
-        }
+    Box(modifier.clip(shape)) {
+        if (art != null) AppBackdrop(art, Modifier.matchParentSize())
+        Box(Modifier.then(if (art == null) Modifier.background(Brush.linearGradient(colors.toList())) else Modifier).windowVeil(shape)) { content() }
     }
 }
 

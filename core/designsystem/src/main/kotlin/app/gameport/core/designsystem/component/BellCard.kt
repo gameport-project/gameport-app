@@ -1,5 +1,6 @@
 package app.gameport.core.designsystem.component
 
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -52,20 +53,21 @@ fun BellCard(
     maxWidth: Dp = 420.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val colors = LocalBackdropColors.current.toList()
-    val veil = glassWindowVeil(LocalGlassTransparency.current)
     val offset = with(LocalDensity.current) { arrowOffsetPx.toDp() }
     // One shape for the card and its arrow: the edge is drawn once, all around, so nothing separates the arrow from the card.
     val bubble = remember(offset, arrowOnLeft) { BubbleShape(offset, arrowOnLeft) }
     // The buttons keep the size they are given: without it the cross grows to the 48 dp Android keeps for a finger and sticks out of the card (the game page switches it off for its whole header).
     CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
-    Column(
-        // At least as wide as the arrow's place needs: the arrow stands on the straight part of the top edge, never on the rounded corner.
+    // At least as wide as the arrow's place needs: the arrow stands on the straight part of the top edge, never on the rounded corner.
+    WindowGround(
+        bubble,
         modifier
             .widthIn(min = maxOf(minWidth, offset + 36.dp), max = maxOf(maxWidth, minWidth, offset + 36.dp))
-            .width(IntrinsicSize.Max)
-            .background(Brush.linearGradient(colors), bubble)
-            .background(veil, bubble)
+            .width(IntrinsicSize.Max),
+    ) {
+    Column(
+        Modifier
+            .fillMaxWidth()
             .border(1.dp, GlassBorderStrong, bubble)
             .padding(start = 16.dp, end = 16.dp, top = BubbleArrowHeight + 12.dp, bottom = 12.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -80,6 +82,7 @@ fun BellCard(
             verticalArrangement = Arrangement.spacedBy(2.dp),
             content = content,
         )
+    }
     }
     }
 }
