@@ -1,5 +1,6 @@
 package app.gameport.feature.game
 
+import app.gameport.core.designsystem.theme.glass
 import app.gameport.core.designsystem.component.DropdownChevron
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.width
@@ -37,7 +38,6 @@ import app.gameport.core.designsystem.component.BackdropMenu
 import app.gameport.core.designsystem.component.BackdropMenuItem
 import app.gameport.core.designsystem.component.GameImage
 import app.gameport.core.designsystem.component.GlassChip
-import app.gameport.core.designsystem.layout.liftedShadow
 import app.gameport.core.designsystem.shell.TourIds
 import app.gameport.core.designsystem.shell.tourTarget
 import app.gameport.core.designsystem.theme.KindBlue
@@ -50,12 +50,12 @@ import app.gameport.core.model.needsAttention
 /** The room between the cover and the small pictures beside it. */
 internal val THUMBS_GAP = 8.dp
 
-/** The cover of the game, floating above the page, without marks, and the first pictures and trailers beside it. */
+/** The cover of the game, without marks, framed as on the store's page, and the first pictures and trailers beside it. */
 @Composable
 internal fun CoverWithThumbs(content: GameUiState.Content, media: AppMedia?) {
     val cover: @Composable (Modifier) -> Unit = { place ->
-        Box(place.aspectRatio(2f / 3f).liftedShadow(10.dp)) {
-            GameImage(art = content.game.capsuleArt, contentDescription = content.game.name, modifier = Modifier.fillMaxSize().clip(Shapes.Cover))
+        Box(place.aspectRatio(2f / 3f).glass(Shapes.Cover).clip(Shapes.Cover)) {
+            GameImage(art = content.game.capsuleArt, contentDescription = content.game.name, modifier = Modifier.fillMaxSize())
         }
     }
     if (media == null || media.isEmpty) {

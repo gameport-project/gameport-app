@@ -28,13 +28,13 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.gameport.core.catalog.PortEntry
 import app.gameport.core.catalog.inLanguage
+import app.gameport.core.designsystem.theme.glass
 import app.gameport.core.designsystem.component.GameImage
 import app.gameport.core.designsystem.component.MediaThumbWidth
 import app.gameport.core.designsystem.component.NoteLine
 import app.gameport.core.designsystem.component.PictureThumbs
 import app.gameport.core.designsystem.layout.DetailPage
 import app.gameport.core.designsystem.layout.detailCoverWidth
-import app.gameport.core.designsystem.layout.liftedShadow
 import app.gameport.core.designsystem.layout.windowSize
 import app.gameport.core.designsystem.theme.Dimens
 import app.gameport.core.designsystem.theme.Shapes
@@ -81,8 +81,8 @@ internal fun PortPage(ui: PortUi, entry: PortEntry, gameLanguage: String, action
         title = focusName,
         cover = {
             val cover: @Composable (Modifier) -> Unit = { place ->
-                Box(place.aspectRatio(2f / 3f).liftedShadow(Dimens.BlockGap)) {
-                    val shaped = Modifier.fillMaxSize().clip(Shapes.Cover)
+                Box(place.aspectRatio(2f / 3f).glass(Shapes.Cover).clip(Shapes.Cover)) {
+                    val shaped = Modifier.fillMaxSize()
                     if (focusGame != null) {
                         // The page of one game of the port: the cover of that game.
                         GameImage(art = steamCover(focusGame.appId ?: 0), contentDescription = focusName, modifier = shaped)
