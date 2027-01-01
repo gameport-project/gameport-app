@@ -1,6 +1,5 @@
 package app.gameport.feature.compat
 
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -16,30 +15,25 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.gameport.core.designsystem.component.CAPITAL_HEIGHT
 import app.gameport.core.designsystem.component.EmptyState
-import app.gameport.core.designsystem.component.FilterPill
 import app.gameport.core.designsystem.component.GlassSearchField
-import app.gameport.core.designsystem.icon.CompatGlyph
-import app.gameport.core.designsystem.icon.Glyph
+import app.gameport.core.designsystem.component.SectionTab
+import app.gameport.core.designsystem.component.SectionTabs
+import androidx.compose.material.icons.filled.Cancel
+import androidx.compose.material.icons.filled.CheckCircle
 import app.gameport.core.designsystem.shell.TourIds
 import app.gameport.core.designsystem.shell.tourTarget
 import app.gameport.core.designsystem.theme.Dimens
@@ -64,7 +58,7 @@ private fun CompatContent(state: CompatUiState, onBack: () -> Unit, onQueryChang
     Scaffold { padding ->
         BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
             val side = pageSide(maxWidth)
-            Column(Modifier.fillMaxSize().padding(start = side, end = side, top = Dimens.PageTop), verticalArrangement = Arrangement.spacedBy(Dimens.BlockGap)) {
+            Column(Modifier.fillMaxSize().padding(horizontal = side), verticalArrangement = Arrangement.spacedBy(Dimens.BlockGap)) {
                 CompatHeader(onBack, stringResource(R.string.compat_subtitle))
                 when (state) {
                     CompatUiState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
@@ -84,13 +78,17 @@ private fun CompatList(state: CompatUiState.Content, onQueryChanged: (String) ->
         placeholder = stringResource(R.string.compat_search_hint),
         modifier = Modifier.fillMaxWidth().tourTarget(TourIds.TABLE_SEARCH),
     )
-    Row(Modifier.horizontalScroll(rememberScrollState()).tourTarget(TourIds.TABLE_FILTERS), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilterPill(stringResource(R.string.compat_filter_all), state.filter == CompatFilter.ALL, { onFilterChosen(CompatFilter.ALL) }, solid = true, leading = {
-            Icon(Icons.Filled.GridView, contentDescription = null, tint = if (state.filter == CompatFilter.ALL) MaterialTheme.colorScheme.onPrimary else Color.White, modifier = Modifier.size(16.dp))
-        })
-        VerdictFilter(CompatFilter.WORKS, state.filter, R.string.compat_filter_works, Glyph.CHECK, OkGreen, onFilterChosen)
-        VerdictFilter(CompatFilter.FAILS, state.filter, R.string.compat_filter_fails, Glyph.CROSS, HideRed, onFilterChosen)
-    }
+    val filters = listOf(CompatFilter.ALL, CompatFilter.WORKS, CompatFilter.FAILS)
+    SectionTabs(
+        listOf(
+            SectionTab(stringResource(R.string.compat_filter_all), Icons.Filled.GridView),
+            SectionTab(stringResource(R.string.compat_filter_works), Icons.Filled.CheckCircle, OkGreen),
+            SectionTab(stringResource(R.string.compat_filter_fails), Icons.Filled.Cancel, HideRed),
+        ),
+        filters.indexOf(state.filter),
+        { onFilterChosen(filters[it]) },
+        Modifier.tourTarget(TourIds.TABLE_FILTERS),
+    )
     if (state.entries.isEmpty()) {
         EmptyState(stringResource(if (state.query.isBlank()) R.string.compat_empty else R.string.compat_no_match))
     } else {
@@ -112,13 +110,6 @@ private fun CompatList(state: CompatUiState.Content, onQueryChanged: (String) ->
             }
         }
     }
-}
-
-/** A quick filter: its mark is always in its colour, and the whole pill takes the colour while the filter is on; touching it again takes it off. */
-@Composable
-private fun VerdictFilter(filter: CompatFilter, chosen: CompatFilter, label: Int, glyph: Glyph, colour: Color, onChosen: (CompatFilter) -> Unit) {
-    val capitals = with(LocalDensity.current) { (MaterialTheme.typography.labelLarge.fontSize * CAPITAL_HEIGHT).toDp() }
-    FilterPill(stringResource(label), chosen == filter, { onChosen(filter) }, accent = colour, leading = { CompatGlyph(glyph, colour, capitals) })
 }
 
 private val CARD_MIN_WIDTH = 360.dp

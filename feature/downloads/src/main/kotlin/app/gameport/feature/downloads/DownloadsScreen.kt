@@ -114,7 +114,7 @@ internal fun DownloadsContent(
     Scaffold { padding ->
         BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
             val side = pageSide(maxWidth)
-            Column(Modifier.fillMaxSize().padding(start = side, end = side, top = Dimens.PageTop), verticalArrangement = Arrangement.spacedBy(Dimens.BlockGap)) {
+            Column(Modifier.fillMaxSize().padding(horizontal = side), verticalArrangement = Arrangement.spacedBy(Dimens.BlockGap)) {
                 PageHeader(
                     title = stringResource(R.string.downloads_title),
                     onBack = onBack,
