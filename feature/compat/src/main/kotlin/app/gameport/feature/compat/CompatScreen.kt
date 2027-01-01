@@ -32,13 +32,11 @@ import app.gameport.core.designsystem.component.EmptyState
 import app.gameport.core.designsystem.component.GlassSearchField
 import app.gameport.core.designsystem.component.SectionTab
 import app.gameport.core.designsystem.component.SectionTabs
-import androidx.compose.material.icons.filled.Cancel
-import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Check
 import app.gameport.core.designsystem.shell.TourIds
 import app.gameport.core.designsystem.shell.tourTarget
 import app.gameport.core.designsystem.theme.Dimens
-import app.gameport.core.designsystem.theme.HideRed
-import app.gameport.core.designsystem.theme.OkGreen
 import app.gameport.core.designsystem.theme.pageSide
 
 /**
@@ -82,8 +80,8 @@ private fun CompatList(state: CompatUiState.Content, onQueryChanged: (String) ->
     SectionTabs(
         listOf(
             SectionTab(stringResource(R.string.compat_filter_all), Icons.Filled.GridView),
-            SectionTab(stringResource(R.string.compat_filter_works), Icons.Filled.CheckCircle, OkGreen),
-            SectionTab(stringResource(R.string.compat_filter_fails), Icons.Filled.Cancel, HideRed),
+            SectionTab(stringResource(R.string.compat_filter_works), Icons.Filled.Check),
+            SectionTab(stringResource(R.string.compat_filter_fails), Icons.Filled.Close),
         ),
         filters.indexOf(state.filter),
         { onFilterChosen(filters[it]) },
