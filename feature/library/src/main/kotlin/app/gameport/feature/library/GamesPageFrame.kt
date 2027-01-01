@@ -1,5 +1,7 @@
 package app.gameport.feature.library
 
+import app.gameport.core.designsystem.shell.HeaderHelp
+import app.gameport.core.model.TourKind
 import app.gameport.core.designsystem.shell.HeaderLead
 import app.gameport.core.designsystem.shell.ShellArtwork
 import app.gameport.core.designsystem.theme.Dimens
@@ -45,6 +47,7 @@ internal fun GamesPageFrame(
     // The number of installs and, on a wide home, the tabs are in the header of the app.
     if (tabsInHeader && state.showTabs) HeaderLead { KindTabs(state.tab, viewModel::onTabSelected, Modifier.tourTarget(TourIds.HOME_TABS), height = Dimens.HeaderButton) }
     ShellArtwork(backdrop)
+    HeaderHelp(TourKind.HOME)
     HeaderDownloads(state.installing)
     if (state.showTabs) ShellShoulderKeys(
         onPrevious = { viewModel.onTabSelected(LibraryTab.entries[(state.tab.ordinal - 1).coerceAtLeast(0)]) },

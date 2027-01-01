@@ -22,11 +22,16 @@ internal fun PortFacts(ui: PortUi, entry: PortEntry) {
             stringResource(R.string.port_files_included)
         } else {
             val platforms = sources.map { platformLongName(it.platform) }.distinct()
-            val size = data?.estimatedSizeBytes?.let { " · " + stringResource(R.string.port_files_size, Formatter.formatFileSize(LocalContext.current, it)) }.orEmpty()
-            pluralStringResource(R.plurals.port_files_count, sources.size, sources.size) + " · " + platforms.joinToString() + size
+            pluralStringResource(R.plurals.port_files_count, sources.size, sources.size) + " · " + platforms.joinToString()
         }
         add(stringResource(R.string.port_fact_files) to files)
-        ui.appSize?.let { add(stringResource(R.string.port_fact_app_size) to Formatter.formatFileSize(LocalContext.current, it)) }
+        // A size nobody gave is a dash: the line keeps its place.
+        add(stringResource(R.string.port_fact_app_size) to (ui.appSize?.let { Formatter.formatFileSize(LocalContext.current, it) } ?: NO_SIZE))
+        if (sources.isNotEmpty()) {
+            val estimated = data?.estimatedSizeBytes?.let { stringResource(R.string.port_files_size, Formatter.formatFileSize(LocalContext.current, it)) }
+            val fromSteam = ui.filesAtMost?.let { stringResource(R.string.port_files_at_most, Formatter.formatFileSize(LocalContext.current, it)) }
+            add(stringResource(R.string.port_fact_files_size) to (estimated ?: fromSteam ?: NO_SIZE))
+        }
         val destination = data?.destination
         if (destination != null) {
             val where = when (destination.strategy) {
@@ -44,3 +49,5 @@ internal fun PortFacts(ui: PortUi, entry: PortEntry) {
     }
     InfoStrip(facts)
 }
+
+private const val NO_SIZE = "—"

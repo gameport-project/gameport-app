@@ -18,3 +18,18 @@ fun windowSize(): WindowSize = LocalConfiguration.current.let { WindowSize(it.sc
 /** The width of the cover of a detail page: three small pictures beside it make it as wide as the main action under them. */
 val WindowSize.detailCoverWidth: Dp
     get() = 136.dp
+
+/**
+ * How wide a cover is for the size the player chose ([chosen], in dp): larger in a wide window, a little smaller in a narrow one, so covers keep about the same share of
+ * it. A phone held upright keeps the size as it is.
+ */
+@Composable
+fun coverWidthFor(chosen: Int): Dp {
+    val window = windowSize()
+    return if (window.compact) chosen.dp else chosen.dp * (window.width / COVER_REFERENCE).coerceIn(COVER_SMALLEST, COVER_LARGEST)
+}
+
+/** The width of window the chosen sizes of covers are meant for. */
+private val COVER_REFERENCE = 1100.dp
+private const val COVER_SMALLEST = 0.85f
+private const val COVER_LARGEST = 1.3f

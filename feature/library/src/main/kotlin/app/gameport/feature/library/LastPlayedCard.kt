@@ -1,5 +1,6 @@
 package app.gameport.feature.library
 
+import app.gameport.core.designsystem.layout.coverWidthFor
 import app.gameport.core.designsystem.component.coverRing
 import app.gameport.core.designsystem.component.COVER_CORNER
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -86,7 +87,7 @@ internal fun LastPlayedCard(
 ) {
     val display = state.appearance
     // As tall as a cover even where the window is too narrow for the whole header picture, which then loses its sides.
-    val height = display.coverSize.dp.dp * COVER_HEIGHT_PER_WIDTH
+    val height = coverWidthFor(display.coverSize.dp) * COVER_HEIGHT_PER_WIDTH
     val width = min(height * HEADER_RATIO, maxWidth)
     val shape = RoundedCornerShape(COVER_CORNER)
     val source = remember { MutableInteractionSource() }

@@ -1,5 +1,6 @@
 package app.gameport.core.designsystem.layout
 
+import app.gameport.core.designsystem.theme.LocalBottomBarRoom
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -90,7 +91,7 @@ fun DetailPage(
             facts()
         }
         Column(
-            Modifier.fillMaxSize().verticalScroll(scroll).padding(start = side, end = side, top = if (compact) Dimens.PageTop else Dimens.DetailTop, bottom = Dimens.DetailTop),
+            Modifier.fillMaxSize().verticalScroll(scroll).padding(start = side, end = side, top = if (compact) Dimens.PageTop else Dimens.DetailTop, bottom = Dimens.DetailTop + LocalBottomBarRoom.current),
             verticalArrangement = Arrangement.spacedBy(if (compact) Dimens.BlockGap else Dimens.DetailGap),
         ) {
             top()

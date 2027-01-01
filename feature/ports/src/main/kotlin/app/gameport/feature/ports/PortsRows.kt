@@ -1,5 +1,6 @@
 package app.gameport.feature.ports
 
+import app.gameport.core.designsystem.layout.coverWidthFor
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
@@ -77,8 +78,9 @@ internal fun PortsRows(
 }
 
 /** A phone shows three covers across; elsewhere the player's size is kept. */
+@Composable
 private fun coverWidth(ui: PortsUi, width: Dp, side: Dp): Dp =
-    if (width < Dimens.CompactWidth) (width - side * 2 - ui.display.coverSpacing.dp.dp * (PHONE_COLUMNS - 1)) / PHONE_COLUMNS else ui.display.coverSize.dp.dp
+    if (width < Dimens.CompactWidth) (width - side * 2 - ui.display.coverSpacing.dp.dp * (PHONE_COLUMNS - 1)) / PHONE_COLUMNS else coverWidthFor(ui.display.coverSize.dp)
 
 @Composable
 internal fun consoleName(id: String): String = if (id == PortTab.PC) stringResource(R.string.platform_pc_other) else platformName(id)

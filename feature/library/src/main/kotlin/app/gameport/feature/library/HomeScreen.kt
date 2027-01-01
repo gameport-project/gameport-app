@@ -1,5 +1,6 @@
 package app.gameport.feature.library
 
+import app.gameport.core.designsystem.layout.coverWidthFor
 import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -97,7 +98,7 @@ private fun HomeScreen(shown: LibraryUiState.Content, nav: LibraryNav, viewModel
                 item(key = "android-new") {
                     Box(Modifier.tourTarget(TourIds.HOME_NEW)) {
                         NewAndroidRail(
-                            state.newAndroid, state.newPrices, state.appearance.coverSize.dp.dp, state.appearance.newRailSize,
+                            state.newAndroid, state.newPrices, coverWidthFor(state.appearance.coverSize.dp), state.appearance.newRailSize,
                             onHighlight = { highlightedNew = it }, onSeeAll = seeAllNew, onClick = openNew,
                         )
                     }

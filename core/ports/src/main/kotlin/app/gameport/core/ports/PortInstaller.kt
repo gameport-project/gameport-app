@@ -1014,29 +1014,9 @@ class PortInstaller @Inject constructor(
         return ReleaseFinder(::fetch).find(repo, manifest.apk.assetPatternFor(platformId), dataStore.needsReleaseList(repo)) { dataStore.setNeedsReleaseList(repo, it) }
     }
 
-    /**
-     * The size of the app of the port as its latest release has it, for its page; null when GitHub does not say. A device without an account is given few requests an hour
-     * and an install needs them: looking at pages only uses what is left above [REQUESTS_KEPT].
-     */
-    suspend fun appSize(manifest: PortManifest, platformId: String?): Long? {
-        val key = manifest.apk.source.repo + " " + manifest.apk.assetPatternFor(platformId)
-        appSizes[key]?.let { return it }
-        if (requestsLeft < REQUESTS_KEPT && System.currentTimeMillis() < requestsBackAt) return null
-        val found = lookUpApp(manifest, platformId) as? ReleaseLookup.Found ?: return null
-        return found.asset.size.takeIf { it > 0 }?.also { appSizes[key] = it }
-    }
-
-    private val appSizes = java.util.concurrent.ConcurrentHashMap<String, Long>()
-
-    /** What GitHub said of the requests it still grants, and when it grants them all again. */
-    @Volatile private var requestsLeft = Int.MAX_VALUE
-    @Volatile private var requestsBackAt = 0L
-
     private suspend fun fetch(url: String): String = withContext(Dispatchers.IO) {
         val request = Request.Builder().url(url).header("Accept", "application/vnd.github+json").header("User-Agent", "GamePort").build()
         client.newCall(request).execute().use { response ->
-            response.header("X-RateLimit-Remaining")?.toIntOrNull()?.let { requestsLeft = it }
-            response.header("X-RateLimit-Reset")?.toLongOrNull()?.let { requestsBackAt = it * 1000 }
             if (!response.isSuccessful) throw HttpError(response.code)
             response.body?.string() ?: throw IOException("empty answer")
         }
@@ -1096,8 +1076,6 @@ class PortInstaller @Inject constructor(
             states.filterValues { (it as? PortInstallState.Failed)?.error == PortError.NEEDS_STORAGE_ACCESS }.keys.toList()
 
         /** The room an app takes to be installed: its file, the copy handed to the system, and the app itself. */
-        private const val REQUESTS_KEPT = 30
-
         internal fun roomForApp(asset: ReleaseAsset): Long = asset.size * 3
 
         /** What to tell the player of an error nothing foresaw. */

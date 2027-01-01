@@ -1,5 +1,10 @@
 package app.gameport
 
+import app.gameport.core.designsystem.theme.Dimens
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Spacer
 import app.gameport.core.designsystem.shell.ShellPageHelp
 import app.gameport.feature.game.gameNoteCount
 import app.gameport.feature.game.backToGame
@@ -165,6 +170,8 @@ internal fun RowScope.ShellTools(navController: NavController, destination: NavD
             Modifier.tourTarget(TourIds.HOME_SETTINGS), selected = destination?.hasRoute<SettingsRoute>() == true,
         )
     }
+    // Apart from the tools of the page: what goes with the app, at the same place everywhere.
+    Spacer(Modifier.width(if (LocalConfiguration.current.screenWidthDp < Dimens.HeaderWide.value) 8.dp else 16.dp))
     HeaderButton(Icons.Outlined.Palette, stringResource(SettingsR.string.look_title), { personalising = true }, selected = personalising)
     LookWindow(
         open = personalising,

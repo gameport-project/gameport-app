@@ -1,5 +1,6 @@
 package app.gameport.feature.store
 
+import app.gameport.core.designsystem.layout.coverWidthFor
 import app.gameport.core.designsystem.component.RING_ROOM
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -62,7 +63,7 @@ internal fun StoreResults(
             state = gridState,
             columns = when (mode) {
                 StoreViewMode.BANNERS -> GridCells.Fixed(banners)
-                StoreViewMode.COVERS -> GridCells.Adaptive(minSize = state.coverWidth.dp)
+                StoreViewMode.COVERS -> GridCells.Adaptive(minSize = coverWidthFor(state.coverWidth))
                 StoreViewMode.LIST -> GridCells.Adaptive(minSize = minOf(ROW_MIN_WIDTH, room))
             },
             contentPadding = PaddingValues(start = RING_ROOM, end = RING_ROOM, top = RING_ROOM, bottom = Dimens.PageBottom),

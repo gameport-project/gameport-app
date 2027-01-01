@@ -1,5 +1,6 @@
 package app.gameport.core.designsystem.component
 
+import app.gameport.core.designsystem.layout.coverWidthFor
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -36,11 +37,12 @@ fun CoverGrid(
     content: LazyGridScope.() -> Unit,
 ) {
     val side = pageSide(LocalConfiguration.current.screenWidthDp.dp)
+    val cover = coverWidthFor(display.coverSize.dp)
     // With the pill, each cell already keeps empty room above its cover: a highlighted cover and its ring grow into it.
-    val gap = if (display.heroBanner) PILL_ROW_GAP else maxOf(display.coverSpacing.dp.dp, overshootOf(display.coverSize.dp))
+    val gap = if (display.heroBanner) PILL_ROW_GAP else maxOf(display.coverSpacing.dp.dp, overshootOf(cover.value.toInt()))
     Box(modifier.fillMaxSize().clipToBounds().onGloballyPositioned { pill.origin = it.positionInRoot() }) {
         LazyVerticalGrid(
-            columns = columns?.let { GridCells.Fixed(it) } ?: GridCells.Adaptive(display.coverSize.dp.dp),
+            columns = columns?.let { GridCells.Fixed(it) } ?: GridCells.Adaptive(cover),
             state = state,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = side, end = side, top = Dimens.PageTop, bottom = Dimens.PageBottom),

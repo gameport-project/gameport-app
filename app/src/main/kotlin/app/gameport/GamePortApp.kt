@@ -278,8 +278,9 @@ private fun TourHost(navController: NavController, viewModel: AppViewModel) {
     }
     val kind = active
     // The tour of the home goes on to the library: its second part runs there.
-    var inLibrary by remember { androidx.compose.runtime.mutableStateOf(false) }
-    LaunchedEffect(kind) { if (kind != TourKind.HOME) inLibrary = false }
+    // Asked for on the library page, it is that second part alone, and the library is where it leaves the player.
+    val fromLibrary = remember(kind) { kind == TourKind.HOME && !tour.chaining && destination?.hasRoute<LibraryRoute>() == true }
+    var inLibrary by remember(kind) { androidx.compose.runtime.mutableStateOf(fromLibrary) }
     val secondPart = kind == TourKind.HOME && inLibrary
     val onPage = kind != null && destination?.let { if (secondPart) it.hasRoute<LibraryRoute>() else isPageOf(kind, it) } == true
     // A tour brings its page first. In the complete tour each page replaces the last, so the pages do not pile up.
@@ -321,7 +322,7 @@ private fun TourHost(navController: NavController, viewModel: AppViewModel) {
                     tour.finish(completed)
                     // The tour is over: a page of made-up values is left, back to where the tour was started from, and the complete tour ends on the home.
                     if (tour.active.value == null) {
-                        if (kind == TourKind.HOME) navController.popBackStack<HomeRoute>(inclusive = false)
+                        if (kind == TourKind.HOME && !fromLibrary) navController.popBackStack<HomeRoute>(inclusive = false)
                         else if (kind.onDemoPage || wasComplete) navController.goBack()
                     }
                 }

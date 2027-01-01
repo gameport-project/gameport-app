@@ -1,5 +1,6 @@
 package app.gameport.feature.library
 
+import app.gameport.core.designsystem.layout.coverWidthFor
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
@@ -27,7 +28,7 @@ internal fun CoverRow(
 ) {
     val display = state.appearance
     val side = pageSide()
-    val width = display.coverSize.dp.dp
+    val width = coverWidthFor(display.coverSize.dp)
     CoverRail(
         display, games, key = { it.appId }, side = side, width = width,
         header = { SectionHeader(title, it.padding(horizontal = side).padding(bottom = TITLE_GAP), icon = icon, trailing = trailing, caps = false) },

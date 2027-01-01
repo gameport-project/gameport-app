@@ -1,5 +1,7 @@
 package app.gameport.core.designsystem.shell
 
+import androidx.compose.foundation.layout.asPaddingValues
+import app.gameport.core.designsystem.theme.LocalBottomBarRoom
 import androidx.compose.ui.unit.Dp
 import app.gameport.core.designsystem.component.focusRing
 import app.gameport.core.designsystem.icon.GamePortLogo
@@ -66,8 +68,16 @@ import androidx.compose.ui.unit.sp
 /** A section of the app in the navigation. [modifier] is for the anchor of a tour. */
 data class ShellNavItem(val label: String, val icon: ImageVector, val selected: Boolean, val onClick: () -> Unit, val modifier: Modifier = Modifier)
 
-/** Below this width the four sections do not fit in the header beside its buttons: they go to the bottom. */
-private const val NAV_BOTTOM_BELOW_DP = 720
+/*
+ * The header follows the width of the window, the same on every page so nothing moves from one to the next. These widths leave room for the fullest header (the home, with
+ * its tabs): every section named, then only the one shown, then the sections at the bottom of the window.
+ */
+private const val NAV_NAMED_FROM_DP = 1020
+private const val NAV_BOTTOM_BELOW_DP = 860
+private const val LEADS_BELOW_DP = 520
+
+/** The pages run behind the bar at the bottom: this much darker than a control, its words stay readable over a picture. */
+private val BOTTOM_BAR_SHADE = Color(0xD9101018)
 
 /**
  * The frame around every page: the picture behind the whole window, the header (logo or back arrow, navigation, [tools]) and, on a narrow window, the navigation at the bottom
@@ -112,7 +122,12 @@ fun AppShell(
                 ) {
                     if (visible) {
                         Box(Modifier.fillMaxWidth().windowInsetsPadding(insets.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
-                            HeaderBar(state, nav, tools, compact, bottomNav, narrow = width < Dimens.HeaderWide.value)
+                            val leadsBelow = width < LEADS_BELOW_DP
+                            Column {
+                                HeaderBar(state, nav, tools, compact, bottomNav, narrow = width < Dimens.HeaderWide.value, iconNav = width < NAV_NAMED_FROM_DP, leadsBelow = leadsBelow)
+                                val lead = state.leads.lastOrNull().takeIf { leadsBelow }
+                                if (lead != null) Row(Modifier.padding(start = 8.dp, top = 4.dp, end = 8.dp)) { lead.value.invoke(this) }
+                            }
                             Scrim(state, Modifier.matchParentSize())
                         }
                     }
@@ -121,11 +136,17 @@ fun AppShell(
                         bottomNav -> insets.only(WindowInsetsSides.Vertical)
                         else -> insets.only(WindowInsetsSides.Top)
                     }
-                    Box(Modifier.weight(1f).fillMaxWidth().consumeWindowInsets(consumed)) { content() }
-                    if (visible && bottomNav) {
-                        Box(Modifier.fillMaxWidth().windowInsetsPadding(insets.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))) {
-                            BottomNav(nav)
-                            Scrim(state, Modifier.matchParentSize())
+                    // The bar at the bottom lies over the pages, which show around it and end above it.
+                    val room = if (visible && bottomNav) Dimens.BottomBar + insets.only(WindowInsetsSides.Bottom).asPaddingValues().calculateBottomPadding() else 0.dp
+                    Box(Modifier.weight(1f).fillMaxWidth()) {
+                        CompositionLocalProvider(LocalBottomBarRoom provides room) {
+                            Box(Modifier.fillMaxSize().consumeWindowInsets(consumed)) { content() }
+                        }
+                        if (visible && bottomNav) {
+                            Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().windowInsetsPadding(insets.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))) {
+                                BottomNav(nav)
+                                Scrim(state, Modifier.matchParentSize())
+                            }
                         }
                     }
                 }
@@ -142,10 +163,10 @@ private fun Scrim(state: ShellState, modifier: Modifier) {
 }
 
 @Composable
-private fun HeaderBar(state: ShellState, nav: List<ShellNavItem>, tools: @Composable RowScope.() -> Unit, compact: Boolean, bottomNav: Boolean, narrow: Boolean) {
+private fun HeaderBar(state: ShellState, nav: List<ShellNavItem>, tools: @Composable RowScope.() -> Unit, compact: Boolean, bottomNav: Boolean, narrow: Boolean, iconNav: Boolean, leadsBelow: Boolean) {
     Row(
         Modifier.fillMaxWidth().height(if (compact) Dimens.HeaderCompact else Dimens.Header)
-            .padding(top = if (compact) 8.dp else Dimens.HeaderTop)
+            .padding(top = if (compact) 6.dp else Dimens.HeaderTop)
             .padding(horizontal = when { compact -> 8.dp; narrow -> Dimens.HeaderSideNarrow; else -> Dimens.HeaderSide }),
         horizontalArrangement = Arrangement.spacedBy(if (compact) 2.dp else if (narrow) 3.dp else 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -158,11 +179,11 @@ private fun HeaderBar(state: ShellState, nav: List<ShellNavItem>, tools: @Compos
             else GamePortLogo(Modifier.size(size))
             if (!bottomNav) {
                 Row(Modifier.padding(start = if (narrow) 3.dp else 10.dp).controlGlass(Shapes.Pill).padding(Dimens.PillAir), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                    nav.forEach { NavPill(it, narrow) }
+                    nav.forEach { NavPill(it, narrow, named = !iconNav || it.selected) }
                 }
             }
             Spacer(Modifier.weight(1f))
-            state.leads.lastOrNull()?.let {
+            state.leads.lastOrNull()?.takeUnless { leadsBelow }?.let {
                 it.value.invoke(this)
                 Spacer(Modifier.width(if (compact) 1.dp else 3.dp))
             }
@@ -172,7 +193,7 @@ private fun HeaderBar(state: ShellState, nav: List<ShellNavItem>, tools: @Compos
 }
 
 @Composable
-private fun NavPill(item: ShellNavItem, narrow: Boolean) {
+private fun NavPill(item: ShellNavItem, narrow: Boolean, named: Boolean) {
     val content = if (item.selected) MaterialTheme.colorScheme.onPrimary else Color.White
     Row(
         item.modifier
@@ -185,14 +206,14 @@ private fun NavPill(item: ShellNavItem, narrow: Boolean) {
         horizontalArrangement = Arrangement.spacedBy(if (narrow) 4.dp else 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(item.icon, contentDescription = null, tint = content, modifier = Modifier.size(16.dp))
-        Text(item.label, color = content, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium, fontSize = if (narrow) 13.sp else 14.sp), maxLines = 1)
+        Icon(item.icon, contentDescription = item.label.takeUnless { named }, tint = content, modifier = Modifier.size(if (named) 16.dp else 18.dp))
+        if (named) Text(item.label, color = content, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium, fontSize = if (narrow) 13.sp else 14.sp), maxLines = 1)
     }
 }
 
 @Composable
 private fun BottomNav(nav: List<ShellNavItem>) {
-    Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp).fillMaxWidth().height(Dimens.BottomBar - 4.dp).controlGlass(Shapes.Pill).padding(5.dp)) {
+    Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp).fillMaxWidth().height(Dimens.BottomBar - 4.dp).background(BOTTOM_BAR_SHADE, Shapes.Pill).controlGlass(Shapes.Pill).padding(5.dp)) {
         nav.forEach { item ->
             val content = if (item.selected) MaterialTheme.colorScheme.onPrimary else Color.White
             Column(
@@ -220,11 +241,11 @@ fun RowScope.ShellPageActions() {
     actions.value.invoke(this)
 }
 
-/** The help button of the page, when it has one. */
+/** The help button of the page. A page without a tour keeps its place empty, so the buttons before it stand where they do on every page. */
 @Composable
 fun ShellPageHelp(size: Dp) {
-    val kind = LocalShellState.current?.helps?.lastOrNull()?.value ?: return
-    TourHelpButton(kind, Modifier.size(size))
+    val kind = LocalShellState.current?.helps?.lastOrNull()?.value
+    if (kind != null) TourHelpButton(kind, Modifier.size(size)) else Spacer(Modifier.size(size))
 }
 
 /** The number a page gave for the downloads button. */

@@ -165,6 +165,8 @@
     <string name="port_fact_author">Auteur</string>
     <string name="port_fact_license">Licence</string>
     <string name="port_license_none">Non précisée</string>
+    <string name="port_fact_files_size">Taille des fichiers</string>
+    <string name="port_files_at_most">jusqu\'à %1$s</string>
     <string name="port_fact_app_size">Taille de l\'application</string>
     <string name="port_fact_files">Fichiers</string>
     <string name="port_files_included">Inclus</string>

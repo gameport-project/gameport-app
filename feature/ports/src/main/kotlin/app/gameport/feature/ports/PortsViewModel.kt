@@ -1,5 +1,8 @@
 package app.gameport.feature.ports
 
+import app.gameport.core.ports.PortFileSizes
+import app.gameport.core.catalog.assetPatternFor
+import app.gameport.core.catalog.PortSizes
 import android.content.Intent
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -189,8 +192,10 @@ data class PortUi(
     /** The family and the model of this device, to point them out among the devices of the port. */
     val deviceFamily: String? = null,
     val deviceModel: String = "",
-    /** What the app of the port weighs, when its latest release says so. */
+    /** What the app of the port weighs, when the catalog says so. */
     val appSize: Long? = null,
+    /** The most the files of the games of this page take, when Steam says so. */
+    val filesAtMost: Long? = null,
 ) {
     /** The port is installed with the games of Steam it needs: it can be opened, if only to choose a file in it. */
     val canOpen: Boolean get() = installed && present.containsAll(needed)
@@ -209,6 +214,8 @@ class PortViewModel @Inject constructor(
     private val settings: UserSettings,
     private val portUpdates: PortUpdates,
     private val ownership: PortOwnership,
+    private val sizes: PortSizes,
+    private val fileSizes: PortFileSizes,
 ) : ViewModel() {
     private val route = savedStateHandle.toRoute<PortRoute>()
     private val id = route.id
@@ -217,6 +224,7 @@ class PortViewModel @Inject constructor(
     private val loading = MutableStateFlow(true)
     private val looks = MutableStateFlow(0)
     private val appSize = MutableStateFlow<Long?>(null)
+    private val filesAtMost = MutableStateFlow<Long?>(null)
 
     /** The page is in front again: files may have been put in place meanwhile, by the player or by the port. */
     fun onShown() = looks.update { it + 1 }
@@ -225,7 +233,13 @@ class PortViewModel @Inject constructor(
         viewModelScope.launch {
             entry.value = catalog.load().entryOf(id, device.vrPlatform?.id, device.countedModel)
             loading.value = false
-            entry.value?.manifest?.let { manifest -> launch { appSize.value = installer.appSize(manifest, device.vrPlatform?.id) } }
+            entry.value?.let { found ->
+                val manifest = found.manifest
+                launch { appSize.value = sizes.appSize(manifest.id, manifest.apk.assetPatternFor(device.vrPlatform?.id)) }
+                val needed = neededOf(found)
+                val games = manifest.data?.sources.orEmpty().filter { it.id in needed }
+                launch { filesAtMost.value = fileSizes.atMost(games) }
+            }
             // Whether the account has the games the port plays, so the page says it before anything is tried.
             entry.value?.manifest?.data?.sources.orEmpty().filter { it.type == "steam" }.forEach { source ->
                 val appId = source.appId ?: return@forEach
@@ -288,7 +302,7 @@ class PortViewModel @Inject constructor(
             focus = route.game, needed = entry?.let { neededOf(it) }.orEmpty(), owned = owned,
             deviceFamily = this.device.vrPlatform?.id, deviceModel = this.device.countedModel,
         )
-    }.combine(appSize) { ui, size -> ui.copy(appSize = size) }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PortUi())
+    }.combine(appSize) { ui, size -> ui.copy(appSize = size) }.combine(filesAtMost) { ui, size -> ui.copy(filesAtMost = size) }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PortUi())
 
     /** The games this page needs: the one it is about and what it requires, else the required ones, and the only game of a port with one. */
     private fun neededOf(entry: PortEntry): Set<String> = entry.manifest.neededSteam(route.game)
