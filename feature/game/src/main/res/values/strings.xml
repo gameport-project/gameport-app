@@ -816,4 +816,13 @@
     <!-- game sub-pages: controllers -->
     <string name="controllers_choose_window_title">Choose a button of this device</string>
     <string name="controllers_this_device">This device</string>
+    <!-- game sub-pages: settings -->
+    <string name="game_settings_section_start">Start</string>
+    <string name="game_settings_section_device">Device</string>
+    <string name="game_settings_patch_up_to_date">Up to date</string>
+    <string name="game_settings_use_global_title">Use the global configuration</string>
+    <string name="game_settings_use_it">Use it</string>
+    <string name="game_settings_done">Done</string>
+    <string name="game_settings_launch_arguments">Arguments</string>
+    <string name="game_settings_channel_title">Channel followed</string>
 </resources>

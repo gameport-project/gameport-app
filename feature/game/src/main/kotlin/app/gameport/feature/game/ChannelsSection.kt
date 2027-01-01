@@ -1,5 +1,6 @@
 package app.gameport.feature.game
 
+import app.gameport.core.designsystem.component.SegmentedPills
 import android.text.format.DateFormat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -43,7 +44,17 @@ import java.util.Date
 @Composable
 internal fun ChannelsSection(channels: List<UpdateChannel>, inUse: String = UpdateChannels.NORMAL, onUse: ((String) -> Unit)? = null) {
     val context = LocalContext.current
-    SettingCard(stringResource(R.string.game_settings_channels), text = stringResource(R.string.game_settings_channels_description), icon = Icons.AutoMirrored.Filled.CallSplit) {
+    // A few channels that can all be fetched are tabs beside the words; more, or one behind a password, stay a list.
+    val tabs = onUse != null && channels.size <= 3 && channels.none { it.passwordRequired }
+    SettingCard(
+        stringResource(R.string.game_settings_channel_title),
+        text = stringResource(R.string.game_settings_channels_description) + " " + stringResource(R.string.game_settings_channels_note),
+        icon = Icons.AutoMirrored.Filled.CallSplit,
+        controlWidth = if (tabs) 240.dp else null,
+        control = if (tabs) ({
+            SegmentedPills(channels.map { it.name }, inUse, { it }, { if (it != inUse) onUse?.invoke(it) })
+        }) else null,
+    ) {
         // On a narrow window the description has no room as a third column: it goes under the name and the date.
         val compact = windowSize().compact
         Column(Modifier.fillMaxWidth().glass(Shapes.Row).padding(horizontal = 16.dp, vertical = 4.dp)) {
@@ -59,7 +70,7 @@ internal fun ChannelsSection(channels: List<UpdateChannel>, inUse: String = Upda
                 TableRow(channel.name, date, channel.description.orEmpty(), highlighted = channel.name == inUse, stacked = compact)
             }
         }
-        if (onUse != null) {
+        if (onUse != null && !tabs) {
             MenuButton(stringResource(R.string.game_settings_channel_followed, inUse), Icons.AutoMirrored.Filled.CallSplit) { close ->
                 channels.forEach { channel ->
                     val on = channel.name == inUse
@@ -75,7 +86,6 @@ internal fun ChannelsSection(channels: List<UpdateChannel>, inUse: String = Upda
                 }
             }
         }
-        Text(stringResource(R.string.game_settings_channels_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

@@ -13,6 +13,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -31,11 +32,13 @@ fun GlassSlider(
     color: Color = Color.White,
     /** A value marked in amber on the track. */
     mark: Int? = null,
+    enabled: Boolean = true,
 ) {
     Slider(
         value = value.toFloat(),
         onValueChange = { onValueChange(it.toInt()) },
-        modifier = modifier.focusRing(Shapes.Pill),
+        modifier = modifier.focusRing(Shapes.Pill).alpha(if (enabled) 1f else 0.4f),
+        enabled = enabled,
         valueRange = range.first.toFloat()..range.last.toFloat(),
         thumb = { Box(Modifier.size(16.dp).background(color, CircleShape)) },
         track = { state ->

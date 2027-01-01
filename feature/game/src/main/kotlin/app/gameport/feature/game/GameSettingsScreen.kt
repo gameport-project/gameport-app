@@ -1,13 +1,5 @@
 package app.gameport.feature.game
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
@@ -27,12 +19,9 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.gameport.core.designsystem.component.ConfirmDialog
-import app.gameport.core.designsystem.component.horizontalScrollWithFade
 import app.gameport.core.designsystem.component.MarkTile
 import app.gameport.core.designsystem.layout.PageColumn
 import app.gameport.core.designsystem.layout.SubPage
-import app.gameport.core.designsystem.layout.windowSize
-import app.gameport.core.designsystem.theme.Dimens
 import app.gameport.core.model.InstallState
 import app.gameport.core.model.LaunchOptions
 import app.gameport.core.model.UpdateChannels
@@ -98,65 +87,57 @@ fun GameSettingsScreen(onBack: () -> Unit, viewModel: GameSettingsViewModel = hi
     }
 
     val installedNow = installState is InstallState.Installed
-    // What the page has to show, as categories like the application's settings: only those that mean something for this game now.
+    // Only what means something for this game now.
+    val patching = installedNow || installState is InstallState.Patching || installState is InstallState.Installing
+    val launchable = LaunchOptions.offered(launchOptions, listedArguments)
+    val comfort = viewModel.isHeadset && isVrGame
+    // Only when Steam has a channel other than the normal one with an Android build: otherwise there is nothing to tell.
+    val otherChannels = UpdateChannels.hasOthers(channels)
+    val content = installedNow && !extraContent.isEmpty
     val available = buildList {
-        if (installedNow || installState is InstallState.Patching || installState is InstallState.Installing) add(GameCategory.PATCH)
-        if (installedNow) add(GameCategory.PERMISSIONS)
-        if (installedNow && !extraContent.isEmpty) add(GameCategory.EXTRA)
-        // Only when Steam has a channel other than the normal one with an Android build: otherwise there is nothing to tell.
-        if (UpdateChannels.hasOthers(channels)) add(GameCategory.CHANNELS)
-        if (LaunchOptions.offered(launchOptions, listedArguments).isNotEmpty()) add(GameCategory.LAUNCH)
-        if (viewModel.isHeadset && isVrGame) add(GameCategory.COMFORT)
-        // Only for a game that is on the device: its libraries are read from the installed files.
-        if (installedNow) add(GameCategory.LIBRARIES)
-        if (installedNow && viewModel.offersGraphicsCache) add(GameCategory.GRAPHICS_CACHE)
-        if (installedNow) add(GameCategory.UNINSTALL)
+        if (comfort) add(GameSection.COMFORT)
+        if (launchable.isNotEmpty()) add(GameSection.START)
+        if (otherChannels) add(GameSection.CHANNELS)
+        if (content) add(GameSection.EXTRA)
+        if (patching) add(GameSection.PATCH)
+        // Only for a game that is on the device: its permissions, libraries and files are those of the installed copy.
+        if (installedNow) add(GameSection.DEVICE)
     }
-    var chosen by rememberSaveable { mutableStateOf<String?>(if (viewModel.opensOnComfort) GameCategory.COMFORT.name else null) }
-    val category = available.firstOrNull { it.name == chosen } ?: available.firstOrNull()
 
     SubPage(stringResource(R.string.game_settings_title), gameName, onBack, mark = { MarkTile(Icons.Filled.Settings) }) {
-        if (category == null) {
+        if (available.isEmpty()) {
             Text(stringResource(R.string.game_settings_nothing), color = MaterialTheme.colorScheme.onSurfaceVariant)
             return@SubPage
         }
-        val page: @Composable () -> Unit = {
-            when (category) {
-                GameCategory.GRAPHICS_CACHE -> GraphicsCacheSettings(graphicsCacheRequested, viewModel::onClearGraphicsCache)
-                GameCategory.PATCH -> PatchSettings(installState !is InstallState.Installed, patchRemoved, patchOutdated, viewModel::onRepatch) { confirmingRemoval = true }
-                GameCategory.PERMISSIONS -> PermissionSettings(viewModel::appSettingsIntent)
-                GameCategory.EXTRA -> ExtraContentSection(extraContent, viewModel::onInstallDlc, viewModel::onRemoveDlc, viewModel::onDismissDlcError)
-                GameCategory.CHANNELS -> ChannelsSection(channels, inUse = channelInUse, onUse = { pendingChannel = it })
-                GameCategory.LAUNCH -> LaunchArgumentsSection(
-                    options = LaunchOptions.offered(launchOptions, listedArguments),
-                    listed = listedArguments != null,
-                    picked = settings.launchArguments,
-                    effective = LaunchOptions.effective(launchOptions, settings.launchArguments, listedArguments, isVrGame && viewModel.isHeadset).toSet(),
-                    onPicked = viewModel::onLaunchArgumentsChanged,
-                )
-                GameCategory.LIBRARIES -> LibrariesSection(
-                    state = librarySend,
-                    savedName = discordName,
-                    onAsk = viewModel::onAskLibraries,
-                    onSend = viewModel::onSendLibraries,
-                    onClose = viewModel::onCloseLibraries,
-                )
-                GameCategory.UNINSTALL -> UninstallSettings { confirmingUninstall = true }
-                GameCategory.COMFORT -> ComfortSettings(settings, defaults, viewModel::onSeatedChanged, viewModel::onHeightChanged, viewModel::onUseGlobalConfiguration)
-            }
-        }
-        // A wide window has the categories on the left; a narrow one has them in a row above the page.
-        if (windowSize().compact) {
-            Row(Modifier.fillMaxWidth().padding(bottom = Dimens.BlockGap).horizontalScrollWithFade(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                available.forEach { entry -> GameCategoryItem(entry, entry == category) { chosen = entry.name } }
-            }
-            PageColumn { page() }
-        } else {
-            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(Dimens.PageSide)) {
-                Column(Modifier.width(220.dp).verticalScroll(rememberScrollState()).padding(bottom = Dimens.PageBottom), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    available.forEach { entry -> GameCategoryItem(entry, entry == category, Modifier.fillMaxWidth()) { chosen = entry.name } }
+        // One page: the comfort options, what a link from elsewhere in the app opens it for, come first.
+        PageColumn(gap = 8.dp) {
+            available.forEach { section ->
+                SectionLabel(section)
+                when (section) {
+                    GameSection.COMFORT -> ComfortSettings(settings, defaults, viewModel::onSeatedChanged, viewModel::onHeightChanged, viewModel::onUseGlobalConfiguration)
+                    GameSection.START -> LaunchArgumentsSection(
+                        options = launchable,
+                        listed = listedArguments != null,
+                        picked = settings.launchArguments,
+                        effective = LaunchOptions.effective(launchOptions, settings.launchArguments, listedArguments, comfort).toSet(),
+                        onPicked = viewModel::onLaunchArgumentsChanged,
+                    )
+                    GameSection.CHANNELS -> ChannelsSection(channels, inUse = channelInUse, onUse = { pendingChannel = it })
+                    GameSection.EXTRA -> ExtraContentSection(extraContent, viewModel::onInstallDlc, viewModel::onRemoveDlc, viewModel::onDismissDlcError)
+                    GameSection.PATCH -> PatchSettings(installState !is InstallState.Installed, patchRemoved, patchOutdated, viewModel::onRepatch) { confirmingRemoval = true }
+                    GameSection.DEVICE -> {
+                        PermissionSettings(viewModel::appSettingsIntent)
+                        UninstallSettings { confirmingUninstall = true }
+                        if (viewModel.offersGraphicsCache) GraphicsCacheSettings(graphicsCacheRequested, viewModel::onClearGraphicsCache)
+                        LibrariesSection(
+                            state = librarySend,
+                            savedName = discordName,
+                            onAsk = viewModel::onAskLibraries,
+                            onSend = viewModel::onSendLibraries,
+                            onClose = viewModel::onCloseLibraries,
+                        )
+                    }
                 }
-                Column(Modifier.weight(1f)) { PageColumn { page() } }
             }
         }
     }
