@@ -1,5 +1,6 @@
 package app.gameport.core.designsystem.component
 
+import app.gameport.core.designsystem.theme.Dimens
 import androidx.compose.foundation.layout.wrapContentHeight
 import app.gameport.core.designsystem.R
 import androidx.compose.foundation.background
@@ -39,12 +40,12 @@ fun PricePill(price: StorePrice, modifier: Modifier = Modifier, onLight: Boolean
     val frame = modifier.clip(shape)
         .background(if (onLight) InkLight.copy(alpha = 0.06f) else Color.White.copy(alpha = 0.24f))
         .border(1.dp, if (onLight) InkLight.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.45f), shape)
-        .heightIn(min = if (compact) 22.dp else 28.dp)
+        .heightIn(min = if (compact) 24.dp else 28.dp)
     val ink = if (onLight) InkLight else Color.White
-    // The share off is the left end of the pill itself: nothing of the glass shows around it.
+    // The share off sits inside the pill with the air of the other pills around it.
     val onSale = price is StorePrice.Paid && price.discountPercent > 0
-    val height = if (compact) 22.dp else 28.dp
-    Row(frame.padding(start = if (onSale) 0.dp else 4.dp, end = 4.dp), horizontalArrangement = Arrangement.spacedBy(if (compact) 5.dp else 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    val height = (if (compact) 24.dp else 28.dp) - Dimens.PillAir * 2
+    Row(frame.padding(start = if (onSale) Dimens.PillAir else 4.dp, end = 4.dp, top = Dimens.PillAir, bottom = Dimens.PillAir), horizontalArrangement = Arrangement.spacedBy(if (compact) 5.dp else 8.dp), verticalAlignment = Alignment.CenterVertically) {
         val edge = if (compact) 3.dp else 6.dp
         when (price) {
             StorePrice.Free -> Text(

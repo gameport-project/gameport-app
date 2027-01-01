@@ -25,6 +25,9 @@ object Dimens {
     /** The height of a pill button, and of any button beside it. */
     val Control = 44.dp
 
+    /** The air between a pill and what is filled inside it: the chosen entry of a menu or of a switch, the share off of a price. The same everywhere. */
+    val PillAir = 3.dp
+
     /** A choice among others in a window of filters, lower than a control so that the window holds all of its groups. */
     val ChoiceHeight = 32.dp
     /** The one main action of a page: full width on a phone. */

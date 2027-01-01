@@ -32,7 +32,7 @@ internal fun LibraryToolbar(
         searchModifier = Modifier.tourTarget(TourIds.HOME_SEARCH),
         header = if (state.isScanning) ({ ScanStatus(state.scanProgress) }) else null,
     ) {
-        if (state.showTabs) KindTabs(state.tab, onTabSelected)
+        if (state.showTabs) KindTabs(state.tab, onTabSelected, height = TOOL_HEIGHT)
         GlassDropdown(LibrarySort.entries, state.appearance.sort, { stringResource(sortLabel(it)) }, onSortSelected, Modifier.height(TOOL_HEIGHT), icon = Icons.AutoMirrored.Filled.Sort, chevron = false)
         FiltersButton(stringResource(R.string.library_filters), state.filters.activeCount, onOpenFilters, Modifier.tourTarget(TourIds.HOME_FILTERS))
     }

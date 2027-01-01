@@ -147,12 +147,16 @@ private fun ListHeader(state: StoreUiState.Content, actions: StoreActions, onFil
         }
     }
     Column(Modifier.padding(horizontal = RING_ROOM)) {
-        StoreTabs(state.filters, actions, Modifier.padding(bottom = if (short) 8.dp else STORE_GAP))
+        // The search and its tools first, the tabs under them, as on the other lists.
+        val gap = if (short) 8.dp else STORE_GAP
+        val under = (gap - RING_ROOM).coerceAtLeast(0.dp)
         if (smallWindow()) {
             StoreToolbar(state, actions, wrapped = false, short, onFilters, small = true, count = { counted(it) })
+            StoreTabs(state.filters, actions, Modifier.padding(bottom = under))
         } else {
             StoreToolbar(state, actions, wrapped = width < TOOLBAR_ONE_LINE_WIDTH, short, onFilters)
-            counted(Modifier.padding(bottom = ((if (short) 8.dp else STORE_GAP) - RING_ROOM).coerceAtLeast(0.dp)))
+            StoreTabs(state.filters, actions, Modifier.padding(bottom = gap))
+            counted(Modifier.padding(bottom = under))
         }
     }
 }

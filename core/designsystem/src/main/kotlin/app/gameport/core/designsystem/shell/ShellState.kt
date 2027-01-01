@@ -1,5 +1,7 @@
 package app.gameport.core.designsystem.shell
 
+import dev.chrisbanes.haze.HazeState
+import androidx.compose.runtime.mutableIntStateOf
 import app.gameport.core.designsystem.theme.Dimens
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -37,8 +39,25 @@ class ShellState {
     internal val leads = mutableStateListOf<State<@Composable RowScope.() -> Unit>>()
     internal val windows = mutableStateListOf<State<ShellWindowEntry>>()
 
+    /** How many lists are open against their button: the page is recorded for their blur meanwhile. */
+    internal var openMenus by mutableIntStateOf(0)
+
     /** The picture last asked for behind the pages: a page that names none keeps it. */
     internal var art by mutableStateOf<Art?>(null)
+}
+
+/** The blur of the page, for what opens over it in a window of its own, such as a list. */
+internal val LocalPageHaze = staticCompositionLocalOf<HazeState?> { null }
+
+/** For as long as a list is open: the page is recorded, and the list is told what to blur. Null where there is nothing to blur. */
+@Composable
+internal fun pageBlurForMenu(): HazeState? {
+    val shell = LocalShellState.current
+    DisposableEffect(shell) {
+        shell?.let { it.openMenus++ }
+        onDispose { shell?.let { it.openMenus-- } }
+    }
+    return LocalPageHaze.current
 }
 
 /** Null where there is no shell (sign-in, guest, previews): the effects then do nothing. */

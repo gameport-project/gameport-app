@@ -22,21 +22,23 @@ private const val EMULATOR = "emulator"
 
 internal val PortManifest.isEmulator: Boolean get() = category == EMULATOR
 
-/** The console of a port is the platform of its first source; a port that reads nothing has none, and an emulator is listed with the emulators only. */
-internal fun consoleOf(manifest: PortManifest): String? {
-    if (manifest.isEmulator) return null
+private fun platformOf(manifest: PortManifest): String? {
     val platform = manifest.data?.sources?.firstOrNull()?.platform ?: return null
     return if (platform == SourcePlatform.PC_STEAM || platform == SourcePlatform.PC_OTHER) PortTab.PC else platform
 }
 
+/** The console of a port is the platform of its first source; a port that reads nothing has none, and an emulator is listed with the emulators only. */
+internal fun consoleOf(manifest: PortManifest): String? = if (manifest.isEmulator) null else platformOf(manifest)
+
 /** Nothing to bring: no source the port cannot do without, and no choice to make between sources. */
 internal val PortManifest.needsNothing: Boolean get() = data == null || (data?.anyOf.orEmpty().isEmpty() && data?.sources.orEmpty().none { it.required })
 
-/** The consoles there are, the one with the most covers first. */
-internal fun consolesOf(items: List<StoreItem>): List<String> = items.mapNotNull { consoleOf(it.entry.manifest) }
-    .groupingBy { it }.eachCount().entries
-    .sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { SourcePlatform.ids.indexOf(it.key) })
-    .map { it.key }
+/** The consoles there are, the one with the most ports first: its emulators count for its place, though they are listed with the emulators only. */
+internal fun consolesOf(items: List<StoreItem>): List<String> {
+    val ported = items.mapNotNull { platformOf(it.entry.manifest) }.groupingBy { it }.eachCount()
+    return items.mapNotNull { consoleOf(it.entry.manifest) }.distinct()
+        .sortedWith(compareByDescending<String> { ported[it] ?: 0 }.thenBy { SourcePlatform.ids.indexOf(it) })
+}
 
 /** The covers of [tab] among [ui]'s shown ones. */
 internal fun PortsUi.itemsOf(tab: String): List<StoreItem> = when (tab) {

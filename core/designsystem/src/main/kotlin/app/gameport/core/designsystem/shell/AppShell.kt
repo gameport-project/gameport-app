@@ -88,9 +88,9 @@ fun AppShell(
     // A window blurs the whole page behind it. The page is only recorded for that while a window is open: recording it at every frame is costly.
     val pageHaze = rememberHazeState()
     val windowShown = remember { MutableTransitionState(false) }
-    CompositionLocalProvider(LocalShellState provides state, LocalShellHeader provides visible) {
+    CompositionLocalProvider(LocalShellState provides state, LocalShellHeader provides visible, LocalPageHaze provides pageHaze) {
         Box(Modifier.fillMaxSize()) {
-            Box(Modifier.fillMaxSize().then(if (state.windows.isNotEmpty() || windowShown.currentState) Modifier.hazeSource(pageHaze) else Modifier)) {
+            Box(Modifier.fillMaxSize().then(if (state.windows.isNotEmpty() || windowShown.currentState || state.openMenus > 0) Modifier.hazeSource(pageHaze) else Modifier)) {
                 val colors = LocalBackdropColors.current.toList()
                 Box(Modifier.fillMaxSize().background(Brush.linearGradient(colors))) {
                     if (visible) {
@@ -157,7 +157,7 @@ private fun HeaderBar(state: ShellState, nav: List<ShellNavItem>, tools: @Compos
             if (back != null) HeaderButton(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back), onClick = { back.value() })
             else GamePortLogo(Modifier.size(size))
             if (!bottomNav) {
-                Row(Modifier.padding(start = if (narrow) 3.dp else 10.dp).controlGlass(Shapes.Pill).padding(3.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                Row(Modifier.padding(start = if (narrow) 3.dp else 10.dp).controlGlass(Shapes.Pill).padding(Dimens.PillAir), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                     nav.forEach { NavPill(it, narrow) }
                 }
             }

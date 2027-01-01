@@ -1,5 +1,7 @@
 package app.gameport.core.designsystem.component
 
+import app.gameport.core.designsystem.theme.LocalWindowHaze
+import app.gameport.core.designsystem.shell.pageBlurForMenu
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -62,9 +64,12 @@ private object BelowButton : PopupPositionProvider {
 fun BackdropMenu(expanded: Boolean, onDismissRequest: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     if (!expanded) return
     val shape = Shapes.Window
+    // The same blurred glass as the windows: inside one the blur is already given, on a page it is the page's.
+    val pageBlur = pageBlurForMenu()
+    val blur = LocalWindowHaze.current ?: pageBlur
     Popup(popupPositionProvider = BelowButton, onDismissRequest = onDismissRequest, properties = PopupProperties(focusable = true)) {
       // A popup is a window of its own, outside the surface of the page: its text would be black without a colour given here.
-      CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
+      CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface, LocalWindowHaze provides blur) {
         Column(
             Modifier
                 .shadow(8.dp, shape)

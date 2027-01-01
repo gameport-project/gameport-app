@@ -1,5 +1,7 @@
 package app.gameport.feature.store
 
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -168,7 +170,9 @@ private fun SortButton(sort: StoreSort, onChosen: (StoreSort) -> Unit) {
 /** The three ways to see the games: wide pictures, covers or a list. The one chosen is the one the list opens with next time. */
 @Composable
 private fun ViewModeButtons(mode: StoreViewMode, columns: Int, showColumns: Boolean, onChosen: (StoreViewMode) -> Unit, onColumns: () -> Unit) {
-    Row(Modifier.controlGlass(Shapes.Pill).padding(2.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
+    // The chosen one keeps the same air around it as in the menu of the header.
+    Row(Modifier.controlGlass(Shapes.Pill).padding(Dimens.PillAir), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
         listOf(
             Triple(StoreViewMode.BANNERS, Icons.Filled.Crop169, R.string.store_view_banners),
             Triple(StoreViewMode.COVERS, Icons.Filled.GridView, R.string.store_view_covers),
@@ -184,12 +188,13 @@ private fun ViewModeButtons(mode: StoreViewMode, columns: Int, showColumns: Bool
             Box(anchor) {
                 IconButton(
                     onClick = { if (value == StoreViewMode.BANNERS && mode == StoreViewMode.BANNERS) onColumns() else onChosen(value) },
-                    modifier = Modifier.size(TOOL_HEIGHT - 4.dp).focusRing(CircleShape).clip(CircleShape).background(if (chosen) MaterialTheme.colorScheme.primary else Color.Transparent),
+                    modifier = Modifier.size(TOOL_HEIGHT - Dimens.PillAir * 2).focusRing(CircleShape).clip(CircleShape).background(if (chosen) MaterialTheme.colorScheme.primary else Color.Transparent),
                 ) {
                     Icon(icon, contentDescription = stringResource(label), tint = if (chosen) MaterialTheme.colorScheme.onPrimary else Ink, modifier = Modifier.size(20.dp))
                 }
                 if (showColumns && value == StoreViewMode.BANNERS && chosen) CountBadge(columns, Modifier.align(Alignment.TopEnd), color = Ink)
             }
         }
+    }
     }
 }
