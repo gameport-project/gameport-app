@@ -11,6 +11,8 @@ enum class PortNeed { NOTHING, STEAM_GAME, OWN_FILE }
 /** What the player narrowed the store down to, on top of the tabs. Empty sets and a blank [query] narrow nothing. */
 data class PortFilters(
     val query: String = "",
+    /** Keeps the ports of one of these categories ("decomp", "emulator"...). */
+    val categories: Set<String> = emptySet(),
     /** Keeps the ports that ask for one of these. */
     val needs: Set<PortNeed> = emptySet(),
     /** Only the ports that can be played now: installed, with the games they need on the device. */
@@ -28,7 +30,7 @@ data class PortFilters(
     /** Keeps the ports released this way ("released", "beta", "experimental"). */
     val statuses: Set<String> = emptySet(),
 ) {
-    val activeCount: Int get() = needs.size + families.size + forms.size + statuses.size + listOf(onlyReady, onlyUpdates, onlyForDevice, onlyVerified).count { it }
+    val activeCount: Int get() = categories.size + needs.size + families.size + forms.size + statuses.size + listOf(onlyReady, onlyUpdates, onlyForDevice, onlyVerified).count { it }
 }
 
 /** Nothing to bring: no source the port cannot do without, and no choice to make between sources. */
@@ -55,6 +57,9 @@ private const val ANY_HEADSET = "openxr"
 /** The families of headsets the ports name, in a set order: those worth a filter. */
 fun List<PortEntry>.announcedFamilies(): List<String> = flatMap { entry -> entry.manifest.compat.map { it.family } }.distinct().filter { it != ANY_HEADSET }.sorted()
 
+/** The categories the ports are in, in a set order. */
+fun List<PortEntry>.presentCategories(): List<String> = map { it.manifest.category }.distinct().sorted()
+
 /** A flat port exists, so telling VR from flat means something. */
 fun List<PortEntry>.hasFlatPorts(): Boolean = any { "flat" in it.manifest.formFactors }
 
@@ -75,6 +80,7 @@ fun List<PortEntry>.filtered(filters: PortFilters, updated: Set<String> = emptyS
     return filter { entry ->
         val manifest = entry.manifest
         (words.isEmpty() || manifest.searchText().let { text -> words.all { it in text } }) &&
+            (filters.categories.isEmpty() || manifest.category in filters.categories) &&
             (filters.needs.isEmpty() || manifest.need in filters.needs) &&
             (!filters.onlyUpdates || manifest.id in updated) &&
             (!filters.onlyForDevice || entry.compatibility.announcedHere) &&

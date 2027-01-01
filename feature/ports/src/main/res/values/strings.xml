@@ -219,4 +219,5 @@
     <string name="ports_filter_released">Stable</string>
     <string name="ports_filter_beta">Beta</string>
     <string name="ports_filter_experimental">Experimental</string>
+    <string name="ports_filter_type">Port type</string>
 </resources>
