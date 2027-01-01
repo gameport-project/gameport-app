@@ -47,6 +47,8 @@ fun GamePortTheme(
     /** The picture of a game behind the pages, or the colours alone, and how clear it is (50: the look of the design). */
     artwork: Boolean = true,
     artworkStrength: Int = 50,
+    /** How a cover stands out while it is pointed at, as the player chose. */
+    hoverAnimation: app.gameport.core.model.HoverAnimation = app.gameport.core.model.HoverAnimation.FULL,
     content: @Composable () -> Unit,
 ) {
     val colors = GamePortColors.copy(primary = accent, onPrimary = inkOn(accent))
@@ -55,6 +57,7 @@ fun GamePortTheme(
             LocalBackdropColors provides (gradientStart to gradientEnd),
             LocalGlassTransparency provides glassTransparency,
             LocalBackdropArtwork provides BackdropArtwork(artwork, artworkStrength),
+            LocalHoverAnimation provides hoverAnimation,
             // Material's own is black until a Surface says otherwise.
             LocalContentColor provides Ink,
         ) {
@@ -68,6 +71,8 @@ fun GamePortTheme(
 /** The text on [accent]: the one paired with an offered colour, else dark or white, whichever reads better. */
 fun inkOn(accent: Color): Color =
     AccentPresets.inkOf(accent.toArgb().toLong() and 0xFFFFFFFF)?.let(::Color) ?: if (accent.luminance() > 0.5f) InkOnLight else Color.White
+
+val LocalHoverAnimation = compositionLocalOf { app.gameport.core.model.HoverAnimation.FULL }
 
 /** The two colours of the gradient behind the pages, as the player chose them. */
 val LocalBackdropColors = compositionLocalOf { BackdropStart to BackdropEnd }

@@ -1,5 +1,7 @@
 package app.gameport.core.designsystem.component
 
+import app.gameport.core.model.PillSize
+import app.gameport.core.designsystem.theme.LocalHoverAnimation
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -49,12 +51,20 @@ fun CoverCard(
     topEnd: @Composable ColumnScope.() -> Unit = {},
     price: (@Composable () -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
-    frame: Modifier = Modifier.focusRing(Shapes.Cover),
+    /** Null for a cover in a list with no pill above it: it then stands out as the others do, by the player's choice. */
+    frame: Modifier? = null,
     /** A band under the picture, on the same card: the state of what the cover stands for. */
     footer: (@Composable () -> Unit)? = null,
 ) {
+    if (frame == null) {
+        HighlightedCover(LocalHoverAnimation.current, showPill = false, pillSize = PillSize.MEDIUM, modifier = modifier) { ring, _ ->
+            CoverCard(art, name, onClick, Modifier, topStart, topEnd, price, onLongClick, ring, footer)
+        }
+        return
+    }
     if (footer != null) {
-        Column(modifier.fillMaxWidth().then(frame).clip(Shapes.Card).glass(Shapes.Card).combinedClickable(onClick = onClick, onLongClick = onLongClick)) {
+        // The same corners as a cover alone, so the ring around it follows them.
+        Column(modifier.fillMaxWidth().then(frame).clip(Shapes.Cover).glass(Shapes.Cover).combinedClickable(onClick = onClick, onLongClick = onLongClick)) {
             CoverPicture(art, name, Modifier, topStart, topEnd, price)
             Box(Modifier.fillMaxWidth().height(FOOTER_HEIGHT), contentAlignment = Alignment.Center) { footer() }
         }

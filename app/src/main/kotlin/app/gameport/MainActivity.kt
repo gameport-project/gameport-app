@@ -101,7 +101,7 @@ class MainActivity : ComponentActivity() {
             val display by settings.get().display.collectAsState()
             GamePortTheme(
                 accent = Color(display.accent), gradientStart = Color(display.gradientStart), gradientEnd = Color(display.gradientEnd),
-                glassTransparency = display.glassTransparency, artwork = display.backdrop, artworkStrength = display.backdropStrength,
+                glassTransparency = display.glassTransparency, artwork = display.backdrop, artworkStrength = display.backdropStrength, hoverAnimation = display.hoverAnimation,
             ) {
                 GamePortApp(
                     openWorkshop = workshopRequest.value, onWorkshopOpened = { workshopRequest.value = null },
