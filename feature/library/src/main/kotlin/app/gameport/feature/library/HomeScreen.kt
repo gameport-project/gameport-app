@@ -73,7 +73,7 @@ private fun HomeScreen(shown: LibraryUiState.Content, nav: LibraryNav, viewModel
 
     val window = LocalConfiguration.current.screenWidthDp.dp
     val onSide = state.appearance.newOnSide && state.newAndroid.isNotEmpty() && window >= SIDE_PANEL_FROM
-    val panel = if (onSide) sidePanelWidth(window) + pageSide() else 0.dp
+    val panel = if (onSide) sidePanelWidth(window) + pageSide() + SIDE_PANEL_GAP else 0.dp
     val seeAllNew = { nav.onSeeAllNew(if (state.showTabs) state.tab.vrOnly else null) }
     val openNew = { id: Int -> if (state.anyKind.any { it.appId == id }) nav.onGameClick(id) else nav.onOpenStoreGame(id) }
 
@@ -81,7 +81,8 @@ private fun HomeScreen(shown: LibraryUiState.Content, nav: LibraryNav, viewModel
         Row(Modifier.fillMaxSize()) {
         LazyColumn(
             state = listState,
-            modifier = Modifier.weight(1f).fillMaxHeight(),
+            // The rows are cut before the column, never against it.
+            modifier = Modifier.weight(1f).fillMaxHeight().padding(end = if (onSide) SIDE_PANEL_GAP else 0.dp),
             contentPadding = PaddingValues(top = Dimens.PageTop, bottom = Dimens.PageBottom),
             verticalArrangement = Arrangement.spacedBy(SECTION_GAP),
         ) {

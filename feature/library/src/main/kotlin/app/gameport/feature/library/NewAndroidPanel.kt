@@ -45,6 +45,9 @@ internal fun NewAndroidPanel(apps: List<AndroidApp>, prices: Map<Int, StorePrice
 /** Under this width of the window, the column would leave the games too little room. */
 internal val SIDE_PANEL_FROM = 840.dp
 
+/** Between the rows of games and the column. */
+internal val SIDE_PANEL_GAP = 18.dp
+
 /** A quarter of the window, within what a banner and its name can take. */
 internal fun sidePanelWidth(window: Dp): Dp = (window * 0.26f).coerceIn(240.dp, 340.dp)
 
