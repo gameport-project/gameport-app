@@ -71,7 +71,7 @@ internal fun PortPage(ui: PortUi, entry: PortEntry, gameLanguage: String, action
     if (playersOpen) PortPlayersDialog(installed = ui.installed, version = ui.version, onClose = { playersOpen = false }, viewModel = players)
 
     // Beside the cover: the videos and captures of the port, else its own pictures when the catalog has a wide one. None on the page of one game of a port.
-    val videos = manifest.media.videos.filter { it.url.isWeb() && it.thumbnail.isWeb() }.map { it.thumbnail to it.url }.takeIf { focusGame == null }.orEmpty()
+    val videos = manifest.media.videos.filter { it.url.isWeb() && (it.thumbnail.isEmpty() || it.thumbnail.isWeb()) }.map { it.thumbnail to it.url }.takeIf { focusGame == null }.orEmpty()
     val captures = manifest.media.screenshots.map { it.url }.filter { it.isWeb() }.takeIf { focusGame == null }.orEmpty()
     val own = manifest.media.hero?.takeIf { focusGame == null }?.let { listOfNotNull(it, manifest.media.icon, manifest.media.cover).map { file -> file.url } }.orEmpty()
     val pictures = captures.ifEmpty { own }
