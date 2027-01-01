@@ -225,7 +225,7 @@
     <string name="ports_row_free">Nothing to provide</string>
     <string name="ports_see_all">See all</string>
     <string name="ports_filter_needs">Needed to play</string>
-    <string name="ports_filter_nothing">Nothing else</string>
+    <string name="ports_filter_nothing">All included</string>
     <string name="ports_filter_steam_game">A Steam game</string>
     <string name="ports_filter_file">A file to add</string>
     <string name="ports_filter_update">Update available</string>

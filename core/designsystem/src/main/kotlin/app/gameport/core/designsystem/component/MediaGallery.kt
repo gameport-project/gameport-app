@@ -51,6 +51,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -68,6 +69,9 @@ private sealed interface MediaItem {
 
     /** A picture that is not from Steam, at its own address. */
     data class Picture(val url: String) : MediaItem
+
+    /** A video on another site, by its picture: a click leaves for [url]. */
+    data class Link(val thumbnail: String, val url: String) : MediaItem
 }
 
 /** The trailers, then the screenshots, as thumbnails in a row. A click opens the viewer on the one chosen. */
@@ -94,6 +98,12 @@ private fun MediaTile(appId: Int, media: AppMedia?, item: MediaItem, modifier: M
                 }
             }
             is MediaItem.Shot -> GameImage(art = Art(media!!.screenshotThumbnail(appId, item.path)), contentDescription = null, modifier = Modifier.fillMaxSize())
+            is MediaItem.Link -> {
+                GameImage(art = Art(item.thumbnail), contentDescription = stringResource(R.string.storemedia_trailer), modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f)))
+                Box(Modifier.align(Alignment.Center).size(32.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.55f)), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
+                }
+            }
             // Whole on a dark tile: these pictures have shapes of their own.
             is MediaItem.Picture -> GameImage(art = Art(item.url), contentDescription = null, modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f)), contentScale = ContentScale.Fit)
         }
@@ -111,15 +121,25 @@ fun MediaThumbs(appId: Int, media: AppMedia, modifier: Modifier = Modifier) {
     open?.let { start -> MediaViewer(appId, media, items, start) { open = null } }
 }
 
-/** [MediaThumbs] for pictures that are not from Steam, by their addresses. */
+/**
+ * [MediaThumbs] for what is not from Steam, by its addresses: the [videos] first (their picture, then where they are), then the pictures. A picture opens the viewer on the
+ * pictures; a video is opened where it is.
+ */
 @Composable
-fun PictureThumbs(urls: List<String>, modifier: Modifier = Modifier) {
-    val items = remember(urls) { urls.map { MediaItem.Picture(it) } }
+fun PictureThumbs(urls: List<String>, modifier: Modifier = Modifier, videos: List<Pair<String, String>> = emptyList()) {
+    val pictures = remember(urls) { urls.map { MediaItem.Picture(it) } }
+    val links = remember(videos) { videos.map { MediaItem.Link(it.first, it.second) } }
     var open by rememberSaveable { mutableStateOf<Int?>(null) }
+    val browser = LocalUriHandler.current
     Column(modifier.width(MediaThumbWidth), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        items.take(THUMBS).forEachIndexed { index, item -> MediaTile(0, null, item, Modifier.fillMaxWidth().height(THUMB_HEIGHT)) { open = index } }
+        (links + pictures).take(THUMBS).forEach { item ->
+            MediaTile(0, null, item, Modifier.fillMaxWidth().height(THUMB_HEIGHT)) {
+                // A device with nothing to open an address with stays on the page.
+                if (item is MediaItem.Link) runCatching { browser.openUri(item.url) } else open = pictures.indexOf(item)
+            }
+        }
     }
-    open?.let { start -> MediaViewer(0, null, items, start) { open = null } }
+    open?.let { start -> MediaViewer(0, null, pictures, start) { open = null } }
 }
 
 private fun mediaItems(media: AppMedia): List<MediaItem> = media.t.map { MediaItem.Trailer(it) } + media.s.map { MediaItem.Shot(it) }
@@ -145,6 +165,8 @@ private fun MediaViewer(appId: Int, media: AppMedia?, items: List<MediaItem>, st
                 )
                 is MediaItem.Trailer -> TrailerPlayer(item.trailer, Modifier.fillMaxSize())
                 is MediaItem.Picture -> GameImage(art = Art(item.url), contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                // Never in the viewer: a click on its thumbnail leaves for the video.
+                is MediaItem.Link -> Unit
             }
             Row(Modifier.align(Alignment.TopEnd).padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 // The sound of the trailers: one button, whose icon says what a click does, the same on the store's page and on a game's.

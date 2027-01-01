@@ -70,8 +70,12 @@ internal fun PortPage(ui: PortUi, entry: PortEntry, gameLanguage: String, action
     var playersOpen by rememberSaveable { mutableStateOf(false) }
     if (playersOpen) PortPlayersDialog(installed = ui.installed, version = ui.version, onClose = { playersOpen = false }, viewModel = players)
 
-    // Pictures of the port beside its cover, only when the catalog has a wide one of its own.
-    val pictures = manifest.media.hero?.takeIf { focusGame == null }?.let { listOfNotNull(it, manifest.media.icon, manifest.media.cover).map { file -> file.url } }
+    // Beside the cover: the videos and captures of the port, else its own pictures when the catalog has a wide one. None on the page of one game of a port.
+    val videos = manifest.media.videos.filter { it.url.isWeb() && it.thumbnail.isWeb() }.map { it.thumbnail to it.url }.takeIf { focusGame == null }.orEmpty()
+    val captures = manifest.media.screenshots.map { it.url }.filter { it.isWeb() }.takeIf { focusGame == null }.orEmpty()
+    val own = manifest.media.hero?.takeIf { focusGame == null }?.let { listOfNotNull(it, manifest.media.icon, manifest.media.cover).map { file -> file.url } }.orEmpty()
+    val pictures = captures.ifEmpty { own }
+    val beside = pictures.isNotEmpty() || videos.isNotEmpty()
     val coverWidth = windowSize().detailCoverWidth
     DetailPage(
         title = focusName,
@@ -87,12 +91,12 @@ internal fun PortPage(ui: PortUi, entry: PortEntry, gameLanguage: String, action
                     }
                 }
             }
-            if (pictures == null) cover(Modifier.fillMaxWidth()) else Row(horizontalArrangement = Arrangement.spacedBy(THUMBS_GAP)) {
+            if (!beside) cover(Modifier.fillMaxWidth()) else Row(horizontalArrangement = Arrangement.spacedBy(THUMBS_GAP)) {
                 cover(Modifier.width(coverWidth))
-                PictureThumbs(pictures)
+                PictureThumbs(pictures, videos = videos)
             }
         },
-        picturesWidth = if (pictures == null) null else coverWidth + THUMBS_GAP + MediaThumbWidth,
+        picturesWidth = if (!beside) null else coverWidth + THUMBS_GAP + MediaThumbWidth,
         artwork = (manifest.media.hero ?: manifest.media.cover)?.let { Art(it.url) },
         artworkPercent = ARTWORK_PERCENT,
         // Room for the back arrow that is over the page of a guest.
@@ -119,3 +123,6 @@ internal fun PortPage(ui: PortUi, entry: PortEntry, gameLanguage: String, action
         }
     }
 }
+
+/** Only an address of the web is loaded or opened from what a catalog says. */
+private fun String.isWeb() = startsWith("https://")

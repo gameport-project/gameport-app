@@ -225,7 +225,7 @@
     <string name="ports_row_free">Rien à fournir</string>
     <string name="ports_see_all">Tout voir</string>
     <string name="ports_filter_needs">À fournir pour jouer</string>
-    <string name="ports_filter_nothing">Rien d\'autre</string>
+    <string name="ports_filter_nothing">Tout inclus</string>
     <string name="ports_filter_steam_game">Un jeu Steam</string>
     <string name="ports_filter_file">Un fichier à déposer</string>
     <string name="ports_filter_update">Mise à jour disponible</string>

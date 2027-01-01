@@ -37,7 +37,22 @@ data class PortManifest(
 
 /** The pictures of a port, carried with the catalog: a portrait [cover] (the same shape for every port), and its own [icon] and wide [hero]. */
 @Serializable
-data class Media(val cover: MediaFile? = null, val icon: MediaFile? = null, val hero: MediaFile? = null, val credit: Localized = emptyMap())
+data class Media(
+    val cover: MediaFile? = null,
+    val icon: MediaFile? = null,
+    val hero: MediaFile? = null,
+    val credit: Localized = emptyMap(),
+    /** Captures of the port, shown from where its project keeps them. */
+    val screenshots: List<Screenshot> = emptyList(),
+    val videos: List<Video> = emptyList(),
+)
+
+@Serializable
+data class Screenshot(val url: String, val width: Int = 0, val height: Int = 0)
+
+/** A video of the port on another site: [url] is opened there, [thumbnail] is its picture. */
+@Serializable
+data class Video(val url: String, val title: String = "", val thumbnail: String = "")
 
 @Serializable
 data class MediaFile(
