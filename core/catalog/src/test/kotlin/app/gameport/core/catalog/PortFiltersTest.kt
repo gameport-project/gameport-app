@@ -26,7 +26,7 @@ class PortFiltersTest {
         entry("c", "Quake II Quest"),
     )
 
-    private fun ids(filters: PortFilters, installed: Set<String> = emptySet()) = ports.filtered(filters, installed).map { it.manifest.id }
+    private fun ids(filters: PortFilters, updated: Set<String> = emptySet()) = ports.filtered(filters, updated).map { it.manifest.id }
 
     @Test
     fun `no filter keeps everything`() {
@@ -47,38 +47,38 @@ class PortFiltersTest {
     }
 
     @Test
-    fun `a platform keeps the ports with a source from it`() {
-        assertEquals(listOf("b"), ids(PortFilters(platforms = setOf(SourcePlatform.N64))))
-        assertEquals(listOf("a", "c"), ids(PortFilters(platforms = setOf(SourcePlatform.PC_STEAM))))
-        assertEquals(listOf("a", "b", "c"), ids(PortFilters(platforms = setOf(SourcePlatform.PC_STEAM, SourcePlatform.N64))))
+    fun `each port takes one thing, nothing, a game of Steam or a file of the player`() {
+        fun asking(id: String, vararg sources: DataSource, anyOf: List<String> = emptyList()) = entry(id, id).let {
+            it.copy(manifest = it.manifest.copy(data = DataSpec(sources = sources.toList(), anyOf = anyOf)))
+        }
+        fun steam(id: String = "s", required: Boolean = true) = DataSource(id, "steam", required = required)
+        fun own(id: String = "f", required: Boolean = true) = DataSource(id, "user-file", required = required)
+        val all = listOf(
+            asking("alone"),
+            asking("optional", own(required = false)),
+            asking("steam", steam(), own(required = false)),
+            asking("either", steam(required = false), own(required = false), anyOf = listOf("s", "f")),
+            asking("both", steam(), own()),
+            asking("rom", own()),
+        )
+        fun kept(vararg needs: PortNeed) = all.filtered(PortFilters(needs = needs.toSet())).map { it.manifest.id }
+        assertEquals(listOf("alone", "optional"), kept(PortNeed.NOTHING))
+        assertEquals(listOf("steam", "either"), kept(PortNeed.STEAM_GAME))
+        assertEquals(listOf("both", "rom"), kept(PortNeed.OWN_FILE))
     }
 
     @Test
-    fun `the filters add up`() {
+    fun `the switches add up`() {
         assertEquals(listOf("b"), ids(PortFilters(onlyVerified = true)))
-        assertEquals(emptyList<String>(), ids(PortFilters(onlyVerified = true, platforms = setOf(SourcePlatform.PC_STEAM))))
-        assertEquals(listOf("c"), ids(PortFilters(onlyInstalled = true), installed = setOf("c")))
-        assertEquals(listOf("b"), ids(PortFilters(categories = setOf("decomp"))))
-    }
-
-    @Test
-    fun `the offered platforms are the ones the ports have, in a fixed order`() {
-        assertEquals(listOf(SourcePlatform.PC_STEAM, SourcePlatform.N64), ports.availablePlatforms())
-        assertEquals(listOf("decomp", "source-port"), ports.availableCategories())
+        assertEquals(listOf("c"), ids(PortFilters(onlyUpdates = true), updated = setOf("c")))
+        assertEquals(emptyList<String>(), ids(PortFilters(onlyUpdates = true, onlyVerified = true), updated = setOf("c")))
+        val released = ports.map { if (it.manifest.id == "a") it.copy(manifest = it.manifest.copy(status = "released")) else it.copy(manifest = it.manifest.copy(status = "beta")) }
+        assertEquals(listOf("a"), released.filtered(PortFilters(onlyStable = true)).map { it.manifest.id })
     }
 
     @Test
     fun `active filters are counted for the badge of the button`() {
         assertEquals(0, PortFilters(query = "x").activeCount)
-        assertEquals(3, PortFilters(platforms = setOf("n64", "wii"), onlyVerified = true).activeCount)
-    }
-
-    @Test
-    fun `the brand of headset keeps the ports made for it`() {
-        fun made(id: String, vararg families: String) = entry(id, id).let { it.copy(manifest = it.manifest.copy(compat = families.map { f -> DeviceCompat(f) })) }
-        val all = listOf(made("meta-only", "meta"), made("both", "meta", "pico"), made("pico-only", "pico"))
-        assertEquals(listOf("both", "pico-only"), all.filtered(PortFilters(families = setOf("pico"))).map { it.manifest.id })
-        assertEquals(listOf("meta", "pico"), all.availableFamilies())
-        assertEquals(1, PortFilters(families = setOf("pico")).activeCount)
+        assertEquals(4, PortFilters(needs = PortNeed.entries.toSet(), onlyStable = true).activeCount)
     }
 }

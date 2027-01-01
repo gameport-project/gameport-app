@@ -5,8 +5,6 @@
     <string name="ports_filters_title">Filter the ports</string>
     <string name="ports_filters_done">Done</string>
     <string name="ports_filters_clear">Clear</string>
-    <string name="ports_filter_source">Where the files come from</string>
-    <string name="ports_filter_category">Kind of port</string>
     <string name="ports_filter_verified">Checked on this device</string>
     <string name="ports_filter_installed">Installed</string>
     <string name="ports_all">All</string>
@@ -81,7 +79,6 @@
     <string name="port_game_with_title">%1$s needs another game</string>
     <string name="port_game_with_text">%1$s reads files of %2$s. %2$s is added from Steam as well, and takes space on this device.</string>
     <string name="port_game_with_confirm">Install both</string>
-    <string name="ports_filter_device">Made for</string>
     <string name="port_update">Update</string>
     <string name="game_state_update">Update available</string>
     <string name="port_github">GitHub</string>
@@ -98,7 +95,6 @@
     <string name="port_manual_text">A copy of the game that does not come from Steam (another launcher, a disc) can be copied anywhere on this device, then chosen with the folder button of the game: GamePort finds the game in it, checks that it is all there and copies it where the port reads it. The original stays as it is, so the game takes its size a second time. When Steam cannot give a game, the folder %1$s is looked into too.</string>
     <string name="game_origin_steam">From Steam</string>
     <string name="game_origin_manual">Personal copy</string>
-    <string name="ports_filter_owned">Games owned</string>
     <string name="port_status_copying">Copying the game files to the folder the port reads. The personal copy stays as it is.</string>
     <string name="platform_gba">Game Boy Advance</string>
     <string name="platform_ps1">PlayStation</string>
@@ -228,4 +224,11 @@
     <string name="ports_row_steam">Ready with your Steam games</string>
     <string name="ports_row_free">Nothing to provide</string>
     <string name="ports_see_all">See all</string>
+    <string name="ports_filter_needs">Needed to play</string>
+    <string name="ports_filter_nothing">Nothing else</string>
+    <string name="ports_filter_steam_game">A Steam game</string>
+    <string name="ports_filter_file">A file to add</string>
+    <string name="ports_filter_update">Update available</string>
+    <string name="ports_filter_version">Version</string>
+    <string name="ports_filter_stable">Stable only</string>
 </resources>

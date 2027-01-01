@@ -3,6 +3,7 @@ package app.gameport.feature.ports
 import app.gameport.core.catalog.PortManifest
 import app.gameport.core.catalog.SourcePlatform
 import app.gameport.core.catalog.StoreItem
+import app.gameport.core.catalog.needsNothing
 
 /** The tabs of the store of ports. The consoles stand between [STEAM] and [EMULATORS], each by its platform id. */
 internal object PortTab {
@@ -29,9 +30,6 @@ private fun platformOf(manifest: PortManifest): String? {
 
 /** The console of a port is the platform of its first source; a port that reads nothing has none, and an emulator is listed with the emulators only. */
 internal fun consoleOf(manifest: PortManifest): String? = if (manifest.isEmulator) null else platformOf(manifest)
-
-/** Nothing to bring: no source the port cannot do without, and no choice to make between sources. */
-internal val PortManifest.needsNothing: Boolean get() = data == null || (data?.anyOf.orEmpty().isEmpty() && data?.sources.orEmpty().none { it.required })
 
 /** The consoles there are, the one with the most ports first: its emulators count for its place, though they are listed with the emulators only. */
 internal fun consolesOf(items: List<StoreItem>): List<String> {

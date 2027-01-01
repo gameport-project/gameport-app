@@ -46,8 +46,10 @@ class PortGamesTest {
 
     @Test
     fun `the filters of the ports narrow the covers too`() {
-        assertEquals(listOf("Quake II Quest"), ports.storeItems(PortFilters(categories = setOf("source-port"), query = "quake")).names())
-        assertEquals(listOf("GoldenEye VR"), ports.storeItems(PortFilters(platforms = setOf(SourcePlatform.N64))).names())
+        val needing = ports.map { if (it.manifest.id == "ge") port("ge", "GoldenEye VR", DataSource("rom", "user-file", SourcePlatform.N64, required = true)) else it }
+        assertEquals(listOf("GoldenEye VR"), needing.storeItems(PortFilters(needs = setOf(PortNeed.OWN_FILE))).names())
+        assertEquals(emptyList<String>(), needing.storeItems(PortFilters(needs = setOf(PortNeed.OWN_FILE), query = "quake")).names())
+        assertEquals(listOf("GoldenEye VR"), ports.storeItems(PortFilters(onlyReady = true), isReady = { it.entry.manifest.id == ports.last().manifest.id }).names())
     }
 
     @Test

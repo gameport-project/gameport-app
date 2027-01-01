@@ -1,5 +1,6 @@
 package app.gameport.feature.ports
 
+import app.gameport.core.catalog.Compatibility
 import app.gameport.core.ports.PortFileSizes
 import app.gameport.core.catalog.assetPatternFor
 import android.content.Intent
@@ -15,10 +16,7 @@ import app.gameport.core.catalog.SourceSelections
 import app.gameport.core.catalog.StoreItem
 import app.gameport.core.catalog.neededSteam
 import app.gameport.core.catalog.primaryGame
-import app.gameport.core.catalog.availableFamilies
 import app.gameport.core.catalog.storeItems
-import app.gameport.core.catalog.availableCategories
-import app.gameport.core.catalog.availablePlatforms
 import app.gameport.core.catalog.filtered
 import app.gameport.core.catalog.entryOf
 import app.gameport.core.catalog.forDevice
@@ -53,14 +51,14 @@ data class PortsUi(
     val shown: List<StoreItem> = emptyList(),
     val total: Int = 0,
     val filters: PortFilters = PortFilters(),
-    val platforms: List<String> = emptyList(),
     /** The consoles of the whole store, the one with the most covers first: the tabs do not move with a search. */
     val consoles: List<String> = emptyList(),
     val hasEmulators: Boolean = false,
     /** The covers whose games the account has, by key of the item. */
     val owned: Set<String> = emptySet(),
-    val categories: List<String> = emptyList(),
-    val families: List<String> = emptyList(),
+    /** Whether the filters have these to offer: a choice nothing answers to is not shown. */
+    val hasVerified: Boolean = false,
+    val hasUpdates: Boolean = false,
     val installed: Set<String> = emptySet(),
     /** The covers of the store that can be played now, by key of the item. */
     val ready: Set<String> = emptySet(),
@@ -81,6 +79,7 @@ class PortsViewModel @Inject constructor(
     private val installer: PortInstaller,
     private val ownership: PortOwnership,
     private val settings: UserSettings,
+    portUpdates: PortUpdates,
 ) : ViewModel() {
     private val loaded = MutableStateFlow<Loaded?>(null)
     private val filters = MutableStateFlow(PortFilters())
@@ -115,7 +114,11 @@ class PortsViewModel @Inject constructor(
         }
     }
 
-    val ui: StateFlow<PortsUi> = combine(loaded, filters, installed, onDevice, ownedApps) { all, filters, installed, onDevice, owned ->
+    private val updated = portUpdates.updates.map { newer -> newer.filterValues { it.any }.keys }.distinctUntilChanged()
+
+    private val narrowed = combine(filters, updated, ::Pair)
+
+    val ui: StateFlow<PortsUi> = combine(loaded, narrowed, installed, onDevice, ownedApps) { all, (filters, updated), installed, onDevice, owned ->
         if (all == null) return@combine PortsUi(filters = filters)
         val present = onDevice.present
         // Ready: the port is installed and has the games this cover needs.
@@ -128,18 +131,17 @@ class PortsViewModel @Inject constructor(
                 id in present[manifest.id].orEmpty() || manifest.data?.sources?.firstOrNull { it.id == id }?.appId?.let { it in owned } == true
             }
         }
-        val shown = all.entries.storeItems(filters, installed, isReady, isOwned)
+        val shown = all.entries.storeItems(filters, updated, isReady)
         PortsUi(
             loading = false,
             shown = shown,
             total = all.entries.size,
             filters = filters,
-            platforms = all.entries.availablePlatforms(),
             consoles = consolesOf(all.entries.storeItems(PortFilters())),
             hasEmulators = all.entries.any { it.manifest.isEmulator },
             owned = shown.filter(isOwned).map { it.key }.toSet(),
-            categories = all.entries.availableCategories(),
-            families = all.entries.availableFamilies(),
+            hasVerified = all.entries.any { it.compatibility == Compatibility.VERIFIED },
+            hasUpdates = updated.isNotEmpty(),
             installed = installed,
             ready = shown.filter(isReady).map { it.key }.toSet(),
             leftOut = all.leftOut,

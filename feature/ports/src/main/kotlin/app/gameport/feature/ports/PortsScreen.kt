@@ -61,7 +61,7 @@ private fun PortsContent(viewModel: PortsViewModel, onOpenPort: (String, String?
     var chosen by rememberSaveable { mutableStateOf(PortTab.ALL) }
     // The list of the ports that ask for nothing is a view of the "all" tab, not a tab.
     var free by rememberSaveable { mutableStateOf(false) }
-    var highlightedKey by remember(ui.filters.query, ui.filters.platforms, chosen, free) { mutableStateOf<String?>(null) }
+    var highlightedKey by remember(ui.filters.query, ui.filters.needs, chosen, free) { mutableStateOf<String?>(null) }
     val tabs = tabsOf(ui)
     val tab = chosen.takeIf { it in tabs } ?: PortTab.ALL
     val select = { id: String -> free = false; chosen = id }

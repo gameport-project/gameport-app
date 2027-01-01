@@ -33,16 +33,16 @@ data class StoreItem(val entry: PortEntry, val game: PortGame?) {
  * What the store lists for [ports] under [filters]. A search looks at the name of the port and at the names of all its games, so Half-Life,
  * Portal, Source or SourceVR all find the same port, and a game of a port with several is listed on its own.
  */
-fun List<PortEntry>.storeItems(filters: PortFilters, installed: Set<String> = emptySet(), isReady: (StoreItem) -> Boolean = { true }, isOwned: (StoreItem) -> Boolean = { true }): List<StoreItem> {
+fun List<PortEntry>.storeItems(filters: PortFilters, updated: Set<String> = emptySet(), isReady: (StoreItem) -> Boolean = { true }): List<StoreItem> {
     val words = filters.query.plain().split(' ').filter { it.isNotBlank() }
-    return filtered(filters.copy(query = ""), installed).flatMap { entry ->
+    return filtered(filters.copy(query = ""), updated).flatMap { entry ->
         val games = entry.manifest.games
         val items = if (games.size > 1) games.map { StoreItem(entry, it) } else listOf(StoreItem(entry, null))
         // Every item of a port answers to the port and to all its games, but a split item is not shown for a word that only another game has.
         items.filter { item ->
             val own = if (item.game != null) item.game.name.values else games.flatMap { it.name.values }
             val text = (own + entry.manifest.name + entry.manifest.id).joinToString(" ").plain()
-            words.all { it in text } && (!filters.onlyReady || isReady(item)) && (!filters.onlyOwned || isOwned(item))
+            words.all { it in text } && (!filters.onlyReady || isReady(item))
         }
     }
 }
